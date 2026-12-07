@@ -1,0 +1,71 @@
+package com.reloop.orders.controller;
+
+import java.time.OffsetDateTime;
+import java.util.Map;
+
+import com.reloop.common.exception.ApiException;
+import com.reloop.orders.client.ResilientHttpClient;
+import com.reloop.orders.dto.CreateOrderRequest;
+import com.reloop.orders.dto.OrderDetailResponse;
+import com.reloop.orders.dto.OrderPageResponse;
+import com.reloop.orders.dto.OrderResponse;
+import com.reloop.orders.dto.TransitionRequest;
+import com.reloop.orders.service.OrderService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.*;
+
+/** API REST /v1/orders : création idempotente, lecture, transitions ; contrôle d'objet pour les clients. Plus le diagnostic d'exploitation. */
+@RestController
+@RequestMapping("/v1")
+public class OrderController {
+    private final OrderService orders;
+    private final ResilientHttpClient downstream;
+    private final boolean simulation;
+
+    public OrderController(OrderService orders, ResilientHttpClient downstream, @Value("${reloop.simulation.enabled:false}") boolean simulation) {
+        this.orders = orders;
+        this.downstream = downstream;
+        this.simulation = simulation;
+    }
+
+    @PostMapping("/orders")
+    @PreAuthorize("hasAnyRole('admin','sales','customer')")
+    public ResponseEntity<String> create(@RequestHeader("Idempotency-Key") String key,
+                                         @RequestHeader(name = "X-Simulate-Payment", required = false) String simulate,
+                                         @Valid @RequestBody CreateOrderRequest in, @AuthenticationPrincipal Jwt jwt) {
+        if (key.length() < 8 || key.length() > 128) throw new ApiException(422, "VALIDATION_ERROR", "Idempotency-Key : 8 à 128 caractères");
+        return orders.create(in, key, jwt, simulate);
+    }
+
+    @GetMapping("/orders")
+    @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','service_account','customer')")
+    public OrderPageResponse list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) String status,
+                                  @RequestParam(required = false) OffsetDateTime from, @RequestParam(required = false) OffsetDateTime to,
+                                  @RequestParam(required = false) String sort, @RequestParam(defaultValue = "1") int page,
+                                  @RequestParam(name = "page_size", defaultValue = "20") int pageSize) {
+        if (page < 1 || pageSize < 1 || pageSize > 100) throw new ApiException(422, "VALIDATION_ERROR", "page ≥ 1 et 1 ≤ page_size ≤ 100");
+        return orders.list(jwt, status, from, to, sort, page, pageSize);
+    }
+
+    @GetMapping("/orders/{id}")
+    @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','service_account','customer')")
+    public OrderDetailResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) { return orders.detail(id, jwt); }
+
+    @PostMapping("/orders/{id}/transitions")
+    @PreAuthorize("hasAnyRole('admin','logistics')")
+    public OrderResponse transition(@PathVariable long id, @Valid @RequestBody TransitionRequest in, @AuthenticationPrincipal Jwt jwt) {
+        return orders.transition(id, in.to(), jwt);
+    }
+
+    /** Diagnostic d'exploitation : états des circuit breakers et sagas non terminées (réservé à l'administration). */
+    @GetMapping("/diagnostics")
+    @PreAuthorize("hasRole('admin')")
+    public Map<String, Object> diagnostics() {
+        return Map.of("circuits", downstream.circuitStates(), "open_sagas", orders.openSagas(), "simulation_enabled", simulation);
+    }
+}

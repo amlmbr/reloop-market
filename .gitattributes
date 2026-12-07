@@ -1,0 +1,4 @@
+# Les scripts shell doivent rester en LF, même avec core.autocrlf=true sous Windows.
+ci/hooks/* text eol=lf
+*.sh text eol=lf
+mvnw text eol=lf

@@ -1,0 +1,2 @@
+CHAÎNE : corr=chain-22e9f15015 trace=092eb1a78ae745f9a5b7be039aacc4b1 commande=379 event_id=02301de3-ced7-4a3d-a055-fa1362c4be31 kafka=reloop.orders.events[2]@719 spans=['api-gateway', 'inventory-service', 'orders-service', 'payment-service'] delta_curated=v1830 orders_created 504->505
+1 passed in 48.85s

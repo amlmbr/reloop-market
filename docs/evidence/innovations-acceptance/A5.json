@@ -1,0 +1,4530 @@
+{
+  "id": "A5",
+  "title": "Plan d'achats : single vs parts=multi, dossier à deux pièces, concurrence sur une unité, budget insuffisant, source des prix",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:14:01+00:00",
+  "finished_at": "2026-11-23T14:14:13+00:00",
+  "checks_ok": 24,
+  "checks_total": 24,
+  "checks": [
+    {
+      "label": "dossier à deux pièces sans stock : NO_MATCH",
+      "expected": "NO_MATCH",
+      "observed": "NO_MATCH",
+      "ok": true
+    },
+    {
+      "label": "single : 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "multi : 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "single ne couvre que la pièce principale du dossier",
+      "expected": [
+        6657
+      ],
+      "observed": [
+        6657
+      ],
+      "ok": true
+    },
+    {
+      "label": "multi couvre les DEUX pièces",
+      "expected": [
+        6657,
+        6658
+      ],
+      "observed": [
+        6657,
+        6658
+      ],
+      "ok": true
+    },
+    {
+      "label": "multi : dossier FUNDED avec 2 pièces",
+      "expected": [
+        "FUNDED",
+        2
+      ],
+      "observed": [
+        "FUNDED",
+        2
+      ],
+      "ok": true
+    },
+    {
+      "label": "cost_ratio=0,5 divise le coût estimé par deux (estimation, pas une offre)",
+      "expected": 7500,
+      "observed": 7500,
+      "ok": true
+    },
+    {
+      "label": "pompe en stock, budget < moteur : dossier NON financé (pas compté comme débloqué)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "single dans la même situation : dossier compté comme servi par le stock (principale seule)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "pompe en stock + budget suffisant : on n'achète que le moteur",
+      "expected": [
+        6658
+      ],
+      "observed": [
+        6658
+      ],
+      "ok": true
+    },
+    {
+      "label": "dossier FUNDED",
+      "expected": "FUNDED",
+      "observed": "FUNDED",
+      "ok": true
+    },
+    {
+      "label": "les deux pièces en stock : aucun achat pour ce dossier, budget 0 suffisant",
+      "expected": [
+        [],
+        true
+      ],
+      "observed": [
+        [],
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "concurrence (single) : une unité = un seul dossier servi par le stock",
+      "expected": 1,
+      "observed": 1,
+      "ok": true
+    },
+    {
+      "label": "concurrence (single) : l'autre dossier est couvert par un ACHAT, jamais par la même unité",
+      "expected": [
+        1,
+        []
+      ],
+      "observed": [
+        1,
+        []
+      ],
+      "ok": true
+    },
+    {
+      "label": "concurrence (multi) : une unité = un seul dossier servi par le stock",
+      "expected": 1,
+      "observed": 1,
+      "ok": true
+    },
+    {
+      "label": "concurrence (multi) : l'autre dossier est couvert par un ACHAT, jamais par la même unité",
+      "expected": [
+        1,
+        []
+      ],
+      "observed": [
+        1,
+        []
+      ],
+      "ok": true
+    },
+    {
+      "label": "budget insuffisant (50 € pour 300 €) : aucune ligne pour ce dossier",
+      "expected": [],
+      "observed": [],
+      "ok": true
+    },
+    {
+      "label": "le dossier non financé est expliqué",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "prix de la ligne = prix catalogue × ratio 1,0 (150,00 €)",
+      "expected": 15000,
+      "observed": 15000,
+      "ok": true
+    },
+    {
+      "label": "hypothèses annoncées (coût = prix catalogue, pas d'offre fournisseur)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "recalcul reproductible (deux appels consécutifs : même total, mêmes lignes, mêmes statuts)",
+      "expected": [
+        74000,
+        [
+          [
+            6643,
+            2
+          ],
+          [
+            6646,
+            1
+          ],
+          [
+            6659,
+            1
+          ],
+          [
+            6660,
+            1
+          ]
+        ],
+        [
+          [
+            "2b82368b-6b42-4036-82e0-4015653a2189",
+            "FUNDED"
+          ],
+          [
+            "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "FUNDED"
+          ],
+          [
+            "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "FUNDED"
+          ],
+          [
+            "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "FUNDED"
+          ],
+          [
+            "54e3045e-afd4-4336-b414-aad554bf837b",
+            "FUNDED"
+          ],
+          [
+            "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "FUNDED"
+          ],
+          [
+            "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "FUNDED"
+          ],
+          [
+            "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "FUNDED"
+          ],
+          "…(+5 éléments)"
+        ]
+      ],
+      "observed": [
+        74000,
+        [
+          [
+            6643,
+            2
+          ],
+          [
+            6646,
+            1
+          ],
+          [
+            6659,
+            1
+          ],
+          [
+            6660,
+            1
+          ]
+        ],
+        [
+          [
+            "2b82368b-6b42-4036-82e0-4015653a2189",
+            "FUNDED"
+          ],
+          [
+            "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "FUNDED"
+          ],
+          [
+            "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "FUNDED"
+          ],
+          [
+            "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "FUNDED"
+          ],
+          [
+            "54e3045e-afd4-4336-b414-aad554bf837b",
+            "FUNDED"
+          ],
+          [
+            "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "FUNDED"
+          ],
+          [
+            "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "FUNDED"
+          ],
+          [
+            "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "FUNDED"
+          ],
+          "…(+5 éléments)"
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "client -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    },
+    {
+      "label": "paramètre parts invalide -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Constat : en mode single (défaut), le dossier à deux pièces est compté comme « débloqué » alors que seule la pompe est achetée ; seul parts=multi respecte la règle « toutes les pièces ou rien ».",
+    "Source des prix : prix catalogue (MongoDB, via GraphQL) × cost_ratio. Aucune API d'offres fournisseurs : pas d'expiration ni de quantité maximale réelles (testées seulement dans l'algorithme, tests unitaires)."
+  ],
+  "data": {
+    "single_vs_multi": {
+      "single_lignes_du_dossier": [
+        6657
+      ],
+      "multi_lignes_du_dossier": [
+        6657,
+        6658
+      ],
+      "single_multipart_flag": null,
+      "multi_multipart_flag": true
+    },
+    "une_seule_piece_couverte": {
+      "dossier": {
+        "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+        "equipment_model": "Machine ACC1123150981D2-A5",
+        "parts": [
+          {
+            "category": "PUMP",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "compatibility_validated": true,
+            "unit_cost_cents": 15000,
+            "coverage": null,
+            "from_stock": 0,
+            "to_buy": 0
+          },
+          {
+            "category": "MOTOR",
+            "product_id": 6658,
+            "sku": "RL-TST-ACC-96EF7670",
+            "compatibility_validated": true,
+            "unit_cost_cents": 20000,
+            "coverage": null,
+            "from_stock": 0,
+            "to_buy": 0
+          }
+        ],
+        "status": "UNFUNDED"
+      },
+      "requests_unblocked": 0
+    },
+    "single_meme_situation": {
+      "servi_par_le_stock": true
+    },
+    "deux_pieces_couvertes": {
+      "served": [
+        {
+          "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+          "product_id": 6657,
+          "sku": "RL-TST-ACC-B06FD90F",
+          "product_ids": [
+            6657,
+            6658
+          ],
+          "skus": [
+            "RL-TST-ACC-B06FD90F",
+            "RL-TST-ACC-96EF7670"
+          ]
+        }
+      ],
+      "dossier": {
+        "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+        "equipment_model": "Machine ACC1123150981D2-A5",
+        "parts": [
+          {
+            "category": "PUMP",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "compatibility_validated": true,
+            "unit_cost_cents": 15000,
+            "coverage": "STOCK",
+            "from_stock": 1,
+            "to_buy": 0
+          },
+          {
+            "category": "MOTOR",
+            "product_id": 6658,
+            "sku": "RL-TST-ACC-96EF7670",
+            "compatibility_validated": true,
+            "unit_cost_cents": 20000,
+            "coverage": "STOCK",
+            "from_stock": 1,
+            "to_buy": 0
+          }
+        ],
+        "status": "FUNDED"
+      }
+    },
+    "concurrence_single": {
+      "dossier_1_plus_ancien_client_A": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+      "dossier_2_client_B": "54e3045e-afd4-4336-b414-aad554bf837b",
+      "servi_par_le_stock": [
+        "48472aaf-ad15-49f7-a532-be5a2c2d31f0"
+      ],
+      "achete_pour": [
+        "54e3045e-afd4-4336-b414-aad554bf837b"
+      ]
+    },
+    "concurrence_multi": {
+      "dossier_1_plus_ancien_client_A": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+      "dossier_2_client_B": "54e3045e-afd4-4336-b414-aad554bf837b",
+      "servi_par_le_stock": [
+        "48472aaf-ad15-49f7-a532-be5a2c2d31f0"
+      ],
+      "achete_pour": [
+        "54e3045e-afd4-4336-b414-aad554bf837b"
+      ]
+    },
+    "hypotheses": [
+      "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+      "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+      "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+      "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+    ]
+  },
+  "calls": [
+    {
+      "label": "créer le produit « A5 Pompe » (PUMP, 15000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 236,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-B06FD90F",
+            "name": "A5 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 15000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A5",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6657
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A5 Moteur » (MOTOR, 20000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 247,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-96EF7670",
+            "name": "A5 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "priceCents": 20000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A5",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6658
+          }
+        }
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 123150981D2-A5 » {'category': 'PUMP', 'additional_categories': ['MOTOR']}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 326,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A5",
+        "symptom": "A5 pompe et moteur",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+        "status": "NO_MATCH",
+        "equipment_model": "Machine ACC1123150981D2-A5",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "symptom": "A5 pompe et moteur",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:14:02.375969+00:00",
+        "created_at": "2026-11-23T14:14:02.342896+00:00",
+        "updated_at": "2026-11-23T14:14:02.375969+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6658,
+            "product_sku": "RL-TST-ACC-96EF7670",
+            "product_name": "A5 Moteur [ACC1123150981D2]"
+          },
+          {
+            "reasons": [
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6657,
+            "product_sku": "RL-TST-ACC-B06FD90F",
+            "product_name": "A5 Pompe [ACC1123150981D2]"
+          }
+        ],
+        "considered_products": 63,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:02.342896+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "NO_MATCH",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:02.375969+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=single budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "single"
+      },
+      "status": 200,
+      "ms": 701,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 51000,
+        "budget_left_cents": 19949000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB"
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF"
+          },
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "product_id": 6647,
+            "sku": "RL-TST-ACC-8DACC7E4"
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180"
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 3,
+            "total_cents": 36000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+                "equipment_model": "Machine ACC1123150981D2-A1-multi",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              },
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              }
+            ],
+            "explanation": "3 × A1 Pompe [ACC1123150981D2] : débloque 3 dossier(s) en attente"
+          },
+          {
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "name": "A5 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              }
+            ],
+            "explanation": "1 × A5 Pompe [ACC1123150981D2] : débloque 1 dossier(s) en attente"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "sac à dos exact : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Le coût d'achat n'est pas connu : il est ESTIMÉ à partir du prix catalogue (aucune API d'offres fournisseurs n'est branchée). Les montants sont des ordres de grandeur.",
+          "Une demande de réparation porte sur UNE pièce : elle est « couverte » dès qu'un exemplaire compatible est acheté (le modèle ne gère pas encore plusieurs pièces par dossier).",
+          "Le stock actuel est attribué aux demandes de la plus ancienne à la plus récente ; seules les demandes restantes entrent dans le plan.",
+          "Une compatibilité non validée est comptée mais signalée : elle doit être vérifiée avant l'achat."
+        ],
+        "generated_at": "2026-11-23T14:14:03.083810+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 464,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 70000,
+        "budget_left_cents": 19930000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "name": "A5 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6658,
+            "sku": "RL-TST-ACC-96EF7670",
+            "name": "A5 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × A5 Moteur [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": null,
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "parts": [],
+            "status": "UNCOVERABLE"
+          },
+          "…(+2 éléments)"
+        ],
+        "baseline_greedy_value": 900,
+        "optimal_value": 900,
+        "generated_at": "2026-11-23T14:14:03.545424+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi",
+        "cost_ratio": 0.5
+      },
+      "status": 200,
+      "ms": 480,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 35000,
+        "budget_left_cents": 19965000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 6000,
+            "quantity": 2,
+            "total_cents": 12000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 5500,
+            "quantity": 1,
+            "total_cents": 5500,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "name": "A5 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 7500,
+            "quantity": 1,
+            "total_cents": 7500,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6658,
+            "sku": "RL-TST-ACC-96EF7670",
+            "name": "A5 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "unit_cost_cents": 10000,
+            "quantity": 1,
+            "total_cents": 10000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × A5 Moteur [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 5500,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 3000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 3000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 7500,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 10000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 7500,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": null,
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "parts": [],
+            "status": "UNCOVERABLE"
+          },
+          "…(+2 éléments)"
+        ],
+        "baseline_greedy_value": 900,
+        "optimal_value": 900,
+        "generated_at": "2026-11-23T14:14:04.027461+00:00"
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6657",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 260,
+      "request": {
+        "product_id": 6657,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-ED3E19",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "4d697088-2892-4464-be38-cfe63d37dcea",
+        "product_id": 6657,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-ED3E19",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:04.272547Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/4d697088-2892-4464-be38-cfe63d37dcea/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 253,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "4d697088-2892-4464-be38-cfe63d37dcea",
+        "product_id": 6657,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-ED3E19",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:04.272547Z",
+        "certified_at": "2026-11-23T14:14:04.528551Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2684,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:14:04.528551Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6315,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-ED3E19"
+            },
+            "occurred_at": "2026-11-23T14:14:04.272547Z"
+          },
+          {
+            "id": 6316,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:14:04.528551Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=10000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 10000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 469,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 10000,
+        "estimated_total_cents": 0,
+        "budget_left_cents": 10000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 0,
+        "lines": [],
+        "unfunded": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "reason": "coût 11000 c > budget 10000 c",
+            "estimated_cost_cents": 11000,
+            "sku": "RL-TST-ACC-F1A4FFDA"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "reason": "coût 20000 c > budget 10000 c",
+            "estimated_cost_cents": 35000,
+            "sku": "RL-TST-ACC-B06FD90F, RL-TST-ACC-96EF7670"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 10000 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 10000 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          }
+        ],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": null,
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "parts": [],
+            "status": "UNCOVERABLE"
+          },
+          "…(+2 éléments)"
+        ],
+        "baseline_greedy_value": 500,
+        "optimal_value": 500,
+        "generated_at": "2026-11-23T14:14:05.009053+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=single budget=10000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 10000,
+        "parts": "single"
+      },
+      "status": 200,
+      "ms": 464,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 10000,
+        "estimated_total_cents": 0,
+        "budget_left_cents": 10000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB"
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF"
+          },
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "product_id": 6647,
+            "sku": "RL-TST-ACC-8DACC7E4"
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F"
+          }
+        ],
+        "requests_unblocked": 0,
+        "lines": [],
+        "unfunded": [
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773",
+            "reason": "budget insuffisant pour l'ajouter au plan"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773",
+            "reason": "budget insuffisant pour l'ajouter au plan"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773",
+            "reason": "budget insuffisant pour l'ajouter au plan"
+          }
+        ],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "sac à dos exact : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Le coût d'achat n'est pas connu : il est ESTIMÉ à partir du prix catalogue (aucune API d'offres fournisseurs n'est branchée). Les montants sont des ordres de grandeur.",
+          "Une demande de réparation porte sur UNE pièce : elle est « couverte » dès qu'un exemplaire compatible est acheté (le modèle ne gère pas encore plusieurs pièces par dossier).",
+          "Le stock actuel est attribué aux demandes de la plus ancienne à la plus récente ; seules les demandes restantes entrent dans le plan.",
+          "Une compatibilité non validée est comptée mais signalée : elle doit être vérifiée avant l'achat."
+        ],
+        "generated_at": "2026-11-23T14:14:05.472430+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 568,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 55000,
+        "budget_left_cents": 19945000,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6658,
+            "sku": "RL-TST-ACC-96EF7670",
+            "name": "A5 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+                "equipment_model": "Machine ACC1123150981D2-A5",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × A5 Moteur [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": null,
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "parts": [],
+            "status": "UNCOVERABLE"
+          },
+          "…(+2 éléments)"
+        ],
+        "baseline_greedy_value": 900,
+        "optimal_value": 900,
+        "generated_at": "2026-11-23T14:14:06.041033+00:00"
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6658",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 329,
+      "request": {
+        "product_id": 6658,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-31A549",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "02c848c2-5c02-430f-aaec-c92a64ac45c7",
+        "product_id": 6658,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-31A549",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:06.368207Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/02c848c2-5c02-430f-aaec-c92a64ac45c7/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 330,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "02c848c2-5c02-430f-aaec-c92a64ac45c7",
+        "product_id": 6658,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-31A549",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:06.368207Z",
+        "certified_at": "2026-11-23T14:14:06.695449Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2685,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:14:06.695449Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6317,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-31A549"
+            },
+            "occurred_at": "2026-11-23T14:14:06.368207Z"
+          },
+          {
+            "id": 6318,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:14:06.695449Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=0 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 0,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 507,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 0,
+        "estimated_total_cents": 0,
+        "budget_left_cents": 0,
+        "requests_considered": 10,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 0,
+        "lines": [],
+        "unfunded": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "reason": "coût 11000 c > budget 0 c",
+            "estimated_cost_cents": 11000,
+            "sku": "RL-TST-ACC-F1A4FFDA"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 0 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 0 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          }
+        ],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": null,
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "parts": [],
+            "status": "UNCOVERABLE"
+          },
+          "…(+2 éléments)"
+        ],
+        "baseline_greedy_value": 600,
+        "optimal_value": 600,
+        "generated_at": "2026-11-23T14:14:07.206248+00:00"
+      }
+    },
+    {
+      "label": "créer le produit « A5 Pompe concurrence » (PUMP, 9000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 315,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 9000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A5-conc",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6659
+          }
+        }
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6659",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 272,
+      "request": {
+        "product_id": 6659,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-336C89",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "b6450f36-bfe1-443a-b11f-353460d85fe2",
+        "product_id": 6659,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-336C89",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:07.787642Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/b6450f36-bfe1-443a-b11f-353460d85fe2/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 278,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "b6450f36-bfe1-443a-b11f-353460d85fe2",
+        "product_id": 6659,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-336C89",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:07.787642Z",
+        "certified_at": "2026-11-23T14:14:08.066559Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2686,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:14:08.066559Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6319,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-336C89"
+            },
+            "occurred_at": "2026-11-23T14:14:07.787642Z"
+          },
+          {
+            "id": 6320,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:14:08.066559Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 0981D2-A5-conc » {'category': 'PUMP'}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 378,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A5-conc",
+        "symptom": "concurrent 1",
+        "category": "PUMP"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A5-conc",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "concurrent 1",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:14:08.446854+00:00",
+        "created_at": "2026-11-23T14:14:08.375175+00:00",
+        "updated_at": "2026-11-23T14:14:08.446854+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "523d3e6a-0e02-4ba1-9c05-e3227f63576e",
+            "rank": 1,
+            "product_id": 6659,
+            "product_sku": "RL-TST-ACC-CA42565E",
+            "product_name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-336C89",
+            "grade": "A",
+            "price_cents": 9000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A5 Pompe concurrence [ACC1123150981D2] (RL-TST-ACC-CA42565E) — compatibilité validée, exemplaire SN-ACC1123150981D2-336C89 de grade A, 90,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A5-conc » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-336C89 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 64,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:08.375175+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:08.446854+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer_b) pour « 0981D2-A5-conc » {'category': 'PUMP'}",
+      "role": "customer_b",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 324,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A5-conc",
+        "symptom": "concurrent 2",
+        "category": "PUMP"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "54e3045e-afd4-4336-b414-aad554bf837b",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A5-conc",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "concurrent 2",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c2",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:14:08.767900+00:00",
+        "created_at": "2026-11-23T14:14:08.731807+00:00",
+        "updated_at": "2026-11-23T14:14:08.767900+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "0601c755-a2d1-4f6a-b62b-9c555ff3dd30",
+            "rank": 1,
+            "product_id": 6659,
+            "product_sku": "RL-TST-ACC-CA42565E",
+            "product_name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-336C89",
+            "grade": "A",
+            "price_cents": 9000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A5 Pompe concurrence [ACC1123150981D2] (RL-TST-ACC-CA42565E) — compatibilité validée, exemplaire SN-ACC1123150981D2-336C89 de grade A, 90,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A5-conc » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-336C89 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 64,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:08.731807+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:08.767900+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=single budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "single"
+      },
+      "status": 200,
+      "ms": 754,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 45000,
+        "budget_left_cents": 19955000,
+        "requests_considered": 12,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB"
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF"
+          },
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "product_id": 6647,
+            "sku": "RL-TST-ACC-8DACC7E4"
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E"
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 3,
+            "total_cents": 36000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+                "equipment_model": "Machine ACC1123150981D2-A1-multi",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              },
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              }
+            ],
+            "explanation": "3 × A1 Pompe [ACC1123150981D2] : débloque 3 dossier(s) en attente"
+          },
+          {
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 9000,
+            "quantity": 1,
+            "total_cents": 9000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+                "equipment_model": "Machine ACC1123150981D2-A5-conc",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2"
+              }
+            ],
+            "explanation": "1 × A5 Pompe concurrence [ACC1123150981D2] : débloque 1 dossier(s) en attente"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "sac à dos exact : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Le coût d'achat n'est pas connu : il est ESTIMÉ à partir du prix catalogue (aucune API d'offres fournisseurs n'est branchée). Les montants sont des ordres de grandeur.",
+          "Une demande de réparation porte sur UNE pièce : elle est « couverte » dès qu'un exemplaire compatible est acheté (le modèle ne gère pas encore plusieurs pièces par dossier).",
+          "Le stock actuel est attribué aux demandes de la plus ancienne à la plus récente ; seules les demandes restantes entrent dans le plan.",
+          "Une compatibilité non validée est comptée mais signalée : elle doit être vérifiée avant l'achat."
+        ],
+        "generated_at": "2026-11-23T14:14:09.529929+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 490,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 44000,
+        "budget_left_cents": 19956000,
+        "requests_considered": 12,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "product_ids": [
+              6659
+            ],
+            "skus": [
+              "RL-TST-ACC-CA42565E"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 4,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 9000,
+            "quantity": 1,
+            "total_cents": 9000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+                "equipment_model": "Machine ACC1123150981D2-A5-conc",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe concurrence [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          "…(+4 éléments)"
+        ],
+        "baseline_greedy_value": 1100,
+        "optimal_value": 1100,
+        "generated_at": "2026-11-23T14:14:10.018373+00:00"
+      }
+    },
+    {
+      "label": "créer le produit « A5 Pompe budget » (PUMP, 30000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 336,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-6D6C4254",
+            "name": "A5 Pompe budget [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 30000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A5-budget",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6660
+          }
+        }
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 81D2-A5-budget » {'category': 'PUMP'}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 352,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A5-budget",
+        "symptom": "budget",
+        "category": "PUMP"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "e0671022-81f4-431c-94c7-e3f19f3af241",
+        "status": "NO_MATCH",
+        "equipment_model": "Machine ACC1123150981D2-A5-budget",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "budget",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:14:10.703629+00:00",
+        "created_at": "2026-11-23T14:14:10.663112+00:00",
+        "updated_at": "2026-11-23T14:14:10.703629+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [],
+        "excluded": [
+          {
+            "reasons": [
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6660,
+            "product_sku": "RL-TST-ACC-6D6C4254",
+            "product_name": "A5 Pompe budget [ACC1123150981D2]"
+          }
+        ],
+        "considered_products": 65,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:10.663112+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "NO_MATCH",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:10.703629+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=5000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 5000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 602,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 5000,
+        "estimated_total_cents": 0,
+        "budget_left_cents": 5000,
+        "requests_considered": 13,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "product_ids": [
+              6659
+            ],
+            "skus": [
+              "RL-TST-ACC-CA42565E"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 0,
+        "lines": [],
+        "unfunded": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "reason": "coût 11000 c > budget 5000 c",
+            "estimated_cost_cents": 11000,
+            "sku": "RL-TST-ACC-F1A4FFDA"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "reason": "budget insuffisant pour l'ensemble retenu",
+            "estimated_cost_cents": 9000,
+            "sku": "RL-TST-ACC-CA42565E"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 5000 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          },
+          {
+            "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "reason": "coût 12000 c > budget 5000 c",
+            "estimated_cost_cents": 12000,
+            "sku": "RL-TST-ACC-6001D773"
+          },
+          {
+            "demand_id": "e0671022-81f4-431c-94c7-e3f19f3af241",
+            "equipment_model": "Machine ACC1123150981D2-A5-budget",
+            "reason": "coût 30000 c > budget 5000 c",
+            "estimated_cost_cents": 30000,
+            "sku": "RL-TST-ACC-6D6C4254"
+          }
+        ],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": null,
+                "from_stock": 0,
+                "to_buy": 0
+              }
+            ],
+            "status": "UNFUNDED"
+          },
+          "…(+5 éléments)"
+        ],
+        "baseline_greedy_value": 700,
+        "optimal_value": 700,
+        "generated_at": "2026-11-23T14:14:11.310970+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 542,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 74000,
+        "budget_left_cents": 19926000,
+        "requests_considered": 13,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "product_ids": [
+              6659
+            ],
+            "skus": [
+              "RL-TST-ACC-CA42565E"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 5,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 9000,
+            "quantity": 1,
+            "total_cents": 9000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+                "equipment_model": "Machine ACC1123150981D2-A5-conc",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe concurrence [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6660,
+            "sku": "RL-TST-ACC-6D6C4254",
+            "name": "A5 Pompe budget [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 30000,
+            "quantity": 1,
+            "total_cents": 30000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "e0671022-81f4-431c-94c7-e3f19f3af241",
+                "equipment_model": "Machine ACC1123150981D2-A5-budget",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe budget [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          "…(+5 éléments)"
+        ],
+        "baseline_greedy_value": 1200,
+        "optimal_value": 1200,
+        "generated_at": "2026-11-23T14:14:11.856198+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=20000000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 517,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 74000,
+        "budget_left_cents": 19926000,
+        "requests_considered": 13,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "product_ids": [
+              6659
+            ],
+            "skus": [
+              "RL-TST-ACC-CA42565E"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 5,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 9000,
+            "quantity": 1,
+            "total_cents": 9000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+                "equipment_model": "Machine ACC1123150981D2-A5-conc",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe concurrence [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6660,
+            "sku": "RL-TST-ACC-6D6C4254",
+            "name": "A5 Pompe budget [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 30000,
+            "quantity": 1,
+            "total_cents": 30000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "e0671022-81f4-431c-94c7-e3f19f3af241",
+                "equipment_model": "Machine ACC1123150981D2-A5-budget",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe budget [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6643,
+                "sku": "RL-TST-ACC-6001D773",
+                "compatibility_validated": true,
+                "unit_cost_cents": 12000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          "…(+5 éléments)"
+        ],
+        "baseline_greedy_value": 1200,
+        "optimal_value": 1200,
+        "generated_at": "2026-11-23T14:14:12.368025+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi budget=1000 cts",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 1000,
+        "parts": "multi"
+      },
+      "status": 403,
+      "ms": 275,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "50e51c75-e908-4703-a668-c73e729d7fc7"
+      }
+    },
+    {
+      "label": "plan anonyme",
+      "role": "anonyme",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 1000
+      },
+      "status": 401,
+      "ms": 217,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "authentification requise",
+        "correlation_id": "773d41ea-cbbc-44f8-9bdb-ae461140633f"
+      }
+    },
+    {
+      "label": "plan d'achats parts=bogus budget=1000 cts",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 1000,
+        "parts": "bogus"
+      },
+      "status": 422,
+      "ms": 287,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "58bb0a64-5868-48d5-b44c-b0b04feb3fca",
+        "detail": "query.parts: String should match pattern '^(single|multi)$'"
+      }
+    }
+  ]
+}

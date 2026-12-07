@@ -1,0 +1,22 @@
+# Non-régression backend après ajout de /v1/availability, CORS gateway et front-office — 2026-11-03T14:41:19Z
+## 1. bases + contrats
+..........................................                               [100%]
+114 passed in 7.07s
+## 2. catalog unitaire
+.............................                                            [100%]
+29 passed in 1.76s
+## 3. Keycloak + catalog
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+76 passed, 1 warning in 207.47s (0:03:27)
+## 4. services Java + gateway + contrat
+........................................................................ [ 51%]
+.....................................................................    [100%]
+141 passed in 373.92s (0:06:13)
+## 5. packages JS (tokens, client API)
+ℹ tests 16
+ℹ pass 16
+ℹ fail 0
+ℹ tests 9
+ℹ pass 9
+ℹ fail 0
+## fin 2026-11-03T14:51:19Z

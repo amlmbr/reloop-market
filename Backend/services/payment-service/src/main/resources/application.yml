@@ -1,0 +1,39 @@
+server:
+  port: 8003
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:55432/reloop}
+    username: ${SPRING_DATASOURCE_USERNAME:payments_svc}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  flyway:
+    enabled: false   # migrations appliquées par le job Compose (payments_owner) ; voir stock-service pour l'activer
+    schemas: payments
+    default-schema: payments
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+reloop:
+  security:
+    issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
+    jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}
+    audience: reloop-api
+  payments:
+    # PAIEMENT SIMULÉ : aucun fournisseur réel, aucune donnée de carte.
+    decline-above-cents: ${RELOOP_PAYMENTS_DECLINE_ABOVE_CENTS:2000000}
+    # En-tête X-Simulate (decline | unknown | slow-success) : réservé aux environnements de démonstration/tests.
+    simulation-enabled: ${RELOOP_PAYMENTS_SIMULATION_ENABLED:false}
+    slow-millis: 4000
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  metrics.tags.application: payment-service
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+  endpoint.health:
+    probes.enabled: true
+    show-details: never
+
+logging:
+  structured.format.console: ecs

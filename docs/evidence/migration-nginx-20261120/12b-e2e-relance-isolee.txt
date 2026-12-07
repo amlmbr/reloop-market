@@ -1,0 +1,9 @@
+# Relance isolée du scénario e2e en échec (passe complète : 139 réussis, 1 échec)
+> node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test -g reprend la fen
+
+
+Running 1 test using 1 worker
+
+  ok 1 [admin] › specs\admin-overview.spec.ts:197:3 › Back-office jade : bureau 1440 px › le lien « Commandes » reprend la fenêtre réellement utilisée par le tableau de bord : même compte que l’API, y compris pour une commande venant d’être créée (30.4s)
+
+  1 passed (49.9s)

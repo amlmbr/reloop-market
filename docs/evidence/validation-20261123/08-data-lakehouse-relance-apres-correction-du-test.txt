@@ -1,0 +1,10 @@
+
+=== [data] Kafka, Spark, Delta, insights, observabilité
+................................                                         [100%]
+32 passed, 613 deselected in 894.66s (0:14:54)
+
+  Niveau        Étape                                         Résultat   Durée
+  data          Kafka, Spark, Delta, insights, observabilité  OK         896.4 s
+
+  1/1 étapes réussies — tout est vert
+EXIT=0

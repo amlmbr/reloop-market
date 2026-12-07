@@ -1,0 +1,4 @@
+**/target
+catalog-service
+**/.idea
+**/*.iml

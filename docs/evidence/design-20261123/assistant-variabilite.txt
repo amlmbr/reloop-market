@@ -1,0 +1,27 @@
+=== passe 1
+..........F...........F............                                      [100%]
+================================== FAILURES ===================================
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_assistant.py:85: AssertionError: assert ('done' == 'done'
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_procurement_and_navigation.py:78: AssertionError: assert ('failed' == 'done'
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_assistant.py::test_procedure_question_cites_the_authorized_document
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_a_budget_question_uses_the_multi_plan_by_default
+2 failed, 33 passed in 440.48s (0:07:20)
+=== passe 2
+..........F.........FF.............                                      [100%]
+================================== FAILURES ===================================
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_assistant.py:85: AssertionError: assert ('done' == 'done'
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_procurement_and_navigation.py:48: AssertionError: assert ('failed' == 'done'
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_procurement_and_navigation.py:72: AssertionError: Le dossier 402268e4 comporte une pièce déjà couverte par le stock (RL-TST-REP-77E1D970) et un achat proposé (RL-TST-REP-613D4E6D).
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_assistant.py::test_procedure_question_cites_the_authorized_document
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_get_repair_exposes_the_main_part_and_the_complementary_categories
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft
+3 failed, 32 passed in 471.64s (0:07:51)
+=== passe 3
+..........F........................                                      [100%]
+================================== FAILURES ===================================
+C:\efrei\Data use case\reloop-market\tests\integration\assistant\test_assistant.py:85: AssertionError: assert ('done' == 'done'
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_assistant.py::test_procedure_question_cites_the_authorized_document
+1 failed, 34 passed in 302.95s (0:05:02)

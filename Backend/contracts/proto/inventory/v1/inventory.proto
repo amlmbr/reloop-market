@@ -1,0 +1,73 @@
+// Contrat gRPC INTERNE de stock-service (service à service ; jamais exposé par la passerelle ni publié sur l'hôte).
+//
+// Serveur : stock-service (Java, port 9090) — com.reloop.stock.grpc.
+// Clients : repairs-service (exemplaires certifiés, app/clients/inventory_grpc.py) ; catalog-service (disponibilité du champ GraphQL
+//           `availability`, app/clients/stock_grpc.py, avec le jeton de l'appelant).
+// Le code généré (Java et Python) est produit à la construction à partir de CE fichier ; il n'est jamais écrit à la main ni versionné.
+// L'API REST /v1 reste le contrat des navigateurs et des intégrateurs (voir contracts/openapi).
+//
+// Règles communes aux deux méthodes :
+//  - authentification : jeton Keycloak en métadonnée `authorization: Bearer …`, revalidé par stock-service (même décodeur que le REST) ;
+//  - échéance : le client fixe une deadline (2 s) ; DEADLINE_EXCEEDED = résultat inconnu, jamais un refus métier ;
+//  - erreurs : INVALID_ARGUMENT (liste vide, plus de 100 identifiants ou identifiant ≤ 0), UNAUTHENTICATED, PERMISSION_DENIED, UNAVAILABLE ;
+//  - évolution : uniquement additive dans le paquet v1 (un numéro de champ n'est jamais réutilisé).
+syntax = "proto3";
+
+package reloop.inventory.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.reloop.stock.grpc";
+
+// Disponibilité commerciale agrégée : mêmes seuils que le REST (IN_STOCK > 5, LOW 1–5, OUT_OF_STOCK 0).
+enum AvailabilityStatus {
+  AVAILABILITY_STATUS_UNSPECIFIED = 0;
+  IN_STOCK = 1;
+  LOW = 2;
+  OUT_OF_STOCK = 3;
+}
+
+message BatchGetAvailabilityRequest {
+  repeated int32 product_ids = 1; // 1 à 100 identifiants positifs
+}
+
+message Availability {
+  int32 product_id = 1;
+  int64 quantity_available = 2;
+  AvailabilityStatus status = 3;
+}
+
+message BatchGetAvailabilityResponse {
+  repeated Availability items = 1; // une entrée par identifiant demandé, dans l'ordre ; produit inconnu = OUT_OF_STOCK
+}
+
+message BatchListCertifiedUnitsRequest {
+  repeated int32 product_ids = 1; // 1 à 100 identifiants positifs
+}
+
+// Exemplaire certifié et disponible (statut IN_STOCK) : les champs utiles à la correspondance, sans plus.
+message CertifiedUnit {
+  string id = 1; // UUID
+  int32 product_id = 2;
+  int64 warehouse_id = 3;
+  string serial_number = 4;
+  string grade = 5; // A, B ou C
+  google.protobuf.Timestamp certified_at = 6;
+}
+
+message ProductCertifiedUnits {
+  int32 product_id = 1;
+  repeated CertifiedUnit units = 2; // au plus 100, les plus récemment reçus d'abord (comme GET /v1/inventory/units)
+}
+
+message BatchListCertifiedUnitsResponse {
+  repeated ProductCertifiedUnits items = 1; // une entrée par identifiant demandé, dans l'ordre ; `units` vide si aucun exemplaire
+}
+
+service InventoryAvailability {
+  // Rôles : admin, catalog_manager, analyst, logistics, sales, customer, service_account (comme GET /v1/availability).
+  rpc BatchGetAvailability(BatchGetAvailabilityRequest) returns (BatchGetAvailabilityResponse);
+  // Rôles : admin, catalog_manager, analyst, logistics, service_account (comme GET /v1/inventory/units).
+  rpc BatchListCertifiedUnits(BatchListCertifiedUnitsRequest) returns (BatchListCertifiedUnitsResponse);
+}

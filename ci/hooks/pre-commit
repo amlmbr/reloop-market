@@ -1,0 +1,7 @@
+#!/bin/sh
+# Installé par : git config core.hooksPath ci/hooks
+root="$(git rev-parse --show-toplevel)"
+py="$root/.venv/Scripts/python.exe"
+[ -x "$py" ] || py="$root/.venv/bin/python"
+[ -x "$py" ] || { echo "ci : .venv absent (python scripts/up.py le crée)" >&2; exit 1; }
+exec "$py" "$root/ci/run.py" --staged

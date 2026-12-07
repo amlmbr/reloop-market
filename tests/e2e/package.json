@@ -1,0 +1,16 @@
+{
+  "name": "@reloop/e2e",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test",
+    "test:customer": "node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test --project customer",
+    "test:admin": "node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test --project admin",
+    "install-browser": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "axe-core": "^4.10.2"
+  }
+}

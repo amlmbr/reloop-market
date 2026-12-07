@@ -1,0 +1,1370 @@
+{
+  "id": "a5-a9-link-before",
+  "title": "Lien A5 -> A9 (before)",
+  "run": "ACC1108120521B4",
+  "started_at": "2026-11-08T11:05:39+00:00",
+  "finished_at": "2026-11-08T11:06:11+00:00",
+  "checks_ok": 4,
+  "checks_total": 6,
+  "checks": [
+    {
+      "label": "sans_stock : le plan multi identifie les lignes attendues",
+      "expected": [
+        [
+          3273,
+          1,
+          15000
+        ],
+        [
+          3274,
+          1,
+          20000
+        ]
+      ],
+      "observed": [
+        [
+          3273,
+          1,
+          15000
+        ],
+        [
+          3274,
+          1,
+          20000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "sans_stock : la canonisation locale du plan multi conserve ces lignes (la perte n'est PAS dans la canonisation)",
+      "expected": [
+        [
+          3273,
+          1,
+          15000
+        ],
+        [
+          3274,
+          1,
+          20000
+        ]
+      ],
+      "observed": [
+        [
+          3273,
+          1,
+          15000
+        ],
+        [
+          3274,
+          1,
+          20000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "sans_stock : le brouillon obtenu par l'API contient les lignes attendues",
+      "expected": [
+        [
+          3273,
+          1,
+          15000
+        ],
+        [
+          3274,
+          1,
+          20000
+        ]
+      ],
+      "observed": [
+        [
+          3273,
+          1,
+          15000
+        ]
+      ],
+      "ok": false
+    },
+    {
+      "label": "pompe_en_stock : le plan multi identifie les lignes attendues",
+      "expected": [
+        [
+          3276,
+          1,
+          20000
+        ]
+      ],
+      "observed": [
+        [
+          3276,
+          1,
+          20000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "pompe_en_stock : la canonisation locale du plan multi conserve ces lignes (la perte n'est PAS dans la canonisation)",
+      "expected": [
+        [
+          3276,
+          1,
+          20000
+        ]
+      ],
+      "observed": [
+        [
+          3276,
+          1,
+          20000
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "pompe_en_stock : le brouillon obtenu par l'API contient les lignes attendues",
+      "expected": [
+        [
+          3276,
+          1,
+          20000
+        ]
+      ],
+      "observed": [],
+      "ok": false
+    }
+  ],
+  "notes": [
+    "nettoyage : 2/2 dossiers de recette annulés",
+    "{'cancelled': 2, 'tracked': 2}"
+  ],
+  "data": {
+    "resultats": {
+      "sans_stock": {
+        "dossier": "c6628423-a9eb-49ab-a879-934f0b236bda",
+        "pump": 3273,
+        "motor": 3274,
+        "1_plan_single_lignes_du_dossier": [
+          [
+            3273,
+            1,
+            15000
+          ]
+        ],
+        "2_plan_multi_lignes_du_dossier": [
+          [
+            3273,
+            1,
+            15000
+          ],
+          [
+            3274,
+            1,
+            20000
+          ]
+        ],
+        "2_plan_multi_dossier": {
+          "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+          "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+          "parts": [
+            {
+              "category": "PUMP",
+              "product_id": 3273,
+              "sku": "RL-TST-ACC-92559E6F",
+              "compatibility_validated": true
+            },
+            {
+              "category": "MOTOR",
+              "product_id": 3274,
+              "sku": "RL-TST-ACC-8984424C",
+              "compatibility_validated": true
+            }
+          ],
+          "status": "FUNDED"
+        },
+        "2_plan_multi_servi_par_le_stock": [],
+        "3_canonical_du_plan_multi_lignes_du_dossier": [
+          [
+            3273,
+            1,
+            15000
+          ],
+          [
+            3274,
+            1,
+            20000
+          ]
+        ],
+        "4a_brouillon_defaut_http": 201,
+        "4a_brouillon_defaut_lignes_du_dossier": [
+          [
+            3273,
+            1,
+            15000
+          ]
+        ],
+        "4a_brouillon_defaut_cles_contenu": [
+          "budget_cents",
+          "currency",
+          "lines",
+          "supplier",
+          "total_cents"
+        ],
+        "4b_brouillon_multi_http": 422,
+        "4b_erreur": {
+          "status": 422,
+          "code": "VALIDATION_ERROR",
+          "title": "requête invalide",
+          "correlation_id": "16f424eb-6288-4b20-9fce-051faadc5302",
+          "detail": "parts: Extra inputs are not permitted"
+        },
+        "attendu_lignes_du_dossier": [
+          [
+            3273,
+            1,
+            15000
+          ],
+          [
+            3274,
+            1,
+            20000
+          ]
+        ]
+      },
+      "pompe_en_stock": {
+        "dossier": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+        "pump": 3275,
+        "motor": 3276,
+        "1_plan_single_lignes_du_dossier": [],
+        "2_plan_multi_lignes_du_dossier": [
+          [
+            3276,
+            1,
+            20000
+          ]
+        ],
+        "2_plan_multi_dossier": {
+          "demand_id": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+          "equipment_model": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+          "parts": [
+            {
+              "category": "PUMP",
+              "product_id": 3275,
+              "sku": "RL-TST-ACC-F4061CD1",
+              "compatibility_validated": true
+            },
+            {
+              "category": "MOTOR",
+              "product_id": 3276,
+              "sku": "RL-TST-ACC-E236FD09",
+              "compatibility_validated": true
+            }
+          ],
+          "status": "FUNDED"
+        },
+        "2_plan_multi_servi_par_le_stock": [],
+        "3_canonical_du_plan_multi_lignes_du_dossier": [
+          [
+            3276,
+            1,
+            20000
+          ]
+        ],
+        "4a_brouillon_defaut_http": 201,
+        "4a_brouillon_defaut_lignes_du_dossier": [],
+        "4a_brouillon_defaut_cles_contenu": [
+          "budget_cents",
+          "currency",
+          "lines",
+          "supplier",
+          "total_cents"
+        ],
+        "4b_brouillon_multi_http": 422,
+        "4b_erreur": {
+          "status": 422,
+          "code": "VALIDATION_ERROR",
+          "title": "requête invalide",
+          "correlation_id": "fcfb8bed-51c8-4844-9aad-bbdf3011a99a",
+          "detail": "parts: Extra inputs are not permitted"
+        },
+        "attendu_lignes_du_dossier": [
+          [
+            3276,
+            1,
+            20000
+          ]
+        ]
+      }
+    }
+  },
+  "calls": [
+    {
+      "label": "créer le produit « LINK Pompe sans_stock » (PUMP, 15000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 331,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-92559E6F",
+            "name": "LINK Pompe sans_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "priceCents": 15000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1108120521B4-LINK-sans_stock",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 3273
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « LINK Moteur sans_stock » (MOTOR, 20000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 267,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-8984424C",
+            "name": "LINK Moteur sans_stock [ACC1108120521B4]",
+            "category": "MOTOR",
+            "priceCents": 20000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1108120521B4-LINK-sans_stock",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 3274
+          }
+        }
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « INK-sans_stock » {'category': 'PUMP', 'additional_categories': ['MOTOR']}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 375,
+      "request": {
+        "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+        "symptom": "lien A5-A9 sans_stock",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+        "status": "NO_MATCH",
+        "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "symptom": "lien A5-A9 sans_stock",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-08T11:05:50.097180+00:00",
+        "created_at": "2026-11-08T11:05:50.048095+00:00",
+        "updated_at": "2026-11-08T11:05:50.097180+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 3274,
+            "product_sku": "RL-TST-ACC-8984424C",
+            "product_name": "LINK Moteur sans_stock [ACC1108120521B4]"
+          },
+          {
+            "reasons": [
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 3273,
+            "product_sku": "RL-TST-ACC-92559E6F",
+            "product_name": "LINK Pompe sans_stock [ACC1108120521B4]"
+          }
+        ],
+        "considered_products": 29,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-08T11:05:50.048095+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "NO_MATCH",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-08T11:05:50.097180+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=single",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "single"
+      },
+      "status": 200,
+      "ms": 463,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 15000,
+        "budget_left_cents": 19985000,
+        "requests_considered": 1,
+        "served_by_current_stock": [],
+        "requests_unblocked": 1,
+        "lines": [
+          {
+            "product_id": 3273,
+            "sku": "RL-TST-ACC-92559E6F",
+            "name": "LINK Pompe sans_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              }
+            ],
+            "explanation": "1 × LINK Pompe sans_stock [ACC1108120521B4] : débloque 1 dossier(s) en attente"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "sac à dos exact : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Le coût d'achat n'est pas connu : il est ESTIMÉ à partir du prix catalogue (aucune API d'offres fournisseurs n'est branchée). Les montants sont des ordres de grandeur.",
+          "Une demande de réparation porte sur UNE pièce : elle est « couverte » dès qu'un exemplaire compatible est acheté (le modèle ne gère pas encore plusieurs pièces par dossier).",
+          "Le stock actuel est attribué aux demandes de la plus ancienne à la plus récente ; seules les demandes restantes entrent dans le plan.",
+          "Une compatibilité non validée est comptée mais signalée : elle doit être vérifiée avant l'achat."
+        ],
+        "generated_at": "2026-11-08T11:05:54.757111+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 422,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 35000,
+        "budget_left_cents": 19965000,
+        "requests_considered": 1,
+        "served_by_current_stock": [],
+        "requests_unblocked": 1,
+        "lines": [
+          {
+            "product_id": 3273,
+            "sku": "RL-TST-ACC-92559E6F",
+            "name": "LINK Pompe sans_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × LINK Pompe sans_stock [ACC1108120521B4] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 3274,
+            "sku": "RL-TST-ACC-8984424C",
+            "name": "LINK Moteur sans_stock [ACC1108120521B4]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × LINK Moteur sans_stock [ACC1108120521B4] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+            "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 3273,
+                "sku": "RL-TST-ACC-92559E6F",
+                "compatibility_validated": true
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 3274,
+                "sku": "RL-TST-ACC-8984424C",
+                "compatibility_validated": true
+              }
+            ],
+            "status": "FUNDED"
+          }
+        ],
+        "baseline_greedy_value": 100,
+        "optimal_value": 100,
+        "generated_at": "2026-11-08T11:05:55.136814+00:00"
+      }
+    },
+    {
+      "label": "brouillon (corps historique : budget seul)",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 518,
+      "request": {
+        "budget_eur": 50000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "502ed008-653f-4c73-8f0d-9fa6f2f1750d",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+        "total_eur": 150.0,
+        "lines": 1,
+        "requests_unblocked": 1,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": false,
+        "expires_at": "2026-11-09T11:05:59.853559+00:00",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "détail du brouillon",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/502ed008-653f-4c73-8f0d-9fa6f2f1750d",
+      "params": null,
+      "status": 200,
+      "ms": 292,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "502ed008-653f-4c73-8f0d-9fa6f2f1750d",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "DRAFT",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+        "expires_at": "2026-11-09T11:05:59.853559+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "ea31c8af0869cede608f66f724fccbd1cd9a788c189b1a226289f01d3992d941",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-08T11:05:59.853846+00:00",
+        "updated_at": "2026-11-08T11:05:59.853846+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-92559E6F",
+              "demands": [
+                "c6628423-a9eb-49ab-a879-934f0b236bda"
+              ],
+              "quantity": 1,
+              "product_id": 3273,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 15000,
+          "budget_cents": 5000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+              "version": 1
+            },
+            "occurred_at": "2026-11-08T11:05:59.853846+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "brouillon parts=multi",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 422,
+      "ms": 264,
+      "request": {
+        "budget_eur": 50000,
+        "parts": "multi"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "16f424eb-6288-4b20-9fce-051faadc5302",
+        "detail": "parts: Extra inputs are not permitted"
+      }
+    },
+    {
+      "label": "créer le produit « LINK Pompe pompe_en_stock » (PUMP, 15000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 237,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-F4061CD1",
+            "name": "LINK Pompe pompe_en_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "priceCents": 15000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 3275
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « LINK Moteur pompe_en_stock » (MOTOR, 20000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 283,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-E236FD09",
+            "name": "LINK Moteur pompe_en_stock [ACC1108120521B4]",
+            "category": "MOTOR",
+            "priceCents": 20000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 3276
+          }
+        }
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 3275",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 371,
+      "request": {
+        "product_id": 3275,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1108120521B4-93FA04",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "dd41d4e0-72f9-4c63-b1e0-cc51b3f0376f",
+        "product_id": 3275,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1108120521B4-93FA04",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-08T11:06:08.920673Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/dd41d4e0-72f9-4c63-b1e0-cc51b3f0376f/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 431,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "dd41d4e0-72f9-4c63-b1e0-cc51b3f0376f",
+        "product_id": 3275,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1108120521B4-93FA04",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-08T11:06:08.920673Z",
+        "certified_at": "2026-11-08T11:06:09.288925Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 921,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-08T11:06:09.288925Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 2294,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1108120521B4-93FA04"
+            },
+            "occurred_at": "2026-11-08T11:06:08.920673Z"
+          },
+          {
+            "id": 2295,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-08T11:06:09.288925Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « pompe_en_stock » {'category': 'PUMP', 'additional_categories': ['MOTOR']}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 334,
+      "request": {
+        "equipment_model": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+        "symptom": "lien A5-A9 pompe_en_stock",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "symptom": "lien A5-A9 pompe_en_stock",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-08T11:06:09.607210+00:00",
+        "created_at": "2026-11-08T11:06:09.568478+00:00",
+        "updated_at": "2026-11-08T11:06:09.607210+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "3f113c61-b350-4756-a053-d15300806ed3",
+            "rank": 1,
+            "product_id": 3275,
+            "product_sku": "RL-TST-ACC-F4061CD1",
+            "product_name": "LINK Pompe pompe_en_stock [ACC1108120521B4]",
+            "unit_serial": "SN-ACC1108120521B4-93FA04",
+            "grade": "A",
+            "price_cents": 15000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "LINK Pompe pompe_en_stock [ACC1108120521B4] (RL-TST-ACC-F4061CD1) — compatibilité validée, exemplaire SN-ACC1108120521B4-93FA04 de grade A, 150,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1108120521B4-LINK-pompe_en_stock » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1108120521B4-93FA04 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 3276,
+            "product_sku": "RL-TST-ACC-E236FD09",
+            "product_name": "LINK Moteur pompe_en_stock [ACC1108120521B4]"
+          }
+        ],
+        "considered_products": 31,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-08T11:06:09.568478+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-08T11:06:09.607210+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan d'achats parts=single",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "single"
+      },
+      "status": 200,
+      "ms": 668,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 15000,
+        "budget_left_cents": 19985000,
+        "requests_considered": 2,
+        "served_by_current_stock": [
+          {
+            "demand_id": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+            "product_id": 3275,
+            "sku": "RL-TST-ACC-F4061CD1"
+          }
+        ],
+        "requests_unblocked": 1,
+        "lines": [
+          {
+            "product_id": 3273,
+            "sku": "RL-TST-ACC-92559E6F",
+            "name": "LINK Pompe sans_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1"
+              }
+            ],
+            "explanation": "1 × LINK Pompe sans_stock [ACC1108120521B4] : débloque 1 dossier(s) en attente"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "sac à dos exact : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Le coût d'achat n'est pas connu : il est ESTIMÉ à partir du prix catalogue (aucune API d'offres fournisseurs n'est branchée). Les montants sont des ordres de grandeur.",
+          "Une demande de réparation porte sur UNE pièce : elle est « couverte » dès qu'un exemplaire compatible est acheté (le modèle ne gère pas encore plusieurs pièces par dossier).",
+          "Le stock actuel est attribué aux demandes de la plus ancienne à la plus récente ; seules les demandes restantes entrent dans le plan.",
+          "Une compatibilité non validée est comptée mais signalée : elle doit être vérifiée avant l'achat."
+        ],
+        "generated_at": "2026-11-08T11:06:10.214615+00:00"
+      }
+    },
+    {
+      "label": "plan d'achats parts=multi",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 20000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 670,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 20000000,
+        "estimated_total_cents": 55000,
+        "budget_left_cents": 19945000,
+        "requests_considered": 2,
+        "served_by_current_stock": [],
+        "requests_unblocked": 2,
+        "lines": [
+          {
+            "product_id": 3273,
+            "sku": "RL-TST-ACC-92559E6F",
+            "name": "LINK Pompe sans_stock [ACC1108120521B4]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × LINK Pompe sans_stock [ACC1108120521B4] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 3274,
+            "sku": "RL-TST-ACC-8984424C",
+            "name": "LINK Moteur sans_stock [ACC1108120521B4]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+                "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × LINK Moteur sans_stock [ACC1108120521B4] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 3276,
+            "sku": "RL-TST-ACC-E236FD09",
+            "name": "LINK Moteur pompe_en_stock [ACC1108120521B4]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+                "equipment_model": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × LINK Moteur pompe_en_stock [ACC1108120521B4] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "c6628423-a9eb-49ab-a879-934f0b236bda",
+            "equipment_model": "Machine ACC1108120521B4-LINK-sans_stock",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 3273,
+                "sku": "RL-TST-ACC-92559E6F",
+                "compatibility_validated": true
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 3274,
+                "sku": "RL-TST-ACC-8984424C",
+                "compatibility_validated": true
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "d015ce38-fbac-40e3-81d1-13cfe0ab188b",
+            "equipment_model": "Machine ACC1108120521B4-LINK-pompe_en_stock",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 3275,
+                "sku": "RL-TST-ACC-F4061CD1",
+                "compatibility_validated": true
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 3276,
+                "sku": "RL-TST-ACC-E236FD09",
+                "compatibility_validated": true
+              }
+            ],
+            "status": "FUNDED"
+          }
+        ],
+        "baseline_greedy_value": 200,
+        "optimal_value": 200,
+        "generated_at": "2026-11-08T11:06:10.816937+00:00"
+      }
+    },
+    {
+      "label": "brouillon (corps historique : budget seul)",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 576,
+      "request": {
+        "budget_eur": 50000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "931f4762-f3ab-4051-81a4-65450cf386da",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+        "total_eur": 150.0,
+        "lines": 1,
+        "requests_unblocked": 1,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": false,
+        "expires_at": "2026-11-09T11:06:11.334074+00:00",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "détail du brouillon",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/931f4762-f3ab-4051-81a4-65450cf386da",
+      "params": null,
+      "status": 200,
+      "ms": 359,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "931f4762-f3ab-4051-81a4-65450cf386da",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "DRAFT",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+        "expires_at": "2026-11-09T11:06:11.334074+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "433824e1afecd03aa8c3376add018d971af851c2d0c37f692764173751eec6d7",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-08T11:06:11.334247+00:00",
+        "updated_at": "2026-11-08T11:06:11.334247+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-92559E6F",
+              "demands": [
+                "c6628423-a9eb-49ab-a879-934f0b236bda"
+              ],
+              "quantity": 1,
+              "product_id": 3273,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 15000,
+          "budget_cents": 5000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "77be03cf69552165e81ec2bfb8421931c34490a93af8fd70cac631547ff60147",
+              "version": 1
+            },
+            "occurred_at": "2026-11-08T11:06:11.334247+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "brouillon parts=multi",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 422,
+      "ms": 251,
+      "request": {
+        "budget_eur": 50000,
+        "parts": "multi"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "fcfb8bed-51c8-4844-9aad-bbdf3011a99a",
+        "detail": "parts: Extra inputs are not permitted"
+      }
+    }
+  ]
+}

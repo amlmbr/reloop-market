@@ -1,0 +1,40 @@
+# api-gateway : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: api-gateway, namespace: reloop, labels: { app: api-gateway } }
+spec:
+  type: NodePort
+  selector: { app: api-gateway }
+  ports:
+    - { name: http, port: 8080, targetPort: http, nodePort: 30080 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: api-gateway, namespace: reloop, labels: { app: api-gateway } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: api-gateway } }
+  template:
+    metadata: { labels: { app: api-gateway } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: api-gateway
+          image: reloop-api-gateway:nginx-1.28.3
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8080 }
+          env:
+            - { name: RELOOP_DNS_RESOLVER, value: "__DNS__" }
+            - { name: RELOOP_AUTH_UPSTREAM, value: "gateway-auth-service.reloop.svc.cluster.local:8009" }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false }
+          volumeMounts:
+            - { name: routes, mountPath: /etc/nginx/reloop/routes.conf, subPath: routes.conf, readOnly: true }
+      volumes:
+        - name: routes
+          configMap: { name: gateway-routes }

@@ -1,0 +1,44 @@
+server:
+  port: 8002
+
+spring:
+  application:
+    name: stock-service
+  datasource:
+    # Rôle d'EXÉCUTION limité (inventory_svc), jamais le superutilisateur ni le propriétaire. Secrets par variables d'environnement.
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:55432/reloop}
+    username: ${SPRING_DATASOURCE_USERNAME:inventory_svc}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  flyway:
+    # Les migrations (db/migration) sont appliquées par le job Compose avec le rôle propriétaire inventory_owner.
+    # Pour migrer depuis le service : enabled=true + spring.flyway.user/password = inventory_owner (jamais inventory_svc).
+    enabled: false
+    schemas: inventory
+    default-schema: inventory
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+reloop:
+  grpc:
+    port: ${RELOOP_GRPC_PORT:9090}   # service à service uniquement : jamais publié sur l'hôte ni routé par la passerelle
+    tls:
+      cert: ${RELOOP_GRPC_TLS_CERT:}
+      key: ${RELOOP_GRPC_TLS_KEY:}
+  security:
+    issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
+    jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}
+    audience: reloop-api
+  reservation:
+    ttl: ${RELOOP_RESERVATION_TTL:PT30M}
+    sweep-delay-ms: 15000
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  metrics.tags.application: stock-service
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+  endpoint.health:
+    probes.enabled: true
+    show-details: never
+
+logging:
+  structured.format.console: ecs

@@ -1,0 +1,44 @@
+# catalog-service : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: catalog-service, namespace: reloop, labels: { app: catalog-service } }
+spec:
+  selector: { app: catalog-service }
+  ports:
+    - { name: http, port: 8004, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: catalog-service, namespace: reloop, labels: { app: catalog-service } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: catalog-service } }
+  template:
+    metadata: { labels: { app: catalog-service } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: catalog-service
+          image: reloop-catalog-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8004 }
+          env:
+            - { name: CATALOG_MONGO_HOST, value: "mongo" }
+            - { name: CATALOG_MONGO_PORT, value: "27017" }
+            - { name: CATALOG_MONGO_USER, value: "catalog_svc" }
+            - { name: CATALOG_MONGO_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MONGO_CATALOG_SVC_PASSWORD } } }
+            - { name: CATALOG_ISSUER, value: "__ISSUER__" }
+            - { name: CATALOG_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+            - { name: CATALOG_STOCK_GRPC_TARGET, value: "stock-service:9090" }
+            - { name: CATALOG_STOCK_GRPC_CA, value: "/certs/ca.crt" }
+          volumeMounts:
+            - { name: grpc-ca, mountPath: /certs, readOnly: true }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false }
+      volumes:
+        - { name: grpc-ca, configMap: { name: grpc-ca } }

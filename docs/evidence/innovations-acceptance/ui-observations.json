@@ -1,0 +1,139 @@
+{
+  "run": "ACC11081739A3D3",
+  "ids": {
+    "repairId": "94bc2f25-8afd-4288-9957-bee4ab8f3c63",
+    "unitSerial": "SN-ACC11081739A3D3-9AE61F",
+    "proposalId": "277a6173-29f2-461f-bbb4-1a00bb5616f2",
+    "a1_simple": "214d6f57-c2d8-41d6-ab6d-ec09e77cc6ee",
+    "a1_multi": "246cee1c-278c-45bc-a35b-16d648079e73",
+    "a6_dossier": "61772e87-8c17-4ecc-b5c6-e245c7e5abac"
+  },
+  "observations": [
+    {
+      "what": "A1 client : dossier multi-pièces — bloc des pièces complémentaires",
+      "value": {
+        "extra": 1,
+        "coverage": "Couverture dans le plan d’achats : non communiquée au client, le plan est établi par l’atelier."
+      }
+    },
+    {
+      "what": "A1 client : dossier simple",
+      "value": {
+        "simple": 1
+      }
+    },
+    {
+      "what": "A3 client : dossier du parcours transversal (proposition expliquée visible)",
+      "value": {
+        "title": "Machine ACC11081739A3D3-T",
+        "pourquoi": 1
+      }
+    },
+    {
+      "what": "A4 client : rail « Pour votre atelier »",
+      "value": {
+        "rail": 1,
+        "items": 6,
+        "note": "Sélection par règles (version rules-v1.0) : le classement n'est pas une probabilité de compatibilité."
+      }
+    },
+    {
+      "what": "A3 back-office : dossier ouvert par lien profond ?open=",
+      "value": {
+        "titre": "Machine ACC11081739A3D3-T"
+      }
+    },
+    {
+      "what": "A2 back-office : exemplaire du parcours",
+      "value": {
+        "serial": "SN-ACC11081739A3D3-9AE61F",
+        "detail": 1,
+        "history": "Historique (immuable)\n8 nov. 2026, 17:42 · RECEIVED · — → PENDING_QC · 00000000…\n8 nov. 2026, 17:42 · QUALITY_CHECK · PENDING_QC → IN_STOCK · 00000000…"
+      }
+    },
+    {
+      "what": "A5 back-office : plan multi-pièces",
+      "value": {
+        "dossiers": "8 dossier(s) débloqué(s) sur 13",
+        "note": "Mode multi-pièces : un dossier n'est compté que si toutes ses pièces (principale et complémentaires) sont couvertes par le stock partagé et les achats. Le brouillon d'achat suit ce même mode : en multi-pièces, il reprend les achats du plan (dossier, référence, quantité, coût) et laisse à part les pièces déjà en stock.",
+        "dossier_transversal": "Financé\nDossier 94bc2f25 · Machine ACC11081739A3D3-T · RL-TST-ACC-68CC4546 + RL-TST-ACC-A59A0115"
+      }
+    },
+    {
+      "what": "A8 back-office : prévision (valeur PUMP, avertissements)",
+      "value": {
+        "pump": "20,6 / sem.",
+        "caveats": "Limites\n• Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.\n• Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.\n• Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+      }
+    },
+    {
+      "what": "A9 back-office : brouillon du parcours (lien ?draft=)",
+      "value": {
+        "detail": 1,
+        "statut": "Exécuté (simulé)",
+        "simule": "Fournisseur simulé (SIMULATED) : aucun message n'est envoyé et aucun paiement n'a lieu. Rien n'est commandé sans approbation d'un administrateur autre que le créateur."
+      }
+    },
+    {
+      "what": "A9 back-office : couverture des dossiers dans le brouillon multi",
+      "value": {
+        "couverture": "Couverture des dossiers (achat et stock)\nDossier 1753329f · Machine ACC1108173285C0-A5-budget\nPompes · RL-TST-ACC-EB32A1E6 · à acheter\nDossier 18503d81 · Machine ACC1108173285C0-A5-conc\nPompes · RL-TST-ACC-DAD94D0D · à acheter\nDossier 5bc1d515 · Machine ACC1108173285C0-A9\nPompes · RL-TST-ACC-95547018 · à acheter\nMoteurs · RL-TST-ACC-75CCF1F3 · à acheter\nDossier 7a5faea9 · Machine ACC110817305E3B-T\nPompes · RL-TST-ACC-349F6CA7 · déjà en stock (aucun achat)\nMoteurs · RL-TST-ACC-2D5049B9 · à acheter\nDossier 94bc2f25 · Machine ACC11081739A3D3-T\nPompes · RL-TST-ACC-68CC4546 · déjà en stock (aucun achat)\nMoteurs · RL-TST-ACC-A59A0115 · à acheter\nDossier 95ad7a6f · Machine ACC11081736B868-EXPQ\nPompes · RL-TST-ACC-651B8C25 · déjà en stock (aucun achat)\nMoteurs · RL-TST-ACC-92A5BC8D · à acheter",
+        "mode": "Plan multi-pièces : toutes les pièces de chaque dossier",
+        "lignes": [
+          "RL-TST-ACC-2D5049B9 × 1 — couvre 1 demande(s)\nDossier 7a5faea9 · pièce Moteurs\n220,00 €",
+          "RL-TST-ACC-DAD94D0D × 1 — couvre 1 demande(s)\nDossier 18503d81 · pièce Pompes\n90,00 €",
+          "RL-TST-ACC-EB32A1E6 × 1 — couvre 1 demande(s)\nDossier 1753329f · pièce Pompes\n300,00 €",
+          "RL-TST-ACC-95547018 × 1 — couvre 1 demande(s)\nDossier 5bc1d515 · pièce Pompes\n150,00 €",
+          "RL-TST-ACC-75CCF1F3 × 1 — couvre 1 demande(s)\nDossier 5bc1d515 · pièce Moteurs\n200,00 €",
+          "RL-TST-ACC-92A5BC8D × 1 — couvre 1 demande(s)\nDossier 95ad7a6f · pièce Moteurs\n200,00 €",
+          "RL-TST-ACC-A59A0115 × 1 — couvre 1 demande(s)\nDossier 94bc2f25 · pièce Moteurs\n220,00 €"
+        ],
+        "pieces_stock": 3,
+        "pieces_achat": 7
+      }
+    },
+    {
+      "what": "A6 back-office : état des fournisseurs",
+      "value": {
+        "azure": "Azure : non configuré",
+        "local": "Llama local : prêt",
+        "azure_detail": "Azure : FOUNDRY_AUTH=entra mais le paquet azure-identity n'est pas installé"
+      }
+    },
+    {
+      "what": "A6 interface : réponse sur un dossier réel",
+      "value": {
+        "provider": "Llama local",
+        "texte": "Le dossier 94bc2f25 a un statut de \"MATCHED\". Le modèle d'équipement associé est la Machine ACC11081739A3D3-T, catégorie PUMP et sous-catégorie PUMP, avec un budget estimé de 800 euros.",
+        "sources": [
+          "• GET /v1/repairs/{id} · 17:48:26"
+        ]
+      }
+    },
+    {
+      "what": "A6 interface : demande « Ouvre le dossier … » (essai 1)",
+      "value": {
+        "reponse_recue": false,
+        "url_apres_reponse": "http://localhost:8082/repairs?open=94bc2f25-8afd-4288-9957-bee4ab8f3c63",
+        "etats_des_actions": [],
+        "texte": null
+      }
+    },
+    {
+      "what": "A6 interface : « Affiche les commandes en échec aujourd'hui »",
+      "value": {
+        "url": "http://localhost:8082/orders?status=PAYMENT_FAILED&period=today",
+        "requete_api": "/v1/orders?status=PAYMENT_FAILED&sort=created_desc&from=2026-11-07T23%3A00%3A00Z&to=2026-11-08T23%3A00%3A00Z&page=1&page_size=10",
+        "statut_actif": "true",
+        "periode_active": "true"
+      }
+    },
+    {
+      "what": "A6 interface : le dossier a-t-il réellement été ouvert par l'action ?",
+      "value": {
+        "ouvert": true,
+        "url": "http://localhost:8082/repairs?open=94bc2f25-8afd-4288-9957-bee4ab8f3c63"
+      }
+    }
+  ]
+}

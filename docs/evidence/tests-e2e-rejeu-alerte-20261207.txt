@@ -1,0 +1,6 @@
+
+Running 1 test using 1 worker
+
+  ok 1 [admin] › specs\admin.spec.ts:125:3 › Back-office : vue d'ensemble, observabilité › alerte de stock bas : un événement publié dans Kafka apparaît dans le tableau de bord (pipeline réel) (1.0m)
+
+  1 passed (1.5m)

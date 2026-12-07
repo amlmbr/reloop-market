@@ -1,0 +1,15 @@
+# 2026-11-20T16:06:23Z début : .venv/Scripts/python scripts/run_tests.py --level integration
+
+=== [integration] db, auth, services, repairs, assistant
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/auth/test_keycloak_oidc.py::test_access_token_actually_expires
+1 failed, 553 passed, 69 deselected, 1 warning in 1479.44s (0:24:39)
+
+  Niveau        Étape                                         Résultat   Durée
+  integration   db, auth, services, repairs, assistant        ÉCHEC     1481.4 s
+
+  0/1 étapes réussies — ÉCHEC
+# code de sortie : 1  fin : 2026-11-20T16:31:05Z

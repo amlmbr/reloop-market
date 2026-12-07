@@ -1,0 +1,1642 @@
+{
+  "id": "A4",
+  "title": "Recommandations expliquées : deux ateliers, motifs, incompatibilité éliminatoire, démarrage à froid, nature du résultat",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:13:55+00:00",
+  "finished_at": "2026-11-23T14:14:01+00:00",
+  "checks_ok": 19,
+  "checks_total": 19,
+  "checks": [
+    {
+      "label": "atelier A : 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "atelier B : 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "atelier A : ses pièces compatibles, la validée en premier",
+      "expected": [
+        6653,
+        6654
+      ],
+      "observed": [
+        6653,
+        6654
+      ],
+      "ok": true
+    },
+    {
+      "label": "atelier B : son moteur compatible",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "les deux ateliers reçoivent des résultats DIFFÉRENTS (pas de pièce commune de recette)",
+      "expected": [],
+      "observed": [],
+      "ok": true
+    },
+    {
+      "label": "pièce incompatible jamais présentée comme substitut (A et B)",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "atelier A ne reçoit pas le moteur de B ; B ne reçoit pas la pompe de A",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "motifs calculés présents pour le produit 6653 (codes + textes)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "motifs calculés présents pour le produit 6654 (codes + textes)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "COMPATIBLE_VALIDATED pour la pompe validée, COMPATIBLE_DOCUMENTED pour l'alternative",
+      "expected": [
+        true,
+        true
+      ],
+      "observed": [
+        true,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "version du modèle = règles (rules-v…), pas un modèle appris",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "la note précise que le score n'est pas une probabilité de compatibilité",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "résultat déterministe (mêmes produits, scores et motifs)",
+      "expected": [
+        [
+          6653,
+          0.85,
+          [
+            "COMPATIBLE_VALIDATED",
+            "EXPLICIT_NEED",
+            "CATEGORY_MATCH",
+            "CERTIFIED_STOCK",
+            "GRADE_A"
+          ]
+        ],
+        [
+          6654,
+          0.5,
+          [
+            "COMPATIBLE_DOCUMENTED",
+            "EXPLICIT_NEED",
+            "CATEGORY_MATCH",
+            "CERTIFIED_STOCK",
+            "GRADE_B"
+          ]
+        ]
+      ],
+      "observed": [
+        [
+          6653,
+          0.85,
+          [
+            "COMPATIBLE_VALIDATED",
+            "EXPLICIT_NEED",
+            "CATEGORY_MATCH",
+            "CERTIFIED_STOCK",
+            "GRADE_A"
+          ]
+        ],
+        [
+          6654,
+          0.5,
+          [
+            "COMPATIBLE_DOCUMENTED",
+            "EXPLICIT_NEED",
+            "CATEGORY_MATCH",
+            "CERTIFIED_STOCK",
+            "GRADE_B"
+          ]
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "dossier d'un autre client -> 404",
+      "expected": 404,
+      "observed": 404,
+      "ok": true
+    },
+    {
+      "label": "anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    },
+    {
+      "label": "atelier A avec historique : cold_start = False et ses pièces issues de l'historique",
+      "expected": [
+        false,
+        true
+      ],
+      "observed": [
+        false,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "sans historique : 200, aucun résultat deviné, message demandant de préciser le besoin",
+      "expected": [
+        200,
+        [],
+        true
+      ],
+      "observed": [
+        200,
+        [],
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "besoin explicite : résultats étiquetés EXPLICIT_NEED",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "similaires : l'alternative compatible est proposée, la référence et l'incompatible exclues",
+      "expected": [
+        true,
+        false,
+        false
+      ],
+      "observed": [
+        true,
+        false,
+        false
+      ],
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Nature du résultat : RÈGLES + caractéristiques (contenu) déterministes ; aucun modèle appris, aucun événement de navigation collecté (V2 collaborative non développée). L'évaluation hors ligne de la fiche est SYNTHÉTIQUE (docs/innovations/A4-recommandation/evidence/) et ne prouve aucune performance réelle."
+  ],
+  "data": {
+    "metadonnees_atelier_A": {
+      "model_version": "rules-v1.0",
+      "generated_at": "2026-11-23T14:13:59.102288+00:00",
+      "basis": {
+        "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-A",
+        "category": "PUMP"
+      },
+      "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+      "excluded": {},
+      "cold_start": false
+    }
+  },
+  "calls": [
+    {
+      "label": "créer le produit « A4 Pompe atelier A » (PUMP, 8000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 276,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "name": "A4 Pompe atelier A [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 8000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A4-atelier-A",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6653
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A4 Pompe atelier A alternative » (PUMP, 6000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 298,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-35479895",
+            "name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 6000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A4-atelier-A",
+                "validated": false,
+                "source": null
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6654
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A4 Moteur atelier B » (MOTOR, 15000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 252,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-CD4FC180",
+            "name": "A4 Moteur atelier B [ACC1123150981D2]",
+            "category": "MOTOR",
+            "priceCents": 15000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A4-atelier-B",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6655
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A4 Pompe incompatible » (PUMP, 4000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 235,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-A3B40079",
+            "name": "A4 Pompe incompatible [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 4000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A4-ailleurs",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6656
+          }
+        }
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6653",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 240,
+      "request": {
+        "product_id": 6653,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-7B90B4",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "9ff41ed4-5246-4f61-bbc4-ae1047bbec91",
+        "product_id": 6653,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-7B90B4",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:56.494591Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/9ff41ed4-5246-4f61-bbc4-ae1047bbec91/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 267,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "9ff41ed4-5246-4f61-bbc4-ae1047bbec91",
+        "product_id": 6653,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-7B90B4",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:56.494591Z",
+        "certified_at": "2026-11-23T14:13:56.755812Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2680,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:13:56.755812Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6307,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-7B90B4"
+            },
+            "occurred_at": "2026-11-23T14:13:56.494591Z"
+          },
+          {
+            "id": 6308,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:13:56.755812Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6654",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 234,
+      "request": {
+        "product_id": 6654,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-625555",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "e65d0a35-77cc-458e-97c1-129f03722210",
+        "product_id": 6654,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-625555",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:56.995833Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade B",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/e65d0a35-77cc-458e-97c1-129f03722210/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 245,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "B"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "e65d0a35-77cc-458e-97c1-129f03722210",
+        "product_id": 6654,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-625555",
+        "status": "IN_STOCK",
+        "grade": "B",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:56.995833Z",
+        "certified_at": "2026-11-23T14:13:57.240151Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2681,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "B",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:13:57.240151Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6309,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-625555"
+            },
+            "occurred_at": "2026-11-23T14:13:56.995833Z"
+          },
+          {
+            "id": 6310,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "B",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:13:57.240151Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6655",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 257,
+      "request": {
+        "product_id": 6655,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-563006",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "7ae0fe59-305f-49ab-ac27-2ec141744b03",
+        "product_id": 6655,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-563006",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:57.498958Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/7ae0fe59-305f-49ab-ac27-2ec141744b03/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 250,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "7ae0fe59-305f-49ab-ac27-2ec141744b03",
+        "product_id": 6655,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-563006",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:57.498958Z",
+        "certified_at": "2026-11-23T14:13:57.742636Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2682,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:13:57.742636Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6311,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-563006"
+            },
+            "occurred_at": "2026-11-23T14:13:57.498958Z"
+          },
+          {
+            "id": 6312,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:13:57.742636Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6656",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 265,
+      "request": {
+        "product_id": 6656,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-0EF6B0",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "67a6e976-a439-48ed-8220-f426d4839517",
+        "product_id": 6656,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-0EF6B0",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:57.998794Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/67a6e976-a439-48ed-8220-f426d4839517/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 256,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "67a6e976-a439-48ed-8220-f426d4839517",
+        "product_id": 6656,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-0EF6B0",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:13:57.998794Z",
+        "certified_at": "2026-11-23T14:13:58.268946Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2683,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:13:58.268946Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6313,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-0EF6B0"
+            },
+            "occurred_at": "2026-11-23T14:13:57.998794Z"
+          },
+          {
+            "id": 6314,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:13:58.268946Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 2-A4-atelier-A » {'category': 'PUMP'}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 299,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-A",
+        "symptom": "A4 atelier A",
+        "category": "PUMP"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-A",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "A4 atelier A",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:13:58.565734+00:00",
+        "created_at": "2026-11-23T14:13:58.533691+00:00",
+        "updated_at": "2026-11-23T14:13:58.565734+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "1e9164de-296b-4bd2-bb5c-546595a6a4d1",
+            "rank": 1,
+            "product_id": 6653,
+            "product_sku": "RL-TST-ACC-7A75F1E6",
+            "product_name": "A4 Pompe atelier A [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-7B90B4",
+            "grade": "A",
+            "price_cents": 8000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A4 Pompe atelier A [ACC1123150981D2] (RL-TST-ACC-7A75F1E6) — compatibilité validée, exemplaire SN-ACC1123150981D2-7B90B4 de grade A, 80,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A4-atelier-A » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-7B90B4 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          },
+          {
+            "id": "e922d618-5dd0-4af8-a08e-fd25a41477f4",
+            "rank": 2,
+            "product_id": 6654,
+            "product_sku": "RL-TST-ACC-35479895",
+            "product_name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-625555",
+            "grade": "B",
+            "price_cents": 6000,
+            "match_type": "DOCUMENTED",
+            "score": 60,
+            "explanation": {
+              "summary": "A4 Pompe atelier A alternative [ACC1123150981D2] (RL-TST-ACC-35479895) — compatibilité documentée, non validée, exemplaire SN-ACC1123150981D2-625555 de grade B, 60,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_DOCUMENTEE",
+                  "label": "Compatibilité documentée avec « Machine ACC1123150981D2-A4-atelier-A » mais non validée",
+                  "points": 40
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_B",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-625555 : contrôle qualité réussi, grade B",
+                  "points": 10
+                }
+              ],
+              "warnings": [
+                "Compatibilité non validée : à vérifier auprès d'un technicien avant installation."
+              ],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 61,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:13:58.533691+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:13:58.565734+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer_b) pour « 2-A4-atelier-B » {'category': 'MOTOR'}",
+      "role": "customer_b",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 272,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+        "symptom": "A4 atelier B",
+        "category": "MOTOR"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+        "equipment_serial": null,
+        "category": "MOTOR",
+        "additional_categories": [],
+        "symptom": "A4 atelier B",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c2",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:13:58.837042+00:00",
+        "created_at": "2026-11-23T14:13:58.806342+00:00",
+        "updated_at": "2026-11-23T14:13:58.837042+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "80f8e7f1-ac83-456b-a35f-2c87825ce391",
+            "rank": 1,
+            "product_id": 6655,
+            "product_sku": "RL-TST-ACC-CD4FC180",
+            "product_name": "A4 Moteur atelier B [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-563006",
+            "grade": "A",
+            "price_cents": 15000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A4 Moteur atelier B [ACC1123150981D2] (RL-TST-ACC-CD4FC180) — compatibilité validée, exemplaire SN-ACC1123150981D2-563006 de grade A, 150,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A4-atelier-B » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : moteur",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-563006 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 61,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:13:58.806342+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:13:58.837042+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "recommandations pour le dossier de l'atelier A",
+      "role": "customer",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "repair",
+        "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3"
+      },
+      "status": 200,
+      "ms": 259,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:13:59.102288+00:00",
+        "context": "repair",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "name": "A4 Pompe atelier A [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 8000,
+            "score": 0.85,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "EXPLICIT_NEED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Répond au besoin que vous avez indiqué",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6654,
+            "sku": "RL-TST-ACC-35479895",
+            "name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.5,
+            "reason_codes": [
+              "COMPATIBLE_DOCUMENTED",
+              "EXPLICIT_NEED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_B"
+            ],
+            "reasons": [
+              "Compatibilité documentée, non validée : à vérifier avant installation",
+              "Répond au besoin que vous avez indiqué",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade B"
+            ],
+            "unit_grade": "B",
+            "compatibility_validated": false
+          }
+        ],
+        "excluded": {},
+        "cold_start": false,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+          "equipment_model": "Machine ACC1123150981D2-A4-atelier-A",
+          "category": "PUMP"
+        }
+      }
+    },
+    {
+      "label": "recommandations pour le dossier de l'atelier B",
+      "role": "customer_b",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "repair",
+        "repair_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99"
+      },
+      "status": 200,
+      "ms": 254,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:13:59.356428+00:00",
+        "context": "repair",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "name": "A4 Moteur atelier B [ACC1123150981D2]",
+            "category": "MOTOR",
+            "price_cents": 15000,
+            "score": 0.85,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "EXPLICIT_NEED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Répond au besoin que vous avez indiqué",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          }
+        ],
+        "excluded": {},
+        "cold_start": false,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "repair_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+          "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+          "category": "MOTOR"
+        }
+      }
+    },
+    {
+      "label": "même requête rejouée (déterminisme)",
+      "role": "customer",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "repair",
+        "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3"
+      },
+      "status": 200,
+      "ms": 277,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:13:59.633165+00:00",
+        "context": "repair",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "name": "A4 Pompe atelier A [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 8000,
+            "score": 0.85,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "EXPLICIT_NEED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Répond au besoin que vous avez indiqué",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6654,
+            "sku": "RL-TST-ACC-35479895",
+            "name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.5,
+            "reason_codes": [
+              "COMPATIBLE_DOCUMENTED",
+              "EXPLICIT_NEED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_B"
+            ],
+            "reasons": [
+              "Compatibilité documentée, non validée : à vérifier avant installation",
+              "Répond au besoin que vous avez indiqué",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade B"
+            ],
+            "unit_grade": "B",
+            "compatibility_validated": false
+          }
+        ],
+        "excluded": {},
+        "cold_start": false,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+          "equipment_model": "Machine ACC1123150981D2-A4-atelier-A",
+          "category": "PUMP"
+        }
+      }
+    },
+    {
+      "label": "recommandation sur le dossier d'un autre client",
+      "role": "customer_b",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "repair",
+        "repair_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3"
+      },
+      "status": 404,
+      "ms": 267,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "title": "demande introuvable",
+        "correlation_id": "e5a460b22bd37b2796b5a8d7af1376d7"
+      }
+    },
+    {
+      "label": "recommandation anonyme",
+      "role": "anonyme",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "repair",
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-A"
+      },
+      "status": 401,
+      "ms": 255,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "Unauthorized",
+        "detail": "authentification requise : jeton absent, expiré ou invalide",
+        "correlation_id": "9f2532f9b5fabe134962a767fc29e9b0"
+      }
+    },
+    {
+      "label": "atelier A : contexte « workshop » (historique)",
+      "role": "customer",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "workshop"
+      },
+      "status": 200,
+      "ms": 318,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:14:00.469803+00:00",
+        "context": "workshop",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "name": "A4 Pompe atelier A [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 8000,
+            "score": 0.8,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "name": "A3 Pompe essai 2 [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.77,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6649,
+            "sku": "RL-TST-ACC-EA6083BF",
+            "name": "A3 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "price_cents": 20000,
+            "score": 0.724,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "name": "A3 Pompe essai 1 [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.749,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "name": "A3 Pompe essai 0 [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.7343,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          },
+          {
+            "product_id": 6654,
+            "sku": "RL-TST-ACC-35479895",
+            "name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.45,
+            "reason_codes": [
+              "COMPATIBLE_DOCUMENTED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK",
+              "GRADE_B"
+            ],
+            "reasons": [
+              "Compatibilité documentée, non validée : à vérifier avant installation",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade B"
+            ],
+            "unit_grade": "B",
+            "compatibility_validated": false
+          },
+          {
+            "product_id": 6647,
+            "sku": "RL-TST-ACC-8DACC7E4",
+            "name": "A3 Pompe documentée [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 7000,
+            "score": 0.274,
+            "reason_codes": [
+              "COMPATIBLE_DOCUMENTED",
+              "FROM_HISTORY",
+              "CERTIFIED_STOCK"
+            ],
+            "reasons": [
+              "Compatibilité documentée, non validée : à vérifier avant installation",
+              "Compatible avec un modèle de vos demandes précédentes",
+              "Exemplaire contrôlé disponible"
+            ],
+            "unit_grade": "C",
+            "compatibility_validated": false
+          }
+        ],
+        "excluded": {
+          "NO_CERTIFIED_STOCK": 4
+        },
+        "cold_start": false,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "history_requests": 10,
+          "category": null
+        }
+      }
+    },
+    {
+      "label": "NOUVEL utilisateur sans historique (compte logistique, aucun dossier)",
+      "role": "logistics",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "workshop"
+      },
+      "status": 200,
+      "ms": 402,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:14:00.871496+00:00",
+        "context": "workshop",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [],
+        "excluded": {},
+        "cold_start": true,
+        "message": "Aucun historique de réparation ni besoin indiqué : précisez un modèle d'équipement ou une catégorie pour obtenir des pièces pertinentes.",
+        "basis": {
+          "history_requests": 0,
+          "category": null
+        },
+        "limits": [
+          "examen limité aux 40 premiers candidats du catalogue"
+        ]
+      }
+    },
+    {
+      "label": "sans historique mais besoin explicite (modèle atelier B)",
+      "role": "logistics",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "workshop",
+        "equipment_model": "Machine ACC1123150981D2-A4-atelier-B"
+      },
+      "status": 200,
+      "ms": 358,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:14:01.233723+00:00",
+        "context": "workshop",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "name": "A4 Moteur atelier B [ACC1123150981D2]",
+            "category": "MOTOR",
+            "price_cents": 15000,
+            "score": 0.8,
+            "reason_codes": [
+              "COMPATIBLE_VALIDATED",
+              "EXPLICIT_NEED",
+              "CERTIFIED_STOCK",
+              "GRADE_A"
+            ],
+            "reasons": [
+              "Compatibilité validée avec le modèle visé",
+              "Répond au besoin que vous avez indiqué",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade A"
+            ],
+            "unit_grade": "A",
+            "compatibility_validated": true
+          }
+        ],
+        "excluded": {},
+        "cold_start": true,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "history_requests": 0,
+          "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+          "category": null
+        }
+      }
+    },
+    {
+      "label": "pièces similaires compatibles",
+      "role": "customer",
+      "method": "GET",
+      "target": "gateway:/v1/recommendations",
+      "params": {
+        "context": "similar",
+        "product_id": 6653
+      },
+      "status": 200,
+      "ms": 327,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "model_version": "rules-v1.0",
+        "generated_at": "2026-11-23T14:14:01.561956+00:00",
+        "context": "similar",
+        "score_note": "Indice de classement entre pièces déjà éligibles : ce n'est pas une probabilité de compatibilité.",
+        "items": [
+          {
+            "product_id": 6654,
+            "sku": "RL-TST-ACC-35479895",
+            "name": "A4 Pompe atelier A alternative [ACC1123150981D2]",
+            "category": "PUMP",
+            "price_cents": 6000,
+            "score": 0.75,
+            "reason_codes": [
+              "SIMILAR_MODELS",
+              "COMPATIBLE_DOCUMENTED",
+              "CATEGORY_MATCH",
+              "CERTIFIED_STOCK",
+              "GRADE_B"
+            ],
+            "reasons": [
+              "Partage des modèles compatibles avec la pièce de référence",
+              "Compatibilité documentée, non validée : à vérifier avant installation",
+              "Catégorie demandée",
+              "Exemplaire contrôlé disponible",
+              "Exemplaire de grade B"
+            ],
+            "unit_grade": "B",
+            "compatibility_validated": false
+          }
+        ],
+        "excluded": {},
+        "cold_start": false,
+        "limits": [
+          "V1 contenu et règles : aucun apprentissage collaboratif (historique trop mince).",
+          "Les événements d'impression, clic, panier et favori ne sont pas collectés dans cette version."
+        ],
+        "basis": {
+          "product_id": 6653,
+          "category": null
+        }
+      }
+    }
+  ]
+}

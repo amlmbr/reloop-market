@@ -1,0 +1,34 @@
+........F.........                                                       [100%]
+================================== FAILURES ===================================
+_ test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft _
+
+tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...2_7fTKy8eguoRiGRT-m-9iLKhsSRP8815W6DEisDdWLELH_V336RPy78NWyiOY3Jgv_x6eyIZ3ewXO4e5TcClK7fH5adw5A8l305oFfBt6zjdvDA', ...}
+llama_ready = None
+scenario = {'motor': 6177, 'pid': '5cf3c28b-ce49-45af-a8b7-84053f8125d4', 'pump': 6176, 'rid': '1dacde73-7a2b-404d-8dfc-05d7acfd08d4'}
+
+    def test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft(tokens, llama_ready, scenario):
+        q = f"Pour le dossier {scenario['rid'][:8]}, quelles pièces sont déjà couvertes par le stock, quels achats sont proposés et où en est le brouillon ?"
+        last = None
+        for _ in range(2):                                   # le modèle de 3 B n'est pas déterministe : une seule reprise
+            t = ask(tokens["admin"], q)
+            r = t["result"]
+            last = (t, r)
+            if "get_repair_procurement" in (r.get("tool_outputs") or {}):
+                break
+        t, r = last
+        assert t["state"] == "done" and r["provider"] == "local"
+        d = r["tool_outputs"]["get_repair_procurement"]
+        assert [(p["role"], p["category"], p["coverage"]) for p in d["parts"]] == [("principale", "PUMP", "STOCK"), ("complémentaire", "MOTOR", "PURCHASE")]
+        assert [p["category"] for p in d["already_covered_by_stock"]] == ["PUMP"] and [x["part"] for x in d["purchases_proposed"]] == ["MOTOR"]
+        mine = [x for x in d["drafts"] if x["proposal_id"] == scenario["pid"]]
+        assert mine and mine[0]["status"] == "PENDING_APPROVAL" and mine[0]["mode"] == "multi" and [l["quantity"] for l in mine[0]["lines_for_dossier"]] == [1] and not mine[0]["incomplete"]
+        txt = r["text"].lower()
+>       assert "stock" in txt and "achat" in txt and "brouillon" in txt, r["text"]       # les trois notions sont nommées dans la réponse
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: Le dossier 1dacde73 comporte une pièce déjà couverte par le stock (RL-TST-REP-5B1F3CDE) et un achat proposé (RL-TST-REP-87EED732).
+E       assert ('stock' in 'le dossier 1dacde73 comporte une pièce déjà couverte par le stock (rl-tst-rep-5b1f3cde) et un achat proposé (rl-tst-rep-87eed732).' and 'achat' in 'le dossier 1dacde73 comporte une pièce déjà couverte par le stock (rl-tst-rep-5b1f3cde) et un achat proposé (rl-tst-rep-87eed732).' and 'brouillon' in 'le dossier 1dacde73 comporte une pièce déjà couverte par le stock (rl-tst-rep-5b1f3cde) et un achat proposé (rl-tst-rep-87eed732).')
+
+tests\integration\assistant\test_procurement_and_navigation.py:72: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft
+1 failed, 17 passed in 183.74s (0:03:03)

@@ -1,0 +1,2177 @@
+openapi: 3.1.0
+info:
+  title: ReLoop Market — API REST v1
+  version: 1.0.0
+  description: |
+    Contrat des API REST (contract-first). **Statut : orders, inventory et payment sont implémentés (`x-implemented: true`) ; insights-service (dashboard, alertes, état du pipeline) l'est aussi (incrément 4), ainsi que repairs-service et les exemplaires d'inventory (incrément 5).**
+    Le catalogue est en GraphQL (Backend/contracts/graphql/catalog.graphql). L'identité est fournie par Keycloak (OIDC, issuer par défaut
+    http://localhost:18080/realms/reloop). `auth-service` (`/v1/auth/*`) n'en est qu'une façade : il ne reçoit aucun mot de passe et ne signe
+    aucun jeton. Ses cinq routes de connexion sont les seules sans jeton (`x-public: true`).
+
+    Autorisation : chaque service valide le jeton ET les droits (en plus de la gateway). `x-roles` indique les rôles autorisés.
+    Un client (`customer`) n'accède qu'à SES commandes (contrôle d'objet : 404 sinon). Les prix et totaux sont calculés côté serveur.
+    Montants en centimes (entiers), dates ISO 8601 UTC. Toute erreur suit `Problem` et porte un `correlation_id`.
+servers:
+  - url: http://localhost:18081
+    description: api-gateway (développement ; port configurable GATEWAY_PORT, 8080 étant souvent déjà pris)
+security:
+  - oidc: []
+tags:
+  - { name: assistant }
+  - { name: auth }
+  - { name: customers }
+  - { name: orders }
+  - { name: inventory }
+  - { name: payments }
+  - { name: dashboard }
+paths:
+  /v1/customers:
+    get:
+      tags: [customers]
+      operationId: listCustomers
+      x-implemented: true
+      summary: Clients commerciaux
+      x-roles: [admin, sales, analyst]
+      parameters: [{ $ref: '#/components/parameters/Page' }, { $ref: '#/components/parameters/PageSize' }, { name: q, in: query, schema: { type: string } }]
+      responses:
+        '200': { description: "Page de clients", content: { application/json: { schema: { $ref: '#/components/schemas/CustomerPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [customers]
+      operationId: createCustomer
+      x-implemented: true
+      summary: Créer un client commercial (sans compte de connexion)
+      x-roles: [admin, sales]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CustomerInput' } } } }
+      responses:
+        '201': { description: "Créé", content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customers/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: integer, format: int64 } } ]
+    get:
+      tags: [customers]
+      operationId: getCustomer
+      x-implemented: true
+      summary: Lire un client commercial
+      x-roles: [admin, sales, analyst]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        '401': { description: Jeton absent ou invalide }
+        '403': { description: Rôle insuffisant }
+        '404': { description: Introuvable }
+  /v1/orders:
+    get:
+      tags: [orders]
+      operationId: listOrders
+      x-implemented: true
+      summary: Commandes (un customer ne voit que les siennes)
+      x-roles: [admin, analyst, logistics, sales, service_account, customer]
+      parameters:
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/OrderStatus' } }
+        - { name: from, in: query, schema: { type: string, format: date-time } }
+        - { name: to, in: query, schema: { type: string, format: date-time } }
+        - { name: sort, in: query, schema: { type: string, enum: [created_desc, created_asc, total_desc, total_asc], default: created_desc } }
+      responses:
+        '200': { description: "Page de commandes", content: { application/json: { schema: { $ref: '#/components/schemas/OrderPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [orders]
+      operationId: createOrder
+      x-implemented: true
+      summary: "Créer une commande (Saga : réservation de stock puis paiement simulé)"
+      description: |
+        Le serveur vérifie le client et ses droits, les produits actifs, les prix, calcule le total, crée la commande et la Saga,
+        réserve le stock puis déclenche le paiement simulé. Même `Idempotency-Key` + même corps = même opération ;
+        même clé + corps différent = 409. Un timeout de paiement n'est pas un refus : la commande reste `PAYMENT_PENDING` puis est réconciliée.
+      x-roles: [admin, sales, customer]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/OrderInput' } } } }
+      responses:
+        '201': { description: "Commande créée ; le statut reflète la Saga : PAID, PAYMENT_FAILED (refus, stock rendu), CANCELLED (stock insuffisant), ou PAYMENT_PENDING / PENDING si un résultat est inconnu (jamais refusé sur un timeout)", content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '200': { description: "Rejeu idempotent d'une requête déjà traitée", content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/orders/{id}:
+    get:
+      tags: [orders]
+      operationId: getOrder
+      x-implemented: true
+      summary: Détail d'une commande (lignes, paiement, réservation, statuts)
+      x-roles: [admin, analyst, logistics, sales, service_account, customer]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Commande", content: { application/json: { schema: { $ref: '#/components/schemas/OrderDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/warehouses:
+    get:
+      tags: [inventory]
+      operationId: listWarehouses
+      x-implemented: true
+      summary: Entrepôts et taux de remplissage (physique, réservées incluses)
+      x-roles: [admin, analyst, logistics]
+      responses:
+        '200': { description: "Entrepôts", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Warehouse' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory:
+    get:
+      tags: [inventory]
+      operationId: listStock
+      x-implemented: true
+      summary: Stock par référence et entrepôt (disponible = physique − réservé)
+      x-roles: [admin, catalog_manager, analyst, logistics, service_account]
+      parameters:
+        - { name: product_id, in: query, schema: { type: integer } }
+        - { name: warehouse_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: low_only, in: query, schema: { type: boolean } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200': { description: "Page de stock", content: { application/json: { schema: { $ref: '#/components/schemas/StockPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [inventory]
+      operationId: receiveStock
+      x-implemented: true
+      summary: Réceptionner du stock (refusé au-delà de la capacité de l'entrepôt)
+      description: Appelé aussi à la création d'un produit (création de la ligne de stock). Génère un mouvement RECEIPT.
+      x-roles: [admin, logistics, service_account]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptInput' } } } }
+      responses:
+        '201': { description: "Stock mis à jour", content: { application/json: { schema: { $ref: '#/components/schemas/StockLine' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/{id}:
+    put:
+      tags: [inventory]
+      operationId: updateStock
+      x-implemented: true
+      summary: Ajuster le seuil ou corriger le physique d'une ligne de stock (id = product_id, avec warehouse_id)
+      x-roles: [admin, logistics, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/StockAdjustment' } } } }
+      responses:
+        '200': { description: "Ligne mise à jour", content: { application/json: { schema: { $ref: '#/components/schemas/StockLine' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/reservations:
+    get:
+      tags: [inventory]
+      operationId: listReservations
+      x-implemented: true
+      x-roles: [admin, analyst, logistics, service_account]
+      parameters: [{ name: order_id, in: query, schema: { type: integer, format: int64 } }, { name: status, in: query, schema: { $ref: '#/components/schemas/ReservationStatus' } }]
+      responses:
+        '200': { description: "Réservations", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Reservation' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [inventory]
+      operationId: reserveStock
+      x-implemented: true
+      summary: Réserver du stock de façon atomique et idempotente (jamais au simple ajout au panier)
+      x-roles: [admin, service_account]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReserveInput' } } } }
+      responses:
+        '201': { description: "Réservation ACTIVE (expire à expires_at)", content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '200': { description: "Rejeu idempotent", content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } } }
+        '409': { description: "Stock insuffisant ou clé d'idempotence réutilisée avec un autre corps", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/reservations/{id}:
+    parameters: [ { name: id, in: path, required: true, schema: { type: string, format: uuid } } ]
+    get:
+      tags: [inventory]
+      operationId: getReservation
+      x-implemented: true
+      summary: Lire une réservation
+      x-roles: [admin, analyst, logistics, service_account]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } } }
+        '401': { description: Jeton absent ou invalide }
+        '403': { description: Rôle insuffisant }
+        '404': { description: Introuvable }
+  /v1/inventory/reservations/{id}/confirm:
+    post:
+      tags: [inventory]
+      operationId: confirmReservation
+      x-implemented: true
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Confirmée (idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/reservations/{id}/release:
+    post:
+      tags: [inventory]
+      operationId: releaseReservation
+      x-implemented: true
+      summary: Libérer (compensation) — une réservation déjà libérée ou consommée ne l'est pas deux fois
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Libérée (rejeu sans effet)", content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/payments:
+    get:
+      tags: [payments]
+      operationId: getPaymentByOrder
+      x-implemented: true
+      summary: "Consulter le paiement d'une commande (résout un résultat UNKNOWN : réponse perdue, pas refus)"
+      x-roles: [admin, service_account]
+      parameters: [{ name: order_id, in: query, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: Paiement, content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [payments]
+      operationId: createPayment
+      x-implemented: true
+      summary: Paiement SIMULÉ (aucune donnée de carte)
+      description: Succès, refus ou résultat inconnu (UNKNOWN, timeout) ; consulter ensuite `GET /v1/payments/{id}`. Une répétition technique (même clé) ne crée pas de tentative.
+      x-roles: [admin, service_account]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentInput' } } } }
+      responses:
+        '201': { description: "Résultat du paiement", content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '200': { description: "Rejeu idempotent", content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/payments/{id}:
+    get:
+      tags: [payments]
+      operationId: getPayment
+      x-implemented: true
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Paiement", content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/dashboard/summary:
+    get:
+      x-implemented: true
+      tags: [dashboard]
+      operationId: dashboardSummary
+      summary: Chiffres du jour calculés par les pipelines (jamais de constantes)
+      description: Chaque indicateur porte sa définition, sa période et sa fraîcheur. Si le pipeline n'a rien produit, `available=false`.
+      x-roles: [admin, catalog_manager, analyst, logistics]
+      responses:
+        '200': { description: "Synthèse", content: { application/json: { schema: { $ref: '#/components/schemas/DashboardSummary' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/dashboard/sales-series:
+    get:
+      x-implemented: true
+      tags: [dashboard]
+      operationId: dashboardSalesSeries
+      parameters: [{ name: from, in: query, schema: { type: string, format: date-time } }, { name: to, in: query, schema: { type: string, format: date-time } }]
+      x-roles: [admin, catalog_manager, analyst, logistics]
+      responses:
+        '200': { description: "Commandes par heure", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/SalesPoint' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/dashboard/pipeline:
+    get:
+      x-implemented: true
+      tags: [dashboard]
+      operationId: pipelineStatus
+      summary: Fraîcheur et compteurs de qualité du pipeline de données
+      description: "Pour chaque requête de streaming (process, windows, stock) : dernier lot, temps événementiel, âge, événements valides, invalides (quarantaine), doublons écartés et tardifs. `available=false` si le pipeline n'a jamais tourné."
+      x-roles: [admin, catalog_manager, analyst, logistics]
+      responses:
+        '200': { description: "État du pipeline", content: { application/json: { schema: { $ref: '#/components/schemas/PipelineStatus' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/alerts:
+    get:
+      x-implemented: true
+      tags: [dashboard]
+      operationId: listAlerts
+      x-roles: [admin, catalog_manager, analyst, logistics]
+      parameters: [{ name: type, in: query, schema: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] } }]
+      responses:
+        '200': { description: "Alertes", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Alert' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/reservations/{id}/consume:
+    post:
+      tags: [inventory]
+      operationId: consumeReservation
+      summary: "Expédition : consomme une réservation CONFIRMED (physique et réservé décrémentés une seule fois)"
+      x-roles: [admin, service_account]
+      x-implemented: true
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Consommée (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/Reservation' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/orders/{id}/transitions:
+    post:
+      tags: [orders]
+      operationId: transitionOrder
+      summary: "Logistique : PAID -> PREPARING -> SHIPPED (consomme le stock) -> DELIVERED"
+      x-roles: [admin, logistics]
+      x-implemented: true
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [to], properties: { to: { type: string, enum: [PREPARING, SHIPPED, DELIVERED] } } } } } }
+      responses:
+        '200': { description: "Commande mise à jour (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/diagnostics:
+    get:
+      tags: [orders]
+      operationId: ordersDiagnostics
+      summary: "Exploitation : état des circuit breakers et sagas non terminées"
+      x-roles: [admin]
+      x-implemented: true
+      responses:
+        '200': { description: "Diagnostic", content: { application/json: { schema: { type: object, properties: { circuits: { type: object, additionalProperties: { type: string, enum: [CLOSED, OPEN, HALF_OPEN] } }, open_sagas: { type: array, items: { type: object } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/availability:
+    get:
+      tags: [inventory]
+      operationId: getAvailability
+      summary: "Disponibilité agrégée par référence (tous entrepôts) : accessible aux clients, sans donnée d'entrepôt"
+      x-roles: [admin, catalog_manager, analyst, logistics, sales, customer, service_account]
+      x-implemented: true
+      parameters: [{ name: product_ids, in: query, required: true, schema: { type: array, minItems: 1, maxItems: 100, items: { type: integer, minimum: 1 } }, style: form, explode: false }]
+      responses:
+        '200': { description: "Une entrée par identifiant demandé", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Availability' } } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/movements:
+    get:
+      tags: [inventory]
+      operationId: listMovements
+      summary: "Journal des mouvements de stock (DELTAS, du plus récent au plus ancien)"
+      x-roles: [admin, analyst, logistics, service_account]
+      x-implemented: true
+      parameters:
+        - { name: product_id, in: query, schema: { type: integer } }
+        - { name: warehouse_id, in: query, schema: { type: integer, format: int64 } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200': { description: Page de mouvements, content: { application/json: { schema: { $ref: '#/components/schemas/MovementPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/health/{service}:
+    get:
+      tags: [dashboard]
+      operationId: serviceHealth
+      summary: "Readiness d'un service (orders, inventory, payment, catalog), relayée par la gateway et authentifiée"
+      x-roles: [admin, catalog_manager, analyst, logistics, sales, customer, service_account]
+      x-implemented: true
+      x-gateway-only: true
+      parameters: [{ name: service, in: path, required: true, schema: { type: string, enum: [orders, inventory, payment, catalog, insights, repairs] } }]
+      responses:
+        '200': { description: "Le service est prêt", content: { application/json: { schema: { type: object, properties: { status: { type: string } } } } } }
+        '503': { $ref: '#/components/responses/Unavailable' }
+        '504': { $ref: '#/components/responses/Unavailable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/inventory/units:
+    get:
+      tags: [inventory]
+      operationId: listUnits
+      summary: "Exemplaires physiques (traçabilité), filtrables par référence, entrepôt et état"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, service_account]
+      parameters: [{ name: product_id, in: query, schema: { type: integer } }, { name: warehouse_id, in: query, schema: { type: integer, format: int64 } }, { name: status, in: query, schema: { type: string, enum: [PENDING_QC, IN_STOCK, RESERVED, INSTALLED, REJECTED] } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }]
+      responses:
+        '200': { description: "Page d'exemplaires", content: { application/json: { schema: { $ref: '#/components/schemas/UnitPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [inventory]
+      operationId: receiveUnit
+      summary: "Réception d'un exemplaire (PENDING_QC : pas encore vendable ni compté au stock)"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UnitInput' } } } }
+      responses:
+        '201': { description: "Exemplaire reçu", content: { application/json: { schema: { $ref: '#/components/schemas/Unit' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/units/{id}:
+    get:
+      tags: [inventory]
+      operationId: getUnit
+      summary: "Un exemplaire avec ses contrôles qualité et son historique complet"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Détail", content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/units/{id}/quality-checks:
+    post:
+      tags: [inventory]
+      operationId: addQualityCheck
+      summary: "Contrôle qualité : PASS (grade A/B/C) certifie et ajoute 1 au stock ; FAIL rejette"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: false, description: "Facultative : avec elle, un renvoi du même contrôle rejoue la première réponse au lieu d'en ajouter un second.", schema: { type: string, minLength: 8, maxLength: 100 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/QualityCheckInput' } } } }
+      responses:
+        '201': { description: "Détail après contrôle", content: { application/json: { schema: { $ref: '#/components/schemas/UnitDetail' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/units/{id}/reserve:
+    post:
+      tags: [inventory]
+      operationId: reserveUnit
+      summary: "Réserve un exemplaire certifié pour une réparation (réservation ordinaire : stock réservé, expiration)"
+      x-implemented: true
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UnitReserveInput' } } } }
+      responses:
+        '200': { description: "Exemplaire réservé (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/Unit' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/units/{id}/release:
+    post:
+      tags: [inventory]
+      operationId: releaseUnit
+      summary: "Libère un exemplaire réservé (annulation) ; sans effet s'il ne l'est pas"
+      x-implemented: true
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Exemplaire", content: { application/json: { schema: { $ref: '#/components/schemas/Unit' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/inventory/units/{id}/install:
+    post:
+      tags: [inventory]
+      operationId: installUnit
+      summary: "Installation sur un équipement : la pièce sort du stock, l'exemplaire devient INSTALLED"
+      x-implemented: true
+      x-roles: [admin, logistics, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/UnitInstallInput' } } } }
+      responses:
+        '200': { description: "Exemplaire installé (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/Unit' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/equipment-models:
+    get:
+      tags: [repairs]
+      operationId: listEquipmentModels
+      summary: "Modèles d'équipement connus du catalogue (compatibilités documentées) : aucun modèle inventé"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      responses:
+        '200': { description: "Modèles", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/EquipmentModel' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/recommendations:
+    get:
+      tags: [repairs]
+      operationId: getPartRecommendations
+      summary: "Recommandations de pièces (A4, V1 contenu et règles) : éligibilité stricte d'abord, puis classement ; le score est un indice, pas une probabilité de compatibilité"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      parameters:
+        - { name: context, in: query, required: true, schema: { type: string, enum: [repair, workshop, similar] }, description: "repair : pour un modèle ou un dossier ; workshop : selon l'historique de l'appelant (démarrage à froid sinon) ; similar : pièces similaires compatibles" }
+        - { name: repair_id, in: query, schema: { type: string, format: uuid } }
+        - { name: product_id, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: equipment_model, in: query, schema: { type: string, maxLength: 120 } }
+        - { name: category, in: query, schema: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] } }
+        - { name: budget_cents, in: query, schema: { type: integer, minimum: 1, maximum: 20000000 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 10 } }
+      responses:
+        '200': { description: "Recommandations", content: { application/json: { schema: { $ref: '#/components/schemas/PartRecommendations' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/repairs/recommendations/purchases:
+    get:
+      tags: [repairs]
+      operationId: getPurchasePlan
+      summary: "Plan d'achats sous budget (A5) : références à acquérir pour débloquer le plus de demandes en attente ; hypothèses et limites incluses"
+      x-implemented: true
+      x-roles: [admin, sales, analyst, logistics]
+      parameters:
+        - { name: budget_cents, in: query, required: true, schema: { type: integer, minimum: 0, maximum: 20000000 }, description: "Budget disponible, en centimes" }
+        - { name: cost_ratio, in: query, schema: { type: number, minimum: 0.1, maximum: 2.0, default: 1.0 }, description: "Coût d'achat estimé = prix catalogue x ratio (hypothèse)" }
+        - { name: parts, in: query, schema: { type: string, enum: [single, multi], default: single }, description: "single : une pièce par dossier ; multi : pièces complémentaires prises en compte (allocation exacte, un dossier n'est compté que si toutes ses pièces sont couvertes)" }
+      responses:
+        '200': { description: "Plan d'achats", content: { application/json: { schema: { $ref: '#/components/schemas/PurchasePlan' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/repairs/recommendations/forecast:
+    get:
+      tags: [repairs]
+      operationId: getDemandForecast
+      summary: "Prévision de la demande hebdomadaire par catégorie (A8), comparée à la moyenne récente ; indique quand l'historique est insuffisant"
+      x-implemented: true
+      x-roles: [admin, sales, analyst, logistics]
+      parameters:
+        - { name: weeks, in: query, schema: { type: integer, minimum: 4, maximum: 26, default: 12 } }
+      responses:
+        '200': { description: "Prévision", content: { application/json: { schema: { $ref: '#/components/schemas/DemandForecast' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/repairs:
+    get:
+      tags: [repairs]
+      operationId: listRepairs
+      summary: "Demandes de réparation (un client ne voit que les siennes)"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [SUBMITTED, MATCHED, NO_MATCH, ACCEPTED, COMPLETED, CANCELLED] } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }]
+      responses:
+        '200': { description: "Page de demandes", content: { application/json: { schema: { $ref: '#/components/schemas/RepairPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [repairs]
+      operationId: createRepair
+      summary: "Crée une demande ; la correspondance automatique est lancée (propositions EXPLIQUÉES, aucune réservation)"
+      x-implemented: true
+      x-roles: [customer, sales, admin]
+      parameters: [{ name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RepairInput' } } } }
+      responses:
+        '201': { description: "Demande créée (SUBMITTED, MATCHED ou NO_MATCH)", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}:
+    get:
+      tags: [repairs]
+      operationId: getRepair
+      summary: "Détail : propositions, motifs d'exclusion, historique ; 404 pour la demande d'un autre client"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Demande", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/match:
+    post:
+      tags: [repairs]
+      operationId: rematchRepair
+      summary: "Relance la correspondance (nouvelles propositions ; les anciennes ouvertes sont remplacées)"
+      x-implemented: true
+      x-roles: [customer, sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Demande", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/proposals/{pid}/accept:
+    post:
+      tags: [repairs]
+      operationId: acceptProposal
+      summary: "VALIDATION UTILISATEUR : accepte une proposition et réserve l'exemplaire (jamais avant)"
+      x-implemented: true
+      x-roles: [customer, sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: pid, in: path, required: true, schema: { type: string, format: uuid } }, { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }]
+      responses:
+        '200': { description: "Demande acceptée (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/proposals/{pid}/reject:
+    post:
+      tags: [repairs]
+      operationId: rejectProposal
+      summary: "Refuse une proposition (aucune réservation n'existait)"
+      x-implemented: true
+      x-roles: [customer, sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }, { name: pid, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Demande", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/cancel:
+    post:
+      tags: [repairs]
+      operationId: cancelRepair
+      summary: "Annule la demande ; l'exemplaire réservé est rendu au stock"
+      x-implemented: true
+      x-roles: [customer, sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Demande annulée (rejeu idempotent)", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/complete:
+    post:
+      tags: [repairs]
+      operationId: completeRepair
+      summary: "Clôture : l'exemplaire est installé sur l'équipement et sort du stock"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: "Demande terminée", content: { application/json: { schema: { $ref: '#/components/schemas/RepairRequest' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/status:
+    get:
+      tags: [assistant]
+      operationId: getAssistantStatus
+      summary: "État réel des fournisseurs d'IA (Azure/Foundry et Llama local), du corpus et des outils ; Azure n'est prêt qu'après un appel réussi"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      responses:
+        '200': { description: État, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantStatus' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/chat:
+    post:
+      tags: [assistant]
+      operationId: postAssistantChat
+      summary: "Envoie une demande à l'assistant : tâche asynchrone (202) à interroger ; l'assistant agit avec les droits de l'utilisateur"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [message], properties: { message: { type: string, minLength: 1, maxLength: 4000 }, conversation_id: { type: string, format: uuid } } } } } }
+      responses:
+        '202': { description: Tâche acceptée, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantChatAccepted' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/tasks/{task_id}:
+    get:
+      tags: [assistant]
+      operationId: getAssistantTask
+      summary: "État, étapes factuelles et résultat d'une tâche (404 si elle n'appartient pas à l'appelant)"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Tâche, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantTask' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/tasks/{task_id}/cancel:
+    post:
+      tags: [assistant]
+      operationId: cancelAssistantTask
+      summary: "Annule une tâche en cours"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/conversations:
+    get:
+      tags: [assistant]
+      operationId: listAssistantConversations
+      summary: "Conversations de l'appelant (conservées 30 jours)"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/conversations/{conversation_id}:
+    get:
+      tags: [assistant]
+      operationId: getAssistantConversation
+      summary: "Messages d'une conversation de l'appelant"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [assistant]
+      operationId: deleteAssistantConversation
+      summary: "Supprime une conversation de l'appelant"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/ui-routes:
+    get:
+      tags: [assistant]
+      operationId: listAssistantUiRoutes
+      summary: "Catalogue fermé des routes d'interface que l'assistant peut proposer, filtré par rôle (identifiants, jamais d'URL)"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/actions/{action_id}/ack:
+    post:
+      tags: [assistant]
+      operationId: ackAssistantAction
+      summary: "Accusé de l'interface : executed, failed ou cancelled (une action n'est exécutée que sur cet accusé)"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: action_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [state], properties: { state: { type: string, enum: [executed, failed, cancelled] }, detail: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/status:
+    get:
+      tags: [assistant]
+      operationId: getCustomerAssistantStatus
+      summary: "Disponibilité de l'assistant client (sans détail de fournisseur de modèle)"
+      x-implemented: true
+      x-roles: [customer]
+      responses:
+        '200': { description: État, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/chat:
+    post:
+      tags: [assistant]
+      operationId: postCustomerAssistantChat
+      summary: "Demande à l'assistant client : tâche asynchrone (202). Les données lues sont CELLES DU CLIENT du jeton ; aucun identifiant client n'est accepté dans le corps"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [message], additionalProperties: false, properties: { message: { type: string, minLength: 1, maxLength: 4000 }, conversation_id: { type: string, format: uuid } } } } } }
+      responses:
+        '202': { description: Tâche acceptée, content: { application/json: { schema: { $ref: '#/components/schemas/AssistantChatAccepted' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/tasks/{task_id}:
+    get:
+      tags: [assistant]
+      operationId: getCustomerAssistantTask
+      summary: "État et réponse d'une tâche (vue client : texte, sources, actions, limites) ; 404 si elle n'appartient pas à l'appelant"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Tâche, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/tasks/{task_id}/cancel:
+    post:
+      tags: [assistant]
+      operationId: cancelCustomerAssistantTask
+      summary: "Annule une tâche en cours"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/conversations:
+    get:
+      tags: [assistant]
+      operationId: listCustomerAssistantConversations
+      summary: "Mes conversations avec l'assistant client"
+      x-implemented: true
+      x-roles: [customer]
+      responses:
+        '200': { description: Liste, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/conversations/{conversation_id}:
+    get:
+      tags: [assistant]
+      operationId: getCustomerAssistantConversation
+      summary: "Une de mes conversations (404 si elle n'est pas la mienne)"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Conversation, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    delete:
+      tags: [assistant]
+      operationId: deleteCustomerAssistantConversation
+      summary: "Supprime une de mes conversations"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: conversation_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Supprimée }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/ui-routes:
+    get:
+      tags: [assistant]
+      operationId: getCustomerAssistantUiRoutes
+      summary: "Routes de la boutique que l'assistant client peut proposer (liste fermée, aucune URL)"
+      x-implemented: true
+      x-roles: [customer]
+      responses:
+        '200': { description: Catalogue, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/actions/{action_id}/ack:
+    post:
+      tags: [assistant]
+      operationId: ackCustomerAssistantAction
+      summary: "Accuse l'exécution d'une action d'interface proposée à ce client"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: action_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/reports:
+    post:
+      tags: [assistant]
+      operationId: createReport
+      summary: "Génère un rapport (journalier, hebdomadaire ou à la demande) : calcul DÉTERMINISTE avec les droits de l'appelant, exports JSON/CSV/Markdown/XLSX relus après génération. Même période + mêmes filtres = même rapport (200 si régénéré, 201 si créé)"
+      x-implemented: true
+      x-roles: [admin, analyst, logistics, sales, catalog_manager]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReportCreate' } } } }
+      responses:
+        '200': { description: Rapport régénéré, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '201': { description: Rapport créé, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: Période ou champ invalide }
+    get:
+      tags: [assistant]
+      operationId: listReports
+      summary: "Rapports de l'appelant (un rapport n'est lisible que par son auteur)"
+      x-implemented: true
+      x-roles: [admin, analyst, logistics, sales, catalog_manager]
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+      responses:
+        '200': { description: Liste, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/reports/{rid}:
+    get:
+      tags: [assistant]
+      operationId: getReport
+      summary: "Rapport complet : période (UTC et fuseau), filtres, sections, sources lues, sections indisponibles, date de génération, fichiers et leur vérification. 404 si le rapport n'appartient pas à l'appelant"
+      x-implemented: true
+      x-roles: [admin, analyst, logistics, sales, catalog_manager]
+      parameters:
+        - { name: rid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Rapport, content: { application/json: { schema: { $ref: '#/components/schemas/Report' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/assistant/reports/{rid}/download:
+    get:
+      tags: [assistant]
+      operationId: downloadReport
+      summary: "Télécharge un fichier du rapport. Seuls les fichiers relus après génération sont servis (404 sinon) ; l'empreinte SHA-256 est dans X-Content-SHA256"
+      x-implemented: true
+      x-roles: [admin, analyst, logistics, sales, catalog_manager]
+      parameters:
+        - { name: rid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, required: true, schema: { type: string, enum: [json, csv, md, xlsx] } }
+      responses:
+        '200': { description: Fichier, content: { application/json: { schema: { type: string } }, text/csv: { schema: { type: string } }, text/markdown: { schema: { type: string } }, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/assistant/receipts:
+    get:
+      tags: [assistant]
+      operationId: listReceipts
+      summary: "Lots de réception de stock (état, bilan par lot)"
+      x-implemented: true
+      x-roles: [admin, logistics, analyst]
+      responses:
+        '200': { description: Liste }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [assistant]
+      operationId: uploadReceipt
+      summary: "Dépose un document de réception (JSON, CSV, XLSX en base64) : EXTRACTION puis VALIDATION, persistées séparément. Aucune écriture de stock sauf application automatique autorisée par la politique d'un administrateur. Même référence et même contenu : le lot existant est renvoyé (200) ; même référence et contenu différent : 409"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptUpload' } } } }
+      responses:
+        '201': { description: Lot créé, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '200': { description: "Document déjà déposé : état actuel du lot", content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '202': { description: "Extraction enregistrée, validation impossible (service de référence indisponible) : lignes non validées, ni rejetées", content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '409': { description: RECEIPT_REF_REUSED }
+        '413': { description: Document trop volumineux ou trop de lignes }
+        '422': { description: "Document illisible, référence manquante ou invalide" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/policy:
+    get:
+      tags: [assistant]
+      operationId: getReceiptPolicy
+      summary: "Politique d'application automatique des réceptions (désactivée par défaut)"
+      x-implemented: true
+      x-roles: [admin, logistics, analyst]
+      responses:
+        '200': { description: Politique, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptPolicy' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [assistant]
+      operationId: setReceiptPolicy
+      summary: "Définit la politique d'application automatique (rôles, entrepôts, formats, limites). Décision d'un administrateur : sans elle, aucune application automatique"
+      x-implemented: true
+      x-roles: [admin]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptPolicy' } } } }
+      responses:
+        '200': { description: Politique enregistrée, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptPolicy' } } } }
+        '422': { description: Politique incohérente }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}:
+    get:
+      tags: [assistant]
+      operationId: getReceipt
+      summary: "Lot : lignes extraites, résultat de validation, raison précise de chaque attente ou rejet, bilan accepté/rejeté/en attente, quantités calculées par le code, auteur et date d'application"
+      x-implemented: true
+      x-roles: [admin, logistics, analyst]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Lot, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '404': { description: Introuvable }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}/revalidate:
+    post:
+      tags: [assistant]
+      operationId: revalidateReceipt
+      summary: "Redemande la validation des lignes en attente (données de référence modifiées) ; les lignes déjà écrites ne bougent pas"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Lot, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}/apply:
+    post:
+      tags: [assistant]
+      operationId: applyReceipt
+      summary: "Exécution VALIDÉE par une personne : applique les lignes valides (ou rejoue les lignes nommées) via le service Stock avec le jeton de l'appelant. Rejouable : une ligne déjà écrite n'est jamais réécrite ; après une issue inconnue, l'état est vérifié avant tout rejeu"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptLineRefs' } } } }
+      responses:
+        '200': { description: "Lot et résumé d'exécution (lignes traitées, arrêt éventuel)", content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '409': { description: Lot annulé ou ligne inconnue }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}/cancel:
+    post:
+      tags: [assistant]
+      operationId: cancelReceipt
+      summary: "Annule un lot dont aucune ligne n'est écrite (409 sinon : annuler n'annule pas des mouvements déjà faits)"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: Lot annulé, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '409': { description: RECEIPT_ALREADY_WRITTEN }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}/lines/{line_ref}/reject:
+    post:
+      tags: [assistant]
+      operationId: rejectReceiptLine
+      summary: "Rejette une ligne avec un motif (impossible une fois la ligne écrite dans le stock)"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: line_ref, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptReject' } } } }
+      responses:
+        '200': { description: Lot, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '409': { description: LINE_ALREADY_WRITTEN }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/receipts/{bid}/lines/{line_ref}:
+    patch:
+      tags: [assistant]
+      operationId: correctReceiptLine
+      summary: "Lève une ambiguïté d'identification (produit, entrepôt) puis revalide la ligne. La quantité, l'unité et le numéro de série ne sont jamais modifiables : une ligne erronée se rejette"
+      x-implemented: true
+      x-roles: [admin, logistics]
+      parameters:
+        - { name: bid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: line_ref, in: path, required: true, schema: { type: string, maxLength: 120 } }
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiptCorrection' } } } }
+      responses:
+        '200': { description: Lot, content: { application/json: { schema: { $ref: '#/components/schemas/Receipt' } } } }
+        '409': { description: Ligne non corrigeable }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/automations:
+    get:
+      tags: [assistant]
+      operationId: getAutomations
+      summary: "État des automatisations : identité de service (NOT_CONFIGURED tant qu'aucun client n'est renseigné), fenêtres échues, dernière exécution et historique. Les rapports sont générés, jamais envoyés"
+      x-implemented: true
+      x-roles: [admin, analyst]
+      responses:
+        '200': { description: État, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/automations/run:
+    post:
+      tags: [assistant]
+      operationId: runAutomationsNow
+      summary: "Exécute maintenant les fenêtres échues (rapport journalier, hebdomadaire) et l'événement stock sous seuil avec les droits de l'administrateur. Idempotent : une fenêtre déjà traitée est ignorée (state skipped). Un plan de réapprovisionnement est une PROPOSITION : aucune quantité physique n'est créée"
+      x-implemented: true
+      x-roles: [admin]
+      responses:
+        '200': { description: "Résultat par automatisation : done, partial, failed ou skipped", content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/tasks/{task_id}/resume:
+    post:
+      tags: [assistant]
+      operationId: resumeAssistantTask
+      summary: "Reprend une tâche INTERROMPUE (service redémarré) sous le même identifiant : mêmes clés d'idempotence, donc aucune écriture déjà faite n'est doublée. 409 si la tâche n'est pas interrompue, 404 si elle n'appartient pas à l'appelant"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '202': { description: Reprise acceptée, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Tâche non interrompue }
+  /v1/customer-assistant/tasks/{task_id}/resume:
+    post:
+      tags: [assistant]
+      operationId: resumeCustomerAssistantTask
+      summary: "Reprise d'une tâche interrompue de l'assistant client (même identifiant de tâche, rôle customer seul)"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: task_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '202': { description: Reprise acceptée, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Tâche non interrompue }
+  /v1/assistant/local/probe:
+    post:
+      tags: [assistant]
+      operationId: probeLocalAssistantProvider
+      deprecated: true
+      summary: "Dépréciée : utiliser /v1/assistant/providers/local/probe. Arrêt prévu le 2027-06-07"
+      x-implemented: true
+      x-roles: [admin]
+      responses:
+        '202':
+          description: Sonde lancée en tâche de fond
+          headers:
+            Deprecation: { $ref: '#/components/headers/Deprecation' }
+            Sunset: { $ref: '#/components/headers/Sunset' }
+          content: { application/json: { schema: { type: object, properties: { accepted: { type: boolean }, note: { type: string } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/providers/{name}/probe:
+    post:
+      tags: [assistant]
+      operationId: probeAssistantProvider
+      summary: "Teste réellement les capacités d'un fournisseur (local, azure2, openrouter) : seul ce test autorise l'appel d'outils pour lui. 409 si le fournisseur n'est pas configuré"
+      x-implemented: true
+      x-roles: [admin]
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string, enum: [local, azure2, openrouter] } }
+      responses:
+        '202': { description: Sonde lancée, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Fournisseur non configuré }
+  /v1/assistant/observability/llm:
+    get:
+      tags: [assistant]
+      operationId: getLlmObservability
+      summary: "Appels aux modèles sur la période : fournisseur réel, issues, délais, jetons rapportés, jetons servis par le cache du fournisseur, bascules, tâches par état. Jamais de contenu ni de secret"
+      x-implemented: true
+      x-roles: [admin, analyst]
+      parameters:
+        - { name: hours, in: query, schema: { type: integer, minimum: 1, maximum: 720, default: 24 } }
+      responses:
+        '200': { description: Synthèse, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/preferences:
+    get:
+      tags: [assistant]
+      operationId: getStaffPreferences
+      summary: "Préférences EXPLICITES de l'appelant (Staff) : jamais déduites de l'historique"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      responses:
+        '200': { description: Préférences, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [assistant]
+      operationId: setStaffPreference
+      summary: "Enregistre une préférence (clé et valeur dans une liste fermée : language, report_period, report_format, detail_level)"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PreferenceBody' } } } }
+      responses:
+        '200': { description: Préférences, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: Valeur non admise }
+    delete:
+      tags: [assistant]
+      operationId: deleteStaffPreferences
+      summary: "Supprime une préférence (paramètre key) ou toutes"
+      x-implemented: true
+      x-roles: [admin, catalog_manager, analyst, logistics, sales]
+      parameters:
+        - { name: key, in: query, schema: { type: string, enum: [language, report_period, report_format, detail_level] } }
+      responses:
+        '200': { description: Préférences restantes, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customer-assistant/preferences:
+    get:
+      tags: [assistant]
+      operationId: getCustomerPreferences
+      summary: "Préférences EXPLICITES de l'appelant (Customer) : jamais déduites de l'historique"
+      x-implemented: true
+      x-roles: [customer]
+      responses:
+        '200': { description: Préférences, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [assistant]
+      operationId: setCustomerPreference
+      summary: "Enregistre une préférence (clé et valeur dans une liste fermée : language, report_period, report_format, detail_level)"
+      x-implemented: true
+      x-roles: [customer]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PreferenceBody' } } } }
+      responses:
+        '200': { description: Préférences, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { description: Valeur non admise }
+    delete:
+      tags: [assistant]
+      operationId: deleteCustomerPreferences
+      summary: "Supprime une préférence (paramètre key) ou toutes"
+      x-implemented: true
+      x-roles: [customer]
+      parameters:
+        - { name: key, in: query, schema: { type: string, enum: [language, report_period, report_format, detail_level] } }
+      responses:
+        '200': { description: Préférences restantes, content: { application/json: { schema: { $ref: '#/components/schemas/Preferences' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals:
+    get:
+      tags: [assistant]
+      operationId: listPurchaseProposals
+      summary: "Brouillons d'achat (A9)"
+      x-implemented: true
+      x-roles: [admin, sales, logistics, analyst]
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [assistant]
+      operationId: createPurchaseProposal
+      summary: "Prépare un brouillon d'achat depuis le plan A5 (statut DRAFT, fournisseur simulé)"
+      x-implemented: true
+      x-roles: [admin, sales, logistics]
+      parameters:
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [budget_eur], properties: { budget_eur: { type: number, minimum: 0, maximum: 200000 }, parts: { type: string, enum: [single, multi], default: single, description: "single = une piece par dossier (historique) ; multi = plan multi-pieces : toutes les pieces de chaque dossier, les pieces deja en stock restent identifiables dans `coverage` / `already_covered` sans devenir une ligne d'achat" } } } } } }
+      responses:
+        '201': { description: Brouillon, content: { application/json: { schema: { type: object, additionalProperties: true } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals/{pid}:
+    get:
+      tags: [assistant]
+      operationId: getPurchaseProposal
+      summary: "Détail, lignes, empreinte et historique d'un brouillon"
+      x-implemented: true
+      x-roles: [admin, sales, logistics, analyst]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    patch:
+      tags: [assistant]
+      operationId: editPurchaseProposal
+      summary: "Retire des lignes d'un brouillon (nouvelle version, nouvelle empreinte)"
+      x-implemented: true
+      x-roles: [admin, sales, logistics]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [remove_product_ids], properties: { remove_product_ids: { type: array, items: { type: integer }, minItems: 1 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals/{pid}/submit:
+    post:
+      tags: [assistant]
+      operationId: submitPurchaseProposal
+      summary: "Soumet le brouillon à approbation (DRAFT vers PENDING_APPROVAL)"
+      x-implemented: true
+      x-roles: [admin, sales, logistics]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals/{pid}/approve:
+    post:
+      tags: [assistant]
+      operationId: approvePurchaseProposal
+      summary: "Approuve ce contenu exact (version et empreinte) ; le créateur ne peut pas approuver"
+      x-implemented: true
+      x-roles: [admin]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [version, content_hash], properties: { version: { type: integer, minimum: 1 }, content_hash: { type: string, minLength: 64, maxLength: 64 } } } } } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals/{pid}/reject:
+    post:
+      tags: [assistant]
+      operationId: rejectPurchaseProposal
+      summary: "Rejette le brouillon"
+      x-implemented: true
+      x-roles: [admin]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/assistant/proposals/{pid}/execute:
+    post:
+      tags: [assistant]
+      operationId: executePurchaseProposal
+      summary: "Exécute de façon simulée un brouillon approuvé (aucun fournisseur réel) ; idempotent"
+      x-implemented: true
+      x-roles: [admin]
+      parameters:
+        - { name: pid, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: Idempotency-Key, in: header, required: true, schema: { type: string, minLength: 8, maxLength: 100 } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, additionalProperties: true } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/auth/config:
+    get:
+      tags: [auth]
+      operationId: authConfig
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: Paramètres OpenID Connect publics (émetteur, clients, PKCE)
+      responses:
+        '200': { description: "Configuration publique", content: { application/json: { schema: { $ref: '#/components/schemas/AuthConfig' } } } }
+        '429': { description: "Trop d'appels depuis cette adresse", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /v1/auth/authorize:
+    get:
+      tags: [auth]
+      operationId: authAuthorize
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: Redirige vers la page de connexion Keycloak (Authorization Code + PKCE S256)
+      parameters:
+        - { name: client_id, in: query, required: true, schema: { type: string } }
+        - { name: redirect_uri, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string, minLength: 8 } }
+        - { name: code_challenge, in: query, required: true, schema: { type: string, minLength: 43, maxLength: 128 } }
+      responses:
+        '302': { description: "Redirection vers Keycloak", headers: { Location: { schema: { type: string } } } }
+        '400': { description: "Client inconnu, code ou refresh token refusé", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { description: "Trop d'appels depuis cette adresse", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /v1/auth/token:
+    post:
+      tags: [auth]
+      operationId: authToken
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: Échange le code de connexion contre les jetons (aucun mot de passe)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CodeExchange' } } } }
+      responses:
+        '200': { description: "Jetons", content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '400': { description: "Client inconnu, code ou refresh token refusé", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { description: "Trop d'appels depuis cette adresse", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: authRefresh
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: Renouvelle les jetons (le refresh token ne sert qu'une fois)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
+      responses:
+        '200': { description: "Nouveaux jetons", content: { application/json: { schema: { $ref: '#/components/schemas/TokenResponse' } } } }
+        '400': { description: "Client inconnu, code ou refresh token refusé", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { description: "Trop d'appels depuis cette adresse", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: authLogout
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: Ferme la session Keycloak (rejouable)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RefreshRequest' } } } }
+      responses:
+        '204': { description: "Session fermée" }
+        '400': { description: "Client inconnu, code ou refresh token refusé", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '429': { description: "Trop d'appels depuis cette adresse", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  /v1/auth/me:
+    get:
+      tags: [auth]
+      operationId: authMe
+      x-implemented: true
+      summary: Identité portée par le jeton
+      x-roles: [admin, catalog_manager, analyst, logistics, sales, customer, service_account]
+      responses:
+        '200': { description: "Identité portée par le jeton", content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/auth/roles:
+    get:
+      tags: [auth]
+      operationId: authRoles
+      x-implemented: true
+      summary: Rôles de la plateforme, avec ceux du jeton
+      x-roles: [admin, catalog_manager, analyst, logistics, sales, customer, service_account]
+      responses:
+        '200': { description: "Rôles de la plateforme, avec ceux du jeton", content: { application/json: { schema: { $ref: '#/components/schemas/RoleList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+components:
+  securitySchemes:
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: http://localhost:18080/realms/reloop/.well-known/openid-configuration
+      description: Access token Keycloak (Authorization Code + PKCE ou Client Credentials), audience `reloop-api`. Jamais l'ID token.
+  parameters:
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+    PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+      description: Même clé + même corps = même résultat ; même clé + corps différent = 409.
+  responses:
+    Unauthorized: { description: "Jeton absent, invalide ou expiré", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Forbidden: { description: "Identifié mais rôle insuffisant", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    NotFound: { description: "Introuvable (ou objet d'un autre client)", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Conflict: { description: "Conflit d'état ou d'idempotence", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Invalid: { description: "Entrée invalide", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+    Unavailable: { description: "Dépendance indisponible (circuit ouvert) ; réessayer avec la même Idempotency-Key", content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+  headers:
+    Location:
+      description: "URI de la ressource créée."
+      schema: { type: string }
+    Deprecation:
+      description: "Date de dépréciation `@<secondes Unix>` (RFC 9745), ajoutée par la passerelle sur une route dépréciée. Aucune route /v1 ne l'est aujourd'hui."
+      schema: { type: string }
+    Sunset:
+      description: "Date d'arrêt prévue (RFC 8594), ajoutée avec Deprecation."
+      schema: { type: string }
+  schemas:
+    AuthConfig:
+      type: object
+      required: [issuer, authorization_endpoint, jwks_uri, audience, code_challenge_method, scope, clients]
+      properties:
+        issuer: { type: string }
+        authorization_endpoint: { type: string }
+        jwks_uri: { type: string }
+        audience: { type: string }
+        code_challenge_method: { type: string }
+        scope: { type: string }
+        clients:
+          type: array
+          items: { type: object, required: [client_id, redirect_uri], properties: { client_id: { type: string }, redirect_uri: { type: string } } }
+    CodeExchange:
+      type: object
+      additionalProperties: false
+      required: [client_id, code, code_verifier, redirect_uri]
+      properties:
+        client_id: { type: string }
+        code: { type: string }
+        code_verifier: { type: string, minLength: 43, maxLength: 128 }
+        redirect_uri: { type: string }
+    RefreshRequest:
+      type: object
+      additionalProperties: false
+      required: [client_id, refresh_token]
+      properties:
+        client_id: { type: string }
+        refresh_token: { type: string }
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string }
+        token_type: { type: string }
+        expires_in: { type: integer }
+        refresh_token: { type: string }
+        refresh_expires_in: { type: integer }
+        id_token: { type: string }
+        scope: { type: string }
+    Me:
+      type: object
+      required: [subject, roles, expires_at]
+      properties:
+        subject: { type: string }
+        roles: { type: array, items: { type: string } }
+        client_id: { type: [string, 'null'] }
+        expires_at: { type: string, format: date-time }
+    RoleList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { type: object, required: [name, description, granted], properties: { name: { type: string }, description: { type: string }, granted: { type: boolean } } }
+    Link:
+      type: object
+      required: [href, method]
+      properties:
+        href: { type: string, description: "Chemin relatif de la ressource ou de l'action." }
+        method: { type: string, enum: [GET, POST, PUT, PATCH, DELETE] }
+    Links:
+      type: object
+      description: "HATEOAS : `self` toujours présent ; les actions dépendent de l'état de la ressource. Un lien n'est pas une autorisation."
+      required: [self]
+      additionalProperties: { $ref: '#/components/schemas/Link' }
+    PurchasePlan:
+      type: object
+      description: "Plan d'achats : sac a dos exact (valeur d'un dossier = 100 + jours d'attente <= 30), cout estime a partir du prix catalogue"
+      required: [budget_cents, estimated_total_cents, budget_left_cents, requests_considered, requests_unblocked, lines, unfunded, uncoverable, hypotheses, method]
+      properties:
+        budget_cents: { type: integer }
+        estimated_total_cents: { type: integer }
+        budget_left_cents: { type: integer }
+        requests_considered: { type: integer }
+        requests_unblocked: { type: integer, description: "Dossiers dont la piece serait entierement couverte" }
+        served_by_current_stock: { type: array, items: { type: object, required: [demand_id, product_id, sku], properties: { demand_id: { type: string }, product_id: { type: integer }, sku: { type: string } } } }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [product_id, sku, name, quantity, unit_cost_cents, total_cents, compatibility_validated, covers, explanation]
+            properties:
+              product_id: { type: integer }
+              sku: { type: string }
+              name: { type: string }
+              category: { type: string }
+              quantity: { type: integer }
+              unit_cost_cents: { type: integer }
+              total_cents: { type: integer }
+              compatibility_validated: { type: boolean }
+              covers: { type: array, items: { type: object, required: [demand_id, equipment_model, waiting_days], properties: { demand_id: { type: string }, equipment_model: { type: string }, waiting_days: { type: integer }, label: { type: string } } } }
+              explanation: { type: string }
+        unfunded: { type: array, items: { type: object, required: [demand_id, equipment_model, estimated_cost_cents, sku, reason], properties: { demand_id: { type: string }, equipment_model: { type: string }, estimated_cost_cents: { type: integer }, sku: { type: string }, reason: { type: string } } } }
+        uncoverable: { type: array, items: { type: object, required: [demand_id, equipment_model, reason], properties: { demand_id: { type: string }, equipment_model: { type: string }, reason: { type: string } } } }
+        unvalidated_compatibility_lines: { type: integer }
+        multipart: { type: boolean, description: "Vrai si le plan est issu de l'allocation multi-pieces" }
+        dossiers: { type: array, description: "Multi-pieces : chaque dossier avec ses pieces retenues et son etat (FUNDED, UNFUNDED, UNCOVERABLE)", items: { type: object, properties: { demand_id: { type: string }, equipment_model: { type: string }, status: { type: string, enum: [FUNDED, UNFUNDED, UNCOVERABLE] }, parts: { type: array, items: { type: object, properties: { category: { type: [string, 'null'] }, product_id: { type: integer }, sku: { type: string }, compatibility_validated: { type: boolean }, unit_cost_cents: { type: integer }, coverage: { type: [string, 'null'], enum: [STOCK, PURCHASE, null], description: "STOCK = deja couverte par un exemplaire certifie (jamais une ligne d'achat) ; PURCHASE = a acheter (ligne du plan) ; null = dossier non retenu" }, from_stock: { type: integer }, to_buy: { type: integer } } } } } } }
+        optimal_value: { type: integer }
+        baseline_greedy_value: { type: integer }
+        method: { type: string }
+        hypotheses: { type: array, items: { type: string } }
+        generated_at: { type: string, format: date-time }
+    DemandForecast:
+      type: object
+      required: [as_of, unit, weeks_window, categories, caveats]
+      properties:
+        as_of: { type: string, format: date }
+        unit: { type: string }
+        weeks_window: { type: integer }
+        generated_at: { type: string, format: date-time }
+        caveats: { type: array, items: { type: string } }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [category, status, weeks_observed, history, unmet_repair_requests]
+            properties:
+              category: { type: string }
+              status: { type: string, enum: [OK, INSUFFICIENT_HISTORY] }
+              weeks_observed: { type: integer }
+              history: { type: array, items: { type: integer } }
+              total_observed: { type: integer }
+              forecast_next_week: { type: number, nullable: true }
+              baseline_forecast: { type: number }
+              model_forecast: { type: number }
+              method: { type: string, nullable: true }
+              alpha: { type: number }
+              mae_model: { type: number }
+              mae_baseline: { type: number }
+              gain_vs_baseline_pct: { type: number, nullable: true }
+              backtest_folds: { type: integer }
+              unmet_repair_requests: { type: integer }
+              note: { type: string }
+    ReportCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        kind: { type: string, enum: [daily, weekly, on_demand], default: on_demand, description: "daily = la veille civile (Europe/Paris) ; weekly = les 7 jours civils précédents ; on_demand = period OU start+end (92 jours au plus)" }
+        period: { type: string, enum: [today, yesterday, 7d, 30d] }
+        start: { type: string, format: date-time, description: "avec fuseau obligatoire" }
+        end: { type: string, format: date-time }
+        sections: { type: array, minItems: 1, maxItems: 3, items: { type: string, enum: [orders, repairs, low_stock] } }
+        formats: { type: array, minItems: 1, maxItems: 4, items: { type: string, enum: [json, csv, md, xlsx] } }
+        status: { type: string, maxLength: 30, description: "filtre : statut de commande" }
+    Report:
+      type: object
+      required: [id, kind, period, sections, sources, unavailable, generated_at, files]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string }
+        title: { type: string }
+        period: { type: object, required: [label, start, end, timezone], properties: { label: { type: string }, start: { type: string }, end: { type: string }, timezone: { type: string }, end_exclusive: { type: boolean } } }
+        filters: { type: object, additionalProperties: true }
+        sections: { type: object, additionalProperties: true, description: "orders, repairs, low_stock : une section absente est INDISPONIBLE (voir unavailable), jamais égale à zéro" }
+        sources: { type: array, items: { type: object, additionalProperties: true } }
+        unavailable: { type: array, items: { type: object, required: [section, reason], properties: { section: { type: string }, reason: { type: string } } } }
+        complete: { type: boolean }
+        generated_at: { type: string }
+        suggested_actions: { type: array, items: { type: object, additionalProperties: true }, description: "brouillons d'actions métier : rien n'est exécuté" }
+        files: { type: array, items: { type: object, required: [format, sha256, verified], properties: { format: { type: string }, sha256: { type: string }, verified: { type: boolean }, verification: { type: string }, size: { type: integer } } } }
+    ReceiptUpload:
+      type: object
+      required: [format, content]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [json, csv, xlsx] }
+        content: { type: string, maxLength: 1400000, description: "texte (json, csv) ou base64 (xlsx)" }
+        encoding: { type: string, enum: [text, base64], default: text }
+        receipt_ref: { type: string, maxLength: 80, description: "référence du document de réception ; sinon lue dans le document" }
+        name: { type: string, maxLength: 120 }
+        review_only: { type: boolean, default: false, description: "vrai : jamais d'application automatique" }
+    ReceiptLineRefs:
+      type: object
+      additionalProperties: false
+      properties:
+        line_refs: { type: array, items: { type: string }, description: "lignes à appliquer ou rejouer ; absent = toutes les lignes valides" }
+    ReceiptReject:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 200 }
+    ReceiptCorrection:
+      type: object
+      additionalProperties: false
+      properties:
+        product_id: { type: integer, minimum: 1 }
+        warehouse_id: { type: integer, minimum: 1 }
+    ReceiptPolicy:
+      type: object
+      required: [auto_apply_enabled, allowed_roles, allowed_warehouses, allowed_formats, max_lines, max_quantity_per_line, max_total_quantity]
+      additionalProperties: false
+      properties:
+        auto_apply_enabled: { type: boolean }
+        allowed_roles: { type: array, items: { type: string, enum: [admin, logistics] } }
+        allowed_warehouses: { type: array, items: { type: integer }, description: "liste vide = aucun entrepôt autorisé" }
+        allowed_formats: { type: array, items: { type: string, enum: [json, csv, xlsx] } }
+        max_lines: { type: integer, minimum: 1, maximum: 5000 }
+        max_quantity_per_line: { type: integer, minimum: 1, maximum: 100000 }
+        max_total_quantity: { type: integer, minimum: 1, maximum: 1000000 }
+    Receipt:
+      type: object
+      required: [id, receipt_ref, state, balance, lines]
+      properties:
+        id: { type: string, format: uuid }
+        receipt_ref: { type: string }
+        state: { type: string, enum: [extracted, validated, applying, applied, partial, rejected, cancelled] }
+        mode: { type: string, enum: [review, auto] }
+        balance: { type: object, additionalProperties: true, description: "lignes par statut, accepté/rejeté/en attente, quantités appliquée, à appliquer, en attente, rejetée (calculées par le code)" }
+        policy_snapshot: { type: object, additionalProperties: true }
+        replayed: { type: boolean }
+        validation: { type: object, additionalProperties: true }
+        auto: { type: object, additionalProperties: true }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, line_ref, status]
+            properties:
+              id: { type: string, format: uuid }
+              line_ref: { type: string }
+              status: { type: string, enum: [extracted, valid, pending, rejected, duplicate, applying, applied, failed] }
+              reason: { type: string, nullable: true, description: "raison précise d'une attente, d'un rejet, d'un doublon ou d'un échec" }
+              raw: { type: object, additionalProperties: true, description: "contenu extrait, à afficher comme TEXTE" }
+              normalized: { type: object, additionalProperties: true, nullable: true }
+              attempts: { type: integer }
+              applied_by: { type: string, nullable: true }
+              applied_at: { type: string, nullable: true }
+              effect: { type: object, additionalProperties: true, nullable: true }
+    PreferenceBody:
+      type: object
+      required: [key, value]
+      additionalProperties: false
+      properties:
+        key: { type: string, enum: [language, report_period, report_format, detail_level] }
+        value: { type: string, maxLength: 20, description: "language: fr ; report_period: today|yesterday|7d|30d ; report_format: json|csv|md|xlsx ; detail_level: short|detailed" }
+    Preferences:
+      type: object
+      properties:
+        preferences: { type: object, additionalProperties: { type: string } }
+        deleted: { type: integer }
+    Problem:
+      type: object
+      required: [status, code, title, correlation_id]
+      properties:
+        status: { type: integer }
+        code: { type: string, examples: [FORBIDDEN, IDEMPOTENCY_KEY_REUSED, INSUFFICIENT_STOCK] }
+        title: { type: string }
+        detail: { type: string }
+        correlation_id: { type: string }
+    Money: { type: integer, format: int64, minimum: 0, description: Montant en centimes }
+    OrderStatus:
+      type: string
+      enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, PAID, PREPARING, SHIPPED, DELIVERED, PAYMENT_FAILED, CANCELLED, COMPENSATION_PENDING]
+    ReservationStatus: { type: string, enum: [ACTIVE, CONFIRMED, CONSUMED, RELEASED, EXPIRED] }
+    CustomerInput:
+      type: object
+      required: [company_name, email]
+      properties:
+        company_name: { type: string, minLength: 1 }
+        contact_name: { type: string }
+        email: { type: string, format: email }
+        phone: { type: string }
+        address_line1: { type: string }
+        postal_code: { type: string }
+        city: { type: string }
+        country_code: { type: string, minLength: 2, maxLength: 2, default: FR }
+    Customer:
+      allOf:
+        - $ref: '#/components/schemas/CustomerInput'
+        - type: object
+          required: [id, created_at]
+          properties: { _links: { $ref: '#/components/schemas/Links' }, id: { type: integer, format: int64 }, linked_account: { type: boolean }, created_at: { type: string, format: date-time } }
+    CustomerPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/Customer' } }, total: { type: integer }, page: { type: integer }, page_size: { type: integer } }
+    OrderLineInput:
+      type: object
+      required: [product_id, quantity]
+      properties: { product_id: { type: integer, minimum: 1 }, quantity: { type: integer, minimum: 1, maximum: 10000 } }
+    OrderInput:
+      type: object
+      description: "Aucun montant ni prix : le serveur les calcule. `customer_id` n'est accepté que pour admin/sales ; pour un customer il est déduit du jeton (claim sub)."
+      required: [items]
+      properties: { customer_id: { type: integer, format: int64 }, items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineInput' } } }
+    OrderLine:
+      type: object
+      required: [product_id, sku, name, quantity, unit_price_cents, line_total_cents]
+      properties: { product_id: { type: integer }, sku: { type: string }, name: { type: string }, quantity: { type: integer }, unit_price_cents: { $ref: '#/components/schemas/Money' }, line_total_cents: { $ref: '#/components/schemas/Money' } }
+    Order:
+      type: object
+      required: [id, customer_id, status, total_cents, currency, created_at, updated_at]
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        id: { type: integer, format: int64 }
+        customer_id: { type: integer, format: int64 }
+        status: { $ref: '#/components/schemas/OrderStatus' }
+        total_cents: { $ref: '#/components/schemas/Money' }
+        currency: { type: string, examples: [EUR] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/OrderLine' } }
+            saga:
+              type: object
+              properties:
+                state: { type: string, enum: [STARTED, STOCK_RESERVING, STOCK_RESERVED, PAYMENT_PENDING, PAYMENT_UNKNOWN, COMPLETED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED, FAILED] }
+                next_action: { type: [string, 'null'] }
+                last_error: { type: [string, 'null'] }
+                attempts: { type: integer }
+                reservation_id: { type: [string, 'null'], format: uuid }
+                payment_id: { type: [string, 'null'], format: uuid }
+                steps: { type: array, items: { type: string } }
+            history: { type: array, items: { type: object, properties: { from_status: { type: string }, to_status: { type: string }, changed_at: { type: string, format: date-time } } } }
+    OrderPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/Order' } }, total: { type: integer }, page: { type: integer }, page_size: { type: integer } }
+    Warehouse:
+      type: object
+      required: [id, code, name, capacity_units, used_units, reserved_units, fill_rate_pct, status]
+      properties:
+        id: { type: integer, format: int64 }
+        code: { type: string }
+        name: { type: string }
+        capacity_units: { type: integer }
+        used_units: { type: integer, description: Pièces physiquement présentes (réservées incluses) }
+        reserved_units: { type: integer }
+        fill_rate_pct: { type: number }
+        status: { type: string, enum: [NORMAL, SATURATION_PROCHE], description: SATURATION_PROCHE au-dessus de 90 % }
+    Availability:
+      type: object
+      required: [product_id, quantity_available, status]
+      properties:
+        product_id: { type: integer }
+        quantity_available: { type: integer, minimum: 0, description: "Σ (physique − réservé) sur les entrepôts" }
+        status: { type: string, enum: [IN_STOCK, LOW, OUT_OF_STOCK], description: "LOW de 1 à 5 ; référence inconnue du stock = OUT_OF_STOCK" }
+    MovementPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, product_id, warehouse_id, movement_type, quantity_delta, reserved_delta, occurred_at]
+            properties:
+              id: { type: integer, format: int64 }
+              product_id: { type: integer }
+              warehouse_id: { type: integer, format: int64 }
+              movement_type: { type: string, enum: [RECEIPT, RESERVE, RELEASE, CONSUME, ADJUSTMENT, TRANSFER_IN, TRANSFER_OUT] }
+              quantity_delta: { type: integer }
+              reserved_delta: { type: integer }
+              reservation_id: { type: [string, 'null'], format: uuid }
+              reference: { type: [string, 'null'] }
+              occurred_at: { type: string, format: date-time }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+    StockLine:
+      type: object
+      required: [product_id, warehouse_id, quantity_on_hand, quantity_reserved, quantity_available, reorder_threshold, is_low]
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        product_id: { type: integer }
+        warehouse_id: { type: integer, format: int64 }
+        quantity_on_hand: { type: integer, minimum: 0 }
+        quantity_reserved: { type: integer, minimum: 0 }
+        quantity_available: { type: integer, description: Dérivé = on_hand − reserved }
+        reorder_threshold: { type: integer }
+        is_low: { type: boolean }
+    StockPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/StockLine' } }, total: { type: integer }, page: { type: integer }, page_size: { type: integer } }
+    ReceiptInput:
+      type: object
+      required: [product_id, warehouse_id, quantity]
+      properties: { product_id: { type: integer, minimum: 1 }, warehouse_id: { type: integer, format: int64 }, quantity: { type: integer, minimum: 1 }, reference: { type: string } }
+    StockAdjustment:
+      type: object
+      required: [warehouse_id]
+      properties: { warehouse_id: { type: integer, format: int64 }, reorder_threshold: { type: integer, minimum: 0 }, quantity_delta: { type: integer, description: Correction du physique (mouvement ADJUSTMENT) }, reason: { type: string } }
+    ReserveInput:
+      type: object
+      required: [order_id, items]
+      properties:
+        order_id: { type: integer, format: int64 }
+        items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineInput' } }
+    Reservation:
+      type: object
+      required: [id, status, items]
+      description: Appartient à une commande (order_id) OU à une réparation (repair_id), exactement l'un des deux.
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        id: { type: string, format: uuid }
+        order_id: { type: [integer, 'null'], format: int64 }
+        repair_id: { type: [string, 'null'], format: uuid }
+        status: { $ref: '#/components/schemas/ReservationStatus' }
+        expires_at: { type: [string, 'null'], format: date-time }
+        items: { type: array, items: { type: object, properties: { product_id: { type: integer }, warehouse_id: { type: integer, format: int64 }, quantity: { type: integer } } } }
+    PaymentInput:
+      type: object
+      required: [order_id, amount_cents, currency]
+      properties: { order_id: { type: integer, format: int64 }, amount_cents: { type: integer, format: int64, minimum: 1 }, currency: { type: string, examples: [EUR] }, business_retry: { type: boolean, default: false, description: Vrai uniquement pour une nouvelle tentative explicite après refus } }
+    Payment:
+      type: object
+      required: [id, order_id, amount_cents, currency, status, provider]
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        id: { type: string, format: uuid }
+        order_id: { type: integer, format: int64 }
+        amount_cents: { $ref: '#/components/schemas/Money' }
+        currency: { type: string }
+        status: { type: string, enum: [PENDING, SUCCEEDED, DECLINED, UNKNOWN] }
+        provider: { type: string, enum: [SIMULATED] }
+        provider_reference: { type: [string, 'null'] }
+        attempts: { type: array, items: { type: object, properties: { attempt_no: { type: integer }, status: { type: string }, is_business_retry: { type: boolean } } } }
+    Indicator:
+      type: object
+      required: [name, available, definition, period]
+      properties:
+        name: { type: string }
+        available: { type: boolean }
+        value: { type: [number, 'null'] }
+        unit: { type: string }
+        definition: { type: string, description: Définition précise (ex. commandes uniques par order_id, statut éligible) }
+        period: { type: object, properties: { from: { type: string, format: date-time }, to: { type: string, format: date-time } } }
+        computed_at: { type: [string, 'null'], format: date-time, description: Fraîcheur (horodatage du dernier calcul du pipeline) }
+        source: { type: string }
+    DashboardSummary:
+      type: object
+      required: [indicators]
+      properties: { indicators: { type: array, items: { $ref: '#/components/schemas/Indicator' } }, low_stock_products: { type: array, items: { $ref: '#/components/schemas/StockLine' } } }
+    SalesPoint: { type: object, required: [hour, orders], properties: { hour: { type: string, format: date-time }, orders: { type: integer }, revenue_cents: { type: integer, format: int64 } } }
+    PipelineStatus:
+      type: object
+      required: [available, pipelines]
+      properties:
+        available: { type: boolean }
+        pipelines:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              last_batch_id: { type: integer }
+              last_event_time: { type: [string, 'null'], format: date-time }
+              processed_at: { type: string, format: date-time }
+              age_seconds: { type: [number, 'null'], description: Secondes depuis le dernier signe de vie (lot vide compris) }
+              data_age_seconds: { type: [number, 'null'], description: Secondes depuis le dernier lot contenant des données }
+              stale: { type: boolean }
+              events_valid: { type: integer }
+              events_invalid: { type: integer }
+              events_duplicate: { type: integer }
+              events_late: { type: integer }
+    Alert:
+      type: object
+      required: [id, type, severity, raised_at, message]
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] }
+        severity: { type: string, enum: [INFO, WARNING, CRITICAL] }
+        raised_at: { type: string, format: date-time }
+        message: { type: string }
+        subject: { type: string }
+    UnitStatus: { type: string, enum: [PENDING_QC, IN_STOCK, RESERVED, INSTALLED, REJECTED] }
+    Unit:
+      type: object
+      required: [id, product_id, warehouse_id, serial_number, status]
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        id: { type: string, format: uuid }
+        product_id: { type: integer }
+        warehouse_id: { type: integer, format: int64 }
+        serial_number: { type: string }
+        status: { $ref: '#/components/schemas/UnitStatus' }
+        grade: { type: [string, 'null'], enum: [A, B, C, null] }
+        origin: { type: [string, 'null'] }
+        reservation_id: { type: [string, 'null'], format: uuid }
+        installed_on: { type: [string, 'null'] }
+        received_at: { type: string, format: date-time }
+        certified_at: { type: [string, 'null'], format: date-time }
+        installed_at: { type: [string, 'null'], format: date-time }
+    QualityCheck:
+      type: object
+      required: [id, check_type, result, inspector, checked_at]
+      properties:
+        id: { type: integer, format: int64 }
+        check_type: { type: string, enum: [VISUAL, FUNCTIONAL, ELECTRICAL, PRESSURE, CLEANING] }
+        result: { type: string, enum: [PASS, FAIL] }
+        grade: { type: [string, 'null'], enum: [A, B, C, null] }
+        measurements: { type: object }
+        notes: { type: [string, 'null'] }
+        inspector: { type: string }
+        checked_at: { type: string, format: date-time }
+    UnitEvent:
+      type: object
+      required: [id, event_type, to_status, actor, occurred_at]
+      properties:
+        id: { type: integer, format: int64 }
+        event_type: { type: string }
+        from_status: { type: [string, 'null'] }
+        to_status: { type: string }
+        actor: { type: string }
+        detail: { type: object }
+        occurred_at: { type: string, format: date-time }
+    UnitDetail:
+      allOf:
+        - { $ref: '#/components/schemas/Unit' }
+        - type: object
+          properties:
+            quality_checks: { type: array, items: { $ref: '#/components/schemas/QualityCheck' } }
+            history: { type: array, items: { $ref: '#/components/schemas/UnitEvent' } }
+    UnitPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/Unit' } }, total: { type: integer }, page: { type: integer }, page_size: { type: integer } }
+    UnitInput:
+      type: object
+      required: [product_id, warehouse_id, serial_number]
+      properties: { product_id: { type: integer, minimum: 1 }, warehouse_id: { type: integer, format: int64 }, serial_number: { type: string, maxLength: 80 }, origin: { type: string, maxLength: 300 } }
+    QualityCheckInput:
+      type: object
+      required: [check_type, result]
+      description: Un contrôle PASS exige un grade ; un contrôle FAIL rejette l'exemplaire.
+      properties:
+        check_type: { type: string, enum: [VISUAL, FUNCTIONAL, ELECTRICAL, PRESSURE, CLEANING] }
+        result: { type: string, enum: [PASS, FAIL] }
+        grade: { type: string, enum: [A, B, C] }
+        measurements: { type: object }
+        notes: { type: string, maxLength: 1000 }
+    UnitReserveInput:
+      type: object
+      required: [repair_id]
+      properties: { repair_id: { type: string, format: uuid }, ttl_minutes: { type: integer, minimum: 1, maximum: 4320 } }
+    UnitInstallInput:
+      type: object
+      required: [repair_id, installed_on]
+      properties: { repair_id: { type: string, format: uuid }, installed_on: { type: string, maxLength: 200 } }
+    EquipmentModel:
+      type: object
+      required: [model, products, validated]
+      properties: { model: { type: string }, products: { type: integer, description: Références compatibles (documentées) }, validated: { type: integer, description: dont compatibilités validées } }
+    RepairInput:
+      type: object
+      required: [equipment_model, symptom]
+      description: L'auteur vient du jeton ; aucun identifiant de client n'est accepté.
+      properties:
+        equipment_model: { type: string, maxLength: 120 }
+        equipment_serial: { type: string, maxLength: 80 }
+        category: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }
+        additional_categories: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }, description: "Pieces complementaires (A5 multi-pieces) : exigent une categorie principale, differentes d'elle ; n'alimentent que le plan d'achats" }
+        symptom: { type: string, minLength: 1, maxLength: 2000 }
+        budget_cents: { type: integer, minimum: 1 }
+    RepairStatus: { type: string, enum: [SUBMITTED, MATCHED, NO_MATCH, ACCEPTED, COMPLETED, CANCELLED] }
+    Explanation:
+      type: object
+      required: [summary, criteria]
+      description: Barème public (70 compatibilité validée / 40 documentée, +10 catégorie, +20/+10/0 grade A/B/C) ; la somme des points égale le score.
+      properties:
+        summary: { type: string }
+        criteria: { type: array, items: { type: object, required: [code, label, points], properties: { code: { type: string }, label: { type: string }, points: { type: integer } } } }
+        warnings: { type: array, items: { type: string } }
+        score_max: { type: integer }
+    Proposal:
+      type: object
+      required: [id, rank, product_id, product_name, unit_serial, grade, price_cents, match_type, score, explanation, status]
+      description: unit_id, warehouse_id et reservation_id ne sont renvoyés qu'au personnel (jamais à un client).
+      properties:
+        id: { type: string, format: uuid }
+        rank: { type: integer }
+        product_id: { type: integer }
+        product_sku: { type: string }
+        product_name: { type: string }
+        unit_serial: { type: string }
+        grade: { type: string, enum: [A, B, C] }
+        price_cents: { type: integer, format: int64 }
+        match_type: { type: string, enum: [EXACT, DOCUMENTED] }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        explanation: { $ref: '#/components/schemas/Explanation' }
+        status: { type: string, enum: [PROPOSED, ACCEPTED, REJECTED, UNAVAILABLE, SUPERSEDED] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        unit_id: { type: string, format: uuid }
+        warehouse_id: { type: integer, format: int64 }
+        reservation_id: { type: [string, 'null'], format: uuid }
+    RepairRequest:
+      type: object
+      required: [id, status, equipment_model, symptom, created_at]
+      properties:
+        _links: { $ref: '#/components/schemas/Links' }
+        id: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/RepairStatus' }
+        equipment_model: { type: string }
+        equipment_serial: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
+        additional_categories: { type: array, items: { type: string } }
+        symptom: { type: string }
+        budget_cents: { type: [integer, 'null'] }
+        requester: { type: string }
+        match_error: { type: [string, 'null'], description: Renseigné si catalogue ou inventaire étaient injoignables ; relancer /match }
+        matched_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        accepted_proposal_id: { type: [string, 'null'], format: uuid }
+        considered_products: { type: [integer, 'null'] }
+        proposals: { type: array, items: { $ref: '#/components/schemas/Proposal' } }
+        excluded: { type: array, items: { type: object, properties: { product_id: { type: integer }, product_sku: { type: string }, product_name: { type: string }, reasons: { type: array, items: { type: string } } } } }
+        history: { type: array, items: { type: object, properties: { event_type: { type: string }, from_status: { type: [string, 'null'] }, to_status: { type: string }, actor: { type: string }, occurred_at: { type: string, format: date-time } } } }
+    RepairPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties: { items: { type: array, items: { $ref: '#/components/schemas/RepairRequest' } }, total: { type: integer }, page: { type: integer }, page_size: { type: integer } }
+    AssistantStatus:
+      type: object
+      required: [state, mode, azure, local, tools]
+      properties:
+        state: { type: string, enum: [AZURE_READY, AZURE_UNVERIFIED, AZURE_DEGRADED, LOCAL_STARTING, LOCAL_READY, UNAVAILABLE] }
+        mode: { type: string, enum: [auto, azure, local] }
+        breaker_open: { type: boolean }
+        azure: { type: object, properties: { configured: { type: boolean }, state: { type: string }, detail: { type: [string, 'null'] } } }
+        local: { type: object, properties: { ready: { type: boolean }, state: { type: string }, detail: { type: [string, 'null'] }, capabilities: { type: object, additionalProperties: true } } }
+        corpus: { type: object, additionalProperties: true }
+        tools: { type: array, items: { type: string } }
+        limits: { type: array, items: { type: string } }
+    AssistantChatAccepted:
+      type: object
+      required: [task_id, conversation_id, state]
+      properties: { task_id: { type: string, format: uuid }, conversation_id: { type: string, format: uuid }, state: { type: string } }
+    AssistantUiAction:
+      type: object
+      required: [action_id, type, route_id, state]
+      properties:
+        action_id: { type: string, format: uuid }
+        type: { type: string, enum: [navigate, apply_filters, open_detail, prefill_draft, highlight_section] }
+        route_id: { type: string }
+        params: { type: object, additionalProperties: true }
+        state: { type: string, enum: [proposed, authorized, sent, executed, failed, cancelled] }
+    AssistantTask:
+      type: object
+      required: [task_id, state]
+      properties:
+        task_id: { type: string, format: uuid }
+        state: { type: string, enum: [queued, running, awaiting_approval, done, partial, failed, cancelled, interrupted], description: "partial = réponse incomplète (limite de jetons ou de coût atteinte, réponse tronquée) ; interrupted = service redémarré pendant l'exécution (reprise explicite possible)" }
+        steps: { type: array, items: { type: object, properties: { at: { type: string }, type: { type: string }, label: { type: string } } } }
+        result:
+          type: [object, 'null']
+          properties:
+            text: { type: string }
+            provider: { type: [string, 'null'] }
+            model: { type: [string, 'null'] }
+            mode: { type: string, enum: [normal, degraded, deterministic, cached] }
+            usage: { type: object, additionalProperties: true, description: "étapes, jetons rapportés, coût estimé, limite atteinte, troncature" }
+            sources: { type: array, items: { type: object, additionalProperties: true } }
+            actions: { type: array, items: { $ref: '#/components/schemas/AssistantUiAction' } }
+            limits: { type: array, items: { type: string } }
+    PartRecommendations:
+      type: object
+      required: [items, model_version, generated_at, context]
+      properties:
+        model_version: { type: string, example: rules-v1.0 }
+        generated_at: { type: string, format: date-time }
+        context: { type: string, enum: [repair, workshop, similar] }
+        score_note: { type: string }
+        cold_start: { type: boolean }
+        message: { type: string }
+        basis: { type: object, additionalProperties: true }
+        excluded: { type: object, additionalProperties: { type: integer }, description: "Nombre de pièces écartées par motif d'inéligibilité" }
+        limits: { type: array, items: { type: string } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [product_id, score, reason_codes]
+            properties:
+              product_id: { type: integer }
+              sku: { type: string }
+              name: { type: string }
+              category: { type: string }
+              price_cents: { type: integer }
+              score: { type: number, minimum: 0, maximum: 1 }
+              reason_codes: { type: array, items: { type: string } }
+              reasons: { type: array, items: { type: string } }
+              unit_grade: { type: [string, 'null'] }
+              compatibility_validated: { type: [boolean, 'null'] }

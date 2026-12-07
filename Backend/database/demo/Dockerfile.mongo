@@ -1,0 +1,15 @@
+# Image MongoDB de DÉMONSTRATION : base `reloop_catalog` (30 références synthétiques, validateur par catégorie, index) déjà chargée.
+# Données écrites dans l'image à la construction (dbpath hors du volume par défaut). Authentification activée ; identifiants PUBLICS de démonstration (README-DEMO.md).
+FROM mongo:7.0.16
+ENV DBPATH=/opt/reloop-mongo
+COPY catalog.archive.gz /tmp/seed/catalog.archive.gz
+RUN set -eux; \
+    mkdir -p "$DBPATH"; chown mongodb:mongodb "$DBPATH"; \
+    gosu mongodb mongod --dbpath "$DBPATH" --fork --logpath /tmp/mongod-build.log --bind_ip 127.0.0.1; \
+    mongorestore --quiet --gzip --archive=/tmp/seed/catalog.archive.gz; \
+    mongosh --quiet --eval 'db.getSiblingDB("admin").createUser({user:"reloop_demo", pwd:"reloop_demo", roles:[{role:"root", db:"admin"}]})'; \
+    gosu mongodb mongod --dbpath "$DBPATH" --shutdown; \
+    rm -rf /tmp/seed /tmp/mongod-build.log
+LABEL org.opencontainers.image.title="reloop-mongo-demo" org.opencontainers.image.description="MongoDB 7 + catalogue synthétique ReLoop Market (démonstration uniquement)"
+EXPOSE 27017
+CMD ["mongod", "--dbpath", "/opt/reloop-mongo", "--auth", "--bind_ip_all"]

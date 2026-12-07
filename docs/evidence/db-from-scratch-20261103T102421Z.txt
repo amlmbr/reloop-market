@@ -1,0 +1,43 @@
+# Reconstruction depuis zéro — 2026-11-03T10:24:21Z
+## 1. reset_dev (volumes supprimés)
+ Volume reloop-market_mongodata  Removed
+ Network reloop-market_default  Removed
+Suppression des conteneurs et volumes du projet reloop-market ...
+## 2. docker compose --profile core up -d
+ Container reloop-market-mongo-init-1  Started
+ Container reloop-market-db-bootstrap-1  Started
+ Container reloop-market-db-bootstrap-1  Exited
+ Container reloop-market-db-bootstrap-1  Exited
+ Container reloop-market-db-bootstrap-1  Exited
+ Container reloop-market-flyway-orders-1  Started
+ Container reloop-market-flyway-inventory-1  Started
+ Container reloop-market-flyway-payments-1  Started
+ Container reloop-market-flyway-orders-1  Exited
+ Container reloop-market-flyway-inventory-1  Exited
+ Container reloop-market-flyway-payments-1  Exited
+ Container reloop-market-db-grants-1  Started
+## 3. états des jobs
+db-bootstrap exited exit=0
+db-grants exited exit=0
+flyway-inventory exited exit=0
+flyway-orders exited exit=0
+flyway-payments exited exit=0
+mongo running exit=0
+mongo-init exited exit=0
+postgres running exit=0
+## 4. seed (1re exécution)
+jeu de données SYNTHÉTIQUE (graine déterministe) : 30 produits, 20 clients, 70 commandes, 366 mouvements
+[mongo] {'products_inserted': 30, 'counter': 1030}
+[orders] {'customers': 20, 'orders': 70, 'events': 70}
+[inventory] {'warehouses': 3, 'stock_rows': 59, 'reservations': 67, 'movements': 366, 'events': 433}
+[payments] {'payments': 61, 'attempts': 63, 'events': 63}
+## 5. seed (2e exécution : doit ne rien changer)
+jeu de données SYNTHÉTIQUE (graine déterministe) : 30 produits, 20 clients, 70 commandes, 366 mouvements
+[mongo] {'products_inserted': 0, 'counter': 1030}
+[orders] {'customers': 0, 'orders': 0, 'events': 0}
+[inventory] {'warehouses': 0, 'stock_rows': 0, 'reservations': 0, 'movements': 0, 'events': 0}
+[payments] {'payments': 0, 'attempts': 0, 'events': 0}
+## 6. pytest
+........................................................................ [ 67%]
+...................................                                      [100%]
+107 passed in 3.99s

@@ -1,0 +1,12 @@
+reloop-api-gateway:validated-20261124 67111943e74f
+reloop-assistant-service:validated-20261124 de20f7298d84
+reloop-catalog-service:validated-20261124 17282a32e39f
+reloop-gateway-auth-service:validated-20261124 c0d968e8b1c8
+reloop-insights-service:validated-20261124 ad5a3fab9bf9
+reloop-inventory-service:validated-20261124 3a738598c5f1
+reloop-minio:validated-20261124 37a53bf79f1d
+reloop-orders-service:validated-20261124 c3cbe6fbccfe
+reloop-outbox-relay:validated-20261124 fb849763199d
+reloop-payment-service:validated-20261124 d7c072b536b9
+reloop-repairs-service:validated-20261124 a7f6c0a3f211
+reloop-spark-streaming:validated-20261124 ed6f1f56b6e4

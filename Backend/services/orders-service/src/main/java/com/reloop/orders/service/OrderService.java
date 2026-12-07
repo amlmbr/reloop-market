@@ -1,0 +1,251 @@
+package com.reloop.orders.service;
+
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.reloop.common.config.CorrelationFilter;
+import com.reloop.common.event.OutboxWriter;
+import com.reloop.common.exception.ApiException;
+import com.reloop.common.service.IdempotencyService;
+import com.reloop.common.service.IdempotencyService.Begin;
+import com.reloop.common.service.IdempotencyService.Kind;
+import com.reloop.orders.client.CatalogueClient;
+import com.reloop.orders.client.CatalogueClient.Product;
+import com.reloop.orders.client.DownstreamResponse;
+import com.reloop.orders.client.InventoryClient;
+import com.reloop.orders.dto.CreateOrderRequest;
+import com.reloop.orders.dto.OrderDetailResponse;
+import com.reloop.orders.dto.OrderLineRequest;
+import com.reloop.orders.dto.OrderLineResponse;
+import com.reloop.orders.dto.OrderPageResponse;
+import com.reloop.orders.dto.OrderResponse;
+import com.reloop.orders.dto.OrderHistoryResponse;
+import com.reloop.orders.dto.SagaResponse;
+import com.reloop.orders.exception.TransientFailure;
+import com.reloop.orders.mapper.OrderMapper;
+import com.reloop.orders.repository.OrderRepository;
+import com.reloop.orders.repository.SagaRepository;
+import com.reloop.orders.security.Caller;
+import org.slf4j.MDC;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Cœur d'orders-service : transaction locale de la commande, puis Saga (réservation, paiement, compensation), circuit breaker et reprise. */
+@Service
+public class OrderService {
+    static final String SCOPE = "POST /v1/orders";
+
+    private final OrderRepository orders;
+    private final SagaRepository sagas;
+    private final TransactionTemplate tx;
+    private final IdempotencyService idem;
+    private final OutboxWriter outbox;
+    private final OrderSagaService saga;
+    private final CatalogueClient catalogue;
+    private final InventoryClient inventory;
+    private final JsonMapper mapper;
+    private final boolean simulation;
+
+    public OrderService(OrderRepository orders, SagaRepository sagas, TransactionTemplate tx, IdempotencyService idem,
+                        OutboxWriter outbox, OrderSagaService saga, CatalogueClient catalogue, InventoryClient inventory, JsonMapper mapper,
+                        @Value("${reloop.simulation.enabled:false}") boolean simulation) {
+        this.orders = orders;
+        this.sagas = sagas;
+        this.tx = tx;
+        this.idem = idem;
+        this.outbox = outbox;
+        this.saga = saga;
+        this.catalogue = catalogue;
+        this.inventory = inventory;
+        this.mapper = mapper;
+        this.simulation = simulation;
+    }
+
+    // ---- identité et propriété -----------------------------------------------------------------------------------
+    /** Un client connecté n'est QUE le client commercial lié à (iss, sub) de son jeton. Jamais un customer_id fourni par le frontend. */
+    public Optional<Long> linkedCustomerId(Jwt jwt) {
+        return orders.linkedCustomerId(jwt.getIssuer().toString(), jwt.getSubject());
+    }
+
+    // ---- création -------------------------------------------------------------------------------------------------
+    public ResponseEntity<String> create(CreateOrderRequest in, String key, Jwt jwt, String simulate) {
+        long customerId = resolveCustomer(in, jwt);
+        String actor = jwt.getSubject();
+        Begin b = tx.execute(st -> idem.begin(SCOPE, actor, key, in));
+        if (b.kind() == Kind.REPLAY) {
+            return ResponseEntity.status(200).contentType(MediaType.APPLICATION_JSON).header("Idempotent-Replay", "true").body(b.body());
+        }
+        if (b.kind() == Kind.IN_PROGRESS) {
+            if (b.body() != null) { // la commande a déjà été créée par une exécution interrompue : on la reprend sans rien dupliquer
+                @SuppressWarnings("unchecked") Map<String, Object> partial = mapper.readValue(b.body(), Map.class);
+                long orderId = ((Number) partial.get("order_id")).longValue();
+                if (!saga.abandoned(orderId)) { // l'exécution d'origine est toujours en cours : on ne la double pas
+                    throw new ApiException(409, "REQUEST_IN_PROGRESS", "une requête avec cette clé est en cours de traitement");
+                }
+                saga.advance(orderId);
+                return finish(actor, key, orderId, true);
+            }
+            throw new ApiException(409, "REQUEST_IN_PROGRESS", "une requête avec cette clé est en cours de traitement");
+        }
+        long orderId;
+        try {
+            Map<Integer, Product> products = loadProducts(in);
+            orderId = createOrder(in, customerId, products, simulate, actor, key);
+        } catch (RuntimeException e) { // échec AVANT tout effet métier : la clé est abandonnée, la requête reste rejouable
+            tx.executeWithoutResult(st -> idem.release(SCOPE, actor, key));
+            throw e;
+        }
+        saga.advance(orderId);
+        return finish(actor, key, orderId, false);
+    }
+
+    private ResponseEntity<String> finish(String actor, String key, long orderId, boolean resumed) {
+        OrderResponse view = order(orderId);
+        String json = mapper.writeValueAsString(view);
+        tx.executeWithoutResult(st -> idem.complete(SCOPE, actor, key, 201, view));
+        var response = ResponseEntity.status(resumed ? 200 : 201).contentType(MediaType.APPLICATION_JSON);
+        if (!resumed) response.header(HttpHeaders.LOCATION, view.selfHref());
+        return response.body(json);
+    }
+
+    private long resolveCustomer(CreateOrderRequest in, Jwt jwt) {
+        if (Caller.hasRole(jwt, "admin") || Caller.hasRole(jwt, "sales")) {
+            if (in.customerId() == null) throw new ApiException(422, "VALIDATION_ERROR", "customer_id obligatoire pour le personnel");
+            if (!orders.customerExists(in.customerId())) {
+                throw new ApiException(422, "CUSTOMER_NOT_FOUND", "client commercial inconnu");
+            }
+            return in.customerId();
+        }
+        long own = linkedCustomerId(jwt).orElseThrow(() -> new ApiException(403, "CUSTOMER_NOT_LINKED", "aucun client commercial n'est associé à ce compte"));
+        if (in.customerId() != null && in.customerId() != own) throw new ApiException(403, "FORBIDDEN", "commande pour un autre client interdite");
+        return own;
+    }
+
+    private Map<Integer, Product> loadProducts(CreateOrderRequest in) {
+        if (new LinkedHashSet<>(in.items().stream().map(OrderLineRequest::productId).toList()).size() != in.items().size()) {
+            throw new ApiException(422, "VALIDATION_ERROR", "un produit ne doit apparaître qu'une fois");
+        }
+        Map<Integer, Product> out = new LinkedHashMap<>();
+        for (OrderLineRequest l : in.items()) {
+            Optional<Product> p;
+            try {
+                p = catalogue.product(l.productId());
+            } catch (TransientFailure e) {
+                throw new ApiException(503, "CATALOG_UNAVAILABLE", "catalogue indisponible, réessayez avec la même Idempotency-Key");
+            }
+            Product prod = p.orElseThrow(() -> new ApiException(422, "PRODUCT_NOT_FOUND", "produit inconnu : " + l.productId()));
+            if (!prod.sellable()) throw new ApiException(422, "PRODUCT_UNAVAILABLE", "produit non commandable (archivé ou non publié) : " + l.productId());
+            if (!"EUR".equals(prod.currency())) throw new ApiException(422, "VALIDATION_ERROR", "devise non gérée : " + prod.currency());
+            out.put(prod.productId(), prod);
+        }
+        return out;
+    }
+
+    private long createOrder(CreateOrderRequest in, long customerId, Map<Integer, Product> products, String simulate, String actor, String key) {
+        return tx.execute(st -> {
+            long total = in.items().stream().mapToLong(l -> l.quantity() * products.get(l.productId()).priceCents()).sum();
+            long id = orders.insertOrder(customerId, total);
+            List<Map<String, Object>> eventItems = new ArrayList<>();
+            for (OrderLineRequest l : in.items()) {
+                Product p = products.get(l.productId());
+                orders.insertItem(id, p.productId(), p.sku(), p.name(), l.quantity(), p.priceCents());
+                eventItems.add(Map.of("product_id", p.productId(), "quantity", l.quantity(), "unit_price_cents", p.priceCents()));
+            }
+            orders.insertHistory(id, null, "PENDING", actor, MDC.get(CorrelationFilter.MDC_KEY));
+            List<String> steps = new ArrayList<>();
+            if (simulation && simulate != null) steps.add("SIMULATE:" + simulate); // démonstration/tests uniquement
+            sagas.insert(UUID.randomUUID(), id, mapper.writeValueAsString(steps));
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("order_id", id);
+            payload.put("customer_id", customerId);
+            payload.put("total_cents", total);
+            payload.put("currency", "EUR");
+            payload.put("items", eventItems);
+            outbox.write("order.created", "order", String.valueOf(id), payload);
+            idem.checkpoint(SCOPE, actor, key, Map.of("order_id", id)); // reprise possible si le processus s'arrête ici
+            return id;
+        });
+    }
+
+    // ---- lecture --------------------------------------------------------------------------------------------------
+    public OrderResponse order(long id) {
+        return orders.find(id).orElseThrow(() -> new ApiException(404, "NOT_FOUND", "commande introuvable"));
+    }
+
+    /** Contrôle d'OBJET : un client ne voit que ses commandes ; celle d'un autre client est « introuvable » (404), pas « interdite ». */
+    public OrderDetailResponse detail(long id, Jwt jwt) {
+        OrderResponse o = order(id);
+        if (!Caller.isStaff(jwt)) {
+            Optional<Long> own = linkedCustomerId(jwt);
+            if (own.isEmpty() || own.get() != o.customerId()) throw new ApiException(404, "NOT_FOUND", "commande introuvable");
+        }
+        List<OrderLineResponse> items = orders.items(id);
+        List<OrderHistoryResponse> history = orders.history(id);
+        SagaResponse sv = orders.sagaView(id).orElse(null);
+        return OrderMapper.toDetail(o, items, history, sv);
+    }
+
+    public OrderPageResponse list(Jwt jwt, String status, OffsetDateTime from, OffsetDateTime to, String sort, int page, int pageSize) {
+        Long customerId = null;
+        if (!Caller.isStaff(jwt)) {
+            Optional<Long> own = linkedCustomerId(jwt);
+            if (own.isEmpty()) return new OrderPageResponse(List.of(), 0, page, pageSize);
+            customerId = own.get();
+        }
+        String orderBy = switch (sort == null ? "created_desc" : sort) {
+            case "created_asc" -> "created_at ASC, id ASC";
+            case "total_desc" -> "total_cents DESC, id DESC";
+            case "total_asc" -> "total_cents ASC, id ASC";
+            case "created_desc" -> "created_at DESC, id DESC";
+            default -> throw new ApiException(422, "VALIDATION_ERROR", "tri inconnu");
+        };
+        return orders.page(customerId, status, from, to, orderBy, page, pageSize);
+    }
+
+    // ---- logistique : PAID -> PREPARING -> SHIPPED -> DELIVERED ----------------------------------------------------
+    public OrderResponse transition(long id, String to, Jwt jwt) {
+        String from = switch (to) {
+            case "PREPARING" -> "PAID";
+            case "SHIPPED" -> "PREPARING";
+            case "DELIVERED" -> "SHIPPED";
+            default -> throw new ApiException(422, "VALIDATION_ERROR", "transition manuelle autorisée vers PREPARING, SHIPPED ou DELIVERED");
+        };
+        OrderResponse o = order(id);
+        if (o.status().equals(to)) return o; // rejeu idempotent
+        if (!o.status().equals(from)) throw new ApiException(409, "INVALID_TRANSITION", "transition " + o.status() + " -> " + to + " interdite");
+        if (to.equals("SHIPPED")) { // l'expédition consomme le stock réservé (physique et réservé décrémentés une fois)
+            UUID rid = sagas.reservationIdOf(id);
+            DownstreamResponse r;
+            try {
+                r = inventory.consume(rid);
+            } catch (TransientFailure e) {
+                throw new ApiException(503, "INVENTORY_UNAVAILABLE", "stock indisponible, réessayez");
+            }
+            if (r.status() != 200) throw new ApiException(409, "SHIPMENT_REFUSED", "expédition refusée par inventory (" + r.str("code") + ")");
+        }
+        tx.executeWithoutResult(st -> {
+            int n = orders.updateStatus(id, to, from);
+            if (n == 1) {
+                orders.insertHistory(id, from, to, jwt.getSubject(), MDC.get(CorrelationFilter.MDC_KEY));
+            }
+        });
+        return order(id);
+    }
+
+    // ---- diagnostic ------------------------------------------------------------------------------------------------
+    public List<Map<String, Object>> openSagas() {
+        return orders.openSagas();
+    }
+}

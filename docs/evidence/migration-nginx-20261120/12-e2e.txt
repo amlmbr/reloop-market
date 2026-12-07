@@ -1,0 +1,15 @@
+# 2026-11-20T16:45:19Z début : .venv/Scripts/python scripts/run_tests.py --level e2e
+
+=== [e2e] navigateur (Playwright)
+    [admin] › specs\admin-overview.spec.ts:197:3 › Back-office jade : bureau 1440 px › le lien « Commandes » reprend la fenêtre réellement utilisée par le tableau de bord : même compte que l’API, y compris pour une commande venant d’être créée 
+  139 passed (24.8m)
+npm ERR! Lifecycle script `test` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @reloop/e2e@1.0.0 
+npm ERR!   at location: C:\efrei\Data use case\reloop-market\tests\e2e
+
+  Niveau        Étape                                         Résultat   Durée
+  e2e           navigateur (Playwright)                       ÉCHEC     1488.4 s
+
+  0/1 étapes réussies — ÉCHEC
+# code de sortie : 1  fin : 2026-11-20T17:10:07Z

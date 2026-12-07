@@ -1,0 +1,3 @@
+EMAIL raw/events: 19066 lignes, 0 contenant une adresse e-mail
+EMAIL curated/events: 18496 lignes, 0 contenant une adresse e-mail
+1 passed in 3.11s

@@ -1,0 +1,53 @@
+# Job « fast » de .github/workflows/ci.yml exécuté localement le 2026-11-23T15:50:08+0100
+# Dossier neuf : D:\Temp\ci-run-20261123
+
+copie propre du dépôt : OK (2 s)
+[ignorée] actions/checkout@v4 : action GitHub (remplacée par la copie propre et les outils locaux)
+[ignorée] actions/setup-python@v5 : action GitHub (remplacée par la copie propre et les outils locaux)
+[ignorée] actions/setup-node@v4 : action GitHub (remplacée par la copie propre et les outils locaux)
+[OK ] Environnement Python (.venv) et dépendances JavaScript (128 s) : "C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe" -m venv .venv
+      61 packages are looking for funding
+        run `npm fund` for details
+      
+      9 moderate severity vulnerabilities
+      
+      To address issues that do not require attention, run:
+        npm audit fix
+      
+      To address all issues (including breaking changes), run:
+        npm audit fix --force
+      
+      Run `npm audit` for details.
+[OK ] Secrets (la valeur de chaque secret du .env ne doit apparaître nulle part) (12 s) : .venv/Scripts/python scripts/setup.py >/dev/null && .venv/Scripts/python scripts/secret_scan.py
+      [secrets] 871 fichiers analysés ; 26 valeur(s) secrète(s) du .env recherchée(s) ; motifs : 5
+      [secrets] OK : aucun secret trouvé
+[OK ] Types TypeScript générés à jour avec le contrat OpenAPI (git absent : empreintes f929cc2d6fb4eb1d -> f929cc2d6fb4eb1d)
+[OK ] static + unit + contract (68 s) : .venv/Scripts/python scripts/run_tests.py --level static,unit,contract --evidence
+        static        en-têtes de code                              OK           4.9 s
+        static        types TypeScript                              OK          20.9 s
+        unit          catalog-service                               OK           5.0 s
+        unit          insights-service                              OK           3.6 s
+        unit          gateway-auth-service (validateur JWT de la gateway NGINX) OK           3.0 s
+        unit          repairs-service (+ recommandations A4/A5/A8)  OK           3.9 s
+        unit          assistant-service (A6/A9, sans modèle ni réseau) OK           2.8 s
+        unit          JavaScript (tokens, client API, back-office, formulaire client) OK           4.1 s
+        contract      OpenAPI / événements                          OK           9.5 s
+      
+        10/10 étapes réussies — tout est vert
+        preuve : docs/evidence/tests-static+unit+contract-20261123T145343Z.txt
+[OK ] Gateway NGINX : image épinglée et configuration valide (nginx -t) (3 s) : docker build -t reloop-gateway-ci Backend/gateway && docker run --rm reloop-gateway-ci nginx -t
+      #11 [7/7] RUN chmod +x /docker-entrypoint.d/30-reloop-gateway.sh  && mkdir -p /etc/nginx/generated /usr/share/nginx/empty  && chown -R nginx:nginx /etc/nginx/generated /var/cache/nginx
+      #11 CACHED
+      
+      #12 exporting to image
+      #12 exporting layers done
+      #12 writing image sha256:48c1ff0d56bc5040b0209ebed5a2b451319de62e7960a8354481a2df46ad33ff done
+      #12 naming to docker.io/library/reloop-gateway-ci done
+      #12 DONE 0.0s
+      
+      View build details: docker-desktop://dashboard/build/desktop-linux/desktop-linux/a3v3gm2vh5f3m3sm91l7ibgu9
+      nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+      nginx: configuration file /etc/nginx/nginx.conf test is successful
+[ignorée] actions/upload-artifact@v4 : action GitHub (remplacée par la copie propre et les outils locaux)
+
+RÉSULTAT : toutes les étapes exécutables sont passées (218 s)

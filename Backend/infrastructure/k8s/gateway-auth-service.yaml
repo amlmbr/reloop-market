@@ -1,0 +1,34 @@
+# gateway-auth-service : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: gateway-auth-service, namespace: reloop, labels: { app: gateway-auth-service } }
+spec:
+  selector: { app: gateway-auth-service }
+  ports:
+    - { name: http, port: 8009, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: gateway-auth-service, namespace: reloop, labels: { app: gateway-auth-service } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: gateway-auth-service } }
+  template:
+    metadata: { labels: { app: gateway-auth-service } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: gateway-auth-service
+          image: reloop-gateway-auth-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8009 }
+          env:
+            - { name: GWAUTH_ISSUER, value: "__ISSUER__" }
+            - { name: GWAUTH_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 96Mi }, limits: { memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false }

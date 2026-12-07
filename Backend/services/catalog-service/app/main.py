@@ -1,0 +1,54 @@
+"""catalog-service : API GraphQL du catalogue (FastAPI + Strawberry). Contrat : Backend/contracts/graphql/catalog.graphql."""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from urllib.parse import quote
+
+from fastapi import FastAPI
+from pymongo import AsyncMongoClient
+
+from .clients.stock_grpc import StockGrpc
+from .core.config import Settings, get_settings
+from .core.logging_config import configure_logging
+from .core.middleware import CorrelationMiddleware
+from .graphql.context import make_context_getter
+from .graphql.schema import build_schema
+from .repositories.catalog_repository import CatalogRepository
+from .routers import health
+from .routers.catalog_graphql import GRAPHQL_PREFIX, build_graphql_router
+from .security import TokenValidator
+from .services.catalog_service import CatalogService
+from .services.ports import ReferenceChecker
+
+
+def create_app(settings: Settings | None = None, validator: TokenValidator | None = None,
+               checker: ReferenceChecker | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    validator = validator or TokenValidator(settings.issuer, settings.audience, settings.allowed_algorithms,
+                                            settings.leeway_seconds, jwks_url=settings.jwks_url)
+    schema = build_schema(settings.max_query_depth)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        uri = (f"mongodb://{quote(settings.mongo_user)}:{quote(settings.mongo_password, safe='')}@{settings.mongo_host}:"
+               f"{settings.mongo_port}/{settings.mongo_db}?authSource={settings.mongo_db}")
+        client = AsyncMongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000)
+        app.state.mongo = client
+        app.state.service = CatalogService(CatalogRepository(client[settings.mongo_db]), checker)
+        app.state.stock = StockGrpc(settings.stock_grpc_target, ca_file=settings.stock_grpc_ca) if settings.stock_grpc_target else None
+        yield
+        if app.state.stock:
+            await app.state.stock.close()
+        await client.close()
+
+    app = FastAPI(title="ReLoop catalog-service", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.settings = settings
+    app.add_middleware(CorrelationMiddleware)
+    app.include_router(build_graphql_router(schema, make_context_getter(validator, settings), settings.enable_graphiql), prefix=GRAPHQL_PREFIX)
+    app.include_router(health.router)
+    return app
+
+
+def app_factory() -> FastAPI:  # uvicorn --factory app.main:app_factory
+    configure_logging()
+    return create_app()

@@ -1,0 +1,19 @@
+# Retour arrière : NGINX -> Spring Cloud Gateway (exécuté le 2026-11-20T14:57:31Z)
+ Container reloop-market-api-gateway-1 Stopped 
+ Container reloop-market-api-gateway-spring-1 Started 
+bascule vers Spring terminée en 21 s, santé=healthy
+reloop-market-api-gateway-spring-1 reloop-api-gateway:dev 127.0.0.1:18081->8080/tcp
+reloop-market-gateway-auth-service-1 reloop-gateway-auth-service:dev 8009/tcp
+GET /actuator/health/readiness -> 200
+HTTP/1.1 401 
+......                                                                   [100%]
+6 passed, 12 deselected in 74.76s (0:01:14)
+200
+
+# Retour vers NGINX (procédure inverse)
+ Container reloop-market-api-gateway-spring-1 Stopped 
+ Container reloop-market-api-gateway-1 Started 
+bascule vers NGINX terminée en 9 s, santé=healthy
+ Container reloop-market-api-gateway-spring-1 Removed 
+Server: nginx
+assistant -> api-gateway:8080 readiness 200

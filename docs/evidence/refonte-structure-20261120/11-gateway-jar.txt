@@ -1,0 +1,24 @@
+# Preuve du produit qui route et authentifie : contenu de l'archive exécutée par le conteneur reloop-market-api-gateway-1 (/app/app.jar)
+# Commande : docker cp reloop-market-api-gateway-1:/app/app.jar … puis liste des bibliothèques et classes applicatives
+
+## Bibliothèques pertinentes (BOOT-INF/lib)
+  micrometer-registry-prometheus-1.17.2.jar
+  nimbus-jose-jwt-10.9.1.jar
+  reloop-common-1.0.0.jar
+  spring-boot-4.1.2.jar
+  spring-cloud-commons-5.0.2.jar
+  spring-cloud-gateway-server-webmvc-5.0.2.jar
+  spring-cloud-starter-gateway-server-webmvc-5.0.2.jar
+  spring-security-oauth2-core-7.1.2.jar
+  spring-security-oauth2-jose-7.1.2.jar
+  spring-security-oauth2-resource-server-7.1.2.jar
+
+## Classes applicatives de la gateway (BOOT-INF/classes/com/reloop)
+  com/reloop/gateway/GatewayApplication.class
+  com/reloop/gateway/config/CorsConfig.class
+  com/reloop/gateway/config/UpstreamHttpConfig.class
+  com/reloop/gateway/exceptions/UpstreamErrors.class
+  com/reloop/gateway/sec/HeaderSanitizerFilter.class
+  com/reloop/gateway/sec/RateLimitFilter.class
+
+## Ancien paquet fr/efrei présent dans l'archive ? -> False

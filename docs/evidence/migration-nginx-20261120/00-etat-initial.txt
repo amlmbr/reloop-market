@@ -1,0 +1,18 @@
+2026-11-20T14:25:00Z
+reloop-api-gateway:dev 67111943e74f 5 hours ago
+reloop-inventory-service:dev 5ab831601850 5 hours ago
+reloop-payment-service:dev 74692f7f2f51 5 hours ago
+reloop-orders-service:dev f5fcc649c224 5 hours ago
+reloop-insights-service:dev ad5a3fab9bf9 5 hours ago
+reloop-repairs-service:dev a7f6c0a3f211 5 hours ago
+reloop-assistant-service:dev 6222cbec3e40 5 hours ago
+reloop-catalog-service:dev 51e0b6b2e146 5 hours ago
+reloop-minio:2025-10-15 37a53bf79f1d 7 days ago
+reloop-spark-streaming:4.0.5 da826473019d 7 days ago
+reloop-outbox-relay:dev fb849763199d 7 days ago
+reloop/mongo-demo:1.0 3f54ed04d3d3 2 weeks ago
+reloop/postgres-demo:1.0 6a6e942e575a 2 weeks ago
+image=sha256:67111943e74f6bc7e9cba0000ce9b25c2141b3a4908158cff6a08cd6d8cb6a77 started=2026-11-20T09:40:08.787928116Z
+app.jar
+Picked up JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=60
+openjdk version "21.0.13" 2026-10-20 LTS

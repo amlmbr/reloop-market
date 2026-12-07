@@ -1,0 +1,69 @@
+== db + contract ==
+........................................................................ [ 58%]
+....................................................                     [100%]
+124 passed in 8.01s
+exit: 0
+== catalog-service unit ==
+.............................                                            [100%]
+29 passed in 1.71s
+exit: 0
+== insights-service unit ==
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+17 passed, 1 warning in 1.57s
+exit: 0
+== JS unit ==
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 294.6537
+exit: 0
+== typecheck ==
+> @reloop/ui@1.0.0 typecheck
+> tsc --noEmit
+
+exit: 0
+== auth (Keycloak reel) ==
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\efrei\Data use case\reloop-market\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+76 passed, 1 warning in 230.14s (0:03:50)
+exit: 0
+== services (Java reels) ==
+FAILED tests/integration/services/test_payment_service.py::test_retry_after_decline_must_be_explicit_and_is_identified
+FAILED tests/integration/services/test_payment_service.py::test_unknown_result_is_not_a_refusal_and_is_resolved_by_consultation
+FAILED tests/integration/services/test_payment_service.py::test_lost_response_payment_is_committed_and_not_duplicated
+FAILED tests/integration/services/test_payment_service.py::test_concurrent_payments_for_one_order_charge_once
+FAILED tests/integration/services/test_payment_service.py::test_validation_errors
+13 failed, 151 passed in 417.52s (0:06:57)
+exit: 1
+== data platform + observability ==
+.venv\Lib\site-packages\httpx\_models.py:829: HTTPStatusError
+=========================== short test summary info ===========================
+FAILED tests/integration/data/test_pipeline.py::test_payment_decline_burst_raises_a_failure_alert
+FAILED tests/integration/data/test_pipeline.py::test_real_order_flows_through_the_whole_chain_once
+FAILED tests/integration/data/test_pipeline.py::test_kafka_outage_does_not_lose_events_the_relay_catches_up
+3 failed, 25 passed in 622.35s (0:10:22)
+exit: 1
+== e2e (customer + admin) ==
+
+        npx playwright show-trace test-results\customer-catalogue-liste-p-0b5ca-isponibilité-issue-de-l-API-customer\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [customer] › specs\customer.spec.ts:74:3 › catalogue › liste paginée, recherche, filtre, tri, disponibilité issue de l'API 
+  48 passed (5.8m)
+exit: 1
+== fin ==
+
+== RELANCES APRÈS CORRECTION (le premier passage ci-dessus contenait des échecs ; causes et corrections dans docs/progress.md) ==
+services (Java réels) : 164 passed in 629.11s   [jeton de compte de service (5 min) expirant en cours de suite : fixture à portée module ; test « chemin non routé » à jour]
+data platform + observability : 27 passed, 1 failed in 950.09s (alerte PAYMENT_FAILURE : minute partagée avec le test précédent)
+data platform, test corrigé relancé SEUL : 1 passed (la suite complète des 28 tests n'a PAS été rejouée d'un seul tenant après cette correction)
+e2e (customer + admin) : 49 passed in 5.0m  (le scénario client « liste paginée… » avait échoué au premier passage, réussi seul puis dans la relance complète : cause non élucidée, non reproduite)

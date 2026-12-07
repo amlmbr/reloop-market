@@ -1,0 +1,104 @@
+{
+  "outils": "Playwright Chromium",
+  "pile": "compose core+data+observability, applications exportées (dist)",
+  "captures": [
+    {
+      "file": "boutique-accueil-deconnecte-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:04.757Z"
+    },
+    {
+      "file": "boutique-accueil-connecte-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:08.832Z"
+    },
+    {
+      "file": "boutique-catalogue-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:11.616Z"
+    },
+    {
+      "file": "boutique-fiche-produit-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:14.121Z"
+    },
+    {
+      "file": "boutique-reparations-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:16.960Z"
+    },
+    {
+      "file": "backoffice-vue-ensemble-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:22.489Z"
+    },
+    {
+      "file": "backoffice-tableau-produits-1440.png",
+      "viewport": "1440x900",
+      "scrollWidth": 1440,
+      "scrollHeight": 900,
+      "at": "2026-11-23T08:49:25.161Z"
+    },
+    {
+      "file": "boutique-accueil-deconnecte-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:27.031Z"
+    },
+    {
+      "file": "boutique-accueil-connecte-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:30.959Z"
+    },
+    {
+      "file": "boutique-catalogue-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:33.664Z"
+    },
+    {
+      "file": "boutique-fiche-produit-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:36.128Z"
+    },
+    {
+      "file": "boutique-reparations-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:38.941Z"
+    },
+    {
+      "file": "backoffice-vue-ensemble-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:44.430Z"
+    },
+    {
+      "file": "backoffice-tableau-produits-390.png",
+      "viewport": "390x844",
+      "scrollWidth": 390,
+      "scrollHeight": 844,
+      "at": "2026-11-23T08:49:47.080Z"
+    }
+  ]
+}

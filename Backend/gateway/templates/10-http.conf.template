@@ -1,0 +1,51 @@
+# Contexte http de la gateway. Rendu au démarrage : seules les variables RELOOP_* sont substituées (NGINX_ENVSUBST_FILTER),
+# les variables NGINX ($uri, $request_id...) restent intactes.
+
+# --- Journal d'accès JSON (stdout) --------------------------------------------------------------------------------------------------
+# Jamais d'en-tête Authorization, de jeton, de corps ni de chaîne de requête : `path` est $uri (sans query).
+# sub / roles / client : identité VÉRIFIÉE par le validateur (vides si la requête n'a pas atteint la vérification).
+log_format reloop escape=json '{"ts":"$time_iso8601","correlation_id":"$reloop_cid","request_id":"$request_id","trace_id":"$reloop_trace_id",'
+                              '"method":"$request_method","path":"$uri","route":"$reloop_route","status":$status,"duration_s":$request_time,'
+                              '"bytes":$body_bytes_sent,"upstream":"$upstream_addr","upstream_status":"$upstream_status",'
+                              '"upstream_s":"$upstream_response_time","sub":"$auth_sub","roles":"$auth_roles","client":"$auth_client",'
+                              '"remote_addr":"$remote_addr","user_agent":"$http_user_agent"}';
+access_log /dev/stdout reloop;
+
+# --- Identifiant de corrélation ------------------------------------------------------------------------------------------------------
+# Le client peut en fournir un (1 à 64 caractères sûrs) : il est conservé ; sinon, un identifiant est généré ($request_id, 32 hexadécimaux).
+map $http_x_correlation_id $reloop_cid_in {
+    "~^[A-Za-z0-9._-]{1,64}$"  $http_x_correlation_id;
+    default                    "";
+}
+map $reloop_cid_in $reloop_cid {
+    ""         $request_id;
+    default    $reloop_cid_in;
+}
+
+# --- CORS (origines explicites, jamais *) -----------------------------------------------------------------------------------------------
+# $cors_origin est défini dans 00-cors-origins.conf (RELOOP_CORS_ORIGINS). Pré-vérification = OPTIONS + Access-Control-Request-Method.
+map "$request_method:$cors_origin:$http_access_control_request_method" $cors_preflight {
+    default           no;
+    "~^OPTIONS:.+:.+$"  allowed;
+    "~^OPTIONS::.+$"    denied;
+}
+
+# --- Limitation d'appels ------------------------------------------------------------------------------------------------------------
+# Principal : limit_req par IDENTITÉ VÉRIFIÉE (claim `sub`, posé par auth_request) = « reloop_user ». limit_req s'exécute en phase preaccess,
+# AVANT auth_request (phase access) : dans la location qui porte auth_request, $auth_sub est vide et rien n'est limité. La requête est donc
+# redirigée en interne (try_files) vers @routed, où la valeur existe. Contrainte vérifiée à l'essai : limit_req ne s'exécute qu'UNE fois par
+# requête ; toutes les zones de limit_req doivent donc être déclarées dans @routed (jamais aussi dans la location d'auth_request).
+# Filet : « reloop_ip » (adresse TCP du client, jamais un en-tête modifiable). Plafond large : derrière Docker Desktop, tous les navigateurs
+# locaux partagent une même adresse. Garde-fou en amont de l'authentification : limit_conn par adresse (reloop_conn).
+limit_req_zone $auth_sub           zone=reloop_user:10m rate=${RELOOP_RATE_REFILL}r/s;
+limit_req_zone $binary_remote_addr zone=reloop_ip:10m   rate=${RELOOP_RATE_IP}r/s;
+limit_req_zone $binary_remote_addr zone=reloop_login:10m rate=${RELOOP_RATE_LOGIN}r/s;   # chemins publics de connexion (sans jeton)
+limit_conn_zone $binary_remote_addr zone=reloop_conn:10m;
+limit_req_status 429;
+limit_conn_status 429;
+limit_req_log_level warn;
+limit_conn_log_level warn;
+
+include /etc/nginx/reloop/routes.conf;
+include /etc/nginx/reloop/deprecations.conf;
+include /etc/nginx/generated/otel-http.inc;

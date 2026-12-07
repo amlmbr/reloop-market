@@ -1,0 +1,55 @@
+/**
+ * Droits d'AFFICHAGE du back-office, alignés sur la matrice des services (docs/architecture/authentication.md).
+ * Ils servent uniquement à ne pas proposer d'action vouée au refus : masquer un bouton n'est PAS un contrôle de sécurité,
+ * chaque service revérifie le jeton et les droits (un refus du serveur est affiché tel quel).
+ */
+export const INTERNAL_ROLES = ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'] as const;
+
+export type Action =
+  | 'orders.read' | 'orders.create' | 'orders.transition'
+  | 'customers.read'
+  | 'catalog.read' | 'catalog.write'
+  | 'warehouses.read' | 'stock.read' | 'stock.receive' | 'movements.read' | 'reservations.read'
+  | 'diagnostics.read' | 'insights.read'
+  | 'assistant.use' | 'reports.use' | 'automations.read' | 'automations.run' | 'receipts.read' | 'receipts.write' | 'receipts.policy' | 'proposals.read' | 'proposals.prepare' | 'proposals.approve'
+  | 'units.read' | 'units.write' | 'repairs.read' | 'repairs.decide' | 'repairs.complete' | 'recommendations.read';
+
+const RULES: Record<Action, string[]> = {
+  'orders.read': ['admin', 'analyst', 'logistics', 'sales'],
+  'orders.create': ['admin', 'sales'],
+  'orders.transition': ['admin', 'logistics'],
+  'customers.read': ['admin', 'sales', 'analyst'],
+  'insights.read': ['admin', 'catalog_manager', 'analyst', 'logistics'],
+  'assistant.use': ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'],
+  'automations.read': ['admin', 'analyst'],
+  'automations.run': ['admin'],
+  'reports.use': ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'],
+  'receipts.read': ['admin', 'logistics', 'analyst'],
+  'receipts.write': ['admin', 'logistics'],
+  'receipts.policy': ['admin'],
+  'proposals.read': ['admin', 'sales', 'logistics', 'analyst'],
+  'proposals.prepare': ['admin', 'sales', 'logistics'],
+  'proposals.approve': ['admin'],
+  'units.read': ['admin', 'catalog_manager', 'analyst', 'logistics'],
+  'units.write': ['admin', 'logistics'],
+  'repairs.read': ['admin', 'sales', 'logistics', 'analyst'],
+  'recommendations.read': ['admin', 'sales', 'logistics', 'analyst'],
+  'repairs.decide': ['admin', 'sales'],
+  'repairs.complete': ['admin', 'logistics'],
+  'catalog.read': ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'],
+  'catalog.write': ['admin', 'catalog_manager'],
+  'warehouses.read': ['admin', 'analyst', 'logistics'],
+  'stock.read': ['admin', 'catalog_manager', 'analyst', 'logistics'],
+  'stock.receive': ['admin', 'logistics'],
+  'movements.read': ['admin', 'analyst', 'logistics'],
+  'reservations.read': ['admin', 'analyst', 'logistics'],
+  'diagnostics.read': ['admin'],
+};
+
+export const can = (roles: string[] | undefined, action: Action) => !!roles?.some((r) => RULES[action].includes(r));
+export const isInternal = (roles: string[] | undefined) => !!roles?.some((r) => (INTERNAL_ROLES as readonly string[]).includes(r));
+
+export const roleLabel: Record<string, string> = {
+  admin: 'Administrateur', catalog_manager: 'Responsable catalogue', analyst: 'Analyste', logistics: 'Logistique', sales: 'Commercial',
+  customer: 'Client', service_account: 'Compte technique',
+};

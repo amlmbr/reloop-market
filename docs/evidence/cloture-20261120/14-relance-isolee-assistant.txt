@@ -1,0 +1,22 @@
+# 2026-11-20T20:51:26Z début : .venv/Scripts/python -m pytest tests/integration/assistant/test_assistant.py::test_procedure_question_cites_the_authorized_document tests/integration/assistant/test_procurement_and_navigation.py::test_a_budget_question_uses_the_multi_plan_by_default -q -p no:cacheprovider
+F.                                                                       [100%]
+================================== FAILURES ===================================
+____________ test_procedure_question_cites_the_authorized_document ____________
+
+tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...7-JSxMJ9zx22zum_ayc-MIw8zVuDC7D9m8rifUr0jq8DkAAszjfkNCm5slMOxjHPjPbfV6CXIdTPcNvHQ3NnBdGZfrB0ZyUcgxjm2LRgqBhGO_og', ...}
+llama_ready = None
+
+    def test_procedure_question_cites_the_authorized_document(tokens, llama_ready):
+        t = ask(tokens["logistics"], "Que faire après un contrôle non conforme ?")
+        r = t["result"]
+>       assert t["state"] == "done" and any(s.get("document_id") == "PROC-QC-001" for s in r["sources"])
+E       AssertionError: assert ('done' == 'done'
+E         
+E           done and False)
+E        +  where False = any(<generator object test_procedure_question_cites_the_authorized_document.<locals>.<genexpr> at 0x0000019386EA4EE0>)
+
+tests\integration\assistant\test_assistant.py:85: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_assistant.py::test_procedure_question_cites_the_authorized_document
+1 failed, 1 passed in 91.82s (0:01:31)
+# code de sortie : 1  fin : 2026-11-20T20:53:00Z

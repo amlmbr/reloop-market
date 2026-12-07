@@ -1,0 +1,11 @@
+=== [e2e] navigateur (Playwright) — code 1
+
+> @reloop/e2e@1.0.0 test
+> node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test
+
+Error: Timed out waiting 60000ms from config.webServer.
+
+npm ERR! Lifecycle script `test` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @reloop/e2e@1.0.0 
+npm ERR!   at location: C:\efrei\Data use case\reloop-market\tests\e2e 

@@ -1,0 +1,22 @@
+package com.reloop.orders.security;
+
+import com.reloop.common.security.RouteRule;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+
+/** Droits par route. Le contrôle d'objet (client A ≠ client B) est fait dans OrderService, pas ici. */
+@Configuration
+class RouteRules {
+    private static final String[] ORDER_READERS = {"admin", "analyst", "logistics", "sales", "service_account", "customer"};
+
+    @Bean @Order(1) RouteRule createOrder() { return new RouteRule(HttpMethod.POST, "/v1/orders", "admin", "sales", "customer"); }
+    @Bean @Order(2) RouteRule listOrders() { return new RouteRule(HttpMethod.GET, "/v1/orders", ORDER_READERS); }
+    @Bean @Order(3) RouteRule transitions() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/transitions", "admin", "logistics"); }
+    @Bean @Order(4) RouteRule getOrder() { return new RouteRule(HttpMethod.GET, "/v1/orders/*", ORDER_READERS); }
+    @Bean @Order(5) RouteRule readCustomers() { return new RouteRule(HttpMethod.GET, "/v1/customers", "admin", "sales", "analyst"); }
+    @Bean @Order(6) RouteRule writeCustomers() { return new RouteRule(HttpMethod.POST, "/v1/customers", "admin", "sales"); }
+    @Bean @Order(6) RouteRule readCustomer() { return new RouteRule(HttpMethod.GET, "/v1/customers/*", "admin", "sales", "analyst"); }
+    @Bean @Order(7) RouteRule diagnostics() { return new RouteRule(HttpMethod.GET, "/v1/diagnostics", "admin"); }
+}

@@ -1,0 +1,55 @@
+"""Règles de validation des entrées du catalogue (messages exploitables par l'API ; le validateur MongoDB reste le dernier rempart)."""
+from __future__ import annotations
+
+from pydantic import ValidationError
+
+from ..exceptions import ValidationFailure
+from ..schemas.product import ATTR_MODELS, Sku
+
+
+def validate_attributes(category: str, attributes: dict) -> dict:
+    model = ATTR_MODELS.get(category)
+    if model is None:
+        raise ValidationFailure([f"catégorie inconnue : {category}"])
+    try:
+        return model.model_validate(attributes).model_dump()
+    except ValidationError as e:
+        raise ValidationFailure([f"attributes.{'.'.join(str(x) for x in err['loc'])} : {err['msg']}" for err in e.errors()]) from e
+
+
+def validate_sku(sku: str) -> str:
+    try:
+        return Sku(value=sku).value
+    except ValidationError as e:
+        raise ValidationFailure([f"sku : {e.errors()[0]['msg']}"]) from e
+
+
+def validate_price(price_cents: int) -> int:
+    if price_cents < 0:
+        raise ValidationFailure(["priceCents : doit être positif ou nul"])
+    return price_cents
+
+
+SECTORS = ("automotive", "aeronautics", "industrial")
+_TEXT_LIMITS = {"equipment_family": 120, "brand": 80, "manufacturer_ref": 80}
+
+
+def validate_optional_text(field: str, value: str | None) -> str | None:
+    """Secteur (énumération), famille d'équipement, marque, référence fabricant : texte court facultatif ; une chaîne vide efface la valeur."""
+    if value is None:
+        return None
+    v = value.strip()
+    if field == "sector":
+        if v not in SECTORS:
+            raise ValidationFailure([f"sector : une valeur parmi {', '.join(SECTORS)}"])
+        return v
+    if len(v) > _TEXT_LIMITS[field]:
+        raise ValidationFailure([f"{field} : {_TEXT_LIMITS[field]} caractères au plus"])
+    return v
+
+
+def validate_name(name: str) -> str:
+    n = name.strip()
+    if not n or len(n) > 200:
+        raise ValidationFailure(["name : 1 à 200 caractères"])
+    return n

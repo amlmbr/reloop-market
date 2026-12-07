@@ -1,0 +1,3065 @@
+{
+  "id": "A9",
+  "title": "Préparation des achats : brouillon simulé, lignes/coût, rôles, validation, rejeu, expiration, périmètre des pièces",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:15:41+00:00",
+  "finished_at": "2026-11-23T14:15:52+00:00",
+  "checks_ok": 29,
+  "checks_total": 29,
+  "checks": [
+    {
+      "label": "dossier de besoin à deux pièces, aucune en stock : NO_MATCH",
+      "expected": "NO_MATCH",
+      "observed": "NO_MATCH",
+      "ok": true
+    },
+    {
+      "label": "analyste : création -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "client : création -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    },
+    {
+      "label": "brouillon créé : 201, statut DRAFT, fournisseur SIMULATED",
+      "expected": [
+        201,
+        "DRAFT",
+        true
+      ],
+      "observed": [
+        201,
+        "DRAFT",
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "la pompe (pièce principale) est dans les lignes du brouillon",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "le moteur (pièce complémentaire) n'est PAS dans le brouillon : une seule pièce par dossier",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "coût : total du brouillon = Σ (coût unitaire × quantité) des lignes",
+      "expected": 90000,
+      "observed": 90000,
+      "ok": true
+    },
+    {
+      "label": "coût unitaire de la ligne pompe = prix catalogue (150,00 €) et le dossier de test figure dans ses 'demands'",
+      "expected": [
+        15000,
+        true
+      ],
+      "observed": [
+        15000,
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "le plan A5 parts=multi couvre le moteur pour ce dossier (le brouillon, non)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "rejeu : même brouillon, nombre de brouillons inchangé (pas de second brouillon)",
+      "expected": [
+        "081ee606-91f5-4d52-bb24-1871524c9faf",
+        20
+      ],
+      "observed": [
+        "081ee606-91f5-4d52-bb24-1871524c9faf",
+        20
+      ],
+      "ok": true
+    },
+    {
+      "label": "approuver un brouillon non soumis -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "soumission par l'analyste -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "soumis à validation : PENDING_APPROVAL",
+      "expected": "PENDING_APPROVAL",
+      "observed": "PENDING_APPROVAL",
+      "ok": true
+    },
+    {
+      "label": "le créateur (commercial) ne peut pas approuver -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "l'analyste ne peut pas approuver -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "empreinte périmée -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "exécution avant approbation -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "approuvé : APPROVED",
+      "expected": "APPROVED",
+      "observed": "APPROVED",
+      "ok": true
+    },
+    {
+      "label": "exécution par le commercial -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "exécution : COMPLETED, note SIMULÉE",
+      "expected": [
+        "COMPLETED",
+        true
+      ],
+      "observed": [
+        "COMPLETED",
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "rejeu : en-tête Idempotent-Replay, aucune seconde action",
+      "expected": [
+        200,
+        "true"
+      ],
+      "observed": [
+        200,
+        "true"
+      ],
+      "ok": true
+    },
+    {
+      "label": "journal : une seule exécution et une seule complétion",
+      "expected": [
+        1,
+        1
+      ],
+      "observed": [
+        1,
+        1
+      ],
+      "ok": true
+    },
+    {
+      "label": "refus : REJECTED",
+      "expected": "REJECTED",
+      "observed": "REJECTED",
+      "ok": true
+    },
+    {
+      "label": "approuver un brouillon refusé -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "modification : empreinte et version changent",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "l'ancienne empreinte ne peut plus être approuvée -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "brouillon échu : statut EXPIRED à la lecture",
+      "expected": "EXPIRED",
+      "observed": "EXPIRED",
+      "ok": true
+    },
+    {
+      "label": "approuver un brouillon expiré -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Brouillon : couvre UNIQUEMENT la pièce principale de chaque dossier (plan single) ; les pièces complémentaires ne sont pas achetées par A9 alors que A5 parts=multi les couvre. Le brouillon porte sur TOUS les dossiers en attente de la base (pas seulement le dossier de recette) : les lignes du dossier de test sont repérées par product_id.",
+    "Exécution : SIMULÉE (fournisseur SIMULATED) ; aucun message, achat ni paiement réel. L'état FAILED n'est jamais produit (l'exécution simulée ne peut pas échouer) ; timeout d'exécution/réconciliation : non testable en simulation."
+  ],
+  "data": {
+    "creation_reponse_cles": [
+      "already_covered_by_stock",
+      "already_existed",
+      "content_hash",
+      "expires_at",
+      "lines",
+      "mode",
+      "next_step",
+      "proposal_id",
+      "purchases",
+      "reading",
+      "requests_unblocked",
+      "status",
+      "supplier",
+      "total_eur",
+      "version"
+    ],
+    "brouillon": {
+      "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+      "version": 1,
+      "hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+      "total_cents": 90000,
+      "budget_cents": 5000000,
+      "nb_lignes": 4,
+      "cles_ligne": [
+        "demands",
+        "product_id",
+        "quantity",
+        "sku",
+        "unit_cost_cents"
+      ],
+      "cles_contenu": [
+        "budget_cents",
+        "currency",
+        "lines",
+        "supplier",
+        "total_cents"
+      ]
+    },
+    "lignes_du_dossier_de_test": [
+      {
+        "sku": "RL-TST-ACC-3E092E6E",
+        "demands": [
+          "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+        ],
+        "quantity": 1,
+        "product_id": 6662,
+        "unit_cost_cents": 15000
+      }
+    ],
+    "dossiers_concernes": [
+      {
+        "demand_id": "144f0a08-3f74-4fd7-85a2-7efdc266df26",
+        "equipment_model": "Machine ACC1123150981D2-A9",
+        "waiting_days": 0,
+        "label": "00000000-0000-4000-8000-0000000000c1",
+        "part_category": "PUMP"
+      }
+    ],
+    "seconde_execution_autre_cle": {
+      "status": 409,
+      "body": {
+        "status": 409,
+        "code": "ALREADY_EXECUTED",
+        "title": "conflit d'état",
+        "correlation_id": "67e021d2-0dbd-4646-ac28-f62956f8928f",
+        "detail": "ce brouillon a déjà été exécuté : aucun deuxième engagement n'est créé"
+      }
+    },
+    "journal": [
+      "created",
+      "submitted",
+      "approved",
+      "executing",
+      "completed"
+    ],
+    "execution_ref": "SIM-E0ED355DFB"
+  },
+  "calls": [
+    {
+      "label": "créer le produit « A9 Pompe » (PUMP, 15000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 244,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-3E092E6E",
+            "name": "A9 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 15000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A9",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6662
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A9 Moteur » (MOTOR, 20000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 241,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-4535383D",
+            "name": "A9 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "priceCents": 20000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A9",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6663
+          }
+        }
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 123150981D2-A9 » {'category': 'PUMP', 'additional_categories': ['MOTOR']}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 308,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A9",
+        "symptom": "A9 pompe et moteur",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "144f0a08-3f74-4fd7-85a2-7efdc266df26",
+        "status": "NO_MATCH",
+        "equipment_model": "Machine ACC1123150981D2-A9",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "symptom": "A9 pompe et moteur",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:15:42.396055+00:00",
+        "created_at": "2026-11-23T14:15:42.354303+00:00",
+        "updated_at": "2026-11-23T14:15:42.396055+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6663,
+            "product_sku": "RL-TST-ACC-4535383D",
+            "product_name": "A9 Moteur [ACC1123150981D2]"
+          },
+          {
+            "reasons": [
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6662,
+            "product_sku": "RL-TST-ACC-3E092E6E",
+            "product_name": "A9 Pompe [ACC1123150981D2]"
+          }
+        ],
+        "considered_products": 68,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:15:42.354303+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "NO_MATCH",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:15:42.396055+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "création par l'analyste",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 403,
+      "ms": 247,
+      "request": {
+        "budget_eur": 5000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "00d14d1f-e0eb-45a1-926a-1fe2ae4c3d55"
+      }
+    },
+    {
+      "label": "création par un client",
+      "role": "customer",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 403,
+      "ms": 257,
+      "request": {
+        "budget_eur": 5000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "0e2e8bdd-7ca8-457b-8fb0-9d3a4c145be3"
+      }
+    },
+    {
+      "label": "création anonyme",
+      "role": "anonyme",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 401,
+      "ms": 259,
+      "request": {
+        "budget_eur": 5000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "authentification requise",
+        "correlation_id": "547321cf-2d82-421d-b44f-8b98e571dea8"
+      }
+    },
+    {
+      "label": "création du brouillon par le commercial (budget 50 000 €)",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 648,
+      "request": {
+        "budget_eur": 50000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "total_eur": 900.0,
+        "lines": 4,
+        "mode": "single",
+        "requests_unblocked": 6,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": false,
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "purchases": [
+          {
+            "sku": "RL-TST-ACC-6001D773",
+            "quantity": 3,
+            "total_eur": 360.0,
+            "dossiers": [
+              "8b94eb78",
+              "a0ce963e",
+              "c0e41649"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-CA42565E",
+            "quantity": 1,
+            "total_eur": 90.0,
+            "dossiers": [
+              "54e3045e"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-6D6C4254",
+            "quantity": 1,
+            "total_eur": 300.0,
+            "dossiers": [
+              "e0671022"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-3E092E6E",
+            "quantity": 1,
+            "total_eur": 150.0,
+            "dossiers": [
+              "144f0a08"
+            ]
+          }
+        ],
+        "already_covered_by_stock": [
+          {
+            "dossier": "3db0b4cf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-D2BEA4AB"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "edc309a4",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-78660712"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "3cd7714e",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-2054A5AF"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "2b82368b",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-8DACC7E4"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "d6d812a0",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-7A75F1E6"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "75ce00b6",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CD4FC180"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "748f1295",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-B06FD90F"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "48472aaf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CA42565E"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          "…(+1 éléments)"
+        ],
+        "reading": "le brouillon contient les ACHATS ; les pièces déjà en stock sont listées à part ; il est au statut indiqué (DRAFT = pas encore soumis) et n'est ni approuvé ni exécuté",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "détail du brouillon",
+      "role": "analyst",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf",
+      "params": null,
+      "status": 200,
+      "ms": 343,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "DRAFT",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:43.797004+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+              "version": 1
+            },
+            "occurred_at": "2026-11-23T14:15:43.797004+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "plan multi pour comparaison",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/purchases",
+      "params": {
+        "budget_cents": 5000000,
+        "parts": "multi"
+      },
+      "status": 200,
+      "ms": 598,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "budget_cents": 5000000,
+        "estimated_total_cents": 109000,
+        "budget_left_cents": 4891000,
+        "requests_considered": 15,
+        "served_by_current_stock": [
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "product_id": 6652,
+            "sku": "RL-TST-ACC-2054A5AF",
+            "product_ids": [
+              6652
+            ],
+            "skus": [
+              "RL-TST-ACC-2054A5AF"
+            ]
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "product_id": 6650,
+            "sku": "RL-TST-ACC-D2BEA4AB",
+            "product_ids": [
+              6650
+            ],
+            "skus": [
+              "RL-TST-ACC-D2BEA4AB"
+            ]
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "product_ids": [
+              6659
+            ],
+            "skus": [
+              "RL-TST-ACC-CA42565E"
+            ]
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "product_id": 6657,
+            "sku": "RL-TST-ACC-B06FD90F",
+            "product_ids": [
+              6657,
+              6658
+            ],
+            "skus": [
+              "RL-TST-ACC-B06FD90F",
+              "RL-TST-ACC-96EF7670"
+            ]
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "product_id": 6655,
+            "sku": "RL-TST-ACC-CD4FC180",
+            "product_ids": [
+              6655
+            ],
+            "skus": [
+              "RL-TST-ACC-CD4FC180"
+            ]
+          },
+          {
+            "demand_id": "d6d812a0-9057-4413-8a2f-0d06a6577df3",
+            "product_id": 6653,
+            "sku": "RL-TST-ACC-7A75F1E6",
+            "product_ids": [
+              6653
+            ],
+            "skus": [
+              "RL-TST-ACC-7A75F1E6"
+            ]
+          },
+          {
+            "demand_id": "edc309a4-69bd-4b9b-a1d2-f03287928392",
+            "product_id": 6651,
+            "sku": "RL-TST-ACC-78660712",
+            "product_ids": [
+              6651
+            ],
+            "skus": [
+              "RL-TST-ACC-78660712"
+            ]
+          }
+        ],
+        "requests_unblocked": 6,
+        "lines": [
+          {
+            "product_id": 6643,
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 12000,
+            "quantity": 2,
+            "total_cents": 24000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              },
+              {
+                "demand_id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "equipment_model": "Machine ACC1123150981D2-A1-simple",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": null
+              }
+            ],
+            "explanation": "2 × A1 Pompe [ACC1123150981D2] : pièce nécessaire à 2 dossier(s)"
+          },
+          {
+            "product_id": 6646,
+            "sku": "RL-TST-ACC-F1A4FFDA",
+            "name": "A3 Pompe validée [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 11000,
+            "quantity": 1,
+            "total_cents": 11000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+                "equipment_model": "Machine ACC1123150981D2-A3",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A3 Pompe validée [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6659,
+            "sku": "RL-TST-ACC-CA42565E",
+            "name": "A5 Pompe concurrence [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 9000,
+            "quantity": 1,
+            "total_cents": 9000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+                "equipment_model": "Machine ACC1123150981D2-A5-conc",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c2",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe concurrence [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6660,
+            "sku": "RL-TST-ACC-6D6C4254",
+            "name": "A5 Pompe budget [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 30000,
+            "quantity": 1,
+            "total_cents": 30000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "e0671022-81f4-431c-94c7-e3f19f3af241",
+                "equipment_model": "Machine ACC1123150981D2-A5-budget",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A5 Pompe budget [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6662,
+            "sku": "RL-TST-ACC-3E092E6E",
+            "name": "A9 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "unit_cost_cents": 15000,
+            "quantity": 1,
+            "total_cents": 15000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "144f0a08-3f74-4fd7-85a2-7efdc266df26",
+                "equipment_model": "Machine ACC1123150981D2-A9",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "PUMP"
+              }
+            ],
+            "explanation": "1 × A9 Pompe [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          },
+          {
+            "product_id": 6663,
+            "sku": "RL-TST-ACC-4535383D",
+            "name": "A9 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "unit_cost_cents": 20000,
+            "quantity": 1,
+            "total_cents": 20000,
+            "compatibility_validated": true,
+            "covers": [
+              {
+                "demand_id": "144f0a08-3f74-4fd7-85a2-7efdc266df26",
+                "equipment_model": "Machine ACC1123150981D2-A9",
+                "waiting_days": 0,
+                "label": "00000000-0000-4000-8000-0000000000c1",
+                "part_category": "MOTOR"
+              }
+            ],
+            "explanation": "1 × A9 Moteur [ACC1123150981D2] : pièce nécessaire à 1 dossier(s)"
+          }
+        ],
+        "unfunded": [],
+        "uncoverable": [
+          {
+            "demand_id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+            "equipment_model": "Machine ACC1123150981D2-A1-multi",
+            "reason": "aucune référence « SENSOR » compatible avec ce modèle"
+          },
+          {
+            "demand_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2",
+            "equipment_model": "Machine ACC1123150981D2-A6",
+            "reason": "aucune référence « MOTOR » compatible avec ce modèle"
+          }
+        ],
+        "unvalidated_compatibility_lines": 0,
+        "method": "allocation exacte multi-pièces (exact) : valeur d'un dossier = 100 + jours d'attente (≤ 30) ; un dossier n'est compté que si toutes ses pièces sont couvertes ; coût = prix catalogue (estimation)",
+        "hypotheses": [
+          "Chaque catégorie nécessaire (principale + complémentaires) est couverte par UNE référence : la moins chère, de préférence à compatibilité validée. Un dossier n'est compté que si TOUTES ses pièces sont couvertes (stock + achat).",
+          "Le stock certifié actuel est partagé entre les dossiers sans double attribution ; seules les pièces manquantes sont achetées. Un dossier entièrement couvert par le stock n'ajoute aucun achat.",
+          "Le budget d'un dossier (s'il est indiqué) est comparé au COÛT TOTAL de ses pièces ; les offres fournisseurs ne sont pas connues : coût = prix catalogue × ratio, sans quantité maximale ni expiration.",
+          "La correspondance automatique et la réservation restent limitées à la pièce principale : les pièces complémentaires n'alimentent que ce plan d'achats."
+        ],
+        "multipart": true,
+        "dossiers": [
+          {
+            "demand_id": "144f0a08-3f74-4fd7-85a2-7efdc266df26",
+            "equipment_model": "Machine ACC1123150981D2-A9",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6662,
+                "sku": "RL-TST-ACC-3E092E6E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6663,
+                "sku": "RL-TST-ACC-4535383D",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "2b82368b-6b42-4036-82e0-4015653a2189",
+            "equipment_model": "Machine ACC1123150981D2-A3",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6646,
+                "sku": "RL-TST-ACC-F1A4FFDA",
+                "compatibility_validated": true,
+                "unit_cost_cents": 11000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3cd7714e-deaa-40f2-ac7c-f0a211233f91",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai2",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6652,
+                "sku": "RL-TST-ACC-2054A5AF",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "3db0b4cf-c0b8-4b48-8370-1985c0b3b6b6",
+            "equipment_model": "Machine ACC1123150981D2-A3-essai0",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6650,
+                "sku": "RL-TST-ACC-D2BEA4AB",
+                "compatibility_validated": true,
+                "unit_cost_cents": 6000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "48472aaf-ad15-49f7-a532-be5a2c2d31f0",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "54e3045e-afd4-4336-b414-aad554bf837b",
+            "equipment_model": "Machine ACC1123150981D2-A5-conc",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6659,
+                "sku": "RL-TST-ACC-CA42565E",
+                "compatibility_validated": true,
+                "unit_cost_cents": 9000,
+                "coverage": "PURCHASE",
+                "from_stock": 0,
+                "to_buy": 1
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "748f1295-012f-43ff-bef6-2619c4a5b03d",
+            "equipment_model": "Machine ACC1123150981D2-A5",
+            "parts": [
+              {
+                "category": "PUMP",
+                "product_id": 6657,
+                "sku": "RL-TST-ACC-B06FD90F",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              },
+              {
+                "category": "MOTOR",
+                "product_id": 6658,
+                "sku": "RL-TST-ACC-96EF7670",
+                "compatibility_validated": true,
+                "unit_cost_cents": 20000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          {
+            "demand_id": "75ce00b6-d977-4f67-b9ff-8712176a4b99",
+            "equipment_model": "Machine ACC1123150981D2-A4-atelier-B",
+            "parts": [
+              {
+                "category": "MOTOR",
+                "product_id": 6655,
+                "sku": "RL-TST-ACC-CD4FC180",
+                "compatibility_validated": true,
+                "unit_cost_cents": 15000,
+                "coverage": "STOCK",
+                "from_stock": 1,
+                "to_buy": 0
+              }
+            ],
+            "status": "FUNDED"
+          },
+          "…(+7 éléments)"
+        ],
+        "baseline_greedy_value": 1300,
+        "optimal_value": 1300,
+        "generated_at": "2026-11-23T14:15:44.752325+00:00"
+      }
+    },
+    {
+      "label": "brouillons avant rejeu",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": {
+        "page_size": 100
+      },
+      "status": 200,
+      "ms": 332,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [
+          {
+            "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 1,
+            "budget_cents": 5000000,
+            "supplier": "SIMULATED",
+            "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+            "expires_at": "2026-11-24T14:15:43.796831+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T14:15:43.797004+00:00",
+            "updated_at": "2026-11-23T14:15:43.797004+00:00"
+          },
+          {
+            "id": "f1bed095-91d6-4d11-91f0-5567e46a3835",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "expires_at": "2026-11-24T13:51:58.769958+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:52:04.226137+00:00",
+            "approved_version": 1,
+            "approved_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "decision_note": null,
+            "creation_key": "5caf8349285ed0812da596a91d9a12cebf91253883f8f2dd38d9908defbe7627",
+            "execution_key": "admin-exec-cc6d2f10-8169-43bd-b534-3f8500309ed2",
+            "executed_at": "2026-11-23T13:52:05.098956+00:00",
+            "execution_ref": "SIM-BD5E9FB474",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:51:58.770236+00:00",
+            "updated_at": "2026-11-23T13:52:05.098956+00:00"
+          },
+          {
+            "id": "a859eecb-eda6-462e-a0ce-c7ccc2757c0d",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "REJECTED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "997be76492ec9d3c4bd845e9dca3a17179d4de5398d34e5a7b9951d75288942a",
+            "expires_at": "2026-11-24T13:11:01.725601+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": "budget insuffisant",
+            "creation_key": "62cbeb7df6eef2a54eb3bf7f56214876a44d5ec8c1f801807cdb8a7aeb7725ee",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:11:01.725806+00:00",
+            "updated_at": "2026-11-23T13:11:02.082250+00:00"
+          },
+          {
+            "id": "5cb2ed58-2aa3-4787-9d09-32c5ab8285fa",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 2,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "8fc7619b07736499878a61097846ca1f37f625ebbfe622b24c426856b9eed104",
+            "expires_at": "2026-11-24T13:10:58.941757+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "1d6d86299455e4928ba5127e26503e55def54f2ad39ba60a79cfff8d8c092ea2",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:58.941958+00:00",
+            "updated_at": "2026-11-23T13:10:59.819147+00:00"
+          },
+          {
+            "id": "281ff731-c627-44df-b02d-533ae21f7d0f",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "expires_at": "2026-11-24T13:10:53.404513+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:10:56.016832+00:00",
+            "approved_version": 1,
+            "approved_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "decision_note": null,
+            "creation_key": "cb7cc3b1571ca9c228c752a3e75bc2f8533b6e9166751375a914989d91bbbded",
+            "execution_key": "324728f03c9d4ff4aaf8e4dec5aef463",
+            "executed_at": "2026-11-23T13:10:56.588099+00:00",
+            "execution_ref": "SIM-6AE979EAE7",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:53.404688+00:00",
+            "updated_at": "2026-11-23T13:10:56.588099+00:00"
+          },
+          {
+            "id": "e926b72f-1816-46d4-a4ff-960ea936f7f7",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "0a4f59bc53345230d1f99b3ee8a201975b95c12113a8b86379dedb7b295be782",
+            "expires_at": "2026-11-24T13:08:48.282403+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "34fef6f8e46553ff9f278958de90ea4eef982106747b6b243dc7c54abcfddb55",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:48.282571+00:00",
+            "updated_at": "2026-11-23T13:08:48.532202+00:00"
+          },
+          {
+            "id": "e6df09ea-4cc8-4bfe-a1e4-5e043c9a0b3b",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 2,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "bcca486f7174d7d9ff7f971abd1885a1eccc7bd244802d1d51406379f5258684",
+            "expires_at": "2026-11-24T13:08:13.092246+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "2e23f6239a93332f45eb19e8cb9064f8b737831b84f0e18f4f4bd095e6063c15",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:13.092556+00:00",
+            "updated_at": "2026-11-23T13:08:13.563966+00:00"
+          },
+          {
+            "id": "0beb530d-fd64-4729-99da-19cc74b87c48",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "EXPIRED",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "471e2df6278aa0a56e9176b5808e68be5e09a4cc8fcb4455dfc0011907b23a8c",
+            "expires_at": "2026-11-23T13:07:09.674846+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "a19bd09198af7e495d24c29bbaa5e3bb9fec33d13d5103a37b7b589bda99c1a5",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:09.282744+00:00",
+            "updated_at": "2026-11-23T13:08:10.145299+00:00"
+          },
+          "…(+12 éléments)"
+        ]
+      }
+    },
+    {
+      "label": "rejeu de la création (même clé)",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 784,
+      "request": {
+        "budget_eur": 50000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "total_eur": 900.0,
+        "lines": 4,
+        "mode": "single",
+        "requests_unblocked": 6,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": true,
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "purchases": [
+          {
+            "sku": "RL-TST-ACC-6001D773",
+            "quantity": 3,
+            "total_eur": 360.0,
+            "dossiers": [
+              "8b94eb78",
+              "a0ce963e",
+              "c0e41649"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-CA42565E",
+            "quantity": 1,
+            "total_eur": 90.0,
+            "dossiers": [
+              "54e3045e"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-6D6C4254",
+            "quantity": 1,
+            "total_eur": 300.0,
+            "dossiers": [
+              "e0671022"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-3E092E6E",
+            "quantity": 1,
+            "total_eur": 150.0,
+            "dossiers": [
+              "144f0a08"
+            ]
+          }
+        ],
+        "already_covered_by_stock": [
+          {
+            "dossier": "3db0b4cf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-D2BEA4AB"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "edc309a4",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-78660712"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "3cd7714e",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-2054A5AF"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "2b82368b",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-8DACC7E4"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "d6d812a0",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-7A75F1E6"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "75ce00b6",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CD4FC180"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "748f1295",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-B06FD90F"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "48472aaf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CA42565E"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          "…(+1 éléments)"
+        ],
+        "reading": "le brouillon contient les ACHATS ; les pièces déjà en stock sont listées à part ; il est au statut indiqué (DRAFT = pas encore soumis) et n'est ni approuvé ni exécuté",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "brouillons après rejeu",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": {
+        "page_size": 100
+      },
+      "status": 200,
+      "ms": 240,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [
+          {
+            "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 1,
+            "budget_cents": 5000000,
+            "supplier": "SIMULATED",
+            "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+            "expires_at": "2026-11-24T14:15:43.796831+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T14:15:43.797004+00:00",
+            "updated_at": "2026-11-23T14:15:43.797004+00:00"
+          },
+          {
+            "id": "f1bed095-91d6-4d11-91f0-5567e46a3835",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "expires_at": "2026-11-24T13:51:58.769958+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:52:04.226137+00:00",
+            "approved_version": 1,
+            "approved_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "decision_note": null,
+            "creation_key": "5caf8349285ed0812da596a91d9a12cebf91253883f8f2dd38d9908defbe7627",
+            "execution_key": "admin-exec-cc6d2f10-8169-43bd-b534-3f8500309ed2",
+            "executed_at": "2026-11-23T13:52:05.098956+00:00",
+            "execution_ref": "SIM-BD5E9FB474",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:51:58.770236+00:00",
+            "updated_at": "2026-11-23T13:52:05.098956+00:00"
+          },
+          {
+            "id": "a859eecb-eda6-462e-a0ce-c7ccc2757c0d",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "REJECTED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "997be76492ec9d3c4bd845e9dca3a17179d4de5398d34e5a7b9951d75288942a",
+            "expires_at": "2026-11-24T13:11:01.725601+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": "budget insuffisant",
+            "creation_key": "62cbeb7df6eef2a54eb3bf7f56214876a44d5ec8c1f801807cdb8a7aeb7725ee",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:11:01.725806+00:00",
+            "updated_at": "2026-11-23T13:11:02.082250+00:00"
+          },
+          {
+            "id": "5cb2ed58-2aa3-4787-9d09-32c5ab8285fa",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 2,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "8fc7619b07736499878a61097846ca1f37f625ebbfe622b24c426856b9eed104",
+            "expires_at": "2026-11-24T13:10:58.941757+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "1d6d86299455e4928ba5127e26503e55def54f2ad39ba60a79cfff8d8c092ea2",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:58.941958+00:00",
+            "updated_at": "2026-11-23T13:10:59.819147+00:00"
+          },
+          {
+            "id": "281ff731-c627-44df-b02d-533ae21f7d0f",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "expires_at": "2026-11-24T13:10:53.404513+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:10:56.016832+00:00",
+            "approved_version": 1,
+            "approved_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "decision_note": null,
+            "creation_key": "cb7cc3b1571ca9c228c752a3e75bc2f8533b6e9166751375a914989d91bbbded",
+            "execution_key": "324728f03c9d4ff4aaf8e4dec5aef463",
+            "executed_at": "2026-11-23T13:10:56.588099+00:00",
+            "execution_ref": "SIM-6AE979EAE7",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:53.404688+00:00",
+            "updated_at": "2026-11-23T13:10:56.588099+00:00"
+          },
+          {
+            "id": "e926b72f-1816-46d4-a4ff-960ea936f7f7",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "0a4f59bc53345230d1f99b3ee8a201975b95c12113a8b86379dedb7b295be782",
+            "expires_at": "2026-11-24T13:08:48.282403+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "34fef6f8e46553ff9f278958de90ea4eef982106747b6b243dc7c54abcfddb55",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:48.282571+00:00",
+            "updated_at": "2026-11-23T13:08:48.532202+00:00"
+          },
+          {
+            "id": "e6df09ea-4cc8-4bfe-a1e4-5e043c9a0b3b",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 2,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "bcca486f7174d7d9ff7f971abd1885a1eccc7bd244802d1d51406379f5258684",
+            "expires_at": "2026-11-24T13:08:13.092246+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "2e23f6239a93332f45eb19e8cb9064f8b737831b84f0e18f4f4bd095e6063c15",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:13.092556+00:00",
+            "updated_at": "2026-11-23T13:08:13.563966+00:00"
+          },
+          {
+            "id": "0beb530d-fd64-4729-99da-19cc74b87c48",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "EXPIRED",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "471e2df6278aa0a56e9176b5808e68be5e09a4cc8fcb4455dfc0011907b23a8c",
+            "expires_at": "2026-11-23T13:07:09.674846+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "a19bd09198af7e495d24c29bbaa5e3bb9fec33d13d5103a37b7b589bda99c1a5",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:09.282744+00:00",
+            "updated_at": "2026-11-23T13:08:10.145299+00:00"
+          },
+          "…(+12 éléments)"
+        ]
+      }
+    },
+    {
+      "label": "approbation avant soumission",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/approve",
+      "params": null,
+      "status": 409,
+      "ms": 264,
+      "request": {
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit d'état",
+        "correlation_id": "53431f8e-ce2d-4095-872b-4ba1d7fbf270",
+        "detail": "transition impossible depuis « DRAFT » (ou contenu modifié depuis)"
+      }
+    },
+    {
+      "label": "soumission par l'analyste",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/submit",
+      "params": null,
+      "status": 403,
+      "ms": 270,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "c0b69e41-e035-4c22-a69b-76621883c211"
+      }
+    },
+    {
+      "label": "soumission par le commercial",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/submit",
+      "params": null,
+      "status": 200,
+      "ms": 304,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "PENDING_APPROVAL",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:46.956548+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        }
+      }
+    },
+    {
+      "label": "approbation par le créateur",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/approve",
+      "params": null,
+      "status": 403,
+      "ms": 293,
+      "request": {
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "e42f8a1b-5e00-4743-b3a5-67207a6114ca"
+      }
+    },
+    {
+      "label": "approbation par l'analyste",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/approve",
+      "params": null,
+      "status": 403,
+      "ms": 337,
+      "request": {
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "5c536ab5-0737-491a-a1cb-d891f967fe17"
+      }
+    },
+    {
+      "label": "approbation avec empreinte erronée",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/approve",
+      "params": null,
+      "status": 409,
+      "ms": 253,
+      "request": {
+        "version": 1,
+        "content_hash": "0000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "APPROVAL_STALE",
+        "title": "conflit d'état",
+        "correlation_id": "5fcf81f5-dd60-4516-8f83-9efb12893aae",
+        "detail": "version ou empreinte différente du contenu courant : relisez le brouillon avant d'approuver"
+      }
+    },
+    {
+      "label": "exécution avant approbation",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/execute",
+      "params": null,
+      "status": 409,
+      "ms": 281,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit d'état",
+        "correlation_id": "db1c5ef2-ffbb-496a-8db8-6b02d2019037",
+        "detail": "exécution impossible depuis « PENDING_APPROVAL »"
+      }
+    },
+    {
+      "label": "approbation par l'administrateur (bon rôle, bonne version, bonne empreinte)",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/approve",
+      "params": null,
+      "status": 200,
+      "ms": 292,
+      "request": {
+        "version": 1,
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "APPROVED",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": "00000000-0000-4000-8000-0000000000a1",
+        "approved_at": "2026-11-23T14:15:48.409533+00:00",
+        "approved_version": 1,
+        "approved_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:48.409533+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        }
+      }
+    },
+    {
+      "label": "exécution par le commercial",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/execute",
+      "params": null,
+      "status": 403,
+      "ms": 229,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "954a2861-4785-43f8-ae2e-afd374ea733f"
+      }
+    },
+    {
+      "label": "exécution SIMULÉE par l'administrateur",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/execute",
+      "params": null,
+      "status": 200,
+      "ms": 229,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "COMPLETED",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": "00000000-0000-4000-8000-0000000000a1",
+        "approved_at": "2026-11-23T14:15:48.409533+00:00",
+        "approved_version": 1,
+        "approved_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": "exe-e2d61ea84784488ca30bdf022ddaa7d2",
+        "executed_at": "2026-11-23T14:15:48.869221+00:00",
+        "execution_ref": "SIM-E0ED355DFB",
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:48.869221+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        },
+        "note": "exécution SIMULÉE : aucun fournisseur réel n'a été contacté, aucun paiement n'a eu lieu"
+      }
+    },
+    {
+      "label": "rejeu de l'exécution (même clé)",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/execute",
+      "params": null,
+      "status": 200,
+      "ms": 302,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": "true",
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "COMPLETED",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": "00000000-0000-4000-8000-0000000000a1",
+        "approved_at": "2026-11-23T14:15:48.409533+00:00",
+        "approved_version": 1,
+        "approved_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": "exe-e2d61ea84784488ca30bdf022ddaa7d2",
+        "executed_at": "2026-11-23T14:15:48.869221+00:00",
+        "execution_ref": "SIM-E0ED355DFB",
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:48.869221+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        },
+        "note": "exécution SIMULÉE : aucun fournisseur réel n'a été contacté, aucun paiement n'a eu lieu"
+      }
+    },
+    {
+      "label": "seconde exécution avec une AUTRE clé",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf/execute",
+      "params": null,
+      "status": 409,
+      "ms": 254,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "ALREADY_EXECUTED",
+        "title": "conflit d'état",
+        "correlation_id": "67e021d2-0dbd-4646-ac28-f62956f8928f",
+        "detail": "ce brouillon a déjà été exécuté : aucun deuxième engagement n'est créé"
+      }
+    },
+    {
+      "label": "journal final du brouillon",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/081ee606-91f5-4d52-bb24-1871524c9faf",
+      "params": null,
+      "status": 200,
+      "ms": 242,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "081ee606-91f5-4d52-bb24-1871524c9faf",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "COMPLETED",
+        "version": 1,
+        "budget_cents": 5000000,
+        "supplier": "SIMULATED",
+        "content_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "expires_at": "2026-11-24T14:15:43.796831+00:00",
+        "approved_by": "00000000-0000-4000-8000-0000000000a1",
+        "approved_at": "2026-11-23T14:15:48.409533+00:00",
+        "approved_version": 1,
+        "approved_hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+        "decision_note": null,
+        "creation_key": "ef0167e670b16e4dad9831b0c0098d0df00ef63a777702bcc3b162de1e4244de",
+        "execution_key": "exe-e2d61ea84784488ca30bdf022ddaa7d2",
+        "executed_at": "2026-11-23T14:15:48.869221+00:00",
+        "execution_ref": "SIM-E0ED355DFB",
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:43.797004+00:00",
+        "updated_at": "2026-11-23T14:15:48.869221+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 5000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+              "version": 1
+            },
+            "occurred_at": "2026-11-23T14:15:43.797004+00:00"
+          },
+          {
+            "event_type": "submitted",
+            "from_status": "DRAFT",
+            "to_status": "PENDING_APPROVAL",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:15:46.956548+00:00"
+          },
+          {
+            "event_type": "approved",
+            "from_status": "PENDING_APPROVAL",
+            "to_status": "APPROVED",
+            "actor": "00000000-0000-4000-8000-0000000000a1",
+            "detail": {
+              "hash": "226362b22420a19f0e210d0f3221e445772316d3522b7fe1818daad196a30167",
+              "version": 1
+            },
+            "occurred_at": "2026-11-23T14:15:48.409533+00:00"
+          },
+          {
+            "event_type": "executing",
+            "from_status": "APPROVED",
+            "to_status": "EXECUTING",
+            "actor": "00000000-0000-4000-8000-0000000000a1",
+            "detail": {
+              "key": "exe-e2d61ea84784488ca30bdf022ddaa7d2"
+            },
+            "occurred_at": "2026-11-23T14:15:48.869221+00:00"
+          },
+          {
+            "event_type": "completed",
+            "from_status": "EXECUTING",
+            "to_status": "COMPLETED",
+            "actor": "00000000-0000-4000-8000-0000000000a1",
+            "detail": {
+              "supplier": "SIMULATED",
+              "execution_ref": "SIM-E0ED355DFB"
+            },
+            "occurred_at": "2026-11-23T14:15:48.869221+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "second brouillon (autre clé)",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 586,
+      "request": {
+        "budget_eur": 40000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "2d3180dc-20e6-4711-98da-d45f9f0c522d",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "162dd210f57790c13e49a97a501fff504fa19f5bc9c5d5304a71f1de56875115",
+        "total_eur": 900.0,
+        "lines": 4,
+        "mode": "single",
+        "requests_unblocked": 6,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": false,
+        "expires_at": "2026-11-24T14:15:50.251823+00:00",
+        "purchases": [
+          {
+            "sku": "RL-TST-ACC-6001D773",
+            "quantity": 3,
+            "total_eur": 360.0,
+            "dossiers": [
+              "8b94eb78",
+              "a0ce963e",
+              "c0e41649"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-CA42565E",
+            "quantity": 1,
+            "total_eur": 90.0,
+            "dossiers": [
+              "54e3045e"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-6D6C4254",
+            "quantity": 1,
+            "total_eur": 300.0,
+            "dossiers": [
+              "e0671022"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-3E092E6E",
+            "quantity": 1,
+            "total_eur": 150.0,
+            "dossiers": [
+              "144f0a08"
+            ]
+          }
+        ],
+        "already_covered_by_stock": [
+          {
+            "dossier": "3db0b4cf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-D2BEA4AB"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "edc309a4",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-78660712"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "3cd7714e",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-2054A5AF"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "2b82368b",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-8DACC7E4"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "d6d812a0",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-7A75F1E6"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "75ce00b6",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CD4FC180"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "748f1295",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-B06FD90F"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "48472aaf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CA42565E"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          "…(+1 éléments)"
+        ],
+        "reading": "le brouillon contient les ACHATS ; les pièces déjà en stock sont listées à part ; il est au statut indiqué (DRAFT = pas encore soumis) et n'est ni approuvé ni exécuté",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "refus par l'administrateur",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/2d3180dc-20e6-4711-98da-d45f9f0c522d/reject",
+      "params": null,
+      "status": 200,
+      "ms": 268,
+      "request": {
+        "note": "recette : refus de la première version"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "2d3180dc-20e6-4711-98da-d45f9f0c522d",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "REJECTED",
+        "version": 1,
+        "budget_cents": 4000000,
+        "supplier": "SIMULATED",
+        "content_hash": "162dd210f57790c13e49a97a501fff504fa19f5bc9c5d5304a71f1de56875115",
+        "expires_at": "2026-11-24T14:15:50.251823+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": "recette : refus de la première version",
+        "creation_key": "e3088141f5ce5ac16e6f118c85cc8fb3cd8162647ce2d2af536a1dcbab7ea682",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:50.251972+00:00",
+        "updated_at": "2026-11-23T14:15:50.517864+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 4000000
+        }
+      }
+    },
+    {
+      "label": "approbation après refus",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/2d3180dc-20e6-4711-98da-d45f9f0c522d/approve",
+      "params": null,
+      "status": 409,
+      "ms": 252,
+      "request": {
+        "version": 1,
+        "content_hash": "162dd210f57790c13e49a97a501fff504fa19f5bc9c5d5304a71f1de56875115"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit d'état",
+        "correlation_id": "4ac5f119-63f5-44f8-a850-6b267f13298b",
+        "detail": "transition impossible depuis « REJECTED » (ou contenu modifié depuis)"
+      }
+    },
+    {
+      "label": "troisième brouillon pour la modification",
+      "role": "sales",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 201,
+      "ms": 588,
+      "request": {
+        "budget_eur": 30000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "proposal_id": "4dc97988-8fea-41c9-a739-921e5d05f270",
+        "status": "DRAFT",
+        "version": 1,
+        "content_hash": "93dc48baf2ce209a47ce4fb190a7044db39cb1ee01e2dd6b34d2101e97dbdc0e",
+        "total_eur": 900.0,
+        "lines": 4,
+        "mode": "single",
+        "requests_unblocked": 6,
+        "supplier": "SIMULATED (aucun envoi réel)",
+        "already_existed": false,
+        "expires_at": "2026-11-24T14:15:51.357843+00:00",
+        "purchases": [
+          {
+            "sku": "RL-TST-ACC-6001D773",
+            "quantity": 3,
+            "total_eur": 360.0,
+            "dossiers": [
+              "8b94eb78",
+              "a0ce963e",
+              "c0e41649"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-CA42565E",
+            "quantity": 1,
+            "total_eur": 90.0,
+            "dossiers": [
+              "54e3045e"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-6D6C4254",
+            "quantity": 1,
+            "total_eur": 300.0,
+            "dossiers": [
+              "e0671022"
+            ]
+          },
+          {
+            "sku": "RL-TST-ACC-3E092E6E",
+            "quantity": 1,
+            "total_eur": 150.0,
+            "dossiers": [
+              "144f0a08"
+            ]
+          }
+        ],
+        "already_covered_by_stock": [
+          {
+            "dossier": "3db0b4cf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-D2BEA4AB"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "edc309a4",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-78660712"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "3cd7714e",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-2054A5AF"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "2b82368b",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-8DACC7E4"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "d6d812a0",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-7A75F1E6"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "75ce00b6",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CD4FC180"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "748f1295",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-B06FD90F"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          {
+            "dossier": "48472aaf",
+            "parts_from_stock": [
+              {
+                "sku": "RL-TST-ACC-CA42565E"
+              }
+            ],
+            "all_parts_from_stock": true
+          },
+          "…(+1 éléments)"
+        ],
+        "reading": "le brouillon contient les ACHATS ; les pièces déjà en stock sont listées à part ; il est au statut indiqué (DRAFT = pas encore soumis) et n'est ni approuvé ni exécuté",
+        "next_step": "propose_ui_action avec route_id=procurement_draft pour montrer le brouillon ; seul un administrateur (autre que le créateur) peut l'approuver"
+      }
+    },
+    {
+      "label": "détail du 3e brouillon",
+      "role": "sales",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/4dc97988-8fea-41c9-a739-921e5d05f270",
+      "params": null,
+      "status": 200,
+      "ms": 236,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "4dc97988-8fea-41c9-a739-921e5d05f270",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "DRAFT",
+        "version": 1,
+        "budget_cents": 3000000,
+        "supplier": "SIMULATED",
+        "content_hash": "93dc48baf2ce209a47ce4fb190a7044db39cb1ee01e2dd6b34d2101e97dbdc0e",
+        "expires_at": "2026-11-24T14:15:51.357843+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "5efe6eace72085e80777d9e53312d094ba7a1455633ca8776b59ac6299d9137f",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:51.358008+00:00",
+        "updated_at": "2026-11-23T14:15:51.358008+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-6001D773",
+              "demands": [
+                "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+                "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+                "c0e41649-8293-44e1-ba78-5e414ce9f6d8"
+              ],
+              "quantity": 3,
+              "product_id": 6643,
+              "unit_cost_cents": 12000
+            },
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 90000,
+          "budget_cents": 3000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "93dc48baf2ce209a47ce4fb190a7044db39cb1ee01e2dd6b34d2101e97dbdc0e",
+              "version": 1
+            },
+            "occurred_at": "2026-11-23T14:15:51.358008+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "retrait d'une ligne (PATCH)",
+      "role": "sales",
+      "method": "PATCH",
+      "target": "assistant:/v1/assistant/proposals/4dc97988-8fea-41c9-a739-921e5d05f270",
+      "params": null,
+      "status": 200,
+      "ms": 255,
+      "request": {
+        "remove_product_ids": [
+          6643
+        ]
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "4dc97988-8fea-41c9-a739-921e5d05f270",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "DRAFT",
+        "version": 2,
+        "budget_cents": 3000000,
+        "supplier": "SIMULATED",
+        "content_hash": "0419fb3958d7d01f363a90867eee6910ee58d4ac9ffe471d7f438b8aaca73008",
+        "expires_at": "2026-11-24T14:15:51.357843+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "5efe6eace72085e80777d9e53312d094ba7a1455633ca8776b59ac6299d9137f",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:51.358008+00:00",
+        "updated_at": "2026-11-23T14:15:51.853385+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 54000,
+          "budget_cents": 3000000
+        }
+      }
+    },
+    {
+      "label": "approbation de l'ancienne version",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/4dc97988-8fea-41c9-a739-921e5d05f270/approve",
+      "params": null,
+      "status": 409,
+      "ms": 275,
+      "request": {
+        "version": 1,
+        "content_hash": "93dc48baf2ce209a47ce4fb190a7044db39cb1ee01e2dd6b34d2101e97dbdc0e"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "APPROVAL_STALE",
+        "title": "conflit d'état",
+        "correlation_id": "6840e032-8fcb-4ca1-90d8-9ec033300fbd",
+        "detail": "version ou empreinte différente du contenu courant : relisez le brouillon avant d'approuver"
+      }
+    },
+    {
+      "label": "lecture après échéance",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals/4dc97988-8fea-41c9-a739-921e5d05f270",
+      "params": null,
+      "status": 200,
+      "ms": 266,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "4dc97988-8fea-41c9-a739-921e5d05f270",
+        "created_by": "00000000-0000-4000-8000-0000000000a5",
+        "status": "EXPIRED",
+        "version": 2,
+        "budget_cents": 3000000,
+        "supplier": "SIMULATED",
+        "content_hash": "0419fb3958d7d01f363a90867eee6910ee58d4ac9ffe471d7f438b8aaca73008",
+        "expires_at": "2026-11-23T14:14:52.150156+00:00",
+        "approved_by": null,
+        "approved_at": null,
+        "approved_version": null,
+        "approved_hash": null,
+        "decision_note": null,
+        "creation_key": "5efe6eace72085e80777d9e53312d094ba7a1455633ca8776b59ac6299d9137f",
+        "execution_key": null,
+        "executed_at": null,
+        "execution_ref": null,
+        "source_task_id": null,
+        "created_at": "2026-11-23T14:15:51.358008+00:00",
+        "updated_at": "2026-11-23T14:15:52.410126+00:00",
+        "content": {
+          "lines": [
+            {
+              "sku": "RL-TST-ACC-CA42565E",
+              "demands": [
+                "54e3045e-afd4-4336-b414-aad554bf837b"
+              ],
+              "quantity": 1,
+              "product_id": 6659,
+              "unit_cost_cents": 9000
+            },
+            {
+              "sku": "RL-TST-ACC-6D6C4254",
+              "demands": [
+                "e0671022-81f4-431c-94c7-e3f19f3af241"
+              ],
+              "quantity": 1,
+              "product_id": 6660,
+              "unit_cost_cents": 30000
+            },
+            {
+              "sku": "RL-TST-ACC-3E092E6E",
+              "demands": [
+                "144f0a08-3f74-4fd7-85a2-7efdc266df26"
+              ],
+              "quantity": 1,
+              "product_id": 6662,
+              "unit_cost_cents": 15000
+            }
+          ],
+          "currency": "EUR",
+          "supplier": "SIMULATED",
+          "total_cents": 54000,
+          "budget_cents": 3000000
+        },
+        "events": [
+          {
+            "event_type": "created",
+            "from_status": null,
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "93dc48baf2ce209a47ce4fb190a7044db39cb1ee01e2dd6b34d2101e97dbdc0e",
+              "version": 1
+            },
+            "occurred_at": "2026-11-23T14:15:51.358008+00:00"
+          },
+          {
+            "event_type": "edited",
+            "from_status": "DRAFT",
+            "to_status": "DRAFT",
+            "actor": "00000000-0000-4000-8000-0000000000a5",
+            "detail": {
+              "hash": "0419fb3958d7d01f363a90867eee6910ee58d4ac9ffe471d7f438b8aaca73008",
+              "version": 2,
+              "approval_invalidated": false
+            },
+            "occurred_at": "2026-11-23T14:15:51.853385+00:00"
+          },
+          {
+            "event_type": "expired",
+            "from_status": "DRAFT",
+            "to_status": "EXPIRED",
+            "actor": "système",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:15:52.410126+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "approbation après échéance",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/proposals/4dc97988-8fea-41c9-a739-921e5d05f270/approve",
+      "params": null,
+      "status": 409,
+      "ms": 270,
+      "request": {
+        "version": 2,
+        "content_hash": "0419fb3958d7d01f363a90867eee6910ee58d4ac9ffe471d7f438b8aaca73008"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit d'état",
+        "correlation_id": "5e8d1082-8178-4d6f-8d20-334bdbcdb8ab",
+        "detail": "transition impossible depuis « EXPIRED » (ou contenu modifié depuis)"
+      }
+    }
+  ]
+}

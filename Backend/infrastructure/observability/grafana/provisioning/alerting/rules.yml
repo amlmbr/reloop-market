@@ -1,0 +1,199 @@
+apiVersion: 1
+groups:
+- orgId: 1
+  name: reloop
+  folder: ReLoop
+  interval: 10s
+  rules:
+  - uid: reloop-service-down
+    title: Service hors service
+    condition: C
+    for: 30s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Au moins un service n'est plus joignable par Prometheus.
+    labels:
+      severity: critical
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 120
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: count(up{job!="prometheus"} == 0) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: reloop-pipeline-lag
+    title: Retard du pipeline de données
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Plus de 1000 messages Kafka ne sont pas encore ingérés par Spark.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 120
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: sum(kafka_topic_partition_current_offset{topic=~"reloop.*"}) - sum(reloop_pipeline_ingested_offset)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 1000
+  - uid: reloop-pipeline-stalled
+    title: Pipeline de données bloqué
+    condition: C
+    for: 30s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Aucun signe de vie du pipeline Spark depuis plus de 60 s.
+    labels:
+      severity: critical
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 120
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: max(reloop_pipeline_age_seconds{pipeline="process"}) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 60
+  - uid: reloop-http-5xx
+    title: Erreurs serveur
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Plus d'une erreur 5xx toutes les 2 s côté services Java.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 120
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: (sum(rate(http_server_requests_seconds_count{status=~"5.."}[2m])) or
+          vector(0)) + (sum(rate(traces_span_metrics_calls_total{service_name="api-gateway",http_status_code=~"5.."}[2m]))
+          or vector(0))
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.5
+  - uid: reloop-outbox-backlog
+    title: Événements bloqués dans l'outbox
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: Plus de 100 événements attendent d'être publiés dans Kafka.
+    labels:
+      severity: warning
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 120
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: sum(outbox_relay_pending) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 100

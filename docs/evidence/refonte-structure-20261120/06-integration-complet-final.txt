@@ -1,0 +1,17 @@
+# Niveau integration COMPLET sur le code final du 2026-11-20 (db, auth, services, repairs, assistant ; Ollama llama3.2 actif)
+# Commande : python scripts/run_tests.py --level integration
+# Résultat : 533 réussis, 1 échec (test_access_token_actually_expires) : écart d horloge de 4 s entre l hôte Windows (en retard) et la VM Docker/Keycloak, mesuré juste après (host=1795169624, docker=1795169628). Même cause que le constat du 2026-11-13 (w32tm /resync en administrateur). Le test avait réussi plus tôt le même jour (76/76 auth, 07-integration-…).
+
+
+=== [integration] db, auth, services, repairs, assistant
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/auth/test_keycloak_oidc.py::test_access_token_actually_expires
+1 failed, 533 passed, 55 deselected, 1 warning in 1694.10s (0:28:14)
+
+  Niveau        Étape                                         Résultat   Durée
+  integration   db, auth, services, repairs, assistant        ÉCHEC     1695.7 s
+
+  0/1 étapes réussies — ÉCHEC

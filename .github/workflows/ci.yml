@@ -1,0 +1,122 @@
+# Intégration continue ReLoop Market : s'exécute à chaque push et pull request (exigence du sujet : « tests lancés à chaque commit »).
+# Statut honnête : ce fichier a été validé (syntaxe YAML) et chaque commande qu'il lance a été exécutée en local, mais il N'A JAMAIS TOURNÉ sur GitHub
+# (le projet n'est publié nulle part ; en local, les contrôles tournent à chaque commit via ci/hooks). Aucun secret n'est nécessaire : `scripts/setup.py` génère un .env aléatoire dans le job.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:          # lancement manuel (utile pour le niveau « data »)
+  schedule:
+    - cron: "0 3 * * *"       # chaque nuit : niveau « data » (Kafka/Spark, ~15 min), trop lent pour chaque commit
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NODE_VERSION: "22"
+
+jobs:
+  # 1. Garde-fous statiques + tests sans conteneur : rapides, bloquants ---------------------------------------------------------
+  fast:
+    name: statique, unitaires, contrats
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}", cache: pip }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - name: Environnement Python (.venv) et dépendances JavaScript
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -q -r Backend/database/requirements.txt -r Backend/services/catalog-service/requirements.txt -r Backend/services/insights-service/requirements.txt -r Backend/services/gateway-auth-service/requirements.txt -r Backend/services/auth-service/requirements.txt -r Backend/innovations/repairs-service/requirements.txt -r Backend/innovations/assistant-service/requirements.txt
+          npm ci
+      - name: Secrets (la valeur de chaque secret du .env ne doit apparaître nulle part)
+        run: python scripts/setup.py >/dev/null && python scripts/secret_scan.py
+      - name: Types TypeScript générés à jour avec le contrat OpenAPI
+        run: npm run gen:types && git diff --exit-code Frontend/packages/shared-types
+      - name: static + unit + contract
+        run: python scripts/run_tests.py --level static,unit,contract --evidence
+      - name: "Gateway NGINX : image épinglée et configuration valide (nginx -t)"
+        run: docker build -t reloop-gateway-ci Backend/gateway && docker run --rm reloop-gateway-ci nginx -t
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preuves-fast, path: docs/evidence/tests-*.txt, if-no-files-found: ignore }
+
+  # 2. Images : les trois services Java et les services Python se construisent --------------------------------------------------
+  build:
+    name: construction des images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - name: Compilation et tests JUnit (Maven, Java 21)
+        working-directory: Backend/services
+        run: chmod +x mvnw && ./mvnw -B -ntp -q package
+      - name: Images Docker (profil core)
+        run: python3 scripts/setup.py >/dev/null && docker compose --profile core build
+
+  # 3. Plateforme réelle : services, bases, Keycloak, puis tests d'intégration et navigateur ------------------------------------
+  platform:
+    name: intégration et bout en bout (Compose réel)
+    needs: [fast, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm }
+      - name: Démarrage en UNE commande (.env, venv, Compose, données de démonstration, applications web)
+        run: python scripts/up.py --apps
+      - name: Navigateur Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Tests d'intégration (bases, droits, Saga, réparations, recommandations)
+        run: python scripts/run_tests.py --level integration --evidence
+      - name: Tests de bout en bout (navigateur)
+        run: python scripts/run_tests.py --level e2e --evidence
+      - name: Journaux des conteneurs en cas d'échec
+        if: failure()
+        run: docker compose --profile core logs --no-color --tail=200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preuves-platform
+          path: |
+            docs/evidence/tests-*.txt
+            tests/e2e/test-results
+          if-no-files-found: ignore
+      - name: Arrêt
+        if: always()
+        run: python scripts/up.py --down
+
+  # 4. Temps réel : lent, donc nocturne ou manuel ----------------------------------------------------------------------------------
+  data:
+    name: temps réel (Kafka, Spark, Delta)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ env.PYTHON_VERSION }}" }
+      - name: Démarrage complet (métier, temps réel, observabilité)
+        run: python scripts/up.py --all
+      - name: Tests de la plateforme de données
+        run: python scripts/run_tests.py --level data --evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: preuves-data, path: docs/evidence/tests-*.txt, if-no-files-found: ignore }
+      - name: Arrêt
+        if: always()
+        run: python scripts/up.py --down

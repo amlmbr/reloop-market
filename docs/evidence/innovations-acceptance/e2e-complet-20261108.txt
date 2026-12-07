@@ -1,0 +1,40 @@
+    Usage:
+
+        npx playwright show-trace test-results\admin-assistant-Assistant--2cce9-urnisseur-sources-et-étapes-admin\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) [admin] › specs\admin-overview.spec.ts:246:3 › Back-office jade : bureau 1440 px › commandes aux bornes de la fenêtre du tableau de bord (horloge figée) : [T−24 h, T[ — incluse en bas, exclue en haut ; le lien transmet ces bornes 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: "2026-11-07T19:33:48.000Z"
+    Received: null
+
+      258 |     await page.getByTestId('kpi-orders').click();
+      259 |     const u = new URL(page.url());
+    > 260 |     expect(u.searchParams.get('from')).toBe(iso(T - H));                                                    // bornes EXACTES de la fenêtre affichée
+          |                                        ^
+      261 |     expect(u.searchParams.get('to')).toBe(iso(T));
+      262 |   });
+      263 |
+        at C:\efrei\Data use case\reloop-market\tests\e2e\specs\admin-overview.spec.ts:260:40
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\admin-overview-Back-office-d24cc-le-lien-transmet-ces-bornes-admin\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\admin-overview-Back-office-d24cc-le-lien-transmet-ces-bornes-admin\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\admin-overview-Back-office-d24cc-le-lien-transmet-ces-bornes-admin\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\admin-overview-Back-office-d24cc-le-lien-transmet-ces-bornes-admin\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2 failed
+    [admin] › specs\admin-assistant.spec.ts:28:3 › Assistant : avec le vrai modèle local › une question sur les commandes est répondue à partir de l'API, avec fournisseur, sources et étapes 
+    [admin] › specs\admin-overview.spec.ts:246:3 › Back-office jade : bureau 1440 px › commandes aux bornes de la fenêtre du tableau de bord (horloge figée) : [T−24 h, T[ — incluse en bas, exclue en haut ; le lien transmet ces bornes 
+  134 passed (28.3m)

@@ -1,0 +1,53 @@
+# Prometheus : collecte toutes les 10 s. Les cibles sont joignables seulement dans le réseau Docker (rien n'est exposé à Internet).
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: java-services
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - { targets: ['orders-service:8001'],    labels: { service: orders-service } }
+      - { targets: ['stock-service:8002'], labels: { service: stock-service } }
+      - { targets: ['payment-service:8003'],   labels: { service: payment-service } }
+  # API gateway NGINX : compteurs de connexions et de requêtes (stub_status via nginx-prometheus-exporter, profil observability),
+  # et validateur JWT (décisions, durée de validation, âge du JWKS). Les durées par route viennent des spans NGINX (OTEL_ENABLED=true).
+  - job_name: gateway
+    static_configs:
+      - { targets: ['nginx-exporter:9113'],       labels: { service: api-gateway } }
+      - { targets: ['gateway-auth-service:8009'], labels: { service: gateway-auth-service } }
+  # Durée et statut par route, dérivés des spans par le collecteur (connecteur spanmetrics) ; vide si OTEL_ENABLED=false.
+  - job_name: span-metrics
+    static_configs:
+      - { targets: ['otel-collector:8889'], labels: { service: otel-collector } }
+  # RETOUR ARRIÈRE vers la gateway Spring (docs/runbooks/gateway-rollback.md) : décommenter ce job. Laissé commenté, une cible « down »
+  # permanente fausserait la supervision de la gateway NGINX active.
+  # - job_name: gateway-spring-rollback
+  #   metrics_path: /actuator/prometheus
+  #   static_configs:
+  #     - { targets: ['api-gateway:8080'], labels: { service: api-gateway-spring } }
+  - job_name: python-services
+    metrics_path: /metrics
+    static_configs:
+      - { targets: ['catalog-service:8004'],  labels: { service: catalog-service } }
+      - { targets: ['insights-service:8005'], labels: { service: insights-service } }
+      - { targets: ['repairs-service:8006'],  labels: { service: repairs-service } }
+  - job_name: data-platform
+    static_configs:
+      - { targets: ['outbox-relay:9108'],  labels: { service: outbox-relay } }
+      - { targets: ['kafka-exporter:9308'], labels: { service: kafka } }
+  - job_name: spark
+    metrics_path: /metrics/prometheus/   # la barre finale évite une redirection 302
+    static_configs:
+      - { targets: ['spark-streaming:4040'], labels: { service: spark-streaming } }
+  - job_name: minio
+    metrics_path: /minio/v2/metrics/cluster
+    static_configs:
+      - { targets: ['minio:9000'], labels: { service: minio } }
+  - job_name: keycloak
+    metrics_path: /metrics
+    static_configs:
+      - { targets: ['keycloak:9000'], labels: { service: keycloak } }
+  - job_name: prometheus
+    static_configs:
+      - { targets: ['localhost:9090'], labels: { service: prometheus } }

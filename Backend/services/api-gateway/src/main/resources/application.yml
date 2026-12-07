@@ -1,0 +1,114 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+  cloud:
+    gateway:
+      server:
+        webmvc:
+          # Point d'entrée unique. Le jeton est validé ICI (signature, iss, aud, exp) ET de nouveau par chaque service.
+          # Le routage ne fait confiance à aucun en-tête d'identité du client (voir HeaderSanitizerFilter).
+          routes:
+            - id: catalog
+              uri: ${RELOOP_CATALOG_URL:http://127.0.0.1:8004}
+              predicates:
+                - Path=/v1/catalog/**
+            - id: orders
+              uri: ${RELOOP_ORDERS_URL:http://127.0.0.1:8001}
+              predicates:
+                - Path=/v1/orders/**,/v1/customers/**,/v1/diagnostics
+            - id: inventory
+              uri: ${RELOOP_INVENTORY_URL:http://127.0.0.1:8002}
+              predicates:
+                - Path=/v1/warehouses/**,/v1/inventory/**,/v1/availability
+            - id: payment
+              uri: ${RELOOP_PAYMENT_URL:http://127.0.0.1:8003}
+              predicates:
+                - Path=/v1/payments/**
+            - id: insights
+              uri: ${RELOOP_INSIGHTS_URL:http://127.0.0.1:8005}
+              predicates:
+                - Path=/v1/dashboard/**,/v1/alerts
+            - id: repairs
+              uri: ${RELOOP_REPAIRS_URL:http://127.0.0.1:8006}
+              predicates:
+                - Path=/v1/repairs,/v1/repairs/**,/v1/recommendations
+            - id: assistant
+              uri: ${RELOOP_ASSISTANT_URL:http://127.0.0.1:8007}
+              predicates:
+                - Path=/v1/assistant/**
+            # État de santé (readiness) de chaque service, via la gateway et authentifié : le navigateur n'appelle jamais les services directement.
+            - id: health-orders
+              uri: ${RELOOP_ORDERS_URL:http://127.0.0.1:8001}
+              predicates:
+                - Path=/v1/health/orders
+              filters:
+                - SetPath=/actuator/health/readiness
+            - id: health-inventory
+              uri: ${RELOOP_INVENTORY_URL:http://127.0.0.1:8002}
+              predicates:
+                - Path=/v1/health/inventory
+              filters:
+                - SetPath=/actuator/health/readiness
+            - id: health-payment
+              uri: ${RELOOP_PAYMENT_URL:http://127.0.0.1:8003}
+              predicates:
+                - Path=/v1/health/payment
+              filters:
+                - SetPath=/actuator/health/readiness
+            - id: health-catalog
+              uri: ${RELOOP_CATALOG_URL:http://127.0.0.1:8004}
+              predicates:
+                - Path=/v1/health/catalog
+              filters:
+                - SetPath=/health/ready
+            - id: health-assistant
+              uri: ${RELOOP_ASSISTANT_URL:http://127.0.0.1:8007}
+              predicates:
+                - Path=/v1/health/assistant
+              filters:
+                - SetPath=/health/ready
+            - id: health-repairs
+              uri: ${RELOOP_REPAIRS_URL:http://127.0.0.1:8006}
+              predicates:
+                - Path=/v1/health/repairs
+              filters:
+                - SetPath=/health/ready
+            - id: health-insights
+              uri: ${RELOOP_INSIGHTS_URL:http://127.0.0.1:8005}
+              predicates:
+                - Path=/v1/health/insights
+              filters:
+                - SetPath=/health/ready
+
+reloop:
+  security:
+    issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
+    jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}
+    audience: reloop-api
+  gateway:
+    # Délais vers les services amont (voir UpstreamHttpConfig) : un service gelé ou arrêté donne 504 au lieu de bloquer.
+    connect-timeout-ms: 2000
+    read-timeout-ms: 10000
+    cors:
+      # Origines EXPLICITES des applications web (jamais *). Les appels natifs (mobile) ne sont pas soumis au CORS.
+      allowed-origins: ${RELOOP_CORS_ORIGINS:http://localhost:8081,http://localhost:8082}
+    rate-limit:
+      # Jeton-seau par utilisateur (claim sub) : rafale de `capacity` appels, rechargement de `refill-per-second` par seconde.
+      capacity: ${RELOOP_RATE_CAPACITY:60}
+      refill-per-second: ${RELOOP_RATE_REFILL:20}
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  metrics.tags.application: api-gateway
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+  endpoint.health:
+    probes.enabled: true
+    show-details: never
+
+logging:
+  structured.format.console: ecs

@@ -1,0 +1,24 @@
+# Bases de DÉMONSTRATION prêtes à l'emploi (jeu de données synthétique déjà chargé).
+#   docker load -i reloop-demo-images.tar.gz          # une seule fois, si les images viennent d'un fichier
+#   docker compose -f compose.demo.yaml up -d
+# Ports locaux 55433 / 57018 : distincts des bases du projet complet (55432 / 57017) et de vos installations locales.
+name: reloop-demo
+services:
+  postgres-demo:
+    image: reloop/postgres-demo:1.0
+    ports: ["127.0.0.1:55433:5432"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d reloop"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  mongo-demo:
+    image: reloop/mongo-demo:1.0
+    ports: ["127.0.0.1:57018:27017"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "-u", "reloop_demo", "-p", "reloop_demo", "--authenticationDatabase", "admin", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20

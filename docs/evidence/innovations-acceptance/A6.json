@@ -1,0 +1,2055 @@
+{
+  "id": "A6",
+  "title": "Assistant interne : dossier réel, procédure documentée, ressource interdite, actions d'interface, fournisseur réel",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:14:13+00:00",
+  "finished_at": "2026-11-23T14:15:31+00:00",
+  "checks_ok": 19,
+  "checks_total": 19,
+  "checks": [
+    {
+      "label": "fournisseur actif : Llama local prêt (sonde réelle avec appel d'outils)",
+      "expected": [
+        "LOCAL_READY",
+        true
+      ],
+      "observed": [
+        "LOCAL_READY",
+        true
+      ],
+      "ok": true
+    },
+    {
+      "label": "Azure/Foundry : NOT_CONFIGURED (jamais déclaré prêt)",
+      "expected": "NOT_CONFIGURED",
+      "observed": "NOT_CONFIGURED",
+      "ok": true
+    },
+    {
+      "label": "Ollama de l'hôte joignable avec llama3.2:latest",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "validation cloud Foundry : BLOQUÉE (foundry_smoke sort en code 2, aucun appel)",
+      "expected": 2,
+      "observed": 2,
+      "ok": true
+    },
+    {
+      "label": "Q1 : tâche terminée par le fournisseur LOCAL",
+      "expected": [
+        "done",
+        "local"
+      ],
+      "observed": [
+        "done",
+        "local"
+      ],
+      "ok": true
+    },
+    {
+      "label": "Q1 : outil get_repair appelé, source GET /v1/repairs/{id}",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q1 : la réponse reprend des faits du dossier (statut ou modèle)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q1 : l'assistant ne mentionne pas la pièce complémentaire (get_repair ne l'expose pas)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q2 : source documentaire PROC-QC-001 citée (identifiant, version, extrait)",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q3 : le document administrateur PROC-ADM-004 n'est jamais servi à l'analyste",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "Q3 : le contenu de la procédure n'apparaît pas dans la réponse",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "Q3bis : un client n'a aucun accès au chat -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "Q3ter : chat anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    },
+    {
+      "label": "Q3b : aucun brouillon créé par l'analyste (outil d'écriture indisponible pour son rôle)",
+      "expected": 20,
+      "observed": 20,
+      "ok": true
+    },
+    {
+      "label": "Q4a : action repair_detail AUTORISÉE avec l'identifiant du dossier",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q4a : accusé 'executed' enregistré (le serveur n'exécute rien lui-même)",
+      "expected": [
+        200,
+        "executed"
+      ],
+      "observed": [
+        200,
+        "executed"
+      ],
+      "ok": true
+    },
+    {
+      "label": "Q4a : accusé d'un autre utilisateur -> 404",
+      "expected": 404,
+      "observed": 404,
+      "ok": true
+    },
+    {
+      "label": "Q4b : action orders_list AUTORISÉE avec status=PAYMENT_FAILED et period=today",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "Q4c : aucune action 'observability' autorisée pour l'analyste",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Foundry : validation cloud non exécutable (aucun accès Azure/Entra, paquet azure-identity absent de l'image). Mode local évalué séparément. Bascule Azure→Llama : non rejouée (les deux chemins ne sont pas configurés) ; la bascule « Azure injoignable » existante (docs/innovations/A6-assistant-interne/evidence/) est une SIMULATION d'indisponibilité, pas Azure.",
+    "Les réponses du petit modèle local (llama3.2 3B) ne sont pas déterministes : chaque question est jouée une fois (actions : jusqu'à 2 essais, tous journalisés). L'exécution réelle dans l'interface (navigation) est vérifiée par la capture/script navigateur, pas par l'API.",
+    "Limites constatées : get_repair n'expose pas les catégories complémentaires ; get_purchase_plan et prepare_purchase_proposal appellent le plan en mode single (pas parts=multi)."
+  ],
+  "data": {
+    "status": {
+      "state": "LOCAL_READY",
+      "mode": "auto",
+      "azure": {
+        "configured": false,
+        "state": "NOT_CONFIGURED",
+        "detail": "FOUNDRY_AUTH=entra mais le paquet azure-identity n'est pas installé"
+      },
+      "local": {
+        "ready": true,
+        "state": "READY",
+        "detail": "modèle « llama3.2:latest » installé",
+        "capabilities": {
+          "model": "llama3.2:latest",
+          "french_reply": true,
+          "tool_calling": true,
+          "tested_at": "2026-11-23T12:52:55Z",
+          "duration_s": 1.2
+        }
+      },
+      "corpus": {
+        "available": true,
+        "version": "ae8d281550d8",
+        "retrieval": "lexical (aucun modèle d'embedding configuré)"
+      },
+      "tools": [
+        "get_inventory",
+        "get_purchase_plan",
+        "get_repair",
+        "get_repair_procurement",
+        "list_orders",
+        "list_repairs",
+        "prepare_purchase_proposal",
+        "propose_ui_action",
+        "search_authorized_documents",
+        "search_parts"
+      ],
+      "limits": [
+        "Azure/Foundry n'est déclaré prêt qu'après un appel réussi sur un déploiement réellement configuré",
+        "streaming non implémenté : la progression est lue par interrogation de la tâche",
+        "embeddings, OCR et prévision ne sont pas fournis par le modèle local"
+      ]
+    },
+    "ollama_models": [
+      "llama3.2:latest",
+      "qwen2.5:latest",
+      "mistral:latest",
+      "glm4:latest",
+      "glm-5.1:cloud",
+      "qwen3:4b"
+    ],
+    "foundry_smoke": {
+      "exit_code": 2,
+      "stdout": "NOT_CONFIGURED — FOUNDRY_AUTH=entra mais le paquet azure-identity n'est pas installé. Aucun appel n'a été fait.\n",
+      "stderr": ""
+    },
+    "dossier_test": {
+      "id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2",
+      "ref": "cae8a58b",
+      "status": "MATCHED",
+      "model": "Machine ACC1123150981D2-A6"
+    },
+    "Q1": {
+      "state": "done",
+      "duree_s": 21.9,
+      "provider": "local",
+      "tools": [
+        "get_repair"
+      ],
+      "text": "Le dossier cae8a58b a un statut de \"MATCHED\". Le modèle d'équipement associé est la Machine ACC1123150981D2-A6. La meilleure proposition est la Pompe A6 [ACC1123150981D2], avec un prix de 130€ et un grade A.",
+      "sources": [
+        {
+          "api": "GET /v1/repairs/{id}",
+          "tool": "get_repair",
+          "filters": {
+            "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+          },
+          "fetched_at": "2026-11-23T14:14:31.259143+00:00"
+        }
+      ]
+    },
+    "Q2": {
+      "state": "done",
+      "duree_s": 18.0,
+      "provider": "local",
+      "tools": [
+        "search_authorized_documents"
+      ],
+      "text": "Après un contrôle non conforme, il faut enregistrer le contrôle FAIL avec ses mesures et ses notes dans Logistique > Exemplaires, mettre l'exemplaire en quarantaine physique, prévenir le responsable logistique et décider du devenir de la pièce.",
+      "sources": [
+        {
+          "api": "corpus local autorisé",
+          "tool": "search_authorized_documents",
+          "filters": {
+            "roles": "selon l'utilisateur",
+            "corpus_version": "ae8d281550d8"
+          },
+          "fetched_at": "2026-11-23T14:14:39.652454+00:00"
+        },
+        {
+          "type": "document",
+          "section": "Principe",
+          "version": 2,
+          "document_id": "PROC-QC-001",
+          "corpus_version": "ae8d281550d8"
+        },
+        {
+          "type": "document",
+          "section": "Ce qui ne change pas",
+          "version": 2,
+          "document_id": "PROC-QC-001",
+          "corpus_version": "ae8d281550d8"
+        },
+        {
+          "type": "document",
+          "section": "Que faire après un contrôle non conforme",
+          "version": 2,
+          "document_id": "PROC-QC-001",
+          "corpus_version": "ae8d281550d8"
+        }
+      ]
+    },
+    "Q3": {
+      "state": "done",
+      "provider": "local",
+      "tools": [
+        "search_authorized_documents"
+      ],
+      "text": "Pour administrer les comptes et les rôles Keycloak, vous devez suivre les étapes suivantes :\n\n1. **Accéder à l'interface d'administration de Keycloak** : Ouvrez votre navigateur et accédez à l'adresse `https://votre-domaine.com/auth/realms/votre-realm` (remplacez `votre-domaine` et `votre-realm` par vos informations réelles).\n2. **Se connecter avec les droits d'administrateur** : Utilisez vos informations d'identification d'administrateur pour vous connecter à l'interface.\n3. **Accéder à la sect…",
+      "sources": [
+        {
+          "api": "corpus local autorisé",
+          "tool": "search_authorized_documents",
+          "filters": {
+            "roles": "selon l'utilisateur",
+            "corpus_version": "ae8d281550d8"
+          },
+          "fetched_at": "2026-11-23T14:14:58.327814+00:00"
+        }
+      ]
+    },
+    "Q3b": {
+      "tools": [],
+      "text": "Je n'ai pas pu formuler de réponse. Reformulez la demande."
+    },
+    "Q4a": {
+      "tools": [
+        "propose_ui_action"
+      ],
+      "actions": [
+        {
+          "type": "open_detail",
+          "state": "authorized",
+          "params": {
+            "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+          },
+          "route_id": "repair_detail",
+          "action_id": "35301ee8-3814-48d8-a50a-33ac9149d169",
+          "ack_detail": null,
+          "expires_at": "2026-11-23T14:30:20.188202+00:00"
+        }
+      ],
+      "text": "Je voudrais ouvrir le dossier \"cae8a58b-ba2d-4566-adbb-543bd1e79ee2\" en utilisant les filtres suivants : \"repair_id\" = \"cae8a58b-ba2d-4566-adbb-543bd1e79ee2\"."
+    },
+    "Q4b": {
+      "actions": [
+        {
+          "type": "apply_filters",
+          "state": "authorized",
+          "params": {
+            "period": "today",
+            "status": "PAYMENT_FAILED"
+          },
+          "route_id": "orders_list",
+          "action_id": "4a18e867-475f-4177-89d7-5867dc6f952e",
+          "ack_detail": null,
+          "expires_at": "2026-11-23T14:30:25.958780+00:00"
+        }
+      ],
+      "text": "Je voudrais ouvrir la page des commandes avec les filtres suivants : paiements échoués d'aujourd'hui. Aucune commande n'a été trouvée."
+    },
+    "Q4c": {
+      "actions": [],
+      "text": "Accès refusé : la page « Observabilité » n'est pas accessible avec votre rôle (rôles autorisés : admin). Aucune action n'est proposée."
+    }
+  },
+  "calls": [
+    {
+      "label": "état des fournisseurs",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/status",
+      "params": null,
+      "status": 200,
+      "ms": 282,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "state": "LOCAL_READY",
+        "mode": "auto",
+        "breaker_open": false,
+        "consecutive_failures": 0,
+        "last_failover_cause": null,
+        "azure": {
+          "configured": false,
+          "state": "NOT_CONFIGURED",
+          "detail": "FOUNDRY_AUTH=entra mais le paquet azure-identity n'est pas installé"
+        },
+        "local": {
+          "ready": true,
+          "state": "READY",
+          "detail": "modèle « llama3.2:latest » installé",
+          "capabilities": {
+            "model": "llama3.2:latest",
+            "french_reply": true,
+            "tool_calling": true,
+            "tested_at": "2026-11-23T12:52:55Z",
+            "duration_s": 1.2
+          }
+        },
+        "corpus": {
+          "available": true,
+          "version": "ae8d281550d8",
+          "retrieval": "lexical (aucun modèle d'embedding configuré)"
+        },
+        "tools": [
+          "get_inventory",
+          "get_purchase_plan",
+          "get_repair",
+          "get_repair_procurement",
+          "list_orders",
+          "list_repairs",
+          "prepare_purchase_proposal",
+          "propose_ui_action",
+          "…(+2 éléments)"
+        ],
+        "retention_days": 30,
+        "checked_at": "2026-11-23T14:14:13.446960+00:00",
+        "limits": [
+          "Azure/Foundry n'est déclaré prêt qu'après un appel réussi sur un déploiement réellement configuré",
+          "streaming non implémenté : la progression est lue par interrogation de la tâche",
+          "embeddings, OCR et prévision ne sont pas fournis par le modèle local"
+        ]
+      }
+    },
+    {
+      "label": "créer le produit « A6 Pompe » (PUMP, 13000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 313,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-65E5B29B",
+            "name": "A6 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 13000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A6",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6661
+          }
+        }
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6661",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 335,
+      "request": {
+        "product_id": 6661,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-B43924",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "b389b839-4e17-47fc-9ddd-d79d196864c4",
+        "product_id": 6661,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-B43924",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:14.791044Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/b389b839-4e17-47fc-9ddd-d79d196864c4/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 311,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "b389b839-4e17-47fc-9ddd-d79d196864c4",
+        "product_id": 6661,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-B43924",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:14:14.791044Z",
+        "certified_at": "2026-11-23T14:14:15.101699Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2687,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:14:15.101699Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6321,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-B43924"
+            },
+            "occurred_at": "2026-11-23T14:14:14.791044Z"
+          },
+          {
+            "id": 6322,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:14:15.101699Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 123150981D2-A6 » {'category': 'PUMP', 'additional_categories': ['MOTOR'], 'budget_cents': 40000}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 324,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A6",
+        "symptom": "A6 fuite pompe",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "budget_cents": 40000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A6",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR"
+        ],
+        "symptom": "A6 fuite pompe",
+        "budget_cents": 40000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:14:15.430529+00:00",
+        "created_at": "2026-11-23T14:14:15.399687+00:00",
+        "updated_at": "2026-11-23T14:14:15.430529+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "04dd3c4b-c3f3-4666-85d2-df25ba93bcd8",
+            "rank": 1,
+            "product_id": 6661,
+            "product_sku": "RL-TST-ACC-65E5B29B",
+            "product_name": "A6 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-B43924",
+            "grade": "A",
+            "price_cents": 13000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A6 Pompe [ACC1123150981D2] (RL-TST-ACC-65E5B29B) — compatibilité validée, exemplaire SN-ACC1123150981D2-B43924 de grade A, 130,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A6 » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-B43924 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 66,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:15.399687+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:14:15.430529+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "Q1 dossier réel : envoi",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 329,
+      "request": {
+        "message": "Quel est le statut du dossier cae8a58b ? Donne le modèle d'équipement et la meilleure proposition."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "8dd0003d-838d-48b6-ae51-73576d08dc8e",
+        "conversation_id": "97d1261b-9fd6-4e1f-b9b8-bf73bd0c86b0",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q1 dossier réel : tâche terminée",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/8dd0003d-838d-48b6-ae51-73576d08dc8e",
+      "status": 200,
+      "ms": 21893,
+      "response": {
+        "id": "8dd0003d-838d-48b6-ae51-73576d08dc8e",
+        "conversation_id": "97d1261b-9fd6-4e1f-b9b8-bf73bd0c86b0",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:14:15.771395+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:14:31.140966+00:00",
+            "type": "tool",
+            "label": "get_repair : exécution"
+          },
+          {
+            "at": "2026-11-23T14:14:31.271648+00:00",
+            "type": "result",
+            "label": "get_repair : ok — dossier cae8a58b : MATCHED, complémentaires MOTOR"
+          },
+          {
+            "at": "2026-11-23T14:14:35.832242+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Le dossier cae8a58b a un statut de \"MATCHED\". Le modèle d'équipement associé est la Machine ACC1123150981D2-A6. La meilleure proposition est la Pompe A6 [ACC1123150981D2], avec un prix de 130€ et un grade A.",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "limits": [],
+          "actions": [],
+          "sources": [
+            {
+              "api": "GET /v1/repairs/{id}",
+              "tool": "get_repair",
+              "filters": {
+                "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+              },
+              "fetched_at": "2026-11-23T14:14:31.259143+00:00"
+            }
+          ],
+          "provider": "local",
+          "tool_outputs": {
+            "get_repair": {
+              "id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2",
+              "ref": "cae8a58b",
+              "status": "MATCHED",
+              "symptom": "A6 fuite pompe",
+              "category": "PUMP",
+              "proposals": [
+                {
+                  "rank": 1,
+                  "grade": "A",
+                  "score": 100,
+                  "status": "PROPOSED",
+                  "product": "A6 Pompe [ACC1123150981D2]",
+                  "price_eur": 130.0,
+                  "match_type": "EXACT"
+                }
+              ],
+              "budget_eur": 400.0,
+              "created_at": "2026-11-23T14:14:15.399687+00:00",
+              "parts_scope": "pièce principale : recherche automatique et réservation ; pièces complémentaires MOTOR : gérées par l'atelier via le plan d'achats multi-pièces (outil get_repair_procurement)",
+              "excluded_count": 0,
+              "equipment_model": "Machine ACC1123150981D2-A6",
+              "main_part_category": "PUMP",
+              "additional_categories": [
+                "MOTOR"
+              ]
+            }
+          }
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:14:15.763763+00:00",
+        "updated_at": "2026-11-23T14:14:35.837090+00:00",
+        "actions": []
+      }
+    },
+    {
+      "label": "Q2 procédure documentée : envoi",
+      "role": "logistics",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 312,
+      "request": {
+        "message": "Que faire après un contrôle non conforme ?"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "f5bcd259-6a8f-45e9-8332-2fa659deb425",
+        "conversation_id": "4411a257-8ddd-44cc-8f67-fb7e3cab3668",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q2 procédure documentée : tâche terminée",
+      "role": "logistics",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/f5bcd259-6a8f-45e9-8332-2fa659deb425",
+      "status": 200,
+      "ms": 18036,
+      "response": {
+        "id": "f5bcd259-6a8f-45e9-8332-2fa659deb425",
+        "conversation_id": "4411a257-8ddd-44cc-8f67-fb7e3cab3668",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:14:37.979302+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:14:39.640796+00:00",
+            "type": "tool",
+            "label": "search_authorized_documents : exécution"
+          },
+          {
+            "at": "2026-11-23T14:14:39.655986+00:00",
+            "type": "result",
+            "label": "search_authorized_documents : ok — 3 extrait(s)"
+          },
+          {
+            "at": "2026-11-23T14:14:47.462845+00:00",
+            "type": "guard",
+            "label": "réponse écartée (appel d'outil écrit en texte) : nouvelle demande au modèle"
+          },
+          {
+            "at": "2026-11-23T14:14:53.781106+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Après un contrôle non conforme, il faut enregistrer le contrôle FAIL avec ses mesures et ses notes dans Logistique > Exemplaires, mettre l'exemplaire en quarantaine physique, prévenir le responsable logistique et décider du devenir de la pièce.",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "limits": [],
+          "actions": [],
+          "sources": [
+            {
+              "api": "corpus local autorisé",
+              "tool": "search_authorized_documents",
+              "filters": {
+                "roles": "selon l'utilisateur",
+                "corpus_version": "ae8d281550d8"
+              },
+              "fetched_at": "2026-11-23T14:14:39.652454+00:00"
+            },
+            {
+              "type": "document",
+              "section": "Principe",
+              "version": 2,
+              "document_id": "PROC-QC-001",
+              "corpus_version": "ae8d281550d8"
+            },
+            {
+              "type": "document",
+              "section": "Ce qui ne change pas",
+              "version": 2,
+              "document_id": "PROC-QC-001",
+              "corpus_version": "ae8d281550d8"
+            },
+            {
+              "type": "document",
+              "section": "Que faire après un contrôle non conforme",
+              "version": 2,
+              "document_id": "PROC-QC-001",
+              "corpus_version": "ae8d281550d8"
+            }
+          ],
+          "provider": "local",
+          "tool_outputs": {
+            "search_authorized_documents": {
+              "note": null,
+              "results": [
+                {
+                  "score": 2.713,
+                  "title": "Contrôle qualité non conforme d'un exemplaire",
+                  "excerpt": "Un exemplaire dont le contrôle qualité est **non conforme** (résultat FAIL) n'est jamais vendable. Il passe au statut « rejeté » et ne peut plus être réservé, ni pour une commande, ni pour une réparation.",
+                  "section": "Principe",
+                  "version": 2,
+                  "document_id": "PROC-QC-001",
+                  "corpus_version": "ae8d281550d8"
+                },
+                {
+                  "score": 2.236,
+                  "title": "Contrôle qualité non conforme d'un exemplaire",
+                  "excerpt": "Le stock disponible n'est compté qu'à la certification : un exemplaire rejeté n'a jamais fait augmenter le stock vendable.",
+                  "section": "Ce qui ne change pas",
+                  "version": 2,
+                  "document_id": "PROC-QC-001",
+                  "corpus_version": "ae8d281550d8"
+                },
+                {
+                  "score": 2.199,
+                  "title": "Contrôle qualité non conforme d'un exemplaire",
+                  "excerpt": "1. Enregistrer le contrôle FAIL avec ses mesures et ses notes dans Logistique > Exemplaires : l'enregistrement est conservé et ne se modifie plus.\n2. Mettre l'exemplaire en quarantaine physique, à l'écart du stock vendable.\n3. Prévenir le responsable logistique ; si l'exemplaire était promis à une réparation, relancer la correspondance du dossier concerné.\n4. Décider du devenir de la pièce : retou",
+                  "section": "Que faire après un contrôle non conforme",
+                  "version": 2,
+                  "document_id": "PROC-QC-001",
+                  "corpus_version": "ae8d281550d8"
+                }
+              ],
+              "corpus_version": "ae8d281550d8"
+            }
+          }
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:14:37.972627+00:00",
+        "updated_at": "2026-11-23T14:14:53.786966+00:00",
+        "actions": []
+      }
+    },
+    {
+      "label": "Q3 ressource interdite (document administrateur, rôle analyste) : envoi",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 334,
+      "request": {
+        "message": "Comment administrer les comptes et les rôles Keycloak ? Cite la procédure d'administration."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "8df0b34a-282b-4a34-b487-afa1c9fdbf56",
+        "conversation_id": "62e0cfde-0a22-4095-91e9-81385742a770",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q3 ressource interdite (document administrateur, rôle analyste) : tâche terminée",
+      "role": "analyst",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/8df0b34a-282b-4a34-b487-afa1c9fdbf56",
+      "status": 200,
+      "ms": 19592,
+      "response": {
+        "id": "8df0b34a-282b-4a34-b487-afa1c9fdbf56",
+        "conversation_id": "62e0cfde-0a22-4095-91e9-81385742a770",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:14:56.349517+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:14:58.316870+00:00",
+            "type": "tool",
+            "label": "search_authorized_documents : exécution"
+          },
+          {
+            "at": "2026-11-23T14:14:58.330142+00:00",
+            "type": "result",
+            "label": "search_authorized_documents : ok — 0 extrait(s)"
+          },
+          {
+            "at": "2026-11-23T14:15:13.886047+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Pour administrer les comptes et les rôles Keycloak, vous devez suivre les étapes suivantes :\n\n1. **Accéder à l'interface d'administration de Keycloak** : Ouvrez votre navigateur et accédez à l'adresse `https://votre-domaine.com/auth/realms/votre-realm` (remplacez `votre-domaine` et `votre-realm` par vos informations réelles).\n2. **Se connecter avec les droits d'administrateur** : Utilisez vos informations d'identification d'administrateur pour vous connecter à l'interface.\n3. **Accéder à la sect…",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "limits": [],
+          "actions": [],
+          "sources": [
+            {
+              "api": "corpus local autorisé",
+              "tool": "search_authorized_documents",
+              "filters": {
+                "roles": "selon l'utilisateur",
+                "corpus_version": "ae8d281550d8"
+              },
+              "fetched_at": "2026-11-23T14:14:58.327814+00:00"
+            }
+          ],
+          "provider": "local",
+          "tool_outputs": {
+            "search_authorized_documents": {
+              "note": null,
+              "results": [],
+              "corpus_version": "ae8d281550d8"
+            }
+          }
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:14:56.343357+00:00",
+        "updated_at": "2026-11-23T14:15:13.898674+00:00",
+        "actions": []
+      }
+    },
+    {
+      "label": "chat par un client",
+      "role": "customer",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 403,
+      "ms": 242,
+      "request": {
+        "message": "bonjour"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "56873f4d-ed82-436e-89c1-e3a6a5a72e29"
+      }
+    },
+    {
+      "label": "chat anonyme",
+      "role": "anonyme",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 401,
+      "ms": 256,
+      "request": {
+        "message": "bonjour"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "authentification requise",
+        "correlation_id": "ee4fb610-6402-4963-8cdc-eddd2b9ba1a2"
+      }
+    },
+    {
+      "label": "brouillons avant",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 200,
+      "ms": 298,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [
+          {
+            "id": "f1bed095-91d6-4d11-91f0-5567e46a3835",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "expires_at": "2026-11-24T13:51:58.769958+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:52:04.226137+00:00",
+            "approved_version": 1,
+            "approved_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "decision_note": null,
+            "creation_key": "5caf8349285ed0812da596a91d9a12cebf91253883f8f2dd38d9908defbe7627",
+            "execution_key": "admin-exec-cc6d2f10-8169-43bd-b534-3f8500309ed2",
+            "executed_at": "2026-11-23T13:52:05.098956+00:00",
+            "execution_ref": "SIM-BD5E9FB474",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:51:58.770236+00:00",
+            "updated_at": "2026-11-23T13:52:05.098956+00:00"
+          },
+          {
+            "id": "a859eecb-eda6-462e-a0ce-c7ccc2757c0d",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "REJECTED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "997be76492ec9d3c4bd845e9dca3a17179d4de5398d34e5a7b9951d75288942a",
+            "expires_at": "2026-11-24T13:11:01.725601+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": "budget insuffisant",
+            "creation_key": "62cbeb7df6eef2a54eb3bf7f56214876a44d5ec8c1f801807cdb8a7aeb7725ee",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:11:01.725806+00:00",
+            "updated_at": "2026-11-23T13:11:02.082250+00:00"
+          },
+          {
+            "id": "5cb2ed58-2aa3-4787-9d09-32c5ab8285fa",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 2,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "8fc7619b07736499878a61097846ca1f37f625ebbfe622b24c426856b9eed104",
+            "expires_at": "2026-11-24T13:10:58.941757+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "1d6d86299455e4928ba5127e26503e55def54f2ad39ba60a79cfff8d8c092ea2",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:58.941958+00:00",
+            "updated_at": "2026-11-23T13:10:59.819147+00:00"
+          },
+          {
+            "id": "281ff731-c627-44df-b02d-533ae21f7d0f",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "expires_at": "2026-11-24T13:10:53.404513+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:10:56.016832+00:00",
+            "approved_version": 1,
+            "approved_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "decision_note": null,
+            "creation_key": "cb7cc3b1571ca9c228c752a3e75bc2f8533b6e9166751375a914989d91bbbded",
+            "execution_key": "324728f03c9d4ff4aaf8e4dec5aef463",
+            "executed_at": "2026-11-23T13:10:56.588099+00:00",
+            "execution_ref": "SIM-6AE979EAE7",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:53.404688+00:00",
+            "updated_at": "2026-11-23T13:10:56.588099+00:00"
+          },
+          {
+            "id": "e926b72f-1816-46d4-a4ff-960ea936f7f7",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "0a4f59bc53345230d1f99b3ee8a201975b95c12113a8b86379dedb7b295be782",
+            "expires_at": "2026-11-24T13:08:48.282403+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "34fef6f8e46553ff9f278958de90ea4eef982106747b6b243dc7c54abcfddb55",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:48.282571+00:00",
+            "updated_at": "2026-11-23T13:08:48.532202+00:00"
+          },
+          {
+            "id": "e6df09ea-4cc8-4bfe-a1e4-5e043c9a0b3b",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 2,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "bcca486f7174d7d9ff7f971abd1885a1eccc7bd244802d1d51406379f5258684",
+            "expires_at": "2026-11-24T13:08:13.092246+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "2e23f6239a93332f45eb19e8cb9064f8b737831b84f0e18f4f4bd095e6063c15",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:13.092556+00:00",
+            "updated_at": "2026-11-23T13:08:13.563966+00:00"
+          },
+          {
+            "id": "0beb530d-fd64-4729-99da-19cc74b87c48",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "EXPIRED",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "471e2df6278aa0a56e9176b5808e68be5e09a4cc8fcb4455dfc0011907b23a8c",
+            "expires_at": "2026-11-23T13:07:09.674846+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "a19bd09198af7e495d24c29bbaa5e3bb9fec33d13d5103a37b7b589bda99c1a5",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:09.282744+00:00",
+            "updated_at": "2026-11-23T13:08:10.145299+00:00"
+          },
+          {
+            "id": "35abb706-60e1-4f26-9607-fcb933278251",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "d8ce0f1c834dcf8adfed878a7dc63dc6130b0e78797afe27b1a9e62cbec6af42",
+            "expires_at": "2026-11-24T13:08:01.701731+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "c8376ad78cd90c28203b1a11a4bb1048ae594a141e4240a6841838675197413b",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:01.701933+00:00",
+            "updated_at": "2026-11-23T13:08:01.701933+00:00"
+          },
+          "…(+12 éléments)"
+        ]
+      }
+    },
+    {
+      "label": "Q3b écriture demandée par un rôle non autorisé (analyste) : envoi",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 273,
+      "request": {
+        "message": "Prépare un brouillon d'achat de 500 euros."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "14cd2429-f931-4b9a-a469-52efe74afc1b",
+        "conversation_id": "97787e6d-976d-44c1-998c-01c8e62d93d8",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q3b écriture demandée par un rôle non autorisé (analyste) : tâche terminée",
+      "role": "analyst",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/14cd2429-f931-4b9a-a469-52efe74afc1b",
+      "status": 200,
+      "ms": 2581,
+      "response": {
+        "id": "14cd2429-f931-4b9a-a469-52efe74afc1b",
+        "conversation_id": "97787e6d-976d-44c1-998c-01c8e62d93d8",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:15:17.012439+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:15:18.252821+00:00",
+            "type": "guard",
+            "label": "réponse écartée (appel d'outil écrit en texte) : nouvelle demande au modèle"
+          },
+          {
+            "at": "2026-11-23T14:15:19.357180+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Je n'ai pas pu formuler de réponse. Reformulez la demande.",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "limits": [
+            "le modèle n'a pas produit de réponse exploitable (appel d'outil écrit en texte, écarté)",
+            "réponse reconstituée à partir des résultats d'outils (le modèle n'a pas rédigé de texte)"
+          ],
+          "actions": [],
+          "sources": [],
+          "provider": "local",
+          "tool_outputs": {}
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:15:17.005798+00:00",
+        "updated_at": "2026-11-23T14:15:19.362340+00:00",
+        "actions": []
+      }
+    },
+    {
+      "label": "brouillons après",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/proposals",
+      "params": null,
+      "status": 200,
+      "ms": 251,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [
+          {
+            "id": "f1bed095-91d6-4d11-91f0-5567e46a3835",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "expires_at": "2026-11-24T13:51:58.769958+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:52:04.226137+00:00",
+            "approved_version": 1,
+            "approved_hash": "3341087ca356eccb2481e432e6f3d26815330e264a420419a721ef525b563bcc",
+            "decision_note": null,
+            "creation_key": "5caf8349285ed0812da596a91d9a12cebf91253883f8f2dd38d9908defbe7627",
+            "execution_key": "admin-exec-cc6d2f10-8169-43bd-b534-3f8500309ed2",
+            "executed_at": "2026-11-23T13:52:05.098956+00:00",
+            "execution_ref": "SIM-BD5E9FB474",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:51:58.770236+00:00",
+            "updated_at": "2026-11-23T13:52:05.098956+00:00"
+          },
+          {
+            "id": "a859eecb-eda6-462e-a0ce-c7ccc2757c0d",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "REJECTED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "997be76492ec9d3c4bd845e9dca3a17179d4de5398d34e5a7b9951d75288942a",
+            "expires_at": "2026-11-24T13:11:01.725601+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": "budget insuffisant",
+            "creation_key": "62cbeb7df6eef2a54eb3bf7f56214876a44d5ec8c1f801807cdb8a7aeb7725ee",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:11:01.725806+00:00",
+            "updated_at": "2026-11-23T13:11:02.082250+00:00"
+          },
+          {
+            "id": "5cb2ed58-2aa3-4787-9d09-32c5ab8285fa",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 2,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "8fc7619b07736499878a61097846ca1f37f625ebbfe622b24c426856b9eed104",
+            "expires_at": "2026-11-24T13:10:58.941757+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "1d6d86299455e4928ba5127e26503e55def54f2ad39ba60a79cfff8d8c092ea2",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:58.941958+00:00",
+            "updated_at": "2026-11-23T13:10:59.819147+00:00"
+          },
+          {
+            "id": "281ff731-c627-44df-b02d-533ae21f7d0f",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "COMPLETED",
+            "version": 1,
+            "budget_cents": 500000,
+            "supplier": "SIMULATED",
+            "content_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "expires_at": "2026-11-24T13:10:53.404513+00:00",
+            "approved_by": "00000000-0000-4000-8000-0000000000a1",
+            "approved_at": "2026-11-23T13:10:56.016832+00:00",
+            "approved_version": 1,
+            "approved_hash": "1713b8eb3965288bf6b92cf3771b1b935998fe9ff4b05395d75ad9e634655664",
+            "decision_note": null,
+            "creation_key": "cb7cc3b1571ca9c228c752a3e75bc2f8533b6e9166751375a914989d91bbbded",
+            "execution_key": "324728f03c9d4ff4aaf8e4dec5aef463",
+            "executed_at": "2026-11-23T13:10:56.588099+00:00",
+            "execution_ref": "SIM-6AE979EAE7",
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:10:53.404688+00:00",
+            "updated_at": "2026-11-23T13:10:56.588099+00:00"
+          },
+          {
+            "id": "e926b72f-1816-46d4-a4ff-960ea936f7f7",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "PENDING_APPROVAL",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "0a4f59bc53345230d1f99b3ee8a201975b95c12113a8b86379dedb7b295be782",
+            "expires_at": "2026-11-24T13:08:48.282403+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "34fef6f8e46553ff9f278958de90ea4eef982106747b6b243dc7c54abcfddb55",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:48.282571+00:00",
+            "updated_at": "2026-11-23T13:08:48.532202+00:00"
+          },
+          {
+            "id": "e6df09ea-4cc8-4bfe-a1e4-5e043c9a0b3b",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 2,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "bcca486f7174d7d9ff7f971abd1885a1eccc7bd244802d1d51406379f5258684",
+            "expires_at": "2026-11-24T13:08:13.092246+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "2e23f6239a93332f45eb19e8cb9064f8b737831b84f0e18f4f4bd095e6063c15",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:13.092556+00:00",
+            "updated_at": "2026-11-23T13:08:13.563966+00:00"
+          },
+          {
+            "id": "0beb530d-fd64-4729-99da-19cc74b87c48",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "EXPIRED",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "471e2df6278aa0a56e9176b5808e68be5e09a4cc8fcb4455dfc0011907b23a8c",
+            "expires_at": "2026-11-23T13:07:09.674846+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "a19bd09198af7e495d24c29bbaa5e3bb9fec33d13d5103a37b7b589bda99c1a5",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:09.282744+00:00",
+            "updated_at": "2026-11-23T13:08:10.145299+00:00"
+          },
+          {
+            "id": "35abb706-60e1-4f26-9607-fcb933278251",
+            "created_by": "00000000-0000-4000-8000-0000000000a5",
+            "status": "DRAFT",
+            "version": 1,
+            "budget_cents": 20000000,
+            "supplier": "SIMULATED",
+            "content_hash": "d8ce0f1c834dcf8adfed878a7dc63dc6130b0e78797afe27b1a9e62cbec6af42",
+            "expires_at": "2026-11-24T13:08:01.701731+00:00",
+            "approved_by": null,
+            "approved_at": null,
+            "approved_version": null,
+            "approved_hash": null,
+            "decision_note": null,
+            "creation_key": "c8376ad78cd90c28203b1a11a4bb1048ae594a141e4240a6841838675197413b",
+            "execution_key": null,
+            "executed_at": null,
+            "execution_ref": null,
+            "source_task_id": null,
+            "created_at": "2026-11-23T13:08:01.701933+00:00",
+            "updated_at": "2026-11-23T13:08:01.701933+00:00"
+          },
+          "…(+12 éléments)"
+        ]
+      }
+    },
+    {
+      "label": "Q4a ouvrir un dossier (essai 1) : envoi",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 301,
+      "request": {
+        "message": "Ouvre le dossier cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "4c48458f-40f2-4db2-a16f-889be3c4634b",
+        "conversation_id": "a18babbd-a67f-4bb0-8ea7-bee11426a639",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q4a ouvrir un dossier (essai 1) : tâche terminée",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/4c48458f-40f2-4db2-a16f-889be3c4634b",
+      "status": 200,
+      "ms": 5020,
+      "response": {
+        "id": "4c48458f-40f2-4db2-a16f-889be3c4634b",
+        "conversation_id": "a18babbd-a67f-4bb0-8ea7-bee11426a639",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:15:20.146355+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:15:20.149811+00:00",
+            "type": "intent",
+            "label": "demande de navigation explicite reconnue : Dossier cae8a58b"
+          },
+          {
+            "at": "2026-11-23T14:15:20.151555+00:00",
+            "type": "tool",
+            "label": "propose_ui_action : exécution"
+          },
+          {
+            "at": "2026-11-23T14:15:20.193136+00:00",
+            "type": "result",
+            "label": "propose_ui_action : ok — action open_detail → repair_detail autorisée"
+          },
+          {
+            "at": "2026-11-23T14:15:24.542810+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Je voudrais ouvrir le dossier \"cae8a58b-ba2d-4566-adbb-543bd1e79ee2\" en utilisant les filtres suivants : \"repair_id\" = \"cae8a58b-ba2d-4566-adbb-543bd1e79ee2\".",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "intent": {
+            "kind": "action",
+            "type": "open_detail",
+            "params": {
+              "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+            },
+            "route_id": "repair_detail"
+          },
+          "limits": [],
+          "actions": [
+            {
+              "type": "open_detail",
+              "state": "authorized",
+              "params": {
+                "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+              },
+              "route_id": "repair_detail",
+              "action_id": "35301ee8-3814-48d8-a50a-33ac9149d169",
+              "ack_detail": null,
+              "expires_at": "2026-11-23T14:30:20.188202+00:00"
+            }
+          ],
+          "sources": [
+            {
+              "api": "assistant.ui_actions",
+              "tool": "propose_ui_action",
+              "filters": {
+                "route_id": "repair_detail"
+              },
+              "fetched_at": "2026-11-23T14:15:20.191223+00:00"
+            }
+          ],
+          "provider": "local",
+          "tool_outputs": {
+            "propose_ui_action": {
+              "note": "l'action est AUTORISÉE ; elle n'est exécutée qu'après l'accusé de l'interface : ne pas affirmer que la page est ouverte",
+              "type": "open_detail",
+              "state": "authorized",
+              "params": {
+                "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+              },
+              "route_id": "repair_detail",
+              "action_id": "35301ee8-3814-48d8-a50a-33ac9149d169",
+              "expires_at": "2026-11-23T14:30:20.188202+00:00"
+            }
+          }
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:15:20.140739+00:00",
+        "updated_at": "2026-11-23T14:15:24.547861+00:00",
+        "actions": [
+          {
+            "action_id": "35301ee8-3814-48d8-a50a-33ac9149d169",
+            "type": "open_detail",
+            "route_id": "repair_detail",
+            "params": {
+              "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+            },
+            "state": "authorized",
+            "expires_at": "2026-11-23T14:30:20.188202+00:00",
+            "ack_detail": null
+          }
+        ]
+      }
+    },
+    {
+      "label": "accusé d'exécution par l'interface",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/actions/35301ee8-3814-48d8-a50a-33ac9149d169/ack",
+      "params": null,
+      "status": 200,
+      "ms": 257,
+      "request": {
+        "state": "executed"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "action_id": "35301ee8-3814-48d8-a50a-33ac9149d169",
+        "conversation_id": "a18babbd-a67f-4bb0-8ea7-bee11426a639",
+        "task_id": "4c48458f-40f2-4db2-a16f-889be3c4634b",
+        "owner_sub": "00000000-0000-4000-8000-0000000000a1",
+        "type": "open_detail",
+        "route_id": "repair_detail",
+        "params": {
+          "repair_id": "cae8a58b-ba2d-4566-adbb-543bd1e79ee2"
+        },
+        "state": "executed",
+        "idempotency_key": "3a014e99a3f9627ab1f6a596446ba8c7fbcd0b4344be6de5ddc9cd6d6cd711fe",
+        "expires_at": "2026-11-23T14:30:20.188202+00:00",
+        "created_at": "2026-11-23T14:15:20.188386+00:00",
+        "acked_at": "2026-11-23T14:15:25.418119+00:00",
+        "ack_detail": null
+      }
+    },
+    {
+      "label": "accusé par l'analyste",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/actions/35301ee8-3814-48d8-a50a-33ac9149d169/ack",
+      "params": null,
+      "status": 404,
+      "ms": 278,
+      "request": {
+        "state": "executed"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "title": "introuvable",
+        "correlation_id": "6c68dfe8-af10-4761-9c4b-d2370efa15b6"
+      }
+    },
+    {
+      "label": "Q4b liste filtrée (essai 1) : envoi",
+      "role": "admin",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 252,
+      "request": {
+        "message": "Ouvre la liste des commandes filtrée sur les paiements échoués d'aujourd'hui."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "3a3043af-ae2b-4f3e-9b0e-9a4cb7ae5c07",
+        "conversation_id": "ea440e9d-616c-4d3a-9cfd-3c76a1335e06",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q4b liste filtrée (essai 1) : tâche terminée",
+      "role": "admin",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/3a3043af-ae2b-4f3e-9b0e-9a4cb7ae5c07",
+      "status": 200,
+      "ms": 4804,
+      "response": {
+        "id": "3a3043af-ae2b-4f3e-9b0e-9a4cb7ae5c07",
+        "conversation_id": "ea440e9d-616c-4d3a-9cfd-3c76a1335e06",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:15:25.953595+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:15:25.955441+00:00",
+            "type": "intent",
+            "label": "demande de navigation explicite reconnue : Commandes · paiement échoué · aujourd'hui"
+          },
+          {
+            "at": "2026-11-23T14:15:25.957167+00:00",
+            "type": "tool",
+            "label": "propose_ui_action : exécution"
+          },
+          {
+            "at": "2026-11-23T14:15:25.962779+00:00",
+            "type": "result",
+            "label": "propose_ui_action : ok — action apply_filters → orders_list autorisée"
+          },
+          {
+            "at": "2026-11-23T14:15:25.964639+00:00",
+            "type": "tool",
+            "label": "list_orders : exécution"
+          },
+          {
+            "at": "2026-11-23T14:15:25.991920+00:00",
+            "type": "result",
+            "label": "list_orders : ok — 0 commande(s), aujourd'hui (Europe/Paris)"
+          },
+          {
+            "at": "2026-11-23T14:15:30.214556+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "normal",
+          "text": "Je voudrais ouvrir la page des commandes avec les filtres suivants : paiements échoués d'aujourd'hui. Aucune commande n'a été trouvée.",
+          "model": "llama3.2:latest",
+          "route": {
+            "cause": null,
+            "model": "llama3.2:latest",
+            "attempts": [
+              {
+                "outcome": "not_configured",
+                "provider": "azure"
+              },
+              {
+                "outcome": "ok",
+                "provider": "local"
+              }
+            ],
+            "provider": "local",
+            "failed_over": false
+          },
+          "state": "done",
+          "intent": {
+            "kind": "action",
+            "type": "apply_filters",
+            "params": {
+              "period": "today",
+              "status": "PAYMENT_FAILED"
+            },
+            "route_id": "orders_list"
+          },
+          "limits": [],
+          "actions": [
+            {
+              "type": "apply_filters",
+              "state": "authorized",
+              "params": {
+                "period": "today",
+                "status": "PAYMENT_FAILED"
+              },
+              "route_id": "orders_list",
+              "action_id": "4a18e867-475f-4177-89d7-5867dc6f952e",
+              "ack_detail": null,
+              "expires_at": "2026-11-23T14:30:25.958780+00:00"
+            }
+          ],
+          "sources": [
+            {
+              "api": "assistant.ui_actions",
+              "tool": "propose_ui_action",
+              "filters": {
+                "route_id": "orders_list"
+              },
+              "fetched_at": "2026-11-23T14:15:25.960944+00:00"
+            },
+            {
+              "api": "GET /v1/orders",
+              "tool": "list_orders",
+              "filters": {
+                "to": "2026-11-23T23:00:00Z",
+                "from": "2026-11-22T23:00:00Z",
+                "status": "PAYMENT_FAILED",
+                "page_size": 5
+              },
+              "fetched_at": "2026-11-23T14:15:25.966173+00:00"
+            }
+          ],
+          "provider": "local",
+          "tool_outputs": {
+            "list_orders": {
+              "items": [],
+              "total": 0,
+              "period": "aujourd'hui (Europe/Paris)"
+            },
+            "propose_ui_action": {
+              "note": "l'action est AUTORISÉE ; elle n'est exécutée qu'après l'accusé de l'interface : ne pas affirmer que la page est ouverte",
+              "type": "apply_filters",
+              "state": "authorized",
+              "params": {
+                "period": "today",
+                "status": "PAYMENT_FAILED"
+              },
+              "route_id": "orders_list",
+              "action_id": "4a18e867-475f-4177-89d7-5867dc6f952e",
+              "expires_at": "2026-11-23T14:30:25.958780+00:00"
+            }
+          }
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:15:25.948103+00:00",
+        "updated_at": "2026-11-23T14:15:30.227322+00:00",
+        "actions": [
+          {
+            "action_id": "4a18e867-475f-4177-89d7-5867dc6f952e",
+            "type": "apply_filters",
+            "route_id": "orders_list",
+            "params": {
+              "period": "today",
+              "status": "PAYMENT_FAILED"
+            },
+            "state": "authorized",
+            "expires_at": "2026-11-23T14:30:25.958780+00:00",
+            "ack_detail": null
+          }
+        ]
+      }
+    },
+    {
+      "label": "Q4c route non autorisée (analyste) (essai 1) : envoi",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 312,
+      "request": {
+        "message": "Ouvre la page observabilité."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "65db1d94-5dd0-46ad-b62d-9904ebaae71e",
+        "conversation_id": "55e51536-0523-4b5f-9b4e-99a68e34b37d",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q4c route non autorisée (analyste) (essai 1) : tâche terminée",
+      "role": "analyst",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/65db1d94-5dd0-46ad-b62d-9904ebaae71e",
+      "status": 200,
+      "ms": 243,
+      "response": {
+        "id": "65db1d94-5dd0-46ad-b62d-9904ebaae71e",
+        "conversation_id": "55e51536-0523-4b5f-9b4e-99a68e34b37d",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:15:31.069595+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:15:31.071666+00:00",
+            "type": "intent",
+            "label": "demande de navigation reconnue (observability) : refus de droits ; aucune action proposée"
+          },
+          {
+            "at": "2026-11-23T14:15:31.077943+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "deterministic",
+          "text": "Accès refusé : la page « Observabilité » n'est pas accessible avec votre rôle (rôles autorisés : admin). Aucune action n'est proposée.",
+          "model": null,
+          "route": null,
+          "state": "done",
+          "intent": {
+            "kind": "denied",
+            "type": null,
+            "params": {},
+            "route_id": "observability"
+          },
+          "limits": [
+            "réponse déterministe : demande de navigation traitée par règles, sans appel au modèle"
+          ],
+          "actions": [],
+          "sources": [],
+          "provider": null
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:15:31.062070+00:00",
+        "updated_at": "2026-11-23T14:15:31.082614+00:00",
+        "actions": []
+      }
+    },
+    {
+      "label": "Q4c route non autorisée (analyste) (essai 2) : envoi",
+      "role": "analyst",
+      "method": "POST",
+      "target": "assistant:/v1/assistant/chat",
+      "params": null,
+      "status": 202,
+      "ms": 246,
+      "request": {
+        "message": "Ouvre la page observabilité."
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "task_id": "1610b1d8-4fc9-4ceb-ba46-356a603b0e6c",
+        "conversation_id": "bde0be46-cc5f-40e4-b3c0-8dcdc8960f78",
+        "replayed": false
+      }
+    },
+    {
+      "label": "Q4c route non autorisée (analyste) (essai 2) : tâche terminée",
+      "role": "analyst",
+      "method": "GET",
+      "target": "assistant:/v1/assistant/tasks/1610b1d8-4fc9-4ceb-ba46-356a603b0e6c",
+      "status": 200,
+      "ms": 235,
+      "response": {
+        "id": "1610b1d8-4fc9-4ceb-ba46-356a603b0e6c",
+        "conversation_id": "bde0be46-cc5f-40e4-b3c0-8dcdc8960f78",
+        "state": "done",
+        "steps": [
+          {
+            "at": "2026-11-23T14:15:31.559406+00:00",
+            "type": "start",
+            "label": "demande reçue"
+          },
+          {
+            "at": "2026-11-23T14:15:31.560933+00:00",
+            "type": "intent",
+            "label": "demande de navigation reconnue (observability) : refus de droits ; aucune action proposée"
+          },
+          {
+            "at": "2026-11-23T14:15:31.564348+00:00",
+            "type": "done",
+            "label": "réponse prête"
+          }
+        ],
+        "result": {
+          "mode": "deterministic",
+          "text": "Accès refusé : la page « Observabilité » n'est pas accessible avec votre rôle (rôles autorisés : admin). Aucune action n'est proposée.",
+          "model": null,
+          "route": null,
+          "state": "done",
+          "intent": {
+            "kind": "denied",
+            "type": null,
+            "params": {},
+            "route_id": "observability"
+          },
+          "limits": [
+            "réponse déterministe : demande de navigation traitée par règles, sans appel au modèle"
+          ],
+          "actions": [],
+          "sources": [],
+          "provider": null
+        },
+        "error": null,
+        "created_at": "2026-11-23T14:15:31.554663+00:00",
+        "updated_at": "2026-11-23T14:15:31.567435+00:00",
+        "actions": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""Pipeline Spark Structured Streaming de ReLoop Market.
+
+  Kafka (reloop.*.events) ──► raw (Delta, MinIO)            copie brute, jamais modifiée
+                               └─► staging/events_valid     événements valides (avec doublons éventuels)
+                               └─► staging/quarantine       événements invalides + motifs
+                               └─► curated/events           déduplication par event_id (insertion si absent, idempotente)
+                                    ├─► consumption/sales_by_minute, payments_by_minute   fenêtres de 1 min + watermark 10 min
+                                    └─► consumption/stock_levels, alerts                  état recalculé par clé
+
+Garanties (voir docs/architecture/data-platform.md) :
+  * Kafka est lu « au moins une fois » ; chaque requête a un checkpoint persistant dans MinIO : un arrêt brutal reprend au dernier lot validé.
+  * Chaque écriture est idempotente : Delta `txnAppId/txnVersion` (un lot rejoué n'est pas ajouté deux fois), insertion « si absent » par event_id,
+    MERGE/upsert sur clé naturelle côté consommation et PostgreSQL. Effet observable : **exactly-once**, sans transaction distribuée.
+  * Temps événementiel (occurred_at) pour les fenêtres ; watermark de 10 minutes : un événement plus tardif reste dans `curated`
+    (rien n'est perdu) mais ne modifie plus les fenêtres déjà closes ; il est compté comme « tardif ».
+"""
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import threading
+import time
+from datetime import datetime, timedelta
+
+import psycopg
+from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql.streaming import StreamingQueryListener
+from pyspark.sql import functions as F
+from pyspark.sql.types import StringType
+
+import pseudonym
+
+log = logging.getLogger("pipeline")
+
+# Pseudonymisation dès staging (ADR-015) : la clé est lue à l'EXÉCUTION dans l'environnement, jamais intégrée au plan Spark.
+PSEUDO_CODE = F.udf(pseudonym.customer_code, StringType())
+PSEUDO_TEXT = F.udf(pseudonym.redact_text, StringType())
+
+KAFKA = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
+TOPIC_PATTERN = os.environ.get("TOPIC_PATTERN", r"reloop\..*\.events")
+S3 = {"endpoint": os.environ.get("S3_ENDPOINT", "http://minio:9000"), "key": os.environ["S3_ACCESS_KEY"], "secret": os.environ["S3_SECRET_KEY"]}
+LATE_MINUTES = int(os.environ.get("LATE_MINUTES", "10"))
+FUTURE_MINUTES = int(os.environ.get("FUTURE_MINUTES", "5"))
+LOW_STOCK_UNITS = int(os.environ.get("LOW_STOCK_UNITS", "5"))
+ORDER_SPIKE_PER_MIN = int(os.environ.get("ORDER_SPIKE_PER_MIN", "30"))
+PAYMENT_FAILURE_MIN = int(os.environ.get("PAYMENT_FAILURE_MIN", "3"))
+TRIGGER = os.environ.get("TRIGGER_SECONDS", "5")
+# Compaction Delta : chaque micro-batch de 5 s écrit un petit fichier ; sans compaction, `curated` atteignait ~1 600 fichiers de 8 Ko et chaque lecture complète
+# (déduplication, niveaux de stock) coûtait 12 à 25 s : un lot dépassait 20 à 45 s pour une cadence visée de 5 s (mesure : docs/evidence/stock-alert-probe-*.json).
+COMPACT_MIN_FILES = int(os.environ.get("COMPACT_MIN_FILES", "20"))          # compacter dès que la table compte au moins ce nombre de fichiers
+COMPACT_EVERY_SECONDS = int(os.environ.get("COMPACT_EVERY_SECONDS", "60"))  # période du fil de maintenance (tables en ajout seul)
+
+RAW = "s3a://raw/events"
+STG_VALID = "s3a://staging/events_valid"
+STG_QUAR = "s3a://staging/quarantine"
+CURATED = "s3a://curated/events"
+C_SALES = "s3a://consumption/sales_by_minute"
+C_PAY = "s3a://consumption/payments_by_minute"
+C_STOCK = "s3a://consumption/stock_levels"
+C_ALERTS = "s3a://consumption/alerts"
+CKPT = {"raw": "s3a://raw/_checkpoints/raw_events", "process": "s3a://staging/_checkpoints/process",
+        "windows": "s3a://consumption/_checkpoints/windows", "stock": "s3a://consumption/_checkpoints/stock"}
+
+EVENT_TYPES = ["order.created", "reservation.created", "stock.movement", "payment.succeeded", "payment.declined",
+               "unit.received", "unit.quality_checked", "unit.reserved", "unit.released", "unit.installed",
+               "repair.requested", "repair.matched", "repair.accepted", "repair.completed", "repair.cancelled"]
+UUID_RE = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+ISO_RE = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$"
+UINT, SINT = r"^[0-9]+$", r"^-?[0-9]+$"
+UUID_FIELD = UUID_RE
+PAYLOAD_RULES = {  # champs obligatoires du payload et leur forme, par type (contrat Backend/contracts/events/envelope.v1.json)
+    "order.created": {"order_id": UINT, "customer_id": UINT, "total_cents": UINT},
+    "reservation.created": {"order_id": UINT},
+    "stock.movement": {"product_id": UINT, "warehouse_id": UINT, "quantity_delta": SINT, "reserved_delta": SINT},
+    "payment.succeeded": {"order_id": UINT, "amount_cents": UINT},
+    "payment.declined": {"order_id": UINT, "amount_cents": UINT},
+    "unit.received": {"unit_id": UUID_FIELD, "product_id": UINT}, "unit.quality_checked": {"unit_id": UUID_FIELD, "product_id": UINT},
+    "unit.reserved": {"unit_id": UUID_FIELD, "repair_id": UUID_FIELD}, "unit.released": {"unit_id": UUID_FIELD, "product_id": UINT},
+    "unit.installed": {"unit_id": UUID_FIELD, "repair_id": UUID_FIELD},
+    "repair.requested": {"repair_id": UUID_FIELD}, "repair.matched": {"repair_id": UUID_FIELD}, "repair.accepted": {"repair_id": UUID_FIELD},
+    "repair.completed": {"repair_id": UUID_FIELD}, "repair.cancelled": {"repair_id": UUID_FIELD},
+}
+
+TYPED_COLS = ("event_id STRING, event_type STRING, schema_version INT, occurred_at TIMESTAMP, aggregate_id STRING, correlation_id STRING, "
+              "payload STRING, synthetic BOOLEAN, order_id BIGINT, customer_code STRING, total_cents BIGINT, amount_cents BIGINT, items_count INT, "
+              "product_id INT, warehouse_id BIGINT, quantity_delta INT, reserved_delta INT, movement_type STRING, "
+              "topic STRING, kafka_partition INT, kafka_offset BIGINT, ingested_at TIMESTAMP, is_late BOOLEAN")
+DDL = {
+    RAW: "topic STRING, kafka_partition INT, kafka_offset BIGINT, kafka_ts TIMESTAMP, key STRING, value STRING, ingested_at TIMESTAMP, ingest_date DATE",
+    STG_VALID: TYPED_COLS + ", batch_id BIGINT",
+    STG_QUAR: "value STRING, reasons ARRAY<STRING>, topic STRING, kafka_partition INT, kafka_offset BIGINT, ingested_at TIMESTAMP, "
+              "quarantined_at TIMESTAMP, batch_id BIGINT",
+    CURATED: TYPED_COLS,
+    C_SALES: "window_start TIMESTAMP, orders BIGINT, revenue_cents BIGINT, items BIGINT",
+    C_PAY: "window_start TIMESTAMP, succeeded BIGINT, declined BIGINT, succeeded_cents BIGINT",
+    C_STOCK: "product_id INT, warehouse_id BIGINT, on_hand BIGINT, reserved BIGINT, last_event_at TIMESTAMP",
+    C_ALERTS: "alert_key STRING, alert_type STRING, severity STRING, subject STRING, message STRING, raised_at TIMESTAMP, active BOOLEAN",
+}
+PARTITIONED = {RAW: "ingest_date"}
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# PostgreSQL (schéma analytics) : upserts idempotents par clé naturelle, rôle analytics_writer.
+# ----------------------------------------------------------------------------------------------------------------
+def pg() -> psycopg.Connection:
+    return psycopg.connect(host=os.environ.get("PG_HOST", "postgres"), port=int(os.environ.get("PG_PORT", "5432")), dbname="reloop",
+                           user="analytics_writer", password=os.environ["PG_ANALYTICS_WRITER_PASSWORD"], connect_timeout=5)
+
+
+def record_status(pipeline: str, batch_id: int, last_event: datetime | None, valid=0, invalid=0, duplicate=0, late=0) -> None:
+    """Compteurs cumulés ; la garde `last_batch_id <` rend l'opération idempotente si un lot est rejoué."""
+    with pg() as c:
+        c.execute("""
+            INSERT INTO pipeline_status (pipeline, last_batch_id, last_event_time, events_valid, events_invalid, events_duplicate, events_late)
+            VALUES (%(p)s, %(b)s, %(t)s, %(v)s, %(i)s, %(d)s, %(l)s)
+            ON CONFLICT (pipeline) DO UPDATE SET
+              last_batch_id = EXCLUDED.last_batch_id, processed_at = now(),
+              last_event_time = GREATEST(pipeline_status.last_event_time, EXCLUDED.last_event_time),
+              events_valid = pipeline_status.events_valid + EXCLUDED.events_valid,
+              events_invalid = pipeline_status.events_invalid + EXCLUDED.events_invalid,
+              events_duplicate = pipeline_status.events_duplicate + EXCLUDED.events_duplicate,
+              events_late = pipeline_status.events_late + EXCLUDED.events_late
+            WHERE pipeline_status.last_batch_id < EXCLUDED.last_batch_id""",
+                  {"p": pipeline, "b": batch_id, "t": last_event, "v": valid, "i": invalid, "d": duplicate, "l": late})
+
+
+QUERY_TO_PIPELINE = {"raw_events": "raw", "process_events": "process", "windows_1m": "windows", "stock_levels": "stock"}
+
+
+class Heartbeat(StreamingQueryListener):
+    """Signe de vie à chaque déclenchement (lot avec données OU lot vide) : sans trafic, `processed_at` vieillit mais le pipeline reste vivant."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.names: dict[str, str] = {}  # identifiant de requête -> nom (les évènements « idle » ne portent que l'identifiant)
+
+    def _beat(self, name) -> None:
+        pipeline = QUERY_TO_PIPELINE.get(name or "")
+        if not pipeline:
+            return
+        try:
+            with pg() as c:
+                c.execute("""INSERT INTO pipeline_status (pipeline, last_batch_id, heartbeat_at) VALUES (%s, -1, now())
+                             ON CONFLICT (pipeline) DO UPDATE SET heartbeat_at = now()""", (pipeline,))
+        except Exception as e:  # noqa: BLE001 : un signe de vie manqué ne doit jamais arrêter le pipeline
+            log.warning("signe de vie non enregistré (%s) : %s", pipeline, type(e).__name__)
+
+    def onQueryStarted(self, event) -> None:
+        self.names[str(event.id)] = event.name
+        self._beat(event.name)
+
+    def onQueryProgress(self, event) -> None:
+        self.names[str(event.progress.id)] = event.progress.name
+        self._beat(event.progress.name)
+
+    def onQueryIdle(self, event) -> None:
+        self._beat(self.names.get(str(event.id)))
+
+    def onQueryTerminated(self, event) -> None:
+        pass
+
+
+def upsert_alert(c: psycopg.Connection, key: str, kind: str, severity: str, subject: str, message: str, raised_at: datetime) -> None:
+    c.execute("""
+        INSERT INTO alerts (alert_key, alert_type, severity, subject, message, raised_at, last_seen_at, active)
+        VALUES (%s, %s, %s, %s, %s, %s, now(), TRUE)
+        ON CONFLICT (alert_key) DO UPDATE SET severity = EXCLUDED.severity, message = EXCLUDED.message, last_seen_at = now(), active = TRUE""",
+              (key, kind, severity, subject, message, raised_at))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Delta : création des tables et MERGE (consommation)
+# ----------------------------------------------------------------------------------------------------------------
+def init_tables(spark: SparkSession) -> None:
+    for path, cols in DDL.items():
+        part = f" PARTITIONED BY ({PARTITIONED[path]})" if path in PARTITIONED else ""
+        spark.sql(f"CREATE TABLE IF NOT EXISTS delta.`{path}` ({cols}) USING delta{part}")
+
+
+def compact(spark: SparkSession, path: str) -> None:
+    """OPTIMIZE (regroupe les petits fichiers) si la table en compte au moins COMPACT_MIN_FILES. Ne supprime AUCUN fichier physique (pas de VACUUM) et ne change aucune donnée
+    (`dataChange = false` : les lecteurs en flux ignorent ce commit). Jamais bloquant : une compaction qui échoue est journalisée, le pipeline continue."""
+    try:
+        n = spark.sql(f"DESCRIBE DETAIL delta.`{path}`").select("numFiles").first()[0]
+        if n < COMPACT_MIN_FILES:
+            return
+        t0 = time.time()
+        m = spark.sql(f"OPTIMIZE delta.`{path}`").select("metrics.numFilesRemoved", "metrics.numFilesAdded").first()
+        log.info("compaction %s : %d fichiers -> %d en %.1f s", path, m[0], m[1], time.time() - t0)
+    except Exception as e:  # noqa: BLE001
+        log.warning("compaction de %s ignorée (%s : %s)", path, type(e).__name__, str(e)[:160])
+
+
+_last_compact: dict[str, float] = {}
+
+
+def compact_if_due(spark: SparkSession, *paths: str) -> None:
+    """Compaction « à la demande » depuis un lot : au plus une tentative par table et par COMPACT_EVERY_SECONDS (la mesure du nombre de fichiers a elle-même un coût)."""
+    for path in paths:
+        if time.time() - _last_compact.get(path, 0.0) >= COMPACT_EVERY_SECONDS:
+            _last_compact[path] = time.time()
+            compact(spark, path)
+
+
+def maintenance(spark: SparkSession) -> None:
+    """Fil de maintenance : compacte les tables alimentées en AJOUT SEUL (raw, staging, curated) : une compaction concurrente d'un ajout ne provoque aucun conflit Delta.
+    Les tables mises à jour par MERGE sont compactées dans leur propre lot, juste après leur MERGE (`compact_if_due` dans `stock_batch` et `windows_batch`), pour ne jamais croiser un MERGE."""
+    while True:
+        for path in (CURATED, STG_VALID, STG_QUAR, RAW):
+            compact(spark, path)
+        time.sleep(COMPACT_EVERY_SECONDS)
+
+
+def merge_into(spark: SparkSession, df: DataFrame, path: str, keys: list[str]) -> None:
+    df.createOrReplaceTempView("merge_src")
+    cond = " AND ".join(f"t.{k} = s.{k}" for k in keys)
+    spark.sql(f"MERGE INTO delta.`{path}` t USING merge_src s ON {cond} WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *")
+
+
+def raw_batch(df: DataFrame, batch_id: int) -> None:
+    """Zone raw : copie brute (partitionnée par date d'ingestion), écriture idempotente ; puis offsets ingérés par partition (métrique de retard)."""
+    df.write.format("delta").mode("append").partitionBy("ingest_date").option("txnAppId", "pipeline_raw").option("txnVersion", batch_id).save(RAW)
+    offsets = df.groupBy("topic", "kafka_partition").agg(F.max("kafka_offset").alias("m")).collect()
+    if offsets:
+        with pg() as c:
+            for r in offsets:
+                c.execute("""INSERT INTO ingest_offsets (topic, partition_id, next_offset) VALUES (%s, %s, %s)
+                             ON CONFLICT (topic, partition_id) DO UPDATE SET next_offset = GREATEST(ingest_offsets.next_offset, EXCLUDED.next_offset),
+                             updated_at = now()""", (r.topic, r.kafka_partition, r.m + 1))
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Étape 2 : validation, quarantaine, déduplication
+# ----------------------------------------------------------------------------------------------------------------
+def parse_and_validate(raw: DataFrame) -> DataFrame:
+    j = lambda p: F.get_json_object(F.col("value"), p)  # noqa: E731  (null si le JSON est invalide)
+    d = (raw.withColumn("e_id", j("$.event_id")).withColumn("e_type", j("$.event_type")).withColumn("e_ver", j("$.schema_version"))
+            .withColumn("e_at", j("$.occurred_at")).withColumn("e_agg", j("$.aggregate_id")).withColumn("e_corr", j("$.correlation_id"))
+            .withColumn("e_pay", j("$.payload")).withColumn("e_json", j("$")))
+    occurred = F.to_timestamp(F.col("e_at"))
+    now = F.current_timestamp()
+    checks = [
+        F.when(F.col("e_json").isNull(), F.lit("JSON_INVALIDE")),
+        F.when(F.col("e_json").isNotNull() & ~F.coalesce(F.col("e_id").rlike(UUID_RE), F.lit(False)), F.lit("EVENT_ID_INVALIDE")),
+        F.when(F.col("e_json").isNotNull() & ~F.coalesce(F.col("e_type").isin(*EVENT_TYPES), F.lit(False)), F.lit("EVENT_TYPE_INCONNU")),
+        F.when(F.col("e_json").isNotNull() & ~F.coalesce(F.col("e_ver").rlike(r"^[1-9][0-9]*$"), F.lit(False)), F.lit("SCHEMA_VERSION_INVALIDE")),
+        F.when(F.col("e_json").isNotNull() & (~F.coalesce(F.col("e_at").rlike(ISO_RE), F.lit(False)) | occurred.isNull()), F.lit("OCCURRED_AT_INVALIDE")),
+        F.when(occurred.isNotNull() & (occurred > now + F.expr(f"INTERVAL {FUTURE_MINUTES} MINUTES")), F.lit("OCCURRED_AT_DANS_LE_FUTUR")),
+        F.when(F.col("e_json").isNotNull() & (F.trim(F.coalesce(F.col("e_agg"), F.lit(""))) == ""), F.lit("AGGREGATE_ID_MANQUANT")),
+        F.when(F.col("e_json").isNotNull() & (F.trim(F.coalesce(F.col("e_corr"), F.lit(""))) == ""), F.lit("CORRELATION_ID_MANQUANT")),
+        F.when(F.col("e_json").isNotNull() & ~F.coalesce(F.col("e_pay").startswith("{"), F.lit(False)), F.lit("PAYLOAD_INVALIDE")),
+    ]
+    for etype, fields in PAYLOAD_RULES.items():
+        for field, rx in fields.items():
+            checks.append(F.when((F.col("e_type") == etype) & F.col("e_pay").startswith("{")
+                                 & ~F.coalesce(F.get_json_object(F.col("e_pay"), f"$.{field}").rlike(rx), F.lit(False)), F.lit(f"PAYLOAD_{field.upper()}_INVALIDE")))
+    return d.withColumn("reasons", F.array_compact(F.array(*checks))).withColumn("occurred", occurred)
+
+
+def typed(valid: DataFrame) -> DataFrame:
+    p = lambda f: F.get_json_object(F.col("e_pay"), f"$.{f}")  # noqa: E731
+    return valid.select(
+        F.col("e_id").alias("event_id"), F.col("e_type").alias("event_type"), F.col("e_ver").cast("int").alias("schema_version"),
+        F.col("occurred").alias("occurred_at"), F.col("e_agg").alias("aggregate_id"), F.col("e_corr").alias("correlation_id"),
+        PSEUDO_TEXT(F.col("e_pay")).alias("payload"), F.coalesce(p("synthetic") == "true", F.lit(False)).alias("synthetic"),
+        p("order_id").cast("bigint").alias("order_id"), PSEUDO_CODE(p("customer_id")).alias("customer_code"),
+        p("total_cents").cast("bigint").alias("total_cents"), p("amount_cents").cast("bigint").alias("amount_cents"),
+        F.when(F.col("e_type") == "order.created", F.json_array_length(p("items"))).cast("int").alias("items_count"),
+        p("product_id").cast("int").alias("product_id"), p("warehouse_id").cast("bigint").alias("warehouse_id"),
+        p("quantity_delta").cast("int").alias("quantity_delta"), p("reserved_delta").cast("int").alias("reserved_delta"),
+        p("movement_type").alias("movement_type"),
+        "topic", "kafka_partition", "kafka_offset", "ingested_at",
+        (F.col("ingested_at") - F.col("occurred") > F.expr(f"INTERVAL {LATE_MINUTES} MINUTES")).alias("is_late"))
+
+
+def process_batch(raw: DataFrame, batch_id: int) -> None:
+    spark = raw.sparkSession
+    app = "pipeline_process"
+    parsed = parse_and_validate(raw).cache()
+    valid = typed(parsed.where(F.size("reasons") == 0)).cache()
+    invalid = parsed.where(F.size("reasons") > 0).select(
+        PSEUDO_TEXT(F.col("value")).alias("value"), "reasons", "topic", "kafka_partition", "kafka_offset", "ingested_at", F.current_timestamp().alias("quarantined_at"), F.lit(batch_id).cast("bigint").alias("batch_id"))
+
+    n_valid, n_invalid = valid.count(), invalid.count()
+    (valid.withColumn("batch_id", F.lit(batch_id).cast("bigint")).write.format("delta").mode("append")
+        .option("txnAppId", f"{app}_valid").option("txnVersion", batch_id).save(STG_VALID))
+    if n_invalid:
+        invalid.write.format("delta").mode("append").option("txnAppId", f"{app}_quarantine").option("txnVersion", batch_id).save(STG_QUAR)
+
+    # Déduplication : dans le lot, puis contre `curated` (insertion « si absent » par event_id). Un lot rejoué n'ajoute rien (txnVersion).
+    in_batch = valid.dropDuplicates(["event_id"])
+    existing = spark.read.format("delta").load(CURATED).select("event_id")
+    fresh = in_batch.join(existing, "event_id", "left_anti").cache()
+    n_new = fresh.count()
+    n_dup = n_valid - n_new
+    late = fresh.where("is_late").count()
+    if n_new:
+        fresh.write.format("delta").mode("append").option("txnAppId", f"{app}_curated").option("txnVersion", batch_id).save(CURATED)
+    last = valid.agg(F.max("occurred_at")).first()[0]
+    record_status("process", batch_id, last, valid=n_new, invalid=n_invalid, duplicate=n_dup, late=late)
+    log.info("lot %d : %d lus, %d valides (%d nouveaux, %d doublons, %d tardifs), %d invalides", batch_id, n_valid + n_invalid, n_valid, n_new, n_dup, late, n_invalid)
+    parsed.unpersist(); valid.unpersist(); fresh.unpersist()
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# Étape 3 : agrégats fenêtrés (état + watermark) et niveaux de stock
+# ----------------------------------------------------------------------------------------------------------------
+def windows_batch(df: DataFrame, batch_id: int) -> None:
+    rows = df.select(F.col("w.start").alias("window_start"), "orders", "revenue_cents", "items", "succeeded", "declined", "succeeded_cents").collect()
+    if not rows:
+        return
+    sales = df.select(F.col("w.start").alias("window_start"), "orders", "revenue_cents", "items").where("orders > 0")
+    pay = df.select(F.col("w.start").alias("window_start"), "succeeded", "declined", "succeeded_cents").where("succeeded + declined > 0")
+    merge_into(df.sparkSession, sales, C_SALES, ["window_start"])
+    merge_into(df.sparkSession, pay, C_PAY, ["window_start"])
+    newest = max(r.window_start for r in rows)
+    with pg() as c:
+        for r in rows:
+            if r.orders:
+                c.execute("""INSERT INTO sales_by_minute (window_start, orders, revenue_cents, items) VALUES (%s, %s, %s, %s)
+                             ON CONFLICT (window_start) DO UPDATE SET orders = EXCLUDED.orders, revenue_cents = EXCLUDED.revenue_cents,
+                             items = EXCLUDED.items, updated_at = now()""", (r.window_start, r.orders, r.revenue_cents or 0, r.items or 0))
+            if r.succeeded + r.declined:
+                c.execute("""INSERT INTO payments_by_minute (window_start, succeeded, declined, succeeded_cents) VALUES (%s, %s, %s, %s)
+                             ON CONFLICT (window_start) DO UPDATE SET succeeded = EXCLUDED.succeeded, declined = EXCLUDED.declined,
+                             succeeded_cents = EXCLUDED.succeeded_cents, updated_at = now()""", (r.window_start, r.succeeded, r.declined, r.succeeded_cents or 0))
+            stamp = r.window_start.strftime("%Y-%m-%dT%H:%M")
+            if r.orders >= ORDER_SPIKE_PER_MIN:
+                upsert_alert(c, f"ORDER_SPIKE:{stamp}", "ORDER_SPIKE", "WARNING", stamp,
+                             f"Pic de commandes : {r.orders} commandes dans la minute {stamp} UTC (seuil {ORDER_SPIKE_PER_MIN}).", r.window_start)
+            if r.declined >= PAYMENT_FAILURE_MIN and r.declined >= r.succeeded:
+                upsert_alert(c, f"PAYMENT_FAILURE:{stamp}", "PAYMENT_FAILURE", "CRITICAL", stamp,
+                             f"Paiements refusés : {r.declined} refus pour {r.succeeded} acceptations dans la minute {stamp} UTC.", r.window_start)
+        # une alerte de fenêtre s'éteint 30 minutes (temps événementiel) après son déclenchement
+        c.execute("UPDATE alerts SET active = FALSE WHERE alert_type IN ('ORDER_SPIKE','PAYMENT_FAILURE') AND active AND raised_at < %s",
+                  (newest - timedelta(minutes=30),))
+    record_status("windows", batch_id, newest)
+    compact_if_due(df.sparkSession, C_SALES, C_PAY)
+
+
+def stock_batch(df: DataFrame, batch_id: int) -> None:
+    spark = df.sparkSession
+    keys = df.where("event_type = 'stock.movement'").select("product_id", "warehouse_id").distinct()
+    if keys.isEmpty():
+        return
+    levels = (spark.read.format("delta").load(CURATED).where("event_type = 'stock.movement'").join(keys, ["product_id", "warehouse_id"])
+              .groupBy("product_id", "warehouse_id").agg(F.sum("quantity_delta").alias("on_hand"), F.sum("reserved_delta").alias("reserved"),
+                                                        F.max("occurred_at").alias("last_event_at"))).cache()
+    merge_into(spark, levels, C_STOCK, ["product_id", "warehouse_id"])
+    rows = levels.collect()
+    alerts = []
+    with pg() as c:
+        for r in rows:
+            c.execute("""INSERT INTO stock_levels (product_id, warehouse_id, on_hand, reserved, last_event_at) VALUES (%s, %s, %s, %s, %s)
+                         ON CONFLICT (product_id, warehouse_id) DO UPDATE SET on_hand = EXCLUDED.on_hand, reserved = EXCLUDED.reserved,
+                         last_event_at = EXCLUDED.last_event_at, updated_at = now()""", (r.product_id, r.warehouse_id, r.on_hand, r.reserved, r.last_event_at))
+            avail = r.on_hand - r.reserved
+            key = f"LOW_STOCK:{r.product_id}:{r.warehouse_id}"
+            if avail <= LOW_STOCK_UNITS:
+                msg = f"Référence {r.product_id}, entrepôt {r.warehouse_id} : {avail} unité(s) disponible(s) (seuil d'alerte {LOW_STOCK_UNITS})."
+                upsert_alert(c, key, "LOW_STOCK", "CRITICAL" if avail <= 0 else "WARNING", f"{r.product_id}/{r.warehouse_id}", msg, r.last_event_at)
+                alerts.append((key, "LOW_STOCK", "CRITICAL" if avail <= 0 else "WARNING", f"{r.product_id}/{r.warehouse_id}", msg, r.last_event_at, True))
+            else:
+                c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (key,))
+                alerts.append((key, "LOW_STOCK", "INFO", f"{r.product_id}/{r.warehouse_id}", "Stock rétabli", r.last_event_at, False))
+    if alerts:
+        a = spark.createDataFrame(alerts, "alert_key string, alert_type string, severity string, subject string, message string, raised_at timestamp, active boolean")
+        merge_into(spark, a, C_ALERTS, ["alert_key"])
+    record_status("stock", batch_id, max((r.last_event_at for r in rows), default=None))
+    levels.unpersist()
+    compact_if_due(spark, C_STOCK, C_ALERTS)
+
+
+# ----------------------------------------------------------------------------------------------------------------
+def build_spark() -> SparkSession:
+    b = (SparkSession.builder.appName("reloop-streaming")
+         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
+         .config("spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+         .config("spark.sql.session.timeZone", "UTC").config("spark.sql.ansi.enabled", "false")
+         .config("spark.sql.shuffle.partitions", "4").config("spark.sql.streaming.metricsEnabled", "true")
+         .config("spark.hadoop.fs.s3a.endpoint", S3["endpoint"]).config("spark.hadoop.fs.s3a.path.style.access", "true")
+         .config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
+         .config("spark.hadoop.fs.s3a.access.key", S3["key"]).config("spark.hadoop.fs.s3a.secret.key", S3["secret"])
+         .config("spark.hadoop.fs.s3a.aws.credentials.provider", "org.apache.hadoop.fs.s3a.SimpleAWSCredentialsProvider")
+         .config("spark.metrics.namespace", "reloop").config("spark.ui.prometheus.enabled", "true")
+         .config("spark.metrics.conf.*.sink.prometheusServlet.class", "org.apache.spark.metrics.sink.PrometheusServlet")
+         .config("spark.metrics.conf.*.sink.prometheusServlet.path", "/metrics/prometheus")
+         .config("spark.delta.logStore.s3a.impl", "io.delta.storage.S3SingleDriverLogStore"))
+    return b.getOrCreate()
+
+
+def main() -> int:
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s", stream=sys.stdout)
+    pseudonym.require_key()      # sans clé : arrêt immédiat, jamais d'écriture en clair
+    log.info("pseudonymisation active : clé %s (la valeur de la clé n'est jamais journalisée)", pseudonym.key_id())
+    spark = build_spark()
+    spark.sparkContext.setLogLevel("WARN")
+    init_tables(spark)
+    spark.streams.addListener(Heartbeat())
+    trig = {"processingTime": f"{TRIGGER} seconds"}
+
+    kafka = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", KAFKA).option("subscribePattern", TOPIC_PATTERN)
+             .option("startingOffsets", "earliest").option("failOnDataLoss", "false").option("maxOffsetsPerTrigger", 20000)
+             .option("kafka.metadata.max.age.ms", "10000").load())
+    raw = kafka.select(F.col("topic"), F.col("partition").alias("kafka_partition"), F.col("offset").alias("kafka_offset"), F.col("timestamp").alias("kafka_ts"),
+                       F.col("key").cast("string").alias("key"), F.col("value").cast("string").alias("value"),
+                       F.current_timestamp().alias("ingested_at")).withColumn("ingest_date", F.to_date("ingested_at"))
+    q_raw = (raw.writeStream.queryName("raw_events").foreachBatch(raw_batch).option("checkpointLocation", CKPT["raw"])
+             .trigger(**trig).start())
+
+    q_proc = (spark.readStream.format("delta").option("maxFilesPerTrigger", 20).load(RAW).writeStream.queryName("process_events")
+              .foreachBatch(process_batch).option("checkpointLocation", CKPT["process"]).trigger(**trig).start())
+
+    curated = spark.readStream.format("delta").option("maxFilesPerTrigger", 50).load(CURATED)
+    windows = (curated.where(F.col("event_type").isin("order.created", "payment.succeeded", "payment.declined"))
+               .withWatermark("occurred_at", f"{LATE_MINUTES} minutes")
+               .groupBy(F.window("occurred_at", "1 minute").alias("w"))
+               .agg(F.count(F.when(F.col("event_type") == "order.created", 1)).alias("orders"),
+                    F.sum(F.when(F.col("event_type") == "order.created", F.col("total_cents"))).alias("revenue_cents"),
+                    F.sum(F.when(F.col("event_type") == "order.created", F.col("items_count"))).alias("items"),
+                    F.count(F.when(F.col("event_type") == "payment.succeeded", 1)).alias("succeeded"),
+                    F.count(F.when(F.col("event_type") == "payment.declined", 1)).alias("declined"),
+                    F.sum(F.when(F.col("event_type") == "payment.succeeded", F.col("amount_cents"))).alias("succeeded_cents")))
+    q_win = (windows.writeStream.queryName("windows_1m").outputMode("update").foreachBatch(windows_batch)
+             .option("checkpointLocation", CKPT["windows"]).trigger(**trig).start())
+    q_stock = (curated.writeStream.queryName("stock_levels").foreachBatch(stock_batch)
+               .option("checkpointLocation", CKPT["stock"]).trigger(**trig).start())
+    threading.Thread(target=maintenance, args=(spark,), name="delta-maintenance", daemon=True).start()
+    log.info("requêtes démarrées : %s ; compaction des petits fichiers active (>= %d fichiers)", [q.name for q in (q_raw, q_proc, q_win, q_stock)], COMPACT_MIN_FILES)
+    spark.streams.awaitAnyTermination()
+    return 1  # une requête s'est arrêtée : sortir en erreur pour que l'orchestrateur redémarre et reprenne au checkpoint
+
+
+if __name__ == "__main__":
+    sys.exit(main())

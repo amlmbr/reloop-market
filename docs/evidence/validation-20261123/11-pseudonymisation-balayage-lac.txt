@@ -1,0 +1,93 @@
+{
+ "raw/events": {
+  "lignes": 25108,
+  "champs": [
+   "ingest_date",
+   "ingested_at",
+   "kafka_offset",
+   "kafka_partition",
+   "kafka_ts",
+   "key",
+   "topic",
+   "value"
+  ],
+  "adresses_email_trouvees": 0,
+  "customer_id_en_clair": false
+ },
+ "staging/events_valid": {
+  "lignes": 24811,
+  "champs": [
+   "aggregate_id",
+   "amount_cents",
+   "batch_id",
+   "correlation_id",
+   "customer_id",
+   "event_id",
+   "event_type",
+   "ingested_at",
+   "is_late",
+   "items_count",
+   "kafka_offset",
+   "kafka_partition",
+   "movement_type",
+   "occurred_at",
+   "order_id",
+   "payload",
+   "product_id",
+   "quantity_delta",
+   "reserved_delta",
+   "schema_version",
+   "synthetic",
+   "topic",
+   "total_cents",
+   "warehouse_id"
+  ],
+  "adresses_email_trouvees": 0,
+  "customer_id_en_clair": true
+ },
+ "staging/quarantine": {
+  "lignes": 297,
+  "champs": [
+   "batch_id",
+   "ingested_at",
+   "kafka_offset",
+   "kafka_partition",
+   "quarantined_at",
+   "reasons",
+   "topic",
+   "value"
+  ],
+  "adresses_email_trouvees": 0,
+  "customer_id_en_clair": false
+ },
+ "curated/events": {
+  "lignes": 24312,
+  "champs": [
+   "aggregate_id",
+   "amount_cents",
+   "correlation_id",
+   "customer_id",
+   "event_id",
+   "event_type",
+   "ingested_at",
+   "is_late",
+   "items_count",
+   "kafka_offset",
+   "kafka_partition",
+   "movement_type",
+   "occurred_at",
+   "order_id",
+   "payload",
+   "product_id",
+   "quantity_delta",
+   "reserved_delta",
+   "schema_version",
+   "synthetic",
+   "topic",
+   "total_cents",
+   "warehouse_id"
+  ],
+  "adresses_email_trouvees": 0,
+  "customer_id_en_clair": true
+ }
+}

@@ -1,0 +1,174 @@
+/*
+ * Thème de connexion ReLoop Market (hérite de keycloak.v2) : même identité ivoire / jade que les applications, thèmes CLAIR et SOMBRE (bascule en haut à droite, choix mémorisé,
+ * « système » par défaut), fond dégradé avec halos qui dérivent lentement, carte qui apparaît en fondu. Contrastes AA vérifiés (jetons de l'interface) ; focus clavier visible ;
+ * mouvement supprimé si l'utilisateur réduit les animations. Le flux d'authentification n'est pas modifié : seul l'habillage change.
+ */
+:root {
+    --rl-bg: #F8F5EC; --rl-surface: #FFFFFF; --rl-ink: #172033; --rl-muted: #566176; --rl-border: #D9D4C3; --rl-field: #7F8C84;
+    --rl-accent: #0F6B4F; --rl-accent-hover: #0B5640; --rl-on-accent: #FFFFFF; --rl-soft: #E1F0E7; --rl-link: #0B5640; --rl-focus: #0B5640;
+    --rl-halo-a: #E1F0E7; --rl-halo-b: #D9F6F1;
+    --rl-danger-bg: #FEE2E2; --rl-danger-fg: #7F1D1D;
+    --keycloak-logo-url: url('../img/reloop-logo.svg');
+    --keycloak-logo-height: 56px;
+    --keycloak-logo-width: 260px;
+    --keycloak-card-top-color: var(--rl-accent);
+    --pf-v5-global--primary-color--100: var(--rl-accent);
+    --pf-v5-global--primary-color--200: var(--rl-accent-hover);
+    --pf-v5-global--link--Color: var(--rl-link);
+    --pf-v5-global--link--Color--hover: var(--rl-accent);
+    --pf-v5-global--BorderRadius--sm: 12px;
+    color-scheme: light;
+}
+
+html[data-theme="dark"], html.pf-v5-theme-dark {
+    --rl-bg: #0E1512; --rl-surface: #16201B; --rl-ink: #E9EEF2; --rl-muted: #A9B4C2; --rl-border: #2C3B33; --rl-field: #7E9A8C;
+    --rl-accent: #3FBF8F; --rl-accent-hover: #7FE0B5; --rl-on-accent: #06241A; --rl-soft: #17372B; --rl-link: #7FE0B5; --rl-focus: #7FE0B5;
+    --rl-halo-a: #17372B; --rl-halo-b: #143A35;
+    --rl-danger-bg: #3B1212; --rl-danger-fg: #FCA5A5;
+    color-scheme: dark;
+}
+
+html, .login-pf body, .login-pf {
+    background: var(--rl-bg) !important;
+    color: var(--rl-ink);
+}
+
+/* Fond : deux halos qui dérivent lentement (décor ; aucun texte posé dessus). */
+.login-pf body::before,
+.login-pf body::after {
+    content: "";
+    position: fixed;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+    opacity: .6;
+}
+.login-pf body::before { width: 460px; height: 460px; top: -140px; left: -100px; background: var(--rl-halo-a); animation: rl-drift-a 14s ease-in-out infinite alternate; }
+.login-pf body::after { width: 360px; height: 360px; bottom: -120px; right: -60px; background: var(--rl-halo-b); animation: rl-drift-b 17s ease-in-out infinite alternate; }
+@keyframes rl-drift-a { to { transform: translate(60px, 40px) scale(1.08); } }
+@keyframes rl-drift-b { to { transform: translate(-50px, -36px) scale(1.06); } }
+
+.pf-v5-c-login { background: transparent !important; position: relative; z-index: 1; }
+
+.pf-v5-c-login__main {
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    border: 1px solid var(--rl-border);
+    border-radius: 20px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .14);
+    overflow: hidden;
+    animation: rl-card-in 420ms cubic-bezier(.2, 0, 0, 1) both;
+    transition: background-color 220ms ease, border-color 220ms ease;
+}
+@keyframes rl-card-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+
+/* Textes du thème parent : couleurs imposées par nos variables pour rester lisibles dans les deux thèmes. */
+.pf-v5-c-login__main-header,
+.pf-v5-c-login__main-body,
+.pf-v5-c-form__label-text,
+.pf-v5-c-login__main-footer,
+#kc-registration,
+#kc-info-message { color: var(--rl-ink); }
+.pf-v5-c-form__helper-text, .pf-v5-c-login__main-header-desc { color: var(--rl-muted); }
+a { color: var(--rl-link); }
+
+/* Champs : contour net (≥ 3:1), coins arrondis, hauteur tactile. */
+.pf-v5-c-form-control {
+    border: 1.5px solid var(--rl-field);
+    border-radius: 12px;
+    min-height: 44px;
+    background: var(--rl-surface);
+    transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.pf-v5-c-form-control::after,
+.pf-v5-c-form-control::before { display: none; }
+.pf-v5-c-form-control > input,
+.pf-v5-c-form-control > select,
+.pf-v5-c-form-control > textarea {
+    border: 0;
+    background: transparent !important;
+    color: var(--rl-ink) !important;
+    min-height: 40px;
+}
+.pf-v5-c-form-control > input:focus { outline: none; box-shadow: none; }
+.pf-v5-c-form-control:focus-within { border-color: var(--rl-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--rl-accent) 30%, transparent); }
+
+.pf-v5-c-input-group .pf-v5-c-form-control { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.pf-v5-c-input-group .pf-v5-c-button.pf-m-control {
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    border: 1.5px solid var(--rl-field);
+    border-left: 0;
+    border-radius: 0 12px 12px 0;
+    box-shadow: none;
+    min-width: 44px;
+}
+
+.pf-v5-c-button {
+    min-height: 44px;
+    border-radius: 12px;
+    font-weight: 700;
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 140ms ease;
+}
+.pf-v5-c-button.pf-m-primary {
+    background-color: var(--rl-accent);
+    color: var(--rl-on-accent);
+    border: 0;
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--rl-accent) 35%, transparent);
+}
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus { background-color: var(--rl-accent-hover); transform: translateY(-1px); }
+.pf-v5-c-button.pf-m-primary:active { transform: translateY(1px); box-shadow: none; }
+
+.pf-v5-c-form-control:focus-within,
+.pf-v5-c-button:focus-visible,
+a:focus-visible,
+#rl-theme-toggle:focus-visible { outline: 3px solid var(--rl-focus); outline-offset: 2px; }
+
+.pf-v5-c-alert.pf-m-danger { background: var(--rl-danger-bg); color: var(--rl-danger-fg); border-radius: 12px; }
+.pf-v5-c-alert.pf-m-danger .pf-v5-c-alert__title { color: var(--rl-danger-fg); }
+.pf-v5-c-helper-text__item.pf-m-error,
+.kc-feedback-text { color: var(--rl-danger-fg); }
+
+#kc-header-wrapper,
+.pf-v5-c-login__header .pf-v5-c-brand {
+    color: var(--rl-ink) !important;
+    font-weight: 800;
+    font-size: 1.5rem;
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+/* Bascule clair / sombre (injectée par js/reloop-theme.js). */
+#rl-theme-toggle {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--rl-border);
+    background: var(--rl-surface);
+    color: var(--rl-ink);
+    font: 600 14px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    cursor: pointer;
+    transition: background-color 140ms ease, transform 140ms ease;
+}
+#rl-theme-toggle:hover { background: var(--rl-soft); }
+#rl-theme-toggle svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 220ms ease; }
+#rl-theme-toggle[aria-pressed="true"] svg { transform: rotate(360deg); }
+html.rl-theme-anim, html.rl-theme-anim * { transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease !important; }
+
+@media (max-width: 767px) {
+    .pf-v5-c-login__main { margin-left: 12px; margin-right: 12px; box-shadow: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .login-pf body::before, .login-pf body::after, .pf-v5-c-login__main { animation: none; }
+    .pf-v5-c-button, .pf-v5-c-form-control, #rl-theme-toggle, #rl-theme-toggle svg, html.rl-theme-anim, html.rl-theme-anim * { transition: none !important; }
+    .pf-v5-c-button.pf-m-primary:hover, .pf-v5-c-button.pf-m-primary:active { transform: none; }
+}

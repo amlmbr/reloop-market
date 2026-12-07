@@ -1,0 +1,38 @@
+# assistant-service : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: assistant-service, namespace: reloop, labels: { app: assistant-service } }
+spec:
+  selector: { app: assistant-service }
+  ports:
+    - { name: http, port: 8007, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: assistant-service, namespace: reloop, labels: { app: assistant-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: assistant-service } }
+  template:
+    metadata: { labels: { app: assistant-service } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: assistant-service
+          image: reloop-assistant-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8007 }
+          env:
+            - { name: ASSISTANT_PG_HOST, value: "postgres" }
+            - { name: ASSISTANT_PG_PORT, value: "5432" }
+            - { name: ASSISTANT_PG_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ASSISTANT_SVC_PASSWORD } } }
+            - { name: ASSISTANT_ISSUER, value: "__ISSUER__" }
+            - { name: ASSISTANT_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+            - { name: ASSISTANT_GATEWAY_URL, value: "http://api-gateway:8080" }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false }

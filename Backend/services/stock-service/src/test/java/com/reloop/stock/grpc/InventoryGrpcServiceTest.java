@@ -1,0 +1,146 @@
+package com.reloop.stock.grpc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.OffsetDateTime;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.IntStream;
+
+import com.reloop.stock.dto.AvailabilityResponse;
+import com.reloop.stock.dto.UnitResponse;
+import com.reloop.stock.service.InventoryService;
+import com.reloop.stock.service.UnitService;
+import io.grpc.ManagedChannel;
+import io.grpc.Metadata;
+import io.grpc.Server;
+import io.grpc.ServerInterceptors;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import io.grpc.inprocess.InProcessChannelBuilder;
+import io.grpc.inprocess.InProcessServerBuilder;
+import io.grpc.stub.MetadataUtils;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+
+/**
+ * Contrat gRPC sans réseau (serveur en mémoire) : droits par méthode, arguments invalides, forme des réponses. Le décodeur est simulé ici
+ * (le jeton vaut le nom du rôle) ; la validation réelle du jeton Keycloak est prouvée par tests/integration/repairs/test_grpc_inventory.py.
+ */
+class InventoryGrpcServiceTest {
+    private final InventoryService inventory = mock(InventoryService.class);
+    private final UnitService units = mock(UnitService.class);
+    private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    private Server server;
+    private ManagedChannel channel;
+
+    @BeforeEach
+    void start() throws Exception {
+        JwtDecoder decoder = token -> {
+            if (token.equals("faux")) throw new BadJwtException("signature");
+            if (token.equals("jwks-injoignable")) throw new JwtException("jwks");
+            return Jwt.withTokenValue(token).header("alg", "RS256").subject("sub-" + token).claim("roles", List.of(token)).build();
+        };
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> jwt.getClaimAsStringList("roles").stream()
+                .<GrantedAuthority>map(r -> new SimpleGrantedAuthority("ROLE_" + r)).toList());
+        String name = InProcessServerBuilder.generateName();
+        server = InProcessServerBuilder.forName(name).directExecutor()
+                .addService(ServerInterceptors.intercept(new InventoryGrpcService(inventory, units),
+                        new GrpcAuthInterceptor(decoder, converter, meters)))
+                .build().start();
+        channel = InProcessChannelBuilder.forName(name).directExecutor().build();
+    }
+
+    @AfterEach
+    void stop() {
+        channel.shutdownNow();
+        server.shutdownNow();
+    }
+
+    private InventoryAvailabilityGrpc.InventoryAvailabilityBlockingStub stub(String token) {
+        var stub = InventoryAvailabilityGrpc.newBlockingStub(channel);
+        if (token == null) return stub;
+        Metadata headers = new Metadata();
+        headers.put(GrpcAuthInterceptor.AUTHORIZATION, "Bearer " + token);
+        return stub.withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
+    }
+
+    private static BatchListCertifiedUnitsRequest unitsOf(Integer... ids) {
+        return BatchListCertifiedUnitsRequest.newBuilder().addAllProductIds(Arrays.asList(ids)).build();
+    }
+
+    private static BatchGetAvailabilityRequest availabilityOf(Integer... ids) {
+        return BatchGetAvailabilityRequest.newBuilder().addAllProductIds(Arrays.asList(ids)).build();
+    }
+
+    private static Status.Code code(Runnable call) {
+        return assertThrows(StatusRuntimeException.class, call::run).getStatus().getCode();
+    }
+
+    @Test
+    void refusesWithoutAValidTokenAndNeverReadsTheStock() {
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> stub(null).batchListCertifiedUnits(unitsOf(1))));
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> stub("faux").batchListCertifiedUnits(unitsOf(1))));
+        assertEquals(Status.Code.UNAVAILABLE, code(() -> stub("jwks-injoignable").batchListCertifiedUnits(unitsOf(1))));
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> stub("customer").batchListCertifiedUnits(unitsOf(1))));
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> stub("visiteur").batchGetAvailability(availabilityOf(1))));
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> stub("sales").batchListCertifiedUnits(unitsOf(1))));
+        verifyNoInteractions(inventory, units);
+        assertEquals(2, meters.get("reloop.grpc.server.requests").tag("status", "UNAUTHENTICATED").timer().count());
+    }
+
+    @Test
+    void rejectsAnEmptyTooLargeOrNonPositiveList() {
+        Integer[] tooMany = IntStream.rangeClosed(1, 101).boxed().toArray(Integer[]::new);
+        for (BatchListCertifiedUnitsRequest bad : List.of(unitsOf(), unitsOf(tooMany), unitsOf(1, 0))) {
+            assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> stub("service_account").batchListCertifiedUnits(bad)));
+        }
+        assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> stub("sales").batchGetAvailability(availabilityOf())));
+        verifyNoInteractions(inventory, units);
+    }
+
+    @Test
+    void availabilityKeepsTheRequestedOrderAndStatus() {
+        when(inventory.availability(List.of(7, 3))).thenReturn(List.of(new AvailabilityResponse(7, 9, "IN_STOCK"), new AvailabilityResponse(3, 0, "OUT_OF_STOCK")));
+        var items = stub("sales").batchGetAvailability(availabilityOf(7, 3)).getItemsList();
+        assertEquals(List.of(7, 3), items.stream().map(Availability::getProductId).toList());
+        assertEquals(AvailabilityStatus.IN_STOCK, items.get(0).getStatus());
+        assertEquals(9, items.get(0).getQuantityAvailable());
+        assertEquals(AvailabilityStatus.OUT_OF_STOCK, items.get(1).getStatus());
+    }
+
+    @Test
+    void unitsGiveOneEntryPerRequestedProductEvenWhenEmpty() {
+        UUID id = UUID.randomUUID();
+        UnitResponse unit = new UnitResponse(id, 5, 2, "SN-1", "IN_STOCK", "A", "RECOVERY", null, null,
+                OffsetDateTime.parse("2026-12-01T08:00:00Z"), OffsetDateTime.parse("2026-12-02T09:30:00.250Z"), null);
+        when(units.inStockByProduct(any())).thenReturn(Map.of(5, List.of(unit), 8, List.of()));
+        var items = stub("service_account").batchListCertifiedUnits(unitsOf(8, 5)).getItemsList();
+        assertEquals(List.of(8, 5), items.stream().map(ProductCertifiedUnits::getProductId).toList());
+        assertEquals(0, items.get(0).getUnitsCount());
+        CertifiedUnit got = items.get(1).getUnits(0);
+        assertEquals(id.toString(), got.getId());
+        assertEquals(2, got.getWarehouseId());
+        assertEquals("SN-1", got.getSerialNumber());
+        assertEquals("A", got.getGrade());
+        assertEquals(OffsetDateTime.parse("2026-12-02T09:30:00.250Z").toEpochSecond(), got.getCertifiedAt().getSeconds());
+        assertEquals(250_000_000, got.getCertifiedAt().getNanos());
+    }
+}

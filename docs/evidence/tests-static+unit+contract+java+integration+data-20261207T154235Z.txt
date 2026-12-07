@@ -1,0 +1,337 @@
+=== [static] secrets — code 0
+[secrets] 1061 fichiers analysés ; 27 valeur(s) secrète(s) du .env recherchée(s) ; motifs : 5
+[secrets] OK : aucun secret trouvé
+
+
+=== [static] en-têtes de code — code 0
+[en-têtes] 524 fichiers source analysés
+[en-têtes] OK : tous les fichiers disent leur rôle
+
+
+=== [static] types TypeScript — code 0
+
+> reloop-market@1.0.0 typecheck
+> npm run typecheck --workspaces --if-present
+
+
+> @reloop/admin@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/customer@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/api-client@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/auth@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/shared-types@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/ui@1.0.0 typecheck
+> tsc --noEmit
+
+
+
+=== [unit] catalog-service — code 0
+..................................                                       [100%]
+34 passed in 1.80s
+
+
+=== [unit] insights-service — code 0
+.................                                                        [100%]
+17 passed in 1.46s
+
+
+=== [unit] gateway-auth-service (validateur JWT de la gateway NGINX) — code 0
+.......................                                                  [100%]
+23 passed in 1.05s
+
+
+=== [unit] repairs-service (+ recommandations A4/A5/A8) — code 0
+........................................................................ [ 82%]
+...............                                                          [100%]
+87 passed in 3.29s
+
+
+=== [unit] pipeline de données : pseudonymisation (sans Spark) — code 0
+..............                                                           [100%]
+14 passed in 0.07s
+
+
+=== [unit] assistant-service (A6/A9, sans modèle ni réseau) — code 0
+........................................................................ [ 23%]
+........................................................................ [ 46%]
+........................................................................ [ 70%]
+........................................................................ [ 93%]
+...................                                                      [100%]
+307 passed in 2.72s
+
+
+=== [unit] JavaScript (tokens, client API, back-office, formulaire client) — code 0
+riode sans données, indisponible et droit absent ne se confondent jamais (1.2163ms)
+✔ la période est une fenêtre glissante et s’écrit avec ses bornes (18.667ms)
+✔ comptes de dossiers : ouverts = soumis + proposés + sans correspondance + acceptés (0.4774ms)
+✔ dossiers récents : filtrés par la période, du plus récent au plus ancien, bornés (1.0823ms)
+✔ « À traiter » : chaque alerte porte le lien de sa vue filtrée (0.5459ms)
+✔ « À traiter » : une source indisponible n’est JAMAIS lue comme « rien à traiter » (0.2369ms)
+✔ fenêtre demi-ouverte : une commande exactement à la borne basse est comptée, exactement à la borne haute elle ne l'est pas (0.2578ms)
+✔ le compte du tableau de bord et celui de la page Commandes (mêmes bornes, même règle) ne divergent jamais, y compris aux bornes (0.5779ms)
+✔ lien profond ?from=&to= : seules des bornes ISO UTC valides, ordonnées et de 62 jours au plus sont appliquées (0.3591ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 281.0182
+
+> @reloop/customer@1.0.0 test
+> node --test src/repairs/rules.test.ts src/assistant/actions.test.ts
+
+(node:21964) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/apps/customer/src/assistant/actions.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\apps\customer\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ les routes simples se traduisent en pages de la boutique (1.2437ms)
+✔ une route interne ou inconnue est refusée : l'interface n'exécute jamais ce qu'elle ne sait pas expliquer (0.2296ms)
+✔ fiche produit : entier strict, quantité 1 à 99, aucun autre paramètre (0.348ms)
+✔ commande et dossier : identifiants typés, jamais de chemin libre (0.2767ms)
+✔ catalogue : filtres de listes fermées seulement (1.0722ms)
+✔ demande de réparation préremplie : champs bornés, marquée « new », jamais envoyée (0.2067ms)
+✔ la destination constatée doit correspondre à la destination attendue (0.3778ms)
+(node:23380) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/apps/customer/src/repairs/rules.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\apps\customer\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23380) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/packages/design-tokens/src/index.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\packages\design-tokens\package.json.
+✔ une pièce complémentaire exige une pièce principale (2.1065ms)
+✔ au plus trois complémentaires, sans doublon, différentes de la principale (0.2789ms)
+✔ changer la principale retire la complémentaire devenue principale ; « Peu importe » efface les complémentaires (0.2045ms)
+✔ le compteur annonce principale + complémentaires (0.1323ms)
+✔ validation par étape : modèle, puis pièces, puis description et budget (32.4541ms)
+✔ budget : virgule décimale, centimes entiers (0.2399ms)
+✔ la charge utile reprend le flux existant et n’envoie les complémentaires qu’avec une principale (0.2996ms)
+✔ un refus du serveur ramène à l’étape et au champ concernés (0.5837ms)
+✔ la palette jade respecte les contrastes WCAG AA visés (0.3916ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 285.8871
+
+
+=== [contract] OpenAPI / événements — code 0
+.................................................                        [100%]
+49 passed, 759 deselected in 8.09s
+
+
+=== [java] JUnit des services Java (Maven dans Docker) — code 0
+---------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.orders.mapper.OrderMapperTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.306 s -- in com.reloop.orders.mapper.OrderMapperTest
+[INFO] Running com.reloop.orders.security.CallerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.336 s -- in com.reloop.orders.security.CallerTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] -----------------------< com.reloop:api-gateway >-----------------------
+[INFO] Building api-gateway (Spring Cloud Gateway Server WebMVC) 1.0.0    [6/6]
+[INFO]   from api-gateway/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ api-gateway ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 0 resource from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ api-gateway ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ api-gateway ---
+[INFO] skip non existing resourceDirectory /w/api-gateway/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ api-gateway ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ api-gateway ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.gateway.security.RateLimitFilterTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.598 s -- in com.reloop.gateway.security.RateLimitFilterTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for ReLoop Market - services Java 1.0.0:
+[INFO] 
+[INFO] ReLoop Market - services Java ...................... SUCCESS [  0.002 s]
+[INFO] reloop-common (sécurité OIDC, erreurs, idempotence, outbox) SUCCESS [  6.717 s]
+[INFO] stock-service ...................................... SUCCESS [ 21.479 s]
+[INFO] payment-service .................................... SUCCESS [  5.177 s]
+[INFO] orders-service ..................................... SUCCESS [  6.623 s]
+[INFO] api-gateway (Spring Cloud Gateway Server WebMVC) ... SUCCESS [  6.050 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  46.505 s
+[INFO] Finished at: 2026-12-07T14:45:40Z
+[INFO] ------------------------------------------------------------------------
+Certificate was added to keystore
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+
+
+=== [integration] db, auth, services, repairs, assistant — code 1
+fjVqNaU5UR1VbtLf32B-bMoPDw', ...}
+llama_ready = None
+scenario = {'motor': 8699, 'pid': '3d3f0ed7-a93b-44c0-bd4c-dc408b183314', 'pump': 8698, 'rid': 'd8394423-221b-48f6-9981-15d6c626f437'}
+
+    def test_get_repair_exposes_the_main_part_and_the_complementary_categories(tokens, llama_ready, scenario):
+        t = ask(tokens["admin"], f"Quel est le statut du dossier {scenario['rid'][:8]} ? Donne les pièces demandées.")
+        r = t["result"]
+        assert t["state"] == "done" and r["provider"] == "local"
+        used = {s.get("tool") for s in r["sources"]}
+        data = (r.get("tool_outputs") or {}).get("get_repair") or (r.get("tool_outputs") or {}).get("get_repair_procurement")
+>       assert used & {"get_repair", "get_repair_procurement"} and data is not None
+E       AssertionError: assert ((set() & {'get_repair', 'get_repair_procurement'}))
+
+tests\integration\assistant\test_procurement_and_navigation.py:51: AssertionError
+_ test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft _
+
+tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...VswYM6e2HhWYB3UkOTNPcGqVPaTdR3eM4TiQucH2vAfNqpIos395-rjnsa2iuKi5rypROP7gxaZQpLoKZxpVYDfjVqNaU5UR1VbtLf32B-bMoPDw', ...}
+llama_ready = None
+scenario = {'motor': 8699, 'pid': '3d3f0ed7-a93b-44c0-bd4c-dc408b183314', 'pump': 8698, 'rid': 'd8394423-221b-48f6-9981-15d6c626f437'}
+
+    def test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft(tokens, llama_ready, scenario):
+        q = f"Pour le dossier {scenario['rid'][:8]}, quelles pièces sont déjà couvertes par le stock, quels achats sont proposés et où en est le brouillon ?"
+        last = None
+        for _ in range(2):                                   # le modèle de 3 B n'est pas déterministe : une seule reprise
+            t = ask(tokens["admin"], q)
+            r = t["result"]
+            last = (t, r)
+            if "get_repair_procurement" in (r.get("tool_outputs") or {}):
+                break
+        t, r = last
+        assert t["state"] == "done" and r["provider"] == "local"
+>       d = r["tool_outputs"]["get_repair_procurement"]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'get_repair_procurement'
+
+tests\integration\assistant\test_procurement_and_navigation.py:66: KeyError
+_ test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal __
+
+tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...RNtQ5rAPdac_Qbirkf9-Myg37L7RfZlnrc78hK3jx2LEjB_ghWQhFmsOO7qYijeyyXtEEdbfohi1JcyuR7DdsfGM96kkB9IbTgIOdqjkgznn8Y5w', ...}
+world = {'pid': 8704, 'sku': 'RL-TST-R2BC50F-RCPT-F1D02985', 'wcode': 'MRS', 'wid': 3}
+
+    def test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal(tokens, world):
+        """La vérification « après issue inconnue » lit le VRAI journal de mouvements et la VRAIE liste d'exemplaires (formes de réponse réelles), pas une simulation."""
+        import asyncio
+        import sys
+        from pathlib import Path
+        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "Backend" / "innovations" / "assistant-service"))
+>       from app.clients.gateway import Gateway
+E       ModuleNotFoundError: No module named 'app.clients.gateway'
+
+tests\integration\assistant\test_receipts.py:231: ModuleNotFoundError
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_get_repair_exposes_the_main_part_and_the_complementary_categories
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft
+FAILED tests/integration/assistant/test_receipts.py::test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal
+3 failed, 713 passed, 4 skipped, 88 deselected in 2430.91s (0:40:30)
+
+
+=== [data] Kafka, Spark, Delta, insights, observabilité — code 1
+56: in wait_until
+    last = fn()
+           ^^^^
+tests\integration\data\test_observability.py:110: in services_of_latest_trace
+    found = graf("/api/datasources/proxy/uid/tempo/api/search", params={"q": q, "limit": 20, "start": int(time.time()) - 600, "end": int(time.time()) + 60}).json()
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\data\test_observability.py:28: in graf
+    return httpx.get(GRAFANA + path, auth=AUTH, timeout=30, **kw)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_api.py:195: in get
+    return request(
+.venv\Lib\site-packages\httpx\_api.py:109: in request
+    return client.request(
+.venv\Lib\site-packages\httpx\_client.py:825: in request
+    return self.send(request, auth=auth, follow_redirects=follow_redirects)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:914: in send
+    response = self._send_handling_auth(
+.venv\Lib\site-packages\httpx\_client.py:942: in _send_handling_auth
+    response = self._send_handling_redirects(
+.venv\Lib\site-packages\httpx\_client.py:979: in _send_handling_redirects
+    response = self._send_single_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_client.py:1014: in _send_single_request
+    response = transport.handle_request(request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+.venv\Lib\site-packages\httpx\_transports\default.py:249: in handle_request
+    with map_httpcore_exceptions():
+C:\Users\lenovo\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:155: in __exit__
+    self.gen.throw(value)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+    @contextlib.contextmanager
+    def map_httpcore_exceptions() -> typing.Iterator[None]:
+        global HTTPCORE_EXC_MAP
+        if len(HTTPCORE_EXC_MAP) == 0:
+            HTTPCORE_EXC_MAP = _load_httpcore_exceptions()
+        try:
+            yield
+        except Exception as exc:
+            mapped_exc = None
+    
+            for from_exc, to_exc in HTTPCORE_EXC_MAP.items():
+                if not isinstance(exc, from_exc):
+                    continue
+                # We want to map to the most specific exception we can find.
+                # Eg if `exc` is an `httpcore.ReadTimeout`, we want to map to
+                # `httpx.ReadTimeout`, not just `httpx.TimeoutException`.
+                if mapped_exc is None or issubclass(to_exc, mapped_exc):
+                    mapped_exc = to_exc
+    
+            if mapped_exc is None:  # pragma: no cover
+                raise
+    
+            message = str(exc)
+>           raise mapped_exc(message) from exc
+E           httpx.ConnectError: [WinError 10061] Aucune connexion n’a pu être établie car l’ordinateur cible l’a expressément refusée
+
+.venv\Lib\site-packages\httpx\_transports\default.py:118: ConnectError
+=========================== short test summary info ===========================
+FAILED tests/integration/data/test_gateway_chain.py::test_one_public_order_is_traceable_from_the_request_id_to_the_displayed_indicator
+FAILED tests/integration/data/test_observability.py::test_every_scrape_target_is_up
+FAILED tests/integration/data/test_observability.py::test_every_dashboard_query_is_valid_promql_and_key_series_exist
+FAILED tests/integration/data/test_observability.py::test_pipeline_lag_is_a_real_number_near_zero_when_the_pipeline_is_healthy
+FAILED tests/integration/data/test_observability.py::test_grafana_has_datasources_dashboards_and_alert_rules
+FAILED tests/integration/data/test_observability.py::test_stopping_a_service_turns_it_down_in_prometheus_and_fires_the_grafana_alert
+FAILED tests/integration/data/test_observability.py::test_a_distributed_trace_crosses_gateway_orders_inventory_and_payment
+7 failed, 32 passed, 769 deselected in 980.45s (0:16:20)

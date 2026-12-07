@@ -1,0 +1,80 @@
+
+=== [static] secrets
+[secrets] 906 fichiers analysés ; 27 valeur(s) secrète(s) du .env recherchée(s) ; motifs : 5
+[secrets] OK : aucun secret trouvé
+
+=== [static] en-têtes de code
+[en-têtes] 436 fichiers source analysés
+[en-têtes] OK : tous les fichiers disent leur rôle
+
+=== [static] types TypeScript
+> @reloop/shared-types@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/ui@1.0.0 typecheck
+> tsc --noEmit
+
+=== [unit] catalog-service
+..............................                                           [100%]
+30 passed in 3.33s
+
+=== [unit] insights-service
+.................                                                        [100%]
+17 passed in 1.74s
+
+=== [unit] gateway-auth-service (validateur JWT de la gateway NGINX)
+.......................                                                  [100%]
+23 passed in 1.27s
+
+=== [unit] repairs-service (+ recommandations A4/A5/A8)
+........................................................................ [ 91%]
+.......                                                                  [100%]
+79 passed in 2.28s
+
+=== [unit] pipeline de données : pseudonymisation (sans Spark)
+..............                                                           [100%]
+14 passed in 0.06s
+
+=== [unit] assistant-service (A6/A9, sans modèle ni réseau)
+........................................................................ [ 42%]
+........................................................................ [ 84%]
+...........................                                              [100%]
+171 passed in 1.02s
+
+=== [unit] JavaScript (tokens, client API, back-office, formulaire client)
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 229.0614
+
+=== [contract] OpenAPI / événements
+.......................................                                  [100%]
+39 passed, 614 deselected in 6.72s
+
+=== [integration] db, auth, services, repairs, assistant
+FAILED tests/integration/services/test_nginx_gateway.py::test_every_public_route_reaches_its_service
+FAILED tests/integration/services/test_nginx_gateway.py::test_the_validator_decides_identity_only_roles_stay_in_the_services
+FAILED tests/integration/services/test_nginx_gateway.py::test_accepted_requests_log_the_verified_identity_and_never_the_authorization_header
+FAILED tests/integration/services/test_recette_via_nginx.py::test_catalogue_reference_created_modified_found_and_archived_through_nginx
+FAILED tests/integration/services/test_recette_via_nginx.py::test_order_paid_declined_insufficient_replayed_and_concurrent_through_nginx
+5 failed, 542 passed, 28 skipped, 78 deselected in 1797.48s (0:29:57)
+
+  Niveau        Étape                                         Résultat   Durée
+  static        secrets                                       OK          21.6 s
+  static        en-têtes de code                              OK           9.2 s
+  static        types TypeScript                              OK          20.0 s
+  unit          catalog-service                               OK           5.8 s
+  unit          insights-service                              OK           2.7 s
+  unit          gateway-auth-service (validateur JWT de la gateway NGINX) OK           2.2 s
+  unit          repairs-service (+ recommandations A4/A5/A8)  OK           3.6 s
+  unit          pipeline de données : pseudonymisation (sans Spark) OK           1.0 s
+  unit          assistant-service (A6/A9, sans modèle ni réseau) OK           2.1 s
+  unit          JavaScript (tokens, client API, back-office, formulaire client) OK           2.6 s
+  contract      OpenAPI / événements                          OK           8.1 s
+  integration   db, auth, services, repairs, assistant        ÉCHEC     1799.1 s
+
+  11/12 étapes réussies — ÉCHEC
+EXIT=1

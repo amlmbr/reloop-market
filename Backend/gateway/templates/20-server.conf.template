@@ -1,0 +1,187 @@
+# Serveur public (8080 dans le conteneur ; 127.0.0.1:${GATEWAY_PORT} sur l'hôte) et serveur de métriques internes (8088, jamais publié).
+#
+# Chaîne de traitement d'une requête /v1/** (les phases NGINX sont dans l'ordre) :
+#   rewrite    : pré-vérification CORS (OPTIONS) répondue sans jeton
+#   preaccess  : limit_conn par ADRESSE IP (garde-fou contre un flot de connexions ; limit_req ne peut pas s'appliquer ici, voir 10-http)
+#   access     : auth_request -> gateway-auth-service (valide le JWT) ; échec = 401 ou 503, JAMAIS accepté par défaut
+#   try_files  : redirection interne vers @routed, où l'identité vérifiée ($auth_sub) existe
+#   @routed    : limit_req par UTILISATEUR (reloop_user) et par IP (reloop_ip), routage d'après routes.conf, proxy_pass vers le service métier
+
+server {
+    listen 8080 default_server;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/empty;      # répertoire sans fichier : try_files ne trouve rien et passe à @routed
+
+    client_max_body_size ${RELOOP_MAX_BODY};
+    client_header_timeout 10s;
+    client_body_timeout 10s;
+    send_timeout 30s;
+    keepalive_timeout 65s;
+
+    # Registre de services : DNS de Docker (127.0.0.11) sous Compose, kube-dns sous Kubernetes (RELOOP_DNS_RESOLVER).
+    # valid=5s : une adresse qui change (service recréé) est reprise au plus tard 5 s après.
+    resolver ${RELOOP_DNS_RESOLVER} valid=5s ipv6=off;
+    resolver_timeout 2s;
+
+    include /etc/nginx/generated/otel-server.inc;
+
+    # --- Sondes de la gateway elle-même (publiques : aucune donnée, utilisées par Docker et par les tests) -----------------------
+    location = /actuator/health/liveness {
+        access_log off;
+        default_type application/json;
+        return 200 '{"status":"UP"}';
+    }
+    location ~ ^/actuator/health(/readiness)?$ {
+        access_log off;
+        set $reloop_auth_upstream ${RELOOP_AUTH_UPSTREAM};
+        proxy_pass http://$reloop_auth_upstream/health/ready;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 2s;
+        proxy_next_upstream off;
+        error_page 502 503 504 = @gateway_down;
+    }
+    location @gateway_down {
+        internal;
+        default_type application/json;
+        return 503 '{"status":"DOWN","detail":"validateur JWT injoignable"}';
+    }
+
+    # --- Connexion (auth-service) : publics par nature, puisqu'on n'a pas encore de jeton. Chemins EXACTS, limite basse par adresse. ----
+    # Tout autre chemin /v1/auth/... (me, roles) suit la règle générale ci-dessous et exige un jeton.
+    location ~ ^/v1/auth/(config|authorize|token|refresh|logout)$ {
+        include /etc/nginx/snippets/cors-preflight.conf;
+        limit_conn reloop_conn ${RELOOP_CONN_IP};
+        limit_req zone=reloop_login burst=${RELOOP_RATE_LOGIN_BURST} nodelay;
+        error_page 403 = @err_forbidden;
+        error_page 404 = @err_not_found;
+        error_page 413 = @err_too_large;
+        error_page 429 = @err_rate_limited;
+        error_page 502 = @err_upstream_unavailable;
+        error_page 504 = @err_upstream_timeout;
+        include /etc/nginx/generated/proxy.inc;
+        proxy_pass http://$reloop_target;
+    }
+
+    # --- API : tout le reste de /v1/ exige un jeton valide, sauf la pré-vérification CORS -----------------------------------------
+    location /v1/ {
+        include /etc/nginx/snippets/cors-preflight.conf;
+        limit_conn reloop_conn ${RELOOP_CONN_IP};
+        include /etc/nginx/snippets/auth-gate.conf;
+        error_page 401 = @err_unauthenticated;
+        error_page 403 = @err_forbidden;
+        error_page 404 = @err_not_found;
+        error_page 413 = @err_too_large;
+        error_page 429 = @err_rate_limited;
+        error_page 500 = @err_auth_unavailable;      # auth_request : le validateur a répondu autre chose que 2xx/401/403 ou ne répond pas
+        try_files /.reloop-routed @routed;
+    }
+
+    # Destination effective, après authentification. Un seul endroit pour la politique d'appel vers les services.
+    location @routed {
+        error_page 404 = @err_not_found;
+        error_page 413 = @err_too_large;
+        error_page 429 = @err_rate_limited;
+        error_page 502 = @err_upstream_unavailable;
+        error_page 504 = @err_upstream_timeout;
+
+        if ($reloop_target = "") { return 404; }              # chemin /v1/... sans route : 404 propre, après authentification
+        if ($reloop_rewrite != "") { rewrite ^ $reloop_rewrite break; }
+
+        limit_req zone=reloop_user burst=${RELOOP_RATE_CAPACITY} nodelay;     # principal : par identité vérifiée
+        limit_req zone=reloop_ip burst=${RELOOP_RATE_IP_BURST} nodelay;       # filet de sécurité : par adresse du client TCP
+        include /etc/nginx/generated/proxy.inc;
+        proxy_pass http://$reloop_target;
+    }
+
+    # --- Validation du jeton : sous-requête INTERNE, non joignable par un client -----------------------------------------------------
+    location = /_auth {
+        internal;
+        set $reloop_auth_upstream ${RELOOP_AUTH_UPSTREAM};
+        proxy_pass http://$reloop_auth_upstream/validate;
+        proxy_method GET;
+        proxy_pass_request_body off;            # la sous-requête ne porte pas le corps métier
+        proxy_set_header Content-Length "";
+        proxy_set_header Content-Type "";
+        proxy_set_header Authorization $http_authorization;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URI $request_uri;
+        proxy_set_header X-Correlation-Id $reloop_cid;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_connect_timeout 1s;
+        proxy_send_timeout 2s;
+        proxy_read_timeout 3s;                  # inclut un rechargement JWKS (3 s max côté validateur)
+        proxy_next_upstream off;
+    }
+
+    # --- Réponses d'erreur au format Problem (même corps que les services : status, code, title, detail, correlation_id) ------------
+    location @err_unauthenticated {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        # WWW-Authenticate : copié automatiquement par auth_request depuis la réponse 401 du validateur (inutile de le reposer)
+        return 401 '{"status":401,"code":"UNAUTHENTICATED","title":"Unauthorized","detail":"authentification requise : jeton absent, expiré ou invalide","correlation_id":"$reloop_cid"}';
+    }
+    location @err_forbidden {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 403 '{"status":403,"code":"FORBIDDEN","title":"Forbidden","detail":"origine ou action non autorisée","correlation_id":"$reloop_cid"}';
+    }
+    location @err_not_found {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 404 '{"status":404,"code":"NOT_FOUND","title":"Not Found","detail":"ressource ou route introuvable","correlation_id":"$reloop_cid"}';
+    }
+    location @err_too_large {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 413 '{"status":413,"code":"PAYLOAD_TOO_LARGE","title":"Payload Too Large","detail":"corps de requête trop volumineux","correlation_id":"$reloop_cid"}';
+    }
+    location @err_rate_limited {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        add_header Retry-After 1 always;
+        return 429 '{"status":429,"code":"RATE_LIMITED","title":"Too Many Requests","detail":"trop d\'appels : réessayez dans un instant","correlation_id":"$reloop_cid"}';
+    }
+    location @err_auth_unavailable {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        add_header Retry-After 2 always;
+        return 503 '{"status":503,"code":"AUTH_UNAVAILABLE","title":"Service Unavailable","detail":"la vérification d\'identité est indisponible : accès refusé par précaution","correlation_id":"$reloop_cid"}';
+    }
+    location @err_upstream_unavailable {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 503 '{"status":503,"code":"UPSTREAM_UNAVAILABLE","title":"Service Unavailable","detail":"le service interrogé est indisponible","correlation_id":"$reloop_cid"}';
+    }
+    location @err_upstream_timeout {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 504 '{"status":504,"code":"UPSTREAM_TIMEOUT","title":"Gateway Timeout","detail":"le service interrogé n\'a pas répondu à temps","correlation_id":"$reloop_cid"}';
+    }
+
+    # Tout le reste (hors /v1/) : 404 sans rien révéler (pas d'actuator, pas de table de routage).
+    location / {
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 404 '{"status":404,"code":"NOT_FOUND","title":"Not Found","detail":"ressource ou route introuvable","correlation_id":"$reloop_cid"}';
+    }
+}
+
+# Métriques internes pour l'exporteur Prometheus : port non publié sur l'hôte, joignable seulement dans le réseau Docker.
+server {
+    listen 8088;
+    server_name _;
+    access_log off;
+    location = /stub_status { stub_status; }
+}

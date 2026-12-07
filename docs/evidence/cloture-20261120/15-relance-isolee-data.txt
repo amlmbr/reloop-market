@@ -1,0 +1,4 @@
+# 2026-11-20T20:53:00Z début : .venv/Scripts/python -m pytest tests/integration/data/test_pipeline.py::test_low_stock_alert_is_raised_then_cleared_by_a_receipt tests/integration/data/test_pipeline.py::test_kafka_outage_does_not_lose_events_the_relay_catches_up tests/integration/data/test_pipeline.py::test_batch_reconciliation_explains_every_streaming_difference -q -p no:cacheprovider
+...                                                                      [100%]
+3 passed in 152.62s (0:02:32)
+# code de sortie : 0  fin : 2026-11-20T20:55:35Z

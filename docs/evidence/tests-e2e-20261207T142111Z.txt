@@ -1,0 +1,59 @@
+=== [e2e] navigateur (Playwright) — code 1
+ test-results\admin-Back-office-vue-d-en-c4244-leau-de-bord-pipeline-réel--admin\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\admin-Back-office-vue-d-en-c4244-leau-de-bord-pipeline-réel--admin\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) [admin] › specs\admin.spec.ts:142:3 › Back-office : vue d'ensemble, observabilité › observabilité : santé réelle des services, état du pipeline, liens Grafana 
+
+    Error: expect(locator).toHaveText(expected) failed
+
+    Locator:  getByTestId('pipeline-raw-status')
+    Expected: "En fonctionnement"
+    Received: "Arrêté ou bloqué"
+    Timeout:  15000ms
+
+    Call log:
+      - Expect "toHaveText" getByTestId('pipeline-raw-status') with timeout 15000ms
+      - waiting for getByTestId('pipeline-raw-status')
+        33 × locator resolved to <div data-testid="pipeline-raw-status" aria-label="Statut : Arrêté ou bloqué" class="css-g5y9jx r-k200y r-cpet4d r-cnw61z r-is05cd">…</div>
+           - unexpected value "Arrêté ou bloqué"
+
+
+      146 |     await expect(page.getByTestId('circuits')).toBeVisible();
+      147 |     await expect(page.getByTestId('open-sagas')).toBeVisible();
+    > 148 |     for (const n of ['raw', 'process', 'windows', 'stock']) await expect(page.getByTestId(`pipeline-${n}-status`)).toHaveText('En fonctionnement');
+          |                                                                                                                    ^
+      149 |     await expect(page.getByTestId('pipeline-process')).toContainText('doublons');
+      150 |     await expect(page.getByTestId('grafana-card')).toContainText('Grafana');
+      151 |     for (const id of ['grafana-services', 'grafana-data', 'grafana-explore']) await expect(page.getByTestId(id)).toBeVisible();
+        at C:\efrei\Data use case\reloop-market\tests\e2e\specs\admin.spec.ts:148:116
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\admin-Back-office-vue-d-en-9c189-t-du-pipeline-liens-Grafana-admin\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\admin-Back-office-vue-d-en-9c189-t-du-pipeline-liens-Grafana-admin\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\admin-Back-office-vue-d-en-9c189-t-du-pipeline-liens-Grafana-admin\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\admin-Back-office-vue-d-en-9c189-t-du-pipeline-liens-Grafana-admin\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6 failed
+    [customer] › specs\customer-assistant.spec.ts:63:3 › assistant client › fiche produit : bouton contextuel ; téléphone : le bouton flottant ne recouvre pas la barre inférieure 
+    [customer] › specs\customer-responsive.spec.ts:85:3 › coque responsive : le mode suit la largeur › tiroir : le focus clavier reste piégé dans le tiroir (Tab boucle) 
+    [admin] › specs\admin.spec.ts:32:3 › Back-office : accès et rôles › analyste : lecture seule partout, pas de diagnostics 
+    [admin] › specs\admin.spec.ts:98:3 › Back-office : vue d'ensemble, observabilité › les indicateurs viennent de l'API et se recoupent avec une lecture directe 
+    [admin] › specs\admin.spec.ts:125:3 › Back-office : vue d'ensemble, observabilité › alerte de stock bas : un événement publié dans Kafka apparaît dans le tableau de bord (pipeline réel) 
+    [admin] › specs\admin.spec.ts:142:3 › Back-office : vue d'ensemble, observabilité › observabilité : santé réelle des services, état du pipeline, liens Grafana 
+  175 passed (28.2m)
+npm ERR! Lifecycle script `test` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @reloop/e2e@1.0.0 
+npm ERR!   at location: C:\efrei\Data use case\reloop-market\tests\e2e 

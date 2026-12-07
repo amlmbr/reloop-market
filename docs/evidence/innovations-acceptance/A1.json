@@ -1,0 +1,2695 @@
+{
+  "id": "A1",
+  "title": "Demande de réparation : dossier simple, dossier multi-pièces, persistance, transitions, isolation entre clients",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:09:21+00:00",
+  "finished_at": "2026-11-23T14:10:08+00:00",
+  "checks_ok": 45,
+  "checks_total": 45,
+  "checks": [
+    {
+      "label": "création d'un dossier simple : 201",
+      "expected": 201,
+      "observed": 201,
+      "ok": true
+    },
+    {
+      "label": "statut après recherche immédiate",
+      "expected": "MATCHED",
+      "observed": "MATCHED",
+      "ok": true
+    },
+    {
+      "label": "catégories complémentaires vides",
+      "expected": [],
+      "observed": [],
+      "ok": true
+    },
+    {
+      "label": "relecture : même dossier, même statut, mêmes propositions",
+      "expected": [
+        "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "MATCHED",
+        1
+      ],
+      "observed": [
+        "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "MATCHED",
+        1
+      ],
+      "ok": true
+    },
+    {
+      "label": "le dossier figure dans la liste du propriétaire",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "lecture via la passerelle",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "persistance en base (lecture SQL complémentaire) : statut et version",
+      "expected": [
+        "MATCHED",
+        1
+      ],
+      "observed": [
+        "MATCHED",
+        1
+      ],
+      "ok": true
+    },
+    {
+      "label": "rejeu : même dossier, pas de doublon",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "même clé + contenu différent : 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "validation : symptôme vide -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "validation : budget négatif -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "validation : catégorie inconnue -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "sans clé d'idempotence -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "dossier multi-pièces : 201",
+      "expected": 201,
+      "observed": 201,
+      "ok": true
+    },
+    {
+      "label": "pièce principale / complémentaires enregistrées",
+      "expected": [
+        "PUMP",
+        [
+          "MOTOR",
+          "SENSOR"
+        ]
+      ],
+      "observed": [
+        "PUMP",
+        [
+          "MOTOR",
+          "SENSOR"
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "relecture : catégories complémentaires conservées",
+      "expected": [
+        "MOTOR",
+        "SENSOR"
+      ],
+      "observed": [
+        "MOTOR",
+        "SENSOR"
+      ],
+      "ok": true
+    },
+    {
+      "label": "statut du dossier multi-pièces (cherche la pièce principale seulement)",
+      "expected": "MATCHED",
+      "observed": "MATCHED",
+      "ok": true
+    },
+    {
+      "label": "une seule proposition par exemplaire de la pièce principale, aucune pour MOTOR/SENSOR",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "persistance en base : colonnes category et additional_categories",
+      "expected": [
+        "PUMP",
+        [
+          "MOTOR",
+          "SENSOR"
+        ]
+      ],
+      "observed": [
+        "PUMP",
+        [
+          "MOTOR",
+          "SENSOR"
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "règle : complémentaire sans principale -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "règle : doublon avec la principale -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "règle : quatre complémentaires -> 422",
+      "expected": 422,
+      "observed": 422,
+      "ok": true
+    },
+    {
+      "label": "autre client : lecture -> 404 (existence non révélée)",
+      "expected": 404,
+      "observed": 404,
+      "ok": true
+    },
+    {
+      "label": "autre client : acceptation -> 404",
+      "expected": 404,
+      "observed": 404,
+      "ok": true
+    },
+    {
+      "label": "autre client : annulation -> 404",
+      "expected": 404,
+      "observed": 404,
+      "ok": true
+    },
+    {
+      "label": "la liste de l'autre client ne contient pas le dossier",
+      "expected": false,
+      "observed": false,
+      "ok": true
+    },
+    {
+      "label": "anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    },
+    {
+      "label": "responsable catalogue -> 403 (refus d'accès, pas une liste vide)",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "liste du responsable catalogue -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "personnel sales : lecture -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "personnel analyst : lecture -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "personnel logistics : lecture -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "personnel admin : lecture -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "analyste : accepter -> 403 (lecture seule)",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "création par la logistique -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "terminer un dossier non accepté -> 409 (logistique)",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "terminer par le client -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "annulation -> 200 CANCELLED",
+      "expected": "CANCELLED",
+      "observed": "CANCELLED",
+      "ok": true
+    },
+    {
+      "label": "accepter après annulation -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "rechercher à nouveau après annulation -> 409 (état terminal)",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "acceptation -> ACCEPTED",
+      "expected": "ACCEPTED",
+      "observed": "ACCEPTED",
+      "ok": true
+    },
+    {
+      "label": "rejeter après acceptation -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "clôture par la logistique -> COMPLETED",
+      "expected": "COMPLETED",
+      "observed": "COMPLETED",
+      "ok": true
+    },
+    {
+      "label": "annuler après clôture -> 409",
+      "expected": 409,
+      "observed": 409,
+      "ok": true
+    },
+    {
+      "label": "historique des transitions",
+      "expected": [
+        "REQUESTED",
+        "MATCHED",
+        "ACCEPTED",
+        "COMPLETED"
+      ],
+      "observed": [
+        "REQUESTED",
+        "MATCHED",
+        "ACCEPTED",
+        "COMPLETED"
+      ],
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Transitions « disponibles » : l'API n'expose PAS la liste des actions permises ; elles sont déduites en jouant chaque transition (409 INVALID_STATE sinon).",
+    "Édition concurrente : la colonne `version` existe en base mais aucune route ne permet de modifier un dossier existant (pas de PATCH) : détection d'écriture concurrente non applicable.",
+    "Fiche : urgence, échéance, quantité, état accepté, pièces jointes — absents du contrat (limite connue ; une demande = un équipement + un symptôme + budget)."
+  ],
+  "data": {
+    "simple": {
+      "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "status": "MATCHED",
+      "version_en_base": 1,
+      "cles_de_la_reponse": [
+        "accepted_proposal_id",
+        "additional_categories",
+        "budget_cents",
+        "cancelled_at",
+        "category",
+        "completed_at",
+        "considered_products",
+        "created_at",
+        "equipment_model",
+        "equipment_serial",
+        "excluded",
+        "history",
+        "id",
+        "match_error",
+        "matched_at",
+        "proposals",
+        "requester",
+        "status",
+        "symptom",
+        "updated_at"
+      ]
+    },
+    "multi": {
+      "id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+      "status": "MATCHED",
+      "category": "PUMP",
+      "additional_categories": [
+        "MOTOR",
+        "SENSOR"
+      ]
+    }
+  },
+  "calls": [
+    {
+      "label": "créer le produit « A1 Pompe » (PUMP, 12000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 252,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-6001D773",
+            "name": "A1 Pompe [ACC1123150981D2]",
+            "category": "PUMP",
+            "priceCents": 12000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              }
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A1-simple",
+                "validated": true,
+                "source": "constructeur"
+              },
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A1-multi",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6643
+          }
+        }
+      }
+    },
+    {
+      "label": "créer le produit « A1 Moteur » (MOTOR, 20000 cts)",
+      "role": "catalog_manager",
+      "method": "POST",
+      "target": "catalog:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 249,
+      "request": {
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {
+          "i": {
+            "sku": "RL-TST-ACC-0DC9161D",
+            "name": "A1 Moteur [ACC1123150981D2]",
+            "category": "MOTOR",
+            "priceCents": 20000,
+            "attributes": {
+              "voltage": 230,
+              "flow_rate": 150,
+              "pressure": 15,
+              "dimensions": {
+                "length_mm": 100
+              },
+              "power_w": 300,
+              "rotation_speed_rpm": 3000
+            },
+            "compatibility": [
+              {
+                "equipmentModel": "Machine ACC1123150981D2-A1-multi",
+                "validated": true,
+                "source": "constructeur"
+              }
+            ],
+            "publish": true
+          }
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "createProduct": {
+            "productId": 6644
+          }
+        }
+      }
+    },
+    {
+      "label": "réceptionner un exemplaire du produit 6643",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units",
+      "params": null,
+      "status": 201,
+      "ms": 273,
+      "request": {
+        "product_id": 6643,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-3A3D09",
+        "origin": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+        "product_id": 6643,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-3A3D09",
+        "status": "PENDING_QC",
+        "grade": null,
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:09:31.824419Z",
+        "certified_at": null,
+        "installed_at": null
+      }
+    },
+    {
+      "label": "contrôle FUNCTIONAL PASS grade A",
+      "role": "logistics",
+      "method": "POST",
+      "target": "inventory:/v1/inventory/units/0dd8eaac-72c3-4060-923f-9f80b8080598/quality-checks",
+      "params": null,
+      "status": 201,
+      "ms": 277,
+      "request": {
+        "check_type": "FUNCTIONAL",
+        "result": "PASS",
+        "grade": "A"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+        "product_id": 6643,
+        "warehouse_id": 3,
+        "serial_number": "SN-ACC1123150981D2-3A3D09",
+        "status": "IN_STOCK",
+        "grade": "A",
+        "origin": "recette",
+        "reservation_id": null,
+        "installed_on": null,
+        "received_at": "2026-11-23T14:09:31.824419Z",
+        "certified_at": "2026-11-23T14:09:32.085209Z",
+        "installed_at": null,
+        "quality_checks": [
+          {
+            "id": 2668,
+            "check_type": "FUNCTIONAL",
+            "result": "PASS",
+            "grade": "A",
+            "measurements": {},
+            "notes": null,
+            "inspector": "00000000-0000-4000-8000-0000000000a4",
+            "checked_at": "2026-11-23T14:09:32.085209Z"
+          }
+        ],
+        "history": [
+          {
+            "id": 6279,
+            "event_type": "RECEIVED",
+            "from_status": null,
+            "to_status": "PENDING_QC",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "serial_number": "SN-ACC1123150981D2-3A3D09"
+            },
+            "occurred_at": "2026-11-23T14:09:31.824419Z"
+          },
+          {
+            "id": 6280,
+            "event_type": "QUALITY_CHECK",
+            "from_status": "PENDING_QC",
+            "to_status": "IN_STOCK",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "grade": "A",
+              "result": "PASS",
+              "check_type": "FUNCTIONAL"
+            },
+            "occurred_at": "2026-11-23T14:09:32.085209Z"
+          }
+        ]
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 81D2-A1-simple » {'budget_cents': 50000, 'category': 'PUMP'}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 267,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "category": "PUMP"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "relecture (rechargement) par le propriétaire",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 236,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "liste du propriétaire",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 200,
+      "ms": 236,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [
+          {
+            "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+            "status": "MATCHED",
+            "equipment_model": "Machine ACC1123150981D2-A1-simple",
+            "equipment_serial": null,
+            "category": "PUMP",
+            "additional_categories": [],
+            "symptom": "Fuite au niveau de la pompe",
+            "budget_cents": 50000,
+            "requester": "00000000-0000-4000-8000-0000000000c1",
+            "match_error": null,
+            "matched_at": "2026-11-23T14:09:37.073524+00:00",
+            "created_at": "2026-11-23T14:09:37.039583+00:00",
+            "updated_at": "2026-11-23T14:09:37.073524+00:00",
+            "completed_at": null,
+            "cancelled_at": null
+          }
+        ],
+        "total": 1,
+        "page": 1,
+        "page_size": 20
+      }
+    },
+    {
+      "label": "relecture via la passerelle",
+      "role": "customer",
+      "method": "GET",
+      "target": "gateway:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 287,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "création avec clé d'idempotence (1)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 334,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "x",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:38.217334+00:00",
+        "created_at": "2026-11-23T14:09:38.184542+00:00",
+        "updated_at": "2026-11-23T14:09:38.217334+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "b270b86e-5724-4862-9f44-bc111a2efa97",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:38.184542+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:38.217334+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "rejeu de la même création",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 254,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "a0ce963e-6bb8-4f31-b7fc-e3e7d1060ce4",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "x",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:38.217334+00:00",
+        "created_at": "2026-11-23T14:09:38.184542+00:00",
+        "updated_at": "2026-11-23T14:09:38.217334+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "b270b86e-5724-4862-9f44-bc111a2efa97",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:38.184542+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:38.217334+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "même clé, contenu différent",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 409,
+      "ms": 258,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "autre"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "IDEMPOTENCY_KEY_REUSED",
+        "title": "conflit",
+        "correlation_id": "b488c723-10ec-4c99-a0fa-3b85c4e18d79",
+        "detail": "cette clé d'idempotence a déjà servi pour une demande différente"
+      }
+    },
+    {
+      "label": "entrée invalide (symptôme vide)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 254,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": ""
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "43faaa18-f400-4cc4-9e31-9833b25765da",
+        "detail": "body.symptom: String should have at least 1 character"
+      }
+    },
+    {
+      "label": "entrée invalide (budget négatif)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 243,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x",
+        "budget_cents": -1
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "c98c254f-4cb6-4d9c-a6cf-6899539c7c43",
+        "detail": "body.budget_cents: Input should be greater than 0"
+      }
+    },
+    {
+      "label": "entrée invalide (catégorie inconnue)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 257,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x",
+        "category": "ROCKET"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "e94941a7-0386-43e5-987f-8f6c0218bfc0",
+        "detail": "body.category: Input should be 'PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR' or 'ACCESSORY'"
+      }
+    },
+    {
+      "label": "création sans clé d'idempotence",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 239,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "c956c642-f749-4c19-b5be-4b2cf757bc46",
+        "detail": "header.Idempotency-Key: Field required"
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 981D2-A1-multi » {'category': 'PUMP', 'additional_categories': ['MOTOR', 'SENSOR'], 'budget_cents': 80000}",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 268,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "symptom": "Pompe fuyarde et moteur bruyant",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR",
+          "SENSOR"
+        ],
+        "budget_cents": 80000
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR",
+          "SENSOR"
+        ],
+        "symptom": "Pompe fuyarde et moteur bruyant",
+        "budget_cents": 80000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:39.989050+00:00",
+        "created_at": "2026-11-23T14:09:39.962098+00:00",
+        "updated_at": "2026-11-23T14:09:39.989050+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "61293da7-f848-463b-80bf-cfab2c835072",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-multi » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6644,
+            "product_sku": "RL-TST-ACC-0DC9161D",
+            "product_name": "A1 Moteur [ACC1123150981D2]"
+          }
+        ],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:39.962098+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:39.989050+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "relecture du dossier multi-pièces",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+      "params": null,
+      "status": 200,
+      "ms": 290,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "c0e41649-8293-44e1-ba78-5e414ce9f6d8",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR",
+          "SENSOR"
+        ],
+        "symptom": "Pompe fuyarde et moteur bruyant",
+        "budget_cents": 80000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:39.989050+00:00",
+        "created_at": "2026-11-23T14:09:39.962098+00:00",
+        "updated_at": "2026-11-23T14:09:39.989050+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "61293da7-f848-463b-80bf-cfab2c835072",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-multi » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [
+          {
+            "reasons": [
+              "catégorie demandée : pompe ; cette pièce est de catégorie moteur",
+              "aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)"
+            ],
+            "product_id": 6644,
+            "product_sku": "RL-TST-ACC-0DC9161D",
+            "product_name": "A1 Moteur [ACC1123150981D2]"
+          }
+        ],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:39.962098+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:39.989050+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "règle multi-pièces (complémentaire sans principale)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 269,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "symptom": "x",
+        "additional_categories": [
+          "MOTOR"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "84387afe-e801-466f-ade2-b2018c18a0ef",
+        "detail": "body: Value error, des pièces complémentaires exigent une catégorie principale"
+      }
+    },
+    {
+      "label": "règle multi-pièces (doublon avec la principale)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 317,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "symptom": "x",
+        "category": "PUMP",
+        "additional_categories": [
+          "PUMP"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "b43a857e-9d7a-45f7-9420-0efd0b73c019",
+        "detail": "body: Value error, catégories complémentaires : sans doublon et différentes de la catégorie principale"
+      }
+    },
+    {
+      "label": "règle multi-pièces (quatre complémentaires)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 422,
+      "ms": 338,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-multi",
+        "symptom": "x",
+        "category": "PUMP",
+        "additional_categories": [
+          "MOTOR",
+          "SENSOR",
+          "ACCESSORY",
+          "ELECTRONIC_BOARD"
+        ]
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "79c76db2-ef2a-48a8-b4f2-c12ee30387e2",
+        "detail": "body.additional_categories: List should have at most 3 items after validation, not 4"
+      }
+    },
+    {
+      "label": "lecture par un AUTRE client",
+      "role": "customer_b",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 404,
+      "ms": 300,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "title": "demande introuvable",
+        "correlation_id": "8ce259c6-9e61-41c9-a009-27aac036704a"
+      }
+    },
+    {
+      "label": "accepter la proposition (réservation)",
+      "role": "customer_b",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01/proposals/6c544f85-f5ea-4706-be9e-7e41142302c1/accept",
+      "params": null,
+      "status": 404,
+      "ms": 328,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "title": "demande introuvable",
+        "correlation_id": "9c1d4dfa-17d0-4bc6-a1ff-cbc27921fef0"
+      }
+    },
+    {
+      "label": "annulation par un autre client",
+      "role": "customer_b",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01/cancel",
+      "params": null,
+      "status": 404,
+      "ms": 303,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 404,
+        "code": "NOT_FOUND",
+        "title": "demande introuvable",
+        "correlation_id": "26cac31c-1fe8-415d-84b2-78c133f53370"
+      }
+    },
+    {
+      "label": "liste d'un autre client",
+      "role": "customer_b",
+      "method": "GET",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 200,
+      "ms": 307,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "items": [],
+        "total": 0,
+        "page": 1,
+        "page_size": 20
+      }
+    },
+    {
+      "label": "lecture anonyme",
+      "role": "anonyme",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 401,
+      "ms": 277,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "authentification requise",
+        "correlation_id": "1baa3c1f-190d-4a1d-9aa3-e597f19b8e12"
+      }
+    },
+    {
+      "label": "lecture par le responsable catalogue",
+      "role": "catalog_manager",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 403,
+      "ms": 310,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "71171fba-6772-4941-8ca6-68226f4e435a"
+      }
+    },
+    {
+      "label": "liste du responsable catalogue",
+      "role": "catalog_manager",
+      "method": "GET",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 403,
+      "ms": 260,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "13ecdeee-f44d-4c16-8164-e8a705eb5e8f"
+      }
+    },
+    {
+      "label": "lecture par sales",
+      "role": "sales",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 301,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null,
+            "unit_id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+            "warehouse_id": 3,
+            "reservation_id": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "système",
+            "detail": {
+              "excluded": 0,
+              "proposals": 1,
+              "considered_products": 49
+            },
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "lecture par analyst",
+      "role": "analyst",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 315,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null,
+            "unit_id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+            "warehouse_id": 3,
+            "reservation_id": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "système",
+            "detail": {
+              "excluded": 0,
+              "proposals": 1,
+              "considered_products": 49
+            },
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "lecture par logistics",
+      "role": "logistics",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 321,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null,
+            "unit_id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+            "warehouse_id": 3,
+            "reservation_id": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "système",
+            "detail": {
+              "excluded": 0,
+              "proposals": 1,
+              "considered_products": 49
+            },
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "lecture par admin",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+      "params": null,
+      "status": 200,
+      "ms": 300,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b94eb78-e4df-45b3-aba9-ef96976dfc01",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": "PUMP",
+        "additional_categories": [],
+        "symptom": "Fuite au niveau de la pompe",
+        "budget_cents": 50000,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:09:37.073524+00:00",
+        "created_at": "2026-11-23T14:09:37.039583+00:00",
+        "updated_at": "2026-11-23T14:09:37.073524+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "6c544f85-f5ea-4706-be9e-7e41142302c1",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 100,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "CATEGORIE_RESPECTEE",
+                  "label": "Catégorie demandée respectée : pompe",
+                  "points": 10
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null,
+            "unit_id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+            "warehouse_id": 3,
+            "reservation_id": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:09:37.039583+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "système",
+            "detail": {
+              "excluded": 0,
+              "proposals": 1,
+              "considered_products": 49
+            },
+            "occurred_at": "2026-11-23T14:09:37.073524+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "accepter la proposition (réservation)",
+      "role": "analyst",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b94eb78-e4df-45b3-aba9-ef96976dfc01/proposals/6c544f85-f5ea-4706-be9e-7e41142302c1/accept",
+      "params": null,
+      "status": 403,
+      "ms": 275,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "06fbe880-e6e7-41f4-907f-014ec41a8cce"
+      }
+    },
+    {
+      "label": "création par la logistique",
+      "role": "logistics",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 403,
+      "ms": 286,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "x"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "6081874b-3579-48c2-9663-712a6e5f90f4"
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 81D2-A1-simple »",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 379,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "transition annulation"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8e4d6317-5f54-452a-9af9-9184fdd05f99",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition annulation",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:04.817962+00:00",
+        "created_at": "2026-11-23T14:10:04.777283+00:00",
+        "updated_at": "2026-11-23T14:10:04.817962+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "407bcc98-d9d6-4651-9937-5e8c72b20cd6",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:04.777283+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:04.817962+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "complete avant acceptation",
+      "role": "logistics",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8e4d6317-5f54-452a-9af9-9184fdd05f99/complete",
+      "params": null,
+      "status": 409,
+      "ms": 302,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit",
+        "correlation_id": "d8684a2d-081d-47e8-accc-65edd21a39bc",
+        "detail": "clôture impossible : demande « MATCHED »"
+      }
+    },
+    {
+      "label": "complete par le client",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8e4d6317-5f54-452a-9af9-9184fdd05f99/complete",
+      "params": null,
+      "status": 403,
+      "ms": 303,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "57784cf8-c42c-4db8-8c64-7bbbc617cc9b"
+      }
+    },
+    {
+      "label": "annuler",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8e4d6317-5f54-452a-9af9-9184fdd05f99/cancel",
+      "params": null,
+      "status": 200,
+      "ms": 403,
+      "request": {
+        "reason": "recette"
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8e4d6317-5f54-452a-9af9-9184fdd05f99",
+        "status": "CANCELLED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition annulation",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:04.817962+00:00",
+        "created_at": "2026-11-23T14:10:04.777283+00:00",
+        "updated_at": "2026-11-23T14:10:05.823731+00:00",
+        "completed_at": null,
+        "cancelled_at": "2026-11-23T14:10:05.823731+00:00",
+        "proposals": [],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:04.777283+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:04.817962+00:00"
+          },
+          {
+            "event_type": "CANCELLED",
+            "from_status": "MATCHED",
+            "to_status": "CANCELLED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:05.823731+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "accepter la proposition (réservation)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8e4d6317-5f54-452a-9af9-9184fdd05f99/proposals/407bcc98-d9d6-4651-9937-5e8c72b20cd6/accept",
+      "params": null,
+      "status": 409,
+      "ms": 340,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit",
+        "correlation_id": "9b56ff48-1d4a-41fa-a912-ad9b5fb5a88e",
+        "detail": "acceptation impossible : demande « CANCELLED »"
+      }
+    },
+    {
+      "label": "match après annulation",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8e4d6317-5f54-452a-9af9-9184fdd05f99/match",
+      "params": null,
+      "status": 409,
+      "ms": 338,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit",
+        "correlation_id": "90378a6d-a2fd-44cd-84d4-33250aa479ce",
+        "detail": "la correspondance ne peut pas être relancée : demande « CANCELLED »"
+      }
+    },
+    {
+      "label": "créer un dossier (customer) pour « 81D2-A1-simple »",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs",
+      "params": null,
+      "status": 201,
+      "ms": 355,
+      "request": {
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "symptom": "transition acceptation puis clôture"
+      },
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b9b804e-31eb-4176-8119-12f638b9fd1d",
+        "status": "MATCHED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition acceptation puis clôture",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:06.854012+00:00",
+        "created_at": "2026-11-23T14:10:06.810511+00:00",
+        "updated_at": "2026-11-23T14:10:06.854012+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "PROPOSED",
+            "decided_at": null
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": null,
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.810511+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.854012+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "accepter la proposition (réservation)",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b9b804e-31eb-4176-8119-12f638b9fd1d/proposals/e19e26d2-d480-4222-be94-2aeb5787ffce/accept",
+      "params": null,
+      "status": 200,
+      "ms": 354,
+      "request": null,
+      "idempotency_key_sent": true,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b9b804e-31eb-4176-8119-12f638b9fd1d",
+        "status": "ACCEPTED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition acceptation puis clôture",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:06.854012+00:00",
+        "created_at": "2026-11-23T14:10:06.810511+00:00",
+        "updated_at": "2026-11-23T14:10:07.200235+00:00",
+        "completed_at": null,
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "ACCEPTED",
+            "decided_at": "2026-11-23T14:10:07.200235+00:00"
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.810511+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.854012+00:00"
+          },
+          {
+            "event_type": "ACCEPTED",
+            "from_status": "MATCHED",
+            "to_status": "ACCEPTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:07.200235+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "reject après acceptation",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b9b804e-31eb-4176-8119-12f638b9fd1d/proposals/e19e26d2-d480-4222-be94-2aeb5787ffce/reject",
+      "params": null,
+      "status": 409,
+      "ms": 305,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit",
+        "correlation_id": "e13aeefc-97eb-44fe-9854-66793037bba3",
+        "detail": "seule une proposition ouverte d'une demande « MATCHED » peut être refusée"
+      }
+    },
+    {
+      "label": "terminer",
+      "role": "logistics",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b9b804e-31eb-4176-8119-12f638b9fd1d/complete",
+      "params": null,
+      "status": 200,
+      "ms": 344,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b9b804e-31eb-4176-8119-12f638b9fd1d",
+        "status": "COMPLETED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition acceptation puis clôture",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:06.854012+00:00",
+        "created_at": "2026-11-23T14:10:06.810511+00:00",
+        "updated_at": "2026-11-23T14:10:07.863824+00:00",
+        "completed_at": "2026-11-23T14:10:07.863824+00:00",
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "ACCEPTED",
+            "decided_at": "2026-11-23T14:10:07.200235+00:00",
+            "unit_id": "0dd8eaac-72c3-4060-923f-9f80b8080598",
+            "warehouse_id": 3,
+            "reservation_id": "befef10b-1720-429f-9c38-d7c747c15362"
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.810511+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "système",
+            "detail": {
+              "excluded": 0,
+              "proposals": 1,
+              "considered_products": 49
+            },
+            "occurred_at": "2026-11-23T14:10:06.854012+00:00"
+          },
+          {
+            "event_type": "ACCEPTED",
+            "from_status": "MATCHED",
+            "to_status": "ACCEPTED",
+            "actor": "00000000-0000-4000-8000-0000000000c1",
+            "detail": {
+              "on_behalf": false,
+              "proposal_id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+              "unit_serial": "SN-ACC1123150981D2-3A3D09"
+            },
+            "occurred_at": "2026-11-23T14:10:07.200235+00:00"
+          },
+          {
+            "event_type": "COMPLETED",
+            "from_status": "ACCEPTED",
+            "to_status": "COMPLETED",
+            "actor": "00000000-0000-4000-8000-0000000000a4",
+            "detail": {
+              "unit_serial": "SN-ACC1123150981D2-3A3D09",
+              "installed_on": "Machine ACC1123150981D2-A1-simple"
+            },
+            "occurred_at": "2026-11-23T14:10:07.863824+00:00"
+          }
+        ]
+      }
+    },
+    {
+      "label": "cancel après clôture",
+      "role": "customer",
+      "method": "POST",
+      "target": "repairs:/v1/repairs/8b9b804e-31eb-4176-8119-12f638b9fd1d/cancel",
+      "params": null,
+      "status": 409,
+      "ms": 299,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 409,
+        "code": "INVALID_STATE",
+        "title": "conflit",
+        "correlation_id": "ab356361-c06c-4e76-ba98-9032a3348fae",
+        "detail": "annulation impossible : demande « COMPLETED »"
+      }
+    },
+    {
+      "label": "historique du dossier clôturé",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/8b9b804e-31eb-4176-8119-12f638b9fd1d",
+      "params": null,
+      "status": 200,
+      "ms": 293,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "id": "8b9b804e-31eb-4176-8119-12f638b9fd1d",
+        "status": "COMPLETED",
+        "equipment_model": "Machine ACC1123150981D2-A1-simple",
+        "equipment_serial": null,
+        "category": null,
+        "additional_categories": [],
+        "symptom": "transition acceptation puis clôture",
+        "budget_cents": null,
+        "requester": "00000000-0000-4000-8000-0000000000c1",
+        "match_error": null,
+        "matched_at": "2026-11-23T14:10:06.854012+00:00",
+        "created_at": "2026-11-23T14:10:06.810511+00:00",
+        "updated_at": "2026-11-23T14:10:07.863824+00:00",
+        "completed_at": "2026-11-23T14:10:07.863824+00:00",
+        "cancelled_at": null,
+        "proposals": [
+          {
+            "id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+            "rank": 1,
+            "product_id": 6643,
+            "product_sku": "RL-TST-ACC-6001D773",
+            "product_name": "A1 Pompe [ACC1123150981D2]",
+            "unit_serial": "SN-ACC1123150981D2-3A3D09",
+            "grade": "A",
+            "price_cents": 12000,
+            "match_type": "EXACT",
+            "score": 90,
+            "explanation": {
+              "summary": "A1 Pompe [ACC1123150981D2] (RL-TST-ACC-6001D773) — compatibilité validée, exemplaire SN-ACC1123150981D2-3A3D09 de grade A, 120,00 €.",
+              "criteria": [
+                {
+                  "code": "COMPATIBILITE_VALIDEE",
+                  "label": "Compatibilité validée avec « Machine ACC1123150981D2-A1-simple » (source : constructeur)",
+                  "points": 70
+                },
+                {
+                  "code": "QUALITE_GRADE_A",
+                  "label": "Exemplaire n° SN-ACC1123150981D2-3A3D09 : contrôle qualité réussi, grade A",
+                  "points": 20
+                }
+              ],
+              "warnings": [],
+              "score_max": 100
+            },
+            "status": "ACCEPTED",
+            "decided_at": "2026-11-23T14:10:07.200235+00:00"
+          }
+        ],
+        "excluded": [],
+        "considered_products": 49,
+        "accepted_proposal_id": "e19e26d2-d480-4222-be94-2aeb5787ffce",
+        "history": [
+          {
+            "event_type": "REQUESTED",
+            "from_status": null,
+            "to_status": "SUBMITTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.810511+00:00"
+          },
+          {
+            "event_type": "MATCHED",
+            "from_status": "SUBMITTED",
+            "to_status": "MATCHED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:06.854012+00:00"
+          },
+          {
+            "event_type": "ACCEPTED",
+            "from_status": "MATCHED",
+            "to_status": "ACCEPTED",
+            "actor": "vous",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:07.200235+00:00"
+          },
+          {
+            "event_type": "COMPLETED",
+            "from_status": "ACCEPTED",
+            "to_status": "COMPLETED",
+            "actor": "équipe ReLoop",
+            "detail": {},
+            "occurred_at": "2026-11-23T14:10:07.863824+00:00"
+          }
+        ]
+      }
+    }
+  ]
+}

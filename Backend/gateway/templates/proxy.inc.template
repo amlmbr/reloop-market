@@ -1,0 +1,38 @@
+# Appel d'un service métier. Voir docs/architecture/gateway.md pour la justification de chaque valeur.
+include /etc/nginx/snippets/response-headers.conf;
+
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+
+# Identité : seule la validation du jeton fait foi. Les en-têtes d'identité ou de simulation fournis par un client sont SUPPRIMÉS
+# (valeur vide = en-tête non transmis). Les services revalident de toute façon le jeton Bearer, transmis tel quel.
+proxy_set_header X-User "";
+proxy_set_header X-Roles "";
+proxy_set_header X-User-Id "";
+proxy_set_header X-On-Behalf-Of "";
+proxy_set_header X-Simulate "";
+proxy_set_header X-Simulate-Payment "";
+proxy_set_header X-Auth-Sub "";
+proxy_set_header X-Auth-Roles "";
+proxy_set_header X-Auth-Client "";
+proxy_set_header X-Auth-Reason "";
+
+# En-têtes de confiance posés par la gateway (écrasent ceux du client, y compris X-Forwarded-For).
+proxy_set_header X-Correlation-Id $reloop_cid;
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Host $http_host;
+
+# Le service renvoie son identifiant de corrélation ; la gateway pose le sien (même valeur) une seule fois.
+proxy_hide_header X-Correlation-Id;
+proxy_hide_header X-Powered-By;
+
+# Délais (identiques à l'ancienne gateway Spring : connexion 2 s, lecture 10 s). Service arrêté -> 502 -> 503 ; service gelé -> 504.
+proxy_connect_timeout 2s;
+proxy_send_timeout 10s;
+proxy_read_timeout ${RELOOP_UPSTREAM_READ_TIMEOUT};
+
+# AUCUNE reprise automatique : une écriture (POST /v1/orders...) n'est jamais rejouée par la gateway. Le rejeu est la décision du
+# client, protégé par la clé d'idempotence du service métier.
+proxy_next_upstream off;
+proxy_intercept_errors off;               # les erreurs métier (400, 403, 404, 409...) des services arrivent telles quelles, avec leur corps

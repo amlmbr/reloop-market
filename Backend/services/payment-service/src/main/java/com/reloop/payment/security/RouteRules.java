@@ -1,0 +1,15 @@
+package com.reloop.payment.security;
+
+import com.reloop.common.security.RouteRule;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
+
+/** Paiements : réservés à admin et aux comptes techniques (jamais à un client ni à un rôle métier). */
+@Configuration
+class RouteRules {
+    @Bean @Order(1) RouteRule create() { return new RouteRule(HttpMethod.POST, "/v1/payments", "admin", "service_account"); }
+    @Bean @Order(2) RouteRule readByOrder() { return new RouteRule(HttpMethod.GET, "/v1/payments", "admin", "service_account"); }
+    @Bean @Order(3) RouteRule readById() { return new RouteRule(HttpMethod.GET, "/v1/payments/*", "admin", "service_account"); }
+}

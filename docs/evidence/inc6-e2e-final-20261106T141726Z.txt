@@ -1,0 +1,128 @@
+
+Running 87 tests using 1 worker
+
+  ok  1 [customer] › specs\customer-repairs.spec.ts:16:3 › Réparations (client) › parcours complet : propositions expliquées, rien de réservé, acceptation explicite, annulation (42.6s)
+  ok  2 [customer] › specs\customer-repairs.spec.ts:57:3 › Réparations (client) › un client ne voit pas la demande d'un autre : « introuvable » (30.3s)
+  ok  3 [customer] › specs\customer-repairs.spec.ts:66:3 › Réparations (client) › la pièce proposée est attribuée à un autre entre-temps : refus clair, puis nouvelle recherche (30.8s)
+  ok  4 [customer] › specs\customer-repairs.spec.ts:83:3 › Réparations (client) › service indisponible : erreur visible avec nouvelle tentative explicite (4.7s)
+  ok  5 [customer] › specs\customer-responsive.spec.ts:17:3 › coque responsive : le mode suit la largeur › bureau (1440) : barre latérale persistante, aucune barre inférieure, barre du haut avec recherche et compte (3.0s)
+  ok  6 [customer] › specs\customer-responsive.spec.ts:31:3 › coque responsive : le mode suit la largeur › bureau : la barre latérale se réduit en rail d'icônes et se déplie (bouton libellé) (3.6s)
+  ok  7 [customer] › specs\customer-responsive.spec.ts:41:3 › coque responsive : le mode suit la largeur › tablette (768) : rail compact + burger, jamais de barre inférieure en double (3.1s)
+  ok  8 [customer] › specs\customer-responsive.spec.ts:49:3 › coque responsive : le mode suit la largeur › téléphone (390) : barre inférieure de 5 destinations, pas de barre latérale, accès au reste par le burger (2.9s)
+  ok  9 [customer] › specs\customer-responsive.spec.ts:64:3 › coque responsive : le mode suit la largeur › tiroir : fermeture par Échap (focus rendu au burger), par le fond et par le bouton ; arrière-plan inerte tant qu'il est ouvert (4.4s)
+  ok 10 [customer] › specs\customer-responsive.spec.ts:85:3 › coque responsive : le mode suit la largeur › tiroir : le focus clavier reste piégé dans le tiroir (Tab boucle) (3.0s)
+  ok 11 [customer] › specs\customer-responsive.spec.ts:95:3 › coque responsive : le mode suit la largeur › tiroir : choisir une rubrique navigue et referme le tiroir (3.8s)
+  ok 12 [customer] › specs\customer-responsive.spec.ts:104:3 › coque responsive : le mode suit la largeur › redimensionnement : la route, la recherche et le panier sont conservés quand on passe du bureau au téléphone (3.9s)
+  ok 13 [customer] › specs\customer-responsive.spec.ts:117:5 › coque responsive : le mode suit la largeur › aucun débordement horizontal de la page à 360 px (accueil, catalogue, fiche, favoris, aide) (9.8s)
+  ok 14 [customer] › specs\customer-responsive.spec.ts:117:5 › coque responsive : le mode suit la largeur › aucun débordement horizontal de la page à 390 px (accueil, catalogue, fiche, favoris, aide) (9.0s)
+  ok 15 [customer] › specs\customer-responsive.spec.ts:117:5 › coque responsive : le mode suit la largeur › aucun débordement horizontal de la page à 768 px (accueil, catalogue, fiche, favoris, aide) (9.5s)
+  ok 16 [customer] › specs\customer-responsive.spec.ts:117:5 › coque responsive : le mode suit la largeur › aucun débordement horizontal de la page à 1024 px (accueil, catalogue, fiche, favoris, aide) (8.6s)
+  ok 17 [customer] › specs\customer-responsive.spec.ts:117:5 › coque responsive : le mode suit la largeur › aucun débordement horizontal de la page à 1440 px (accueil, catalogue, fiche, favoris, aide) (9.1s)
+  ok 18 [customer] › specs\customer-responsive.spec.ts:145:3 › catalogue : grille, filtres, favoris › la grille s'adapte à la largeur : 1 colonne à 390, plus de colonnes à 1440 ; filtres latéraux sur PC, feuille sur téléphone (4.1s)
+  ok 19 [customer] › specs\customer-responsive.spec.ts:161:3 › catalogue : grille, filtres, favoris › téléphone : la feuille de filtres s'ouvre, filtre réellement par catégorie (API), se ferme avec Échap, et « aucun résultat » propose de réinitialiser (5.4s)
+  ok 20 [customer] › specs\customer-responsive.spec.ts:179:3 › catalogue : grille, filtres, favoris › favoris : un clic sur le cœur n'ouvre pas la fiche, la liste survit au rechargement, retrait et état vide (6.1s)
+  ok 21 [customer] › specs\customer-responsive.spec.ts:201:3 › fiche produit › téléphone : barre d'achat fixe ancrée AU-DESSUS de la barre inférieure, rien n'est masqué ; ajout au panier avec badge (5.4s)
+  ok 22 [customer] › specs\customer-responsive.spec.ts:224:3 › fiche produit › bureau : galerie à côté des informations, carrousel utilisable au clavier, aucun défilement automatique (8.4s)
+  ok 23 [customer] › specs\customer-responsive.spec.ts:246:3 › réduction des animations › avec « réduire les animations », le tiroir et les retours restent pleinement utilisables (2.4s)
+  ok 24 [customer] › specs\customer.spec.ts:21:3 › accès et connexion › accueil illustré : bandeau, engagements de confiance et catégories illustrées (visuels annoncés comme indicatifs) (774ms)
+  ok 25 [customer] › specs\customer.spec.ts:29:3 › accès et connexion › l'accueil s'affiche sans connexion et n'invente aucune donnée de réparation (882ms)
+  ok 26 [customer] › specs\customer.spec.ts:36:3 › accès et connexion › catalogue, commandes et panier-commande exigent une connexion (1.2s)
+  ok 27 [customer] › specs\customer.spec.ts:44:3 › accès et connexion › mauvais mot de passe : refusé par Keycloak, aucune session dans l'application (1.2s)
+  ok 28 [customer] › specs\customer.spec.ts:54:3 › accès et connexion › connexion annulée (retour arrière) : l'application reste déconnectée (1.6s)
+  ok 29 [customer] › specs\customer.spec.ts:62:3 › accès et connexion › connexion PKCE réussie, aucun jeton dans le stockage du navigateur, déconnexion (3.4s)
+  ok 30 [customer] › specs\customer.spec.ts:73:3 › accès et connexion › un rechargement restaure la session sans jeton stocké (redirection silencieuse prompt=none) (3.8s)
+  ok 31 [customer] › specs\customer.spec.ts:83:3 › catalogue › liste paginée, recherche, filtre, tri, disponibilité issue de l'API (4.2s)
+  ok 32 [customer] › specs\customer.spec.ts:113:3 › catalogue › recherche sans résultat : état vide explicite (3.8s)
+  ok 33 [customer] › specs\customer.spec.ts:120:3 › catalogue › un client ne voit jamais un brouillon ni une référence archivée du jeu de données (3.3s)
+  ok 34 [customer] › specs\customer.spec.ts:128:3 › catalogue › fiche produit : caractéristiques, compatibilité, visuel signalé comme indicatif (4.0s)
+  ok 35 [customer] › specs\customer.spec.ts:138:3 › catalogue › fiche d'une référence inexistante : message clair (4.2s)
+  ok 36 [customer] › specs\customer.spec.ts:147:3 › panier et commande › ajout au panier avec retour visuel, quantités, total estimé, retrait (5.0s)
+  ok 37 [customer] › specs\customer.spec.ts:163:3 › panier et commande › l'ajout au panier fonctionne aussi quand l'utilisateur réduit les animations (4.1s)
+  ok 38 [customer] › specs\customer.spec.ts:172:3 › panier et commande › stock insuffisant signalé dans le panier, commande bloquée, ajustement proposé (5.2s)
+  ok 39 [customer] › specs\customer.spec.ts:185:3 › panier et commande › commande réussie : total serveur, panier vidé, suivi PAID, historique, liste des commandes (11.2s)
+  ok 40 [customer] › specs\customer.spec.ts:207:3 › panier et commande › paiement refusé : message clair, stock rendu, panier conservé (6.8s)
+  ok 41 [customer] › specs\customer.spec.ts:221:3 › panier et commande › stock épuisé entre-temps : commande annulée côté serveur, message explicite (13.8s)
+  x  42 [customer] › specs\customer.spec.ts:237:3 › panier et commande › produit archivé pendant que le panier est ouvert : ligne signalée et commande bloquée (1.5m)
+  ok 43 [customer] › specs\customer.spec.ts:248:3 › panier et commande › réponse de création perdue (timeout) : résultat inconnu annoncé, relance de la MÊME demande, une seule commande (7.8s)
+  ok 44 [customer] › specs\customer.spec.ts:269:3 › panier et commande › commande d'un autre client : introuvable (10.8s)
+  ok 45 [customer] › specs\customer.spec.ts:279:3 › états d'erreur et accessibilité › service indisponible : erreur visible avec nouvelle tentative explicite (4.4s)
+  ok 46 [customer] › specs\customer.spec.ts:290:3 › états d'erreur et accessibilité › limitation d'appels (429) : message avec délai (3.5s)
+  ok 47 [customer] › specs\customer.spec.ts:297:3 › états d'erreur et accessibilité › navigation clavier : focus visible sur les boutons et activation par Entrée (1.6s)
+  ok 48 [admin] › specs\admin-repairs.spec.ts:13:3 › Réparations et exemplaires (back-office) › le commercial décide pour le client, la logistique clôture : la pièce est tracée jusqu'à l'équipement (39.8s)
+  ok 49 [admin] › specs\admin-repairs.spec.ts:43:3 › Réparations et exemplaires (back-office) › l'analyste lit tout mais ne décide de rien (29.3s)
+  ok 50 [admin] › specs\admin-repairs.spec.ts:56:3 › Réparations et exemplaires (back-office) › le responsable catalogue n'a pas accès aux réparations (2.8s)
+  ok 51 [admin] › specs\admin-repairs.spec.ts:62:3 › Réparations et exemplaires (back-office) › logistique : réception d'un exemplaire, contrôle qualité, certification et historique immuable (28.6s)
+  ok 52 [admin] › specs\admin-repairs.spec.ts:92:3 › Réparations et exemplaires (back-office) › exemplaires : le responsable catalogue lit sans pouvoir réceptionner ; le commercial n'y a pas accès (5.9s)
+  ok 53 [admin] › specs\admin-repairs.spec.ts:108:3 › Back-office : approvisionnements (plan d achats et prévision, extensions A5 et A8) › plan sous budget avec hypothèses, budget nul = aucun achat, prévision par catégorie avec ses limites (3.8s)
+  ok 54 [admin] › specs\admin-repairs.spec.ts:122:3 › Back-office : approvisionnements (plan d achats et prévision, extensions A5 et A8) › la logistique et l analyste y accèdent aussi ; le catalogue na pas le droit (message explicite) (4.9s)
+  ok 55 [admin] › specs\admin-repairs.spec.ts:134:3 › Back-office : correspondances sur la vue d'ensemble (extension A3) › la carte « Correspondances de pièces » lit l'API des réparations et ne réserve rien (2.4s)
+  ok 56 [admin] › specs\admin-responsive.spec.ts:14:3 › back-office : navigation responsive › bureau : barre latérale (principal / autres rubriques), profil et déconnexion en bas, pas de barre inférieure (2.5s)
+  ok 57 [admin] › specs\admin-responsive.spec.ts:27:3 › back-office : navigation responsive › téléphone : 5 destinations en bas (Vue, Commandes, Catalogue, Stock, Santé), extensions et déconnexion dans le tiroir (3.0s)
+  ok 58 [admin] › specs\admin-responsive.spec.ts:44:3 › back-office : navigation responsive › la recherche de la barre du haut ouvre le catalogue filtré par l'API ; la cloche annonce l'état réel des alertes (2.5s)
+  ok 59 [admin] › specs\admin-responsive.spec.ts:55:3 › back-office : navigation responsive › rôle logistique : mêmes menus, droits d'affichage inchangés (le serveur reste l'autorité) (3.0s)
+  ok 60 [admin] › specs\admin-responsive.spec.ts:62:5 › back-office : navigation responsive › aucun débordement horizontal de la page à 360 px (vue d'ensemble, commandes, catalogue, logistique, observabilité) (13.9s)
+  ok 61 [admin] › specs\admin-responsive.spec.ts:62:5 › back-office : navigation responsive › aucun débordement horizontal de la page à 390 px (vue d'ensemble, commandes, catalogue, logistique, observabilité) (13.7s)
+  ok 62 [admin] › specs\admin-responsive.spec.ts:62:5 › back-office : navigation responsive › aucun débordement horizontal de la page à 768 px (vue d'ensemble, commandes, catalogue, logistique, observabilité) (13.1s)
+  ok 63 [admin] › specs\admin-responsive.spec.ts:62:5 › back-office : navigation responsive › aucun débordement horizontal de la page à 1024 px (vue d'ensemble, commandes, catalogue, logistique, observabilité) (12.0s)
+  ok 64 [admin] › specs\admin-responsive.spec.ts:62:5 › back-office : navigation responsive › aucun débordement horizontal de la page à 1440 px (vue d'ensemble, commandes, catalogue, logistique, observabilité) (12.0s)
+  ok 65 [admin] › specs\admin.spec.ts:13:3 › Back-office : accès et rôles › sans session : porte de connexion, aucune donnée, aucun appel métier (620ms)
+  ok 66 [admin] › specs\admin.spec.ts:23:3 › Back-office : accès et rôles › un client connecté est refusé : « Accès refusé », ni menu ni appel métier (1.3s)
+  ok 67 [admin] › specs\admin.spec.ts:32:3 › Back-office : accès et rôles › analyste : lecture seule partout, pas de diagnostics (3.2s)
+  ok 68 [admin] › specs\admin.spec.ts:48:3 › Back-office : accès et rôles › commercial : peut créer une commande, pas la logistique (2.8s)
+  ok 69 [admin] › specs\admin.spec.ts:56:3 › Back-office : accès et rôles › responsable catalogue : écrit le catalogue, pas les commandes, stock seul en logistique (3.2s)
+  ok 70 [admin] › specs\admin.spec.ts:68:3 › Back-office : accès et rôles › logistique : réceptionne et fait avancer les commandes, ne crée pas de commande (2.4s)
+  ok 71 [admin] › specs\admin.spec.ts:76:3 › Back-office : accès et rôles › déconnexion : retour à la porte de connexion, session non restaurée (3.2s)
+  ok 72 [admin] › specs\admin.spec.ts:87:3 › Back-office : accès et rôles › navigation clavier : Tab déplace le focus entre les liens, Entrée ouvre la page (2.4s)
+  ok 73 [admin] › specs\admin.spec.ts:98:3 › Back-office : vue d'ensemble, observabilité › les indicateurs viennent de l'API et se recoupent avec une lecture directe (8.0s)
+  ok 74 [admin] › specs\admin.spec.ts:119:3 › Back-office : vue d'ensemble, observabilité › alerte de stock bas : un événement publié dans Kafka apparaît dans le tableau de bord (pipeline réel) (1.2m)
+  ok 75 [admin] › specs\admin.spec.ts:128:3 › Back-office : vue d'ensemble, observabilité › le commercial ne peut pas lire les indicateurs analytiques : message de droit, aucun appel émis (2.2s)
+  ok 76 [admin] › specs\admin.spec.ts:136:3 › Back-office : vue d'ensemble, observabilité › observabilité : santé réelle des services, état du pipeline, liens Grafana (2.7s)
+  ok 77 [admin] › specs\admin.spec.ts:148:3 › Back-office : vue d'ensemble, observabilité › extension non implémentée (assistant) : état « Indisponible » explicite ; réparations et approvisionnements : pages réelles (3.3s)
+  ok 78 [admin] › specs\admin.spec.ts:161:3 › Back-office : commandes › liste : filtre par statut, tri et pagination exécutés par l'API (2.8s)
+  ok 79 [admin] › specs\admin.spec.ts:179:3 › Back-office : commandes › cycle logistique : Payée → En préparation → Expédiée → Livrée, historique et rôles (9.2s)
+  ok 80 [admin] › specs\admin.spec.ts:197:3 › Back-office : commandes › le commercial voit la Saga mais ne peut pas faire avancer une commande (9.0s)
+  ok 81 [admin] › specs\admin.spec.ts:206:3 › Back-office : commandes › le commercial crée une commande pour un client : total calculé par le serveur (10.7s)
+  ok 82 [admin] › specs\admin.spec.ts:225:3 › Back-office : commandes › service indisponible : erreur visible avec nouvelle tentative explicite (4.5s)
+  ok 83 [admin] › specs\admin.spec.ts:238:3 › Back-office : catalogue › création validée, modification avec version, refus réel de suppression affiché (4.4s)
+  ok 84 [admin] › specs\admin.spec.ts:271:3 › Back-office : catalogue › un produit publié peut être archivé (3.4s)
+  ok 85 [admin] › specs\admin.spec.ts:294:3 › Back-office : logistique › entrepôts : le taux affiché est celui de l'API (10.6s)
+  ok 86 [admin] › specs\admin.spec.ts:301:3 › Back-office : logistique › réception : validation locale, rejet serveur, puis mouvement visible (10.9s)
+  ok 87 [admin] › specs\admin.spec.ts:323:3 › Back-office : logistique › stock : filtre « sous le seuil » exécuté par l'API (3.0s)
+
+
+  1) [customer] › specs\customer.spec.ts:237:3 › panier et commande › produit archivé pendant que le panier est ouvert : ligne signalée et commande bloquée 
+
+    Test timeout of 90000ms exceeded.
+
+    Error: locator.click: Test timeout of 90000ms exceeded.
+    Call log:
+      - waiting for getByTestId('go-to-cart')
+
+
+      15 | const addToCart = async (page: Page) => { await page.getByTestId('add-to-cart').click(); await expect(page.getByTestId('added-notice')).toBeVisible(); };
+      16 | /** Depuis la fiche produit (écran empilé, sans barre d'onglets) : accès direct au panier via la confirmation d'ajout. */
+    > 17 | const goCart = async (page: Page) => { await page.getByTestId('go-to-cart').click(); await expect(page.getByTestId('tab-cart')).toBeVisible(); };
+         |                                                                             ^
+      18 | const eur = (n: string) => new RegExp(`${n}\\s*€`);
+      19 |
+      20 | test.describe('accès et connexion', () => {
+        at goCart (C:\efrei\Data use case\reloop-market\tests\e2e\specs\customer.spec.ts:17:77)
+        at C:\efrei\Data use case\reloop-market\tests\e2e\specs\customer.spec.ts:242:11
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\customer-panier-et-command-637af-ignalée-et-commande-bloquée-customer\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\customer-panier-et-command-637af-ignalée-et-commande-bloquée-customer\error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results\customer-panier-et-command-637af-ignalée-et-commande-bloquée-customer\trace.zip
+    Usage:
+
+        npx playwright show-trace test-results\customer-panier-et-command-637af-ignalée-et-commande-bloquée-customer\trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [customer] › specs\customer.spec.ts:237:3 › panier et commande › produit archivé pendant que le panier est ouvert : ligne signalée et commande bloquée 
+  86 passed (13.3m)

@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "ReLoop Back-office",
+    "slug": "reloop-admin",
+    "version": "1.0.0",
+    "scheme": "reloopadmin",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "web": { "bundler": "metro", "output": "single", "name": "ReLoop Back-office", "shortName": "ReLoop BO", "themeColor": "#0F6B4F", "backgroundColor": "#F8F5EC" },
+    "experiments": { "typedRoutes": false }
+  }
+}

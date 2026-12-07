@@ -1,0 +1,138 @@
+=== [static] secrets — code 0
+[secrets] 976 fichiers analysés ; 27 valeur(s) secrète(s) du .env recherchée(s) ; motifs : 5
+[secrets] OK : aucun secret trouvé
+
+
+=== [static] en-têtes de code — code 0
+[en-têtes] 478 fichiers source analysés
+[en-têtes] OK : tous les fichiers disent leur rôle
+
+
+=== [static] types TypeScript — code 0
+
+> reloop-market@1.0.0 typecheck
+> npm run typecheck --workspaces --if-present
+
+
+> @reloop/admin@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/customer@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/api-client@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/auth@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/shared-types@1.0.0 typecheck
+> tsc --noEmit
+
+
+> @reloop/ui@1.0.0 typecheck
+> tsc --noEmit
+
+
+
+=== [unit] catalog-service — code 0
+..............................                                           [100%]
+30 passed in 1.85s
+
+
+=== [unit] insights-service — code 0
+.................                                                        [100%]
+17 passed in 1.56s
+
+
+=== [unit] gateway-auth-service (validateur JWT de la gateway NGINX) — code 0
+.......................                                                  [100%]
+23 passed in 0.94s
+
+
+=== [unit] repairs-service (+ recommandations A4/A5/A8) — code 0
+........................................................................ [ 91%]
+.......                                                                  [100%]
+79 passed in 1.97s
+
+
+=== [unit] pipeline de données : pseudonymisation (sans Spark) — code 0
+..............                                                           [100%]
+14 passed in 0.09s
+
+
+=== [unit] assistant-service (A6/A9, sans modèle ni réseau) — code 0
+........................................................................ [ 23%]
+........................................................................ [ 47%]
+........................................................................ [ 71%]
+........................................................................ [ 94%]
+................                                                         [100%]
+304 passed in 2.64s
+
+
+=== [unit] JavaScript (tokens, client API, back-office, formulaire client) — code 0
+, période sans données, indisponible et droit absent ne se confondent jamais (1.5853ms)
+✔ la période est une fenêtre glissante et s’écrit avec ses bornes (29.4221ms)
+✔ comptes de dossiers : ouverts = soumis + proposés + sans correspondance + acceptés (0.6152ms)
+✔ dossiers récents : filtrés par la période, du plus récent au plus ancien, bornés (1.03ms)
+✔ « À traiter » : chaque alerte porte le lien de sa vue filtrée (0.56ms)
+✔ « À traiter » : une source indisponible n’est JAMAIS lue comme « rien à traiter » (0.2318ms)
+✔ fenêtre demi-ouverte : une commande exactement à la borne basse est comptée, exactement à la borne haute elle ne l'est pas (0.2143ms)
+✔ le compte du tableau de bord et celui de la page Commandes (mêmes bornes, même règle) ne divergent jamais, y compris aux bornes (0.4999ms)
+✔ lien profond ?from=&to= : seules des bornes ISO UTC valides, ordonnées et de 62 jours au plus sont appliquées (0.3407ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 299.8233
+
+> @reloop/customer@1.0.0 test
+> node --test src/repairs/rules.test.ts src/assistant/actions.test.ts
+
+(node:4724) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/apps/customer/src/assistant/actions.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\apps\customer\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+✔ les routes simples se traduisent en pages de la boutique (1.1756ms)
+✔ une route interne ou inconnue est refusée : l'interface n'exécute jamais ce qu'elle ne sait pas expliquer (0.2187ms)
+✔ fiche produit : entier strict, quantité 1 à 99, aucun autre paramètre (0.3723ms)
+✔ commande et dossier : identifiants typés, jamais de chemin libre (0.3901ms)
+✔ catalogue : filtres de listes fermées seulement (1.0301ms)
+✔ demande de réparation préremplie : champs bornés, marquée « new », jamais envoyée (0.1874ms)
+✔ la destination constatée doit correspondre à la destination attendue (0.3922ms)
+(node:40560) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/apps/customer/src/repairs/rules.test.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\apps\customer\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:40560) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/efrei/Data%20use%20case/reloop-market/Frontend/packages/design-tokens/src/index.ts is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to C:\efrei\Data use case\reloop-market\Frontend\packages\design-tokens\package.json.
+✔ une pièce complémentaire exige une pièce principale (1.7851ms)
+✔ au plus trois complémentaires, sans doublon, différentes de la principale (0.2268ms)
+✔ changer la principale retire la complémentaire devenue principale ; « Peu importe » efface les complémentaires (0.1898ms)
+✔ le compteur annonce principale + complémentaires (0.1627ms)
+✔ validation par étape : modèle, puis pièces, puis description et budget (15.382ms)
+✔ budget : virgule décimale, centimes entiers (0.1474ms)
+✔ la charge utile reprend le flux existant et n’envoie les complémentaires qu’avec une principale (0.2721ms)
+✔ un refus du serveur ramène à l’étape et au champ concernés (0.4465ms)
+✔ la palette jade respecte les contrastes WCAG AA visés (0.3968ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 244.5021
+
+
+=== [contract] OpenAPI / événements — code 0
+...............................................                          [100%]
+47 passed, 727 deselected in 7.85s

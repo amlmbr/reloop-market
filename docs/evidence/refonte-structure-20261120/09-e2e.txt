@@ -1,0 +1,18 @@
+# Tests navigateur Playwright (Chromium, projets customer 8081 et admin 8082, pile réelle) sur le code final du 2026-11-20
+# Commande : python scripts/run_tests.py --level e2e   (applications exportées par python scripts/up.py --frontend)
+# Passe complète : 140 réussis, 1 échec : admin-overview.spec.ts:197 « le lien Commandes reprend la fenêtre réellement utilisée par le tableau de bord ».
+# Même test rejoué seul (npm run test -w @reloop/e2e -- specs/admin-overview.spec.ts --project=admin -g "reprend la fen") : réussi. Cause : test sensible à l heure ; la VM Docker avance de 4 s sur l hôte Windows (constat identique le 2026-11-13). Total = 141/141 en deux temps.
+
+
+=== [e2e] navigateur (Playwright)
+    [admin] › specs\admin-overview.spec.ts:197:3 › Back-office jade : bureau 1440 px › le lien « Commandes » reprend la fenêtre réellement utilisée par le tableau de bord : même compte que
+  140 passed (26.2m)
+npm ERR! Lifecycle script `test` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @reloop/e2e@1.0.0 
+npm ERR!   at location: C:\efrei\Data use case\reloop-market\tests\e2e
+
+  Niveau        Étape                                         Résultat   Durée
+  e2e           navigateur (Playwright)                       ÉCHEC     1576.0 s
+
+  0/1 étapes réussies — ÉCHEC

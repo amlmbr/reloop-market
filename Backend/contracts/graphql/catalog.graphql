@@ -1,0 +1,155 @@
+"""
+Contrat GraphQL du catalogue ReLoop (catalog-service) — version v1, point d'entrée POST /v1/catalog/graphql.
+Contract-first : ce fichier est la source ; le service doit exposer exactement ce schéma (test de conformité).
+
+Sécurité : jeton Bearer Keycloak (access token, audience reloop-api). Autorisation PAR OPÉRATION :
+  lecture (products, product, categories)  : admin, catalog_manager, analyst, logistics, sales, customer, service_account
+                                              (customer : uniquement produits lifecycle=published ET status=active)
+  mutations createProduct/updateProduct/archiveProduct/deleteDraftProduct : admin, catalog_manager
+Erreurs : une erreur de résolution (droit manquant, validation, conflit) est renvoyée dans `errors[]` avec
+`extensions.code` (FORBIDDEN, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NOT_DELETABLE) et `extensions.correlation_id` ;
+le statut HTTP reste 200. Les requêtes trop profondes (> 6), à trop d'alias (> 15) ou trop longues sont refusées par une erreur
+GraphQL standard sans code applicatif. Seul un jeton absent/invalide
+donne un HTTP 401 (rejeté avant l'exécution GraphQL). Le catalogue ne stocke aucune quantité : `Product.availability` la lit
+à la demande dans stock-service (un seul appel gRPC par requête, DataLoader) avec le jeton de l'appelant ; null + erreur
+STOCK_UNAVAILABLE si le stock est injoignable.
+"""
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+scalar DateTime
+scalar JSON
+
+enum Category { PUMP ELECTRONIC_BOARD MOTOR SENSOR ACCESSORY }
+enum ProductStatus { ACTIVE INACTIVE }
+enum Lifecycle { DRAFT PUBLISHED }
+enum Condition { REFURBISHED REUSED_TESTED NEW_SURPLUS }
+"Secteur d'usage : un même modèle décrit plusieurs secteurs (le café du jeu historique est INDUSTRIAL)."
+enum Sector { AUTOMOTIVE AERONAUTICS INDUSTRIAL }
+enum ProductSort { NAME_ASC NAME_DESC PRICE_ASC PRICE_DESC UPDATED_DESC SKU_ASC }
+
+enum AvailabilityStatus { IN_STOCK LOW OUT_OF_STOCK }
+"Disponibilité agrégée, lue dans stock-service à la demande (jamais stockée dans le catalogue)."
+type Availability { quantityAvailable: Int! status: AvailabilityStatus! }
+
+"Image d'une référence. representation : instance (photo de l'exemplaire), model (photo du modèle exact) ou family (photo illustrative d'une FAMILLE de pièces, qui ne montre pas la pièce vendue). source = page d'origine ; credit = attribution à afficher ; assetId = identifiant du manifest (docs/assets/photo-manifest.csv)."
+type ImageRef { path: String! alt: String source: String license: String isPlaceholder: Boolean! credit: String assetId: String representation: String width: Int height: Int }
+type DocumentRef { path: String! title: String! docType: String source: String }
+type Compatibility { equipmentModel: String! validated: Boolean! source: String verifiedAt: DateTime }
+
+type Product {
+  productId: Int!
+  sku: String!
+  name: String!
+  category: Category!
+  description: String!
+  tags: [String!]!
+  priceCents: Int!
+  currency: String!
+  status: ProductStatus!
+  lifecycle: Lifecycle!
+  condition: Condition
+  "Descripteurs commerciaux facultatifs (null si non renseignés : l'interface affiche « Non renseigné »)."
+  sector: Sector
+  equipmentFamily: String
+  brand: String
+  "Référence du fabricant, si connue (distincte du SKU ReLoop)."
+  manufacturerRef: String
+  "Attributs propres à la catégorie (voir validateur MongoDB)."
+  attributes: JSON!
+  compatibility: [Compatibility!]!
+  images: [ImageRef!]!
+  documents: [DocumentRef!]!
+  publishedAt: DateTime
+  archivedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  version: Int!
+  isSynthetic: Boolean!
+  "Null avec une erreur STOCK_UNAVAILABLE si le stock est injoignable : inconnu, pas zéro."
+  availability: Availability
+  "Autres références publiées partageant au moins un modèle d'équipement validé (6 au plus)."
+  compatibleProducts: [Product!]!
+}
+
+type ProductPage {
+  items: [Product!]!
+  total: Int!
+  page: Int!
+  pageSize: Int!
+}
+
+input ProductFilter {
+  "Recherche : plein texte sur nom et description, préfixe sur la référence (SKU) et la référence fabricant."
+  search: String
+  category: Category
+  status: ProductStatus
+  lifecycle: Lifecycle
+  sector: Sector
+  brand: String
+  tag: String
+  minPriceCents: Int
+  maxPriceCents: Int
+}
+
+input ImageInput { path: String! alt: String source: String license: String isPlaceholder: Boolean! = true credit: String assetId: String representation: String width: Int height: Int }
+input DocumentInput { path: String! title: String! docType: String source: String }
+input CompatibilityInput { equipmentModel: String! validated: Boolean! source: String verifiedAt: DateTime }
+
+input CreateProductInput {
+  sku: String!
+  name: String!
+  category: Category!
+  description: String! = ""
+  tags: [String!]! = []
+  priceCents: Int!
+  condition: Condition
+  sector: Sector
+  equipmentFamily: String
+  brand: String
+  manufacturerRef: String
+  attributes: JSON!
+  compatibility: [CompatibilityInput!]! = []
+  images: [ImageInput!]! = []
+  documents: [DocumentInput!]! = []
+  "Un produit créé en brouillon n'est pas visible des clients."
+  publish: Boolean! = false
+}
+
+input UpdateProductInput {
+  name: String
+  description: String
+  tags: [String!]
+  priceCents: Int
+  condition: Condition
+  sector: Sector
+  equipmentFamily: String
+  brand: String
+  manufacturerRef: String
+  attributes: JSON
+  compatibility: [CompatibilityInput!]
+  images: [ImageInput!]
+  documents: [DocumentInput!]
+  publish: Boolean
+  "Concurrence optimiste : la modification est refusée (CONFLICT) si la version a changé."
+  expectedVersion: Int!
+}
+
+type DeleteResult { productId: Int! deleted: Boolean! }
+
+type Query {
+  "Catalogue paginé (pageSize ≤ 100), filtré et trié."
+  products(filter: ProductFilter, sort: ProductSort! = NAME_ASC, page: Int! = 1, pageSize: Int! = 20): ProductPage!
+  product(productId: Int!): Product
+}
+
+type Mutation {
+  createProduct(input: CreateProductInput!): Product!
+  updateProduct(productId: Int!, input: UpdateProductInput!): Product!
+  "Passe le produit en `inactive`. Toute référence publiée ou déjà commandée est archivée, jamais supprimée."
+  archiveProduct(productId: Int!, expectedVersion: Int!): Product!
+  "Suppression physique : brouillon jamais publié et jamais commandé. Si la vérification auprès d'orders-service est impossible, refus (NOT_DELETABLE)."
+  deleteDraftProduct(productId: Int!): DeleteResult!
+}

@@ -1,0 +1,47 @@
+# repairs-service : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: repairs-service, namespace: reloop, labels: { app: repairs-service } }
+spec:
+  selector: { app: repairs-service }
+  ports:
+    - { name: http, port: 8006, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: repairs-service, namespace: reloop, labels: { app: repairs-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: repairs-service } }
+  template:
+    metadata: { labels: { app: repairs-service } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: repairs-service
+          image: reloop-repairs-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8006 }
+          env:
+            - { name: REPAIRS_PG_HOST, value: "postgres" }
+            - { name: REPAIRS_PG_PORT, value: "5432" }
+            - { name: REPAIRS_PG_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_REPAIRS_SVC_PASSWORD } } }
+            - { name: REPAIRS_ISSUER, value: "__ISSUER__" }
+            - { name: REPAIRS_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+            - { name: REPAIRS_TOKEN_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/token" }
+            - { name: REPAIRS_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: reloop-secrets, key: KEYCLOAK_REPAIRS_CLIENT_SECRET } } }
+            - { name: REPAIRS_CATALOG_URL, value: "http://catalog-service:8004/v1/catalog/graphql" }
+            - { name: REPAIRS_INVENTORY_URL, value: "http://stock-service:8002" }
+            - { name: REPAIRS_INVENTORY_GRPC_TARGET, value: "stock-service:9090" }
+            - { name: REPAIRS_INVENTORY_GRPC_CA, value: "/certs/ca.crt" }
+          volumeMounts:
+            - { name: grpc-ca, mountPath: /certs, readOnly: true }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false }
+      volumes:
+        - { name: grpc-ca, configMap: { name: grpc-ca } }

@@ -1,0 +1,28 @@
+{
+ "raw/events": {
+  "lignes": 25418,
+  "customer_id_colonne": false,
+  "customer_code_colonne": false,
+  "lignes_avec_adresse_email": 8
+ },
+ "staging/events_valid": {
+  "lignes": 25146,
+  "customer_id_colonne": false,
+  "customer_code_colonne": true,
+  "lignes_avec_adresse_email": 0
+ },
+ "staging/quarantine": {
+  "lignes": 272,
+  "customer_id_colonne": false,
+  "customer_code_colonne": false,
+  "lignes_avec_adresse_email": 0
+ },
+ "curated/events": {
+  "lignes": 24647,
+  "customer_id_colonne": false,
+  "customer_code_colonne": true,
+  "lignes_avec_adresse_email": 0
+ },
+ "curated/clients_distincts_par_code": 41,
+ "curated/codes_courriel_distincts_(demo)": 2
+}

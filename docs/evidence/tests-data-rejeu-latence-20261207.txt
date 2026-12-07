@@ -1,0 +1,13 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 18 items / 14 deselected / 4 selected
+
+tests/integration/data/test_pipeline.py::test_order_peak_raises_a_spike_alert_and_the_minute_window_counts_every_order PASSED [ 25%]
+tests/integration/data/test_pipeline.py::test_payment_decline_burst_raises_a_failure_alert PASSED [ 50%]
+tests/integration/data/test_pipeline.py::test_low_stock_alert_is_raised_then_cleared_by_a_receipt PASSED [ 75%]
+tests/integration/data/test_pipeline.py::test_low_stock_alert_cycle_meets_its_latency_budget PASSED [100%]
+
+================ 4 passed, 14 deselected in 178.28s (0:02:58) =================

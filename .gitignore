@@ -1,0 +1,41 @@
+# secrets et configuration locale (générés par scripts/setup.py)
+.env
+*.local
+Backend/infrastructure/keycloak/realm/*.generated.json
+secrets/
+
+# artefacts
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+target/
+dist/
+build/
+.expo/
+backups/
+*.dump
+*.archive
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+tests/e2e/.e2e-data.json
+tests/e2e/test-results/
+tests/e2e/playwright-report/
+Frontend/apps/*/dist/
+Frontend/apps/*/.expo/
+# Autorités de certification d'entreprise déposées localement pour les builds Docker (voir docs/runbooks/services.md)
+corporate-ca*.pem
+
+# mot de passe PostgreSQL local de l utilisateur (jamais versionne)
+.local-pg.env
+
+# verrou et registre des exécutions de test (tests/run_guard.py)
+.test-run/
+
+# kubeconfig du cluster local (scripts/k8s.py) : contient des certificats d administration
+.kube/

@@ -1,0 +1,101 @@
+{
+ "product": 998476,
+ "lowstock": {
+  "publish": {
+   "scenario": "lowstock",
+   "t_publish": 1794080477.083789,
+   "t_flushed": 1794080477.9317794,
+   "run": {
+    "run_id": "20a4dd3c",
+    "scenario": "lowstock",
+    "messages_sent": 2,
+    "expected": {
+     "valid_unique": 2,
+     "type:stock.movement": 2,
+     "low_stock_product": 998476,
+     "minute": "2026-11-07T19:41:00.000Z"
+    },
+    "invalid_kinds": {}
+   },
+   "kafka": [
+    {
+     "partition": 0,
+     "offset": 1737,
+     "key": "stock-998476-1",
+     "event_id": "520bb79e-ce53-4205-812f-6865c19d6732",
+     "occurred_at": "2026-11-07T19:41:17.372Z",
+     "type": "RECEIPT",
+     "qty": 10,
+     "reserved": 0
+    },
+    {
+     "partition": 0,
+     "offset": 1738,
+     "key": "stock-998476-1",
+     "event_id": "649f7c1a-f786-45be-917b-eb75e35da3a9",
+     "occurred_at": "2026-11-07T19:41:18.372Z",
+     "type": "RESERVATION",
+     "qty": 0,
+     "reserved": 8
+    }
+   ]
+  },
+  "stages": {
+   "raw_ingested": 6.945759296417236,
+   "processed": 14.93906044960022,
+   "alert_row": 21.065744400024414,
+   "api": 21.065744400024414,
+   "batches": {
+    "process": 545
+   },
+   "state_at_end": {
+    "level": "(10, 8, datetime.datetime(2026, 11, 7, 19, 41, 37, 832098, tzinfo=datetime.timezone.utc))",
+    "alert": "(True, 'WARNING', datetime.datetime(2026, 11, 7, 19, 41, 37, 832098, tzinfo=datetime.timezone.utc))"
+   }
+  }
+ },
+ "restock": {
+  "publish": {
+   "scenario": "restock",
+   "t_publish": 1794080502.4582253,
+   "t_flushed": 1794080503.4286685,
+   "run": {
+    "run_id": "761054af",
+    "scenario": "restock",
+    "messages_sent": 1,
+    "expected": {
+     "valid_unique": 1,
+     "type:stock.movement": 1,
+     "restocked_product": 998476,
+     "minute": "2026-11-07T19:41:00.000Z"
+    },
+    "invalid_kinds": {}
+   },
+   "kafka": [
+    {
+     "partition": 0,
+     "offset": 1739,
+     "key": "stock-998476-1",
+     "event_id": "ed714774-1c51-48fb-9186-d63c29affb23",
+     "occurred_at": "2026-11-07T19:41:42.871Z",
+     "type": "RECEIPT",
+     "qty": 20,
+     "reserved": 0
+    }
+   ]
+  },
+  "stages": {
+   "raw_ingested": 6.659821510314941,
+   "processed": 14.68513560295105,
+   "alert_row": 18.624804973602295,
+   "api": 18.624804973602295,
+   "batches": {
+    "process": 546
+   },
+   "state_at_end": {
+    "level": "(30, 8, datetime.datetime(2026, 11, 7, 19, 42, 1, 518059, tzinfo=datetime.timezone.utc))",
+    "alert": "(False, 'WARNING', datetime.datetime(2026, 11, 7, 19, 41, 37, 832098, tzinfo=datetime.timezone.utc))"
+   }
+  }
+ }
+}

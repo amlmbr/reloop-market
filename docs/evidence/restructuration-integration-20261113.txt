@@ -1,0 +1,15 @@
+E       assert {1001, 1002, ...05, 1006, ...} <= {1001, 1002, ...05, 1006, ...}
+E         
+E         Extra items in the left set:
+E         2997
+
+tests\integration\db\test_postgres_data.py:91: AssertionError
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\efrei\Data use case\reloop-market\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/db/test_postgres_data.py::test_product_ids_are_consistent_between_postgres_and_mongo
+1 failed, 298 passed, 1 deselected, 1 warning in 1157.71s (0:19:17)

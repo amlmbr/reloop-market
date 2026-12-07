@@ -1,0 +1,19 @@
+# Image PostgreSQL de DÉMONSTRATION : les 5 schémas (orders, inventory, payments, analytics, repairs) sont déjà créés (migrations Flyway) et remplis
+# avec le jeu de données SYNTHÉTIQUE. Les données sont écrites dans l'image au moment de la construction (PGDATA hors du volume par défaut) :
+# `docker run` suffit, sans Flyway ni script d'amorçage. Mots de passe de démonstration PUBLICS (voir README-DEMO.md) : ne jamais exposer ce conteneur.
+# Construite par scripts/build_demo_images.py (le contexte contient globals.sql et reloop.sql, générés à partir d'une base fraîche).
+FROM postgres:16.6
+ENV PGDATA=/opt/reloop-pgdata LANG=en_US.utf8
+COPY globals.sql reloop.sql /tmp/seed/
+RUN set -eux; \
+    mkdir -p "$PGDATA"; chown postgres:postgres "$PGDATA"; chmod 700 "$PGDATA"; \
+    echo "reloop_demo" > /tmp/pwfile; chown postgres /tmp/pwfile; \
+    su postgres -c "initdb -D $PGDATA --username=postgres --pwfile=/tmp/pwfile --auth-local=trust --auth-host=scram-sha-256"; \
+    echo "host all all all scram-sha-256" >> "$PGDATA/pg_hba.conf"; \
+    su postgres -c "pg_ctl -D $PGDATA -o '-c listen_addresses=localhost' -w start"; \
+    su postgres -c "psql -v ON_ERROR_STOP=1 -q -f /tmp/seed/globals.sql postgres"; \
+    su postgres -c "psql -v ON_ERROR_STOP=1 -q -f /tmp/seed/reloop.sql postgres"; \
+    su postgres -c "pg_ctl -D $PGDATA -m fast -w stop"; \
+    rm -rf /tmp/seed /tmp/pwfile
+LABEL org.opencontainers.image.title="reloop-postgres-demo" org.opencontainers.image.description="PostgreSQL 16 + jeu de données synthétique ReLoop Market (démonstration uniquement)"
+EXPOSE 5432

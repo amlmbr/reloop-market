@@ -1,0 +1,8 @@
+# Cluster local jetable, distinct de tout autre cluster du poste. La passerelle est publiée sur 127.0.0.1:18090 (NodePort 30080).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: reloop
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - { containerPort: 30080, hostPort: 18090, listenAddress: "127.0.0.1", protocol: TCP }

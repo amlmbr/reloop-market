@@ -1,0 +1,37 @@
+........................................................................ [ 33%]
+.........................F.............................................. [ 67%]
+....................................................................F    [100%]
+================================== FAILURES ===================================
+_______________________ test_migrations_rerun_is_a_noop _______________________
+tests\integration\db\test_postgres_structure.py:146: in test_migrations_rerun_is_a_noop
+    assert out.returncode == 0, out.stderr
+E   AssertionError:  Container reloop-market-flyway-orders-run-f76c2867fe49 Creating 
+E      Container reloop-market-flyway-orders-run-f76c2867fe49 Created 
+E     ERROR: Unable to obtain connection from database (jdbc:postgresql://postgres:5432/reloop) for user 'orders_owner': The connection attempt failed.
+E     ------------------------------------------------------------------------------------------------------------------------------------------
+E     SQL State  : 08001
+E     Error Code : 0
+E     Message    : The connection attempt failed.
+E     
+E     Caused by: org.postgresql.util.PSQLException: The connection attempt failed.
+E     Caused by: java.net.UnknownHostException: postgres
+E     
+E     
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['docker', 'compose', '--profile', 'core', 'run', '--rm', '--no-deps', 'flyway-orders'], returnc...postgresql.util.PSQLException: The connection attempt failed.\nCaused by: java.net.UnknownHostException: postgres\n\n").returncode
+________________ test_users_and_realm_survive_keycloak_restart ________________
+tests\integration\auth\test_keycloak_restart.py:15: in test_users_and_realm_survive_keycloak_restart
+    subprocess.run(["docker", "compose", "--profile", "core", "restart", "keycloak"], cwd=ROOT, check=True, capture_output=True, timeout=180)
+C:\Users\lenovo\AppData\Local\Programs\Python\Python312\Lib\subprocess.py:571: in run
+    raise CalledProcessError(retcode, process.args,
+E   subprocess.CalledProcessError: Command '['docker', 'compose', '--profile', 'core', 'restart', 'keycloak']' returned non-zero exit status 1.
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\Temp\reloop-clean\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/db/test_postgres_structure.py::test_migrations_rerun_is_a_noop
+FAILED tests/integration/auth/test_keycloak_restart.py::test_users_and_realm_survive_keycloak_restart
+2 failed, 211 passed, 1 warning in 205.70s (0:03:25)

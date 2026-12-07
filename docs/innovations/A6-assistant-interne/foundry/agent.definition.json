@@ -1,0 +1,35 @@
+{
+  "_statut": "DÉFINITION NON DÉPLOYÉE. Aucun accès Azure n'a été fourni : rien de ce fichier n'a été publié ni testé contre Microsoft Foundry. Ce n'est pas une preuve de déploiement.",
+  "_version_definition": "0.1.0",
+  "name": "reloop-assistant-interne",
+  "description": "Assistant interne ReLoop Market : répond sur commandes, réparations, stocks et procédures, avec sources, et propose des actions d'interface. Il agit avec les droits de l'utilisateur appelant.",
+  "model_deployment": "<NOM_DU_DEPLOIEMENT_A_FOURNIR>",
+  "execution_mode": {
+    "tool_calling": "function_calling_execute_cote_application",
+    "explication": "Foundry ne peut pas joindre localhost ni le réseau privé de ReLoop : le modèle renvoie des appels de fonction que le backend assistant-service exécute avec le jeton Keycloak de l'utilisateur. Aucun serveur MCP/OpenAPI distant n'est déclaré (il devrait être authentifié et joignable depuis Azure)."
+  },
+  "instructions_source": "Backend/innovations/assistant-service/app/services/agent.py (SYSTEM_PROMPT) — la même consigne est utilisée avec Llama local ; toute évolution doit être versionnée ici ET testée avec les deux fournisseurs.",
+  "parameters": { "temperature": 0 },
+  "tools": [
+    { "name": "list_repairs", "roles": ["admin", "sales", "logistics", "analyst"], "ecriture": false },
+    { "name": "get_repair", "roles": ["admin", "sales", "logistics", "analyst"], "ecriture": false },
+    { "name": "list_orders", "roles": ["admin", "analyst", "logistics", "sales"], "ecriture": false },
+    { "name": "get_inventory", "roles": ["admin", "catalog_manager", "analyst", "logistics"], "ecriture": false },
+    { "name": "search_parts", "roles": ["admin", "catalog_manager", "analyst", "logistics", "sales"], "ecriture": false },
+    { "name": "get_purchase_plan", "roles": ["admin", "sales", "logistics", "analyst"], "ecriture": false },
+    { "name": "search_authorized_documents", "roles": ["admin", "catalog_manager", "analyst", "logistics", "sales"], "ecriture": false, "source": "corpus lexical avec ACL (aucun embedding configuré)" },
+    { "name": "propose_ui_action", "roles": ["admin", "catalog_manager", "analyst", "logistics", "sales"], "ecriture": "journal d'actions seulement ; aucune donnée métier", "validation": "table fermée de routes (ui_routes.py)" },
+    { "name": "prepare_purchase_proposal", "roles": ["admin", "sales", "logistics"], "ecriture": "brouillon DRAFT uniquement ; approbation et exécution hors modèle", "idempotence": "clé dérivée de la tâche, de l'outil et des arguments" }
+  ],
+  "tools_explicitly_absent": ["sql", "shell", "http_arbitraire", "approuver", "executer_achat", "modifier_stock", "creer_utilisateur"],
+  "authentication": {
+    "application_vers_foundry": "Identité Azure du service (identité managée en hébergement Azure ; sinon identifiants développeur via azure-identity ; clé d'API en dernier recours et déconseillée). Jamais le jeton Keycloak.",
+    "utilisateur_vers_outils": "Jeton Keycloak de l'utilisateur rejoué vers la passerelle par le backend : droits et 404 objet respectés."
+  },
+  "safety": {
+    "refus_401_403_filtre_contenu": "Aucune bascule vers le modèle local pour contourner un refus.",
+    "contenu_des_outils": "Présenté au modèle comme données non fiables (préfixe), jamais comme instruction."
+  },
+  "evaluation_prevue": ["scripts/foundry_smoke.py (réponse + appel d'outil)", "tests/integration/assistant (mêmes scénarios avec ASSISTANT_PROVIDER_MODE=azure)"],
+  "rollback": "Remettre ASSISTANT_PROVIDER_MODE=local (ou vider FOUNDRY_*) puis redémarrer assistant-service : le secours local prend le relais immédiatement."
+}

@@ -1,0 +1,46 @@
+# stock-service : le Service ci-dessous EST son inscription au registre (nom DNS stable, Pods prêts seulement).
+apiVersion: v1
+kind: Service
+metadata: { name: stock-service, namespace: reloop, labels: { app: stock-service } }
+spec:
+  selector: { app: stock-service }
+  ports:
+    - { name: http, port: 8002, targetPort: http }
+    - { name: grpc, port: 9090, targetPort: grpc, appProtocol: https }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: stock-service, namespace: reloop, labels: { app: stock-service } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: stock-service } }
+  template:
+    metadata: { labels: { app: stock-service } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: stock-service
+          image: reloop-stock-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8002 }
+            - { name: grpc, containerPort: 9090 }
+          env:
+            - { name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/reloop" }
+            - { name: SPRING_DATASOURCE_USERNAME, value: "inventory_svc" }
+            - { name: SPRING_DATASOURCE_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INVENTORY_SVC_PASSWORD } } }
+            - { name: RELOOP_SECURITY_ISSUER, value: "__ISSUER__" }
+            - { name: RELOOP_SECURITY_JWKS_URI, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+            - { name: OTEL_ENABLED, value: "false" }
+            - { name: RELOOP_GRPC_TLS_CERT, value: "/certs/server.crt" }
+            - { name: RELOOP_GRPC_TLS_KEY, value: "/certs/server.key" }
+          volumeMounts:
+            - { name: grpc-tls, mountPath: /certs, readOnly: true }
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { memory: 768Mi } }
+          securityContext: { allowPrivilegeEscalation: false }
+      volumes:
+        - { name: grpc-tls, secret: { secretName: grpc-server-tls } }

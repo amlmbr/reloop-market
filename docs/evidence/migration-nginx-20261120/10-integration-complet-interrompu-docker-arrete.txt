@@ -1,0 +1,3 @@
+# 2026-11-20T15:02:59Z début : .venv/Scripts/python scripts/run_tests.py --level integration
+
+=== [integration] db, auth, services, repairs, assistant

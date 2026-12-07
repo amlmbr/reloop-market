@@ -1,0 +1,86 @@
+/** Tests du client d'API : en-têtes, erreurs normalisées, délais, corrélation. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApiClient, ApiError, NetworkError, describeError } from './index.ts';
+
+type Call = { url: string; init: RequestInit };
+
+/** Faux fetch : sert UNIQUEMENT à tester la logique du client (en-têtes, erreurs, renouvellement). Les comportements serveur sont testés sur les services réels. */
+function fake(responses: { status: number; body?: unknown; headers?: Record<string, string> }[]) {
+  const calls: Call[] = [];
+  const impl = (async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    const r = responses.shift() ?? { status: 200, body: {} };
+    return new Response(r.body === undefined ? '' : JSON.stringify(r.body), { status: r.status, headers: r.headers });
+  }) as unknown as typeof fetch;
+  return { impl, calls };
+}
+
+const base = { baseUrl: 'http://gw', getToken: async () => 'tok-1' };
+
+test("envoie le jeton Bearer et l'Idempotency-Key, jamais de prix ni de total", async () => {
+  const f = fake([{ status: 201, body: { id: 5 } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await api.createOrder([{ product_id: 1001, quantity: 2 }], 'key-12345678');
+  const h = f.calls[0].init.headers as Record<string, string>;
+  assert.equal(h.Authorization, 'Bearer tok-1');
+  assert.equal(h['Idempotency-Key'], 'key-12345678');
+  assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { items: [{ product_id: 1001, quantity: 2 }] });
+});
+
+test('une erreur Problem devient une ApiError typée avec correlation_id', async () => {
+  const f = fake([{ status: 403, body: { status: 403, code: 'FORBIDDEN', detail: 'droit insuffisant', correlation_id: 'c-1' } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await assert.rejects(api.warehouses(), (e: ApiError) => e instanceof ApiError && e.status === 403 && e.code === 'FORBIDDEN' && e.correlationId === 'c-1' && e.isForbidden);
+});
+
+test('429 expose Retry-After et un message utilisateur', async () => {
+  const f = fake([{ status: 429, body: { code: 'RATE_LIMITED', detail: 'x' }, headers: { 'retry-after': '3' } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await assert.rejects(api.orders({}), (e: ApiError) => { assert.equal(e.retryAfterSeconds, 3); assert.match(describeError(e), /3 s/); return true; });
+});
+
+test('un échec réseau est une NetworkError, distincte d\'un refus', async () => {
+  const impl = (async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+  const api = createApiClient({ ...base, fetchImpl: impl });
+  await assert.rejects(api.orders({}), (e: Error) => e instanceof NetworkError && !(e instanceof ApiError));
+});
+
+test('un timeout est signalé comme tel (résultat serveur inconnu)', async () => {
+  const impl = ((_u: string, init: RequestInit) => new Promise((_res, rej) => { init.signal!.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))); })) as unknown as typeof fetch;
+  const api = createApiClient({ ...base, timeoutMs: 30, fetchImpl: impl });
+  await assert.rejects(api.orders({}), (e: NetworkError) => e instanceof NetworkError && e.timedOut);
+});
+
+test('401 : un seul renouvellement puis une seule nouvelle tentative, pas de boucle', async () => {
+  const f = fake([{ status: 401, body: { code: 'UNAUTHENTICATED' } }, { status: 200, body: { items: [], total: 0, page: 1, page_size: 20 } }]);
+  let renewals = 0, token = 'old';
+  const api = createApiClient({ baseUrl: 'http://gw', getToken: async () => token, fetchImpl: f.impl, onUnauthorized: async () => { renewals++; token = 'new'; return true; } });
+  await api.orders({});
+  assert.equal(renewals, 1);
+  assert.equal((f.calls[1].init.headers as Record<string, string>).Authorization, 'Bearer new');
+  const f2 = fake([{ status: 401, body: { code: 'UNAUTHENTICATED' } }, { status: 401, body: { code: 'UNAUTHENTICATED' } }]);
+  const api2 = createApiClient({ ...base, fetchImpl: f2.impl, onUnauthorized: async () => true });
+  await assert.rejects(api2.orders({}), (e: ApiError) => e.isUnauthorized);
+  assert.equal(f2.calls.length, 2, 'une seule nouvelle tentative');
+});
+
+test('401 sans renouvellement possible : erreur directe', async () => {
+  const f = fake([{ status: 401, body: { code: 'UNAUTHENTICATED' } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl, onUnauthorized: async () => false });
+  await assert.rejects(api.orders({}), (e: ApiError) => e.isUnauthorized);
+  assert.equal(f.calls.length, 1);
+});
+
+test('erreur GraphQL : code applicatif remonté malgré le statut HTTP 200', async () => {
+  const f = fake([{ status: 200, body: { errors: [{ message: 'droit insuffisant', extensions: { code: 'FORBIDDEN', correlation_id: 'g-1' } }], data: null } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await assert.rejects(api.archiveProduct(1001, 1), (e: ApiError) => e.code === 'FORBIDDEN' && e.correlationId === 'g-1');
+});
+
+test('la requête de disponibilité sérialise les identifiants', async () => {
+  const f = fake([{ status: 200, body: [] }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await api.availability([1001, 1002]);
+  assert.equal(f.calls[0].url, 'http://gw/v1/availability?product_ids=1001%2C1002');
+});

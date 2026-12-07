@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Assistant des tests de bout en bout (Playwright) : prépare des données ISOLÉES et nettoie.
+Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont lus dans .env par les modules existants (jamais affichés).
+
+  helper.py setup                      -> crée 4 produits d'essai (RL-TST-<exécution>-E2E-*) et imprime leurs ids en JSON
+  helper.py archive <product_id>       -> archive le produit (catalog_manager)
+  helper.py order <customer|customer_b> <product_id> <qty>  -> crée une commande pour ce client, imprime {id,status}
+  helper.py orders-count <product_id>  -> nombre de commandes contenant ce produit
+  helper.py customer                   -> crée un client commercial d'essai (non synthétique, purgé par cleanup)
+  helper.py orders-since <heures>      -> nombre de commandes créées sur la période (lecture directe du service)
+  helper.py order-created <id>         -> created_at (ISO UTC) d'une commande ; helper.py orders-window <from> <to> -> nombre de commandes dans [from, to[ (API)
+  helper.py warehouse <id>             -> code, nom et taux de remplissage d'un entrepôt
+  helper.py generate <scénario> [args] -> publie des événements synthétiques dans Kafka (générateur de la plateforme de données)
+  helper.py repairs-setup              -> crée un modèle d'équipement, 3 pièces compatibles et leurs exemplaires certifiés (RL-TST-<exécution>-E2E-*)
+  helper.py unit-status <unit_id>      -> état de l'exemplaire côté inventaire
+  helper.py repair-create <customer|customer_b> <modèle>  -> crée une demande de réparation (API) et imprime {id, status}
+  helper.py unit-reserve <unit_id>     -> un autre acteur réserve l'exemplaire (compte de service)
+  helper.py repair-status <id>         -> statut de la demande (lu par le personnel)
+  helper.py cleanup                    -> purge tout ce que les tests ont créé
+"""
+import json
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+import httpx
+
+ROOT = Path(__file__).resolve().parents[2]
+for p in (ROOT / "tests", ROOT / "tests" / "integration" / "auth", ROOT / "tests" / "integration" / "services", ROOT / "Backend" / "database"):
+    sys.path.insert(0, str(p))
+import kc  # noqa: E402
+import run_guard  # noqa: E402  (verrou d'exécution et propriété des données : tests/run_guard.py)
+from conftest import CATALOG, INVENTORY, ORDERS, auth, purge_test_data, q  # noqa: E402
+from common import pg_superuser  # noqa: E402
+
+PUMP = {"voltage": 230, "flow_rate": 150, "pressure": 15, "dimensions": {"length_mm": 100}}
+
+
+def gql(token, query, variables):
+    r = httpx.post(CATALOG, json={"query": query, "variables": variables}, headers=auth(token), timeout=30)
+    d = r.json()
+    if d.get("errors"):
+        raise SystemExit(f"GraphQL : {d['errors'][0]}")
+    return d["data"]
+
+
+def make_product(cm, sa, name, price, stock):
+    sku = run_guard.new_sku("E2E")
+    pid = gql(cm, "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId version } }",
+              {"i": {"sku": sku, "name": name, "category": "PUMP", "priceCents": price, "attributes": PUMP, "publish": True}})["createProduct"]["productId"]
+    r = httpx.post(f"{INVENTORY}/v1/inventory", json={"product_id": pid, "warehouse_id": 3, "quantity": stock},
+                   headers={**auth(sa), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=30)
+    r.raise_for_status()
+    return pid
+
+
+def main():
+    cmd = sys.argv[1]
+    if cmd in ("setup", "repairs-setup", "cleanup"):
+        run_guard.current_run()          # sans exécution active (verrou), ni création ni purge : lancer par `npm run e2e` ou `python scripts/run_tests.py --level e2e`
+    pw = kc.seed_password()
+    if cmd == "setup":
+        purge_test_data()
+        cm = kc.login("reloop-admin-web", "catalog.demo", pw).access_token
+        sa = kc.service_token()["access_token"]
+        data = {
+            "ok": make_product(cm, sa, "E2E Pompe d'essai OK", 5000, 30),
+            "low": make_product(cm, sa, "E2E Pompe d'essai stock faible", 4000, 3),
+            "decline": make_product(cm, sa, "E2E Pompe d'essai refus", 2_100_000, 3),
+            "archive": make_product(cm, sa, "E2E Pompe d'essai archivée", 3000, 10),
+        }
+        print(json.dumps(data))
+    elif cmd == "archive":
+        cm = kc.login("reloop-admin-web", "catalog.demo", pw).access_token
+        pid = int(sys.argv[2])
+        ver = gql(cm, "query($i:Int!){ product(productId:$i){ version } }", {"i": pid})["product"]["version"]
+        gql(cm, "mutation($i:Int!,$v:Int!){ archiveProduct(productId:$i, expectedVersion:$v){ status } }", {"i": pid, "v": ver})
+        print(json.dumps({"archived": pid}))
+    elif cmd == "order":
+        who, pid, qty = sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
+        client, user = ("reloop-customer-web", "customer.a") if who == "customer" else ("reloop-customer-web", "customer.b")
+        tok = kc.login(client, user, pw).access_token
+        r = httpx.post(f"{ORDERS}/v1/orders", json={"items": [{"product_id": pid, "quantity": qty}]},
+                       headers={**auth(tok), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=60)
+        r.raise_for_status()
+        print(json.dumps({"id": r.json()["id"], "status": r.json()["status"]}))
+    elif cmd == "orders-count":
+        with pg_superuser() as c:
+            c.autocommit = True
+            print(json.dumps({"count": q(c, "SELECT count(DISTINCT order_id) FROM orders.order_items WHERE product_id = %s", (int(sys.argv[2]),))[0][0]}))
+    elif cmd == "customer":
+        tok = kc.login("reloop-admin-web", "sales.demo", pw).access_token
+        r = httpx.post(f"{ORDERS}/v1/customers", json={"company_name": "E2E Société Back-office", "email": f"e2e-{uuid.uuid4().hex[:6]}@example.test"},
+                       headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"id": r.json()["id"], "company_name": r.json()["company_name"]}))
+    elif cmd == "order-created":      # instant de création (ISO UTC, précision de l'API) d'une commande
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        r = httpx.get(f"{ORDERS}/v1/orders/{int(sys.argv[2])}", headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"created_at": r.json()["created_at"]}))
+    elif cmd == "orders-window":      # nombre de commandes créées dans [from, to[ (lecture directe de l'API : la vérité côté serveur)
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        r = httpx.get(f"{ORDERS}/v1/orders", params={"from": sys.argv[2], "to": sys.argv[3], "page_size": 1}, headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"total": r.json()["total"]}))
+    elif cmd == "orders-since":
+        from datetime import datetime, timedelta, timezone
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        since = (datetime.now(timezone.utc) - timedelta(hours=int(sys.argv[2]))).isoformat()
+        r = httpx.get(f"{ORDERS}/v1/orders", params={"from": since, "page_size": 1}, headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"total": r.json()["total"]}))
+    elif cmd == "warehouse":
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        r = httpx.get(f"{INVENTORY}/v1/warehouses", headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        w = next(x for x in r.json() if x["id"] == int(sys.argv[2]))
+        print(json.dumps({"code": w["code"], "fill_rate_pct": w["fill_rate_pct"], "name": w["name"]}))
+    elif cmd == "repairs-setup":
+        cm = kc.login("reloop-admin-web", "catalog.demo", pw).access_token
+        lg = kc.login("reloop-admin-web", "logistics.demo", pw).access_token
+        model = "E2E Machine " + uuid.uuid4().hex[:6].upper()
+        pump = {"voltage": 230, "flow_rate": 150, "pressure": 15, "dimensions": {"length_mm": 100}}
+
+        def product(name, price, validated):
+            sku = run_guard.new_sku("E2E")
+            comp = [{"equipmentModel": model, "validated": validated, "source": "constructeur" if validated else None}]
+            return gql(cm, "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+                       {"i": {"sku": sku, "name": name, "category": "PUMP", "priceCents": price, "attributes": pump, "compatibility": comp, "publish": True}})["createProduct"]["productId"]
+
+        def certified(pid, grade):
+            u = httpx.post(f"{INVENTORY}/v1/inventory/units", json={"product_id": pid, "warehouse_id": 3, "serial_number": f"E2E-{uuid.uuid4().hex[:8].upper()}"}, headers=auth(lg), timeout=30)
+            u.raise_for_status()
+            c = httpx.post(f"{INVENTORY}/v1/inventory/units/{u.json()['id']}/quality-checks", json={"check_type": "FUNCTIONAL", "result": "PASS", "grade": grade}, headers=auth(lg), timeout=30)
+            c.raise_for_status()
+            return c.json()
+
+        valid, doc, nounit = product("E2E Pompe validée", 12000, True), product("E2E Pompe documentée", 8000, False), product("E2E Pompe sans exemplaire", 7000, True)
+        ua, ud = certified(valid, "A"), certified(doc, "C")
+        httpx.post(f"{INVENTORY}/v1/inventory/units", json={"product_id": nounit, "warehouse_id": 3, "serial_number": f"E2E-{uuid.uuid4().hex[:8].upper()}"}, headers=auth(lg), timeout=30).raise_for_status()
+        print(json.dumps({"model": model, "valid": valid, "doc": doc, "nounit": nounit, "unit_a": ua["id"], "serial_a": ua["serial_number"], "unit_doc": ud["id"]}))
+    elif cmd == "unit-status":
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        r = httpx.get(f"{INVENTORY}/v1/inventory/units/{sys.argv[2]}", headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"status": r.json()["status"], "installed_on": r.json()["installed_on"]}))
+    elif cmd == "unit-reserve":  # un AUTRE acteur réserve l'exemplaire (compte de service, réparation fictive)
+        sa = kc.service_token()["access_token"]
+        r = httpx.post(f"{INVENTORY}/v1/inventory/units/{sys.argv[2]}/reserve", json={"repair_id": str(uuid.uuid4())},
+                       headers={**auth(sa), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"status": r.json()["status"]}))
+    elif cmd == "repair-create":
+        who, model = sys.argv[2], sys.argv[3]
+        tok = kc.login("reloop-customer-web", "customer.a" if who == "customer" else "customer.b", pw).access_token
+        r = httpx.post("http://127.0.0.1:8006/v1/repairs", json={"equipment_model": model, "symptom": "Fuite constatée (test)"},
+                       headers={**auth(tok), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=60)
+        r.raise_for_status()
+        print(json.dumps({"id": r.json()["id"], "status": r.json()["status"]}))
+    elif cmd == "repair-status":
+        tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
+        r = httpx.get(f"http://127.0.0.1:8006/v1/repairs/{sys.argv[2]}", headers=auth(tok), timeout=30)
+        r.raise_for_status()
+        print(json.dumps({"status": r.json()["status"]}))
+    elif cmd == "generate":
+        gen = ROOT / "Backend" / "data-platform" / "event-generator" / "generate.py"
+        out = subprocess.run([sys.executable, str(gen), "--bootstrap", "127.0.0.1:19092", "--scenario", *sys.argv[2:]], capture_output=True, text=True, timeout=120)
+        if out.returncode:
+            raise SystemExit(out.stderr)
+        print(out.stdout.strip().splitlines()[-1])
+    elif cmd == "cleanup":
+        purge_test_data()
+        print(json.dumps({"cleaned": True}))
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

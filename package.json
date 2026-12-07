@@ -1,0 +1,26 @@
+{
+  "name": "reloop-market",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ReLoop Market - monorepo des interfaces (Expo / React Native / TypeScript)",
+  "workspaces": [
+    "Frontend/apps/*",
+    "Frontend/packages/*",
+    "tests/e2e"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "gen:types": "npm run gen --workspace @reloop/shared-types",
+    "e2e": "npm test --workspace @reloop/e2e"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~6.0.3"
+  }
+}

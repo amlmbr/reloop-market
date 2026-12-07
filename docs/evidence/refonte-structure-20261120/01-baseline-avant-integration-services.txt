@@ -1,0 +1,10 @@
+# Référence AVANT la refonte des paquets (code du 2026-11-13, paquets fr.efrei.reloop, services Python à plat)
+# Commande : .venv/Scripts/python -m pytest tests/integration/services -q -p no:cacheprovider   (pile Docker démarrée le 2026-11-20 depuis les images existantes)
+
+........................................................................ [ 30%]
+........................................................................ [ 61%]
+........................................................................ [ 92%]
+..................                                                       [100%]
+234 passed in 770.78s (0:12:50)
+
+[exited with code 0]

@@ -1,0 +1,92 @@
+[
+  {
+    "k": "desktop back-office connexion (clair)",
+    "v": "rgb(248, 245, 236) | html=light"
+  },
+  {
+    "k": "desktop back-office connexion (après bascule)",
+    "v": {
+      "fond": "rgb(14, 21, 18) | html=dark",
+      "aria_pressed": "true"
+    }
+  },
+  {
+    "k": "desktop le choix sombre survit au rechargement",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "desktop Keycloak (thème hérité du choix système : clair)",
+    "v": {
+      "theme": "light",
+      "bouton": false,
+      "fond": "rgb(248, 245, 236)"
+    }
+  },
+  {
+    "k": "desktop Keycloak (après bascule)",
+    "v": {
+      "theme": "dark",
+      "fond": "rgb(14, 21, 18)",
+      "champ": "rgb(233, 238, 242)"
+    }
+  },
+  {
+    "k": "desktop back-office connecté",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "desktop back-office : bascule vers clair depuis la barre du haut",
+    "v": "rgb(248, 245, 236) | html=light"
+  },
+  {
+    "k": "desktop boutique connexion (système sombre → thème sombre par défaut)",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "desktop boutique connectée",
+    "v": "rgb(248, 245, 236) | html=light"
+  },
+  {
+    "k": "mobile back-office connexion (clair)",
+    "v": "rgb(248, 245, 236) | html=light"
+  },
+  {
+    "k": "mobile back-office connexion (après bascule)",
+    "v": {
+      "fond": "rgb(14, 21, 18) | html=dark",
+      "aria_pressed": "true"
+    }
+  },
+  {
+    "k": "mobile le choix sombre survit au rechargement",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "mobile Keycloak (thème hérité du choix système : clair)",
+    "v": {
+      "theme": "light",
+      "bouton": true,
+      "fond": "rgb(248, 245, 236)"
+    }
+  },
+  {
+    "k": "mobile Keycloak (après bascule)",
+    "v": {
+      "theme": "dark",
+      "fond": "rgb(14, 21, 18)",
+      "champ": "rgb(233, 238, 242)"
+    }
+  },
+  {
+    "k": "mobile back-office connecté",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "mobile boutique connexion (système sombre → thème sombre par défaut)",
+    "v": "rgb(14, 21, 18) | html=dark"
+  },
+  {
+    "k": "mobile boutique connectée",
+    "v": "rgb(248, 245, 236) | html=light"
+  }
+]

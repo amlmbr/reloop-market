@@ -1,0 +1,48 @@
+server:
+  port: 8001
+
+spring:
+  application:
+    name: orders-service
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://127.0.0.1:55432/reloop}
+    username: ${SPRING_DATASOURCE_USERNAME:orders_svc}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+  flyway:
+    enabled: false   # migrations appliquées par le job Compose (orders_owner) ; voir stock-service pour l'activer
+    schemas: orders
+    default-schema: orders
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+reloop:
+  security:
+    issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
+    jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}
+    audience: reloop-api
+  downstream:
+    catalog-url: ${RELOOP_CATALOG_URL:http://127.0.0.1:8004}
+    inventory-url: ${RELOOP_INVENTORY_URL:http://127.0.0.1:8002}
+    payment-url: ${RELOOP_PAYMENT_URL:http://127.0.0.1:8003}
+    # Jeton TECHNIQUE (Client Credentials, client confidentiel reloop-orders-service) pour exécuter les étapes de la Saga.
+    token-url: ${RELOOP_TOKEN_URL:http://127.0.0.1:18080/realms/reloop/protocol/openid-connect/token}
+    client-id: reloop-orders-service
+    client-secret: ${RELOOP_ORDERS_CLIENT_SECRET:}
+    connect-timeout-ms: 1000
+    read-timeout-ms: ${RELOOP_READ_TIMEOUT_MS:2000}
+  saga:
+    reconcile-delay-ms: 3000
+  simulation:
+    # Autorise l'en-tête X-Simulate-Payment (decline | unknown | slow-success) : démonstration/tests uniquement.
+    enabled: ${RELOOP_SIMULATION_ENABLED:false}
+
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  metrics.tags.application: orders-service
+  metrics.distribution.percentiles-histogram.http.server.requests: true
+  endpoint.health:
+    probes.enabled: true
+    show-details: never
+
+logging:
+  structured.format.console: ecs

@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reloop.example/contracts/events/envelope.v1.json",
+  "title": "Enveloppe d'événement ReLoop v1",
+  "description": "Enveloppe commune. Aucun secret ; données personnelles minimisées (pas d'email ni d'adresse). Les événements de démonstration portent payload.synthetic = true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "event_id",
+    "event_type",
+    "schema_version",
+    "occurred_at",
+    "aggregate_id",
+    "correlation_id",
+    "payload"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Identifiant unique : sert à dédupliquer (publication at-least-once)."
+    },
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "order.created",
+        "reservation.created",
+        "stock.movement",
+        "payment.succeeded",
+        "payment.declined",
+        "unit.received",
+        "unit.quality_checked",
+        "unit.reserved",
+        "unit.released",
+        "unit.installed",
+        "repair.requested",
+        "repair.matched",
+        "repair.accepted",
+        "repair.completed",
+        "repair.cancelled"
+      ]
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC. Temps événementiel utilisé pour les fenêtres."
+    },
+    "aggregate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "correlation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload": {
+      "type": "object"
+    }
+  },
+  "x-payloads": {
+    "order.created": [
+      "order_id",
+      "customer_id",
+      "total_cents",
+      "currency",
+      "items[product_id, quantity, unit_price_cents]"
+    ],
+    "reservation.created": [
+      "reservation_id",
+      "order_id",
+      "items[product_id, warehouse_id, quantity]"
+    ],
+    "stock.movement": [
+      "movement_type",
+      "product_id",
+      "warehouse_id",
+      "quantity_delta",
+      "reserved_delta  (DELTAS, jamais des instantanés)"
+    ],
+    "payment.succeeded": [
+      "payment_id",
+      "order_id",
+      "attempt_no",
+      "amount_cents",
+      "currency",
+      "provider = SIMULATED"
+    ],
+    "payment.declined": [
+      "payment_id",
+      "order_id",
+      "attempt_no",
+      "amount_cents",
+      "currency",
+      "provider = SIMULATED",
+      "decline_reason"
+    ],
+    "unit.received": [
+      "unit_id",
+      "product_id",
+      "warehouse_id",
+      "serial_number"
+    ],
+    "unit.quality_checked": [
+      "unit_id",
+      "product_id",
+      "warehouse_id",
+      "check_type",
+      "result",
+      "grade",
+      "status"
+    ],
+    "unit.reserved": [
+      "unit_id",
+      "product_id",
+      "warehouse_id",
+      "repair_id",
+      "reservation_id",
+      "expires_at"
+    ],
+    "unit.released": [
+      "unit_id",
+      "product_id",
+      "warehouse_id",
+      "repair_id",
+      "reason"
+    ],
+    "unit.installed": [
+      "unit_id",
+      "product_id",
+      "warehouse_id",
+      "repair_id",
+      "installed_on"
+    ],
+    "repair.requested": [
+      "repair_id",
+      "equipment_model",
+      "category",
+      "status  (aucun texte libre ni identité du client)"
+    ],
+    "repair.matched": [
+      "repair_id",
+      "status",
+      "proposals",
+      "excluded"
+    ],
+    "repair.accepted": [
+      "repair_id",
+      "proposal_id",
+      "product_id",
+      "unit_id",
+      "grade"
+    ],
+    "repair.completed": [
+      "repair_id",
+      "product_id",
+      "unit_id"
+    ],
+    "repair.cancelled": [
+      "repair_id",
+      "from_status"
+    ]
+  },
+  "x-lake": {
+    "description": "Ce que devient l'événement dans le lac (zones staging, curated, consumption). Le message Kafka et la zone raw restent inchangés (raw = copie brute à accès restreint). Pseudonymisation : ADR-015.",
+    "pseudonymisation": {
+      "mechanism": "HMAC-SHA256 à clé secrète (PSEUDO_KEY, hors dépôt), déterministe, code = <type>.<identifiant de clé>.<24 hex>",
+      "payload.customer_id": "colonne `customer_code` (cus.<clé>.<hex>) ; `customer_id` n'existe plus dans staging, curated ni consumption",
+      "payload.<clé évoquant un courriel>": "`customer_email_code` (eml.<clé>.<hex>) dans payload ; la valeur n'est jamais conservée",
+      "texte libre ressemblant à une adresse": "remplacé par le code de l'adresse (eml.<clé>.<hex>)",
+      "quarantaine": "la valeur brute de l'événement rejeté est pseudonymisée de la même façon",
+      "not_anonymisation": "la ré-identification reste possible pour qui détient la clé et la table des clients : données personnelles au sens du RGPD"
+    }
+  }
+}

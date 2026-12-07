@@ -1,0 +1,9 @@
+dur�e du login h�te : 4.59 s ; exp - iat = 2 ; exp - heure h�te au retour du login = 5.31 s ; iat - heure h�te au d�but = 7.9
+
+Interprétation (2026-11-20) : test_access_token_actually_expires échoue de façon reproductible (2 passes, dont la passe complète).
+Le jeton est émis pour 2 s (exp - iat = 2) mais, à la fin du login, exp dépasse encore l'heure de l'hôte de 5,31 s : l'horloge de la VM Docker
+(qui fixe iat/exp) est en avance sur celle de Windows (écart mesuré par `date` dans un conteneur : +1,85 s ; iat observé jusqu'à +7,9 s après
+le début d'un login qui dure 4,6 s). Le test lit exp avec l'horloge de l'HÔTE et dort 4 s : le jeton est encore valide pour lui.
+Ce n'est ni la migration ni le validateur : le même scénario passé par NGINX (test_expired_token_is_refused_with_the_expired_reason_...)
+attend durée de vie + tolérance de 5 s du validateur et obtient 401 avec error_description="expired" (journal du validateur : reason=expired).
+Correctif d'environnement non appliqué (droits administrateur requis) : w32tm /resync.

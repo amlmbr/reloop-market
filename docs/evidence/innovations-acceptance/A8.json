@@ -1,0 +1,1470 @@
+{
+  "id": "A8",
+  "title": "Prévision de la demande : calcul réel, recomposition indépendante, comparaison à la baseline, historique insuffisant",
+  "run": "ACC1123150981D2",
+  "started_at": "2026-11-23T14:15:33+00:00",
+  "finished_at": "2026-11-23T14:15:41+00:00",
+  "checks_ok": 32,
+  "checks_total": 32,
+  "checks": [
+    {
+      "label": "200 pour l'administrateur",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "date de calcul (generated_at) et date de référence (as_of) présentes",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "horizon : la prévision porte sur la semaine suivante (unité : pièces sorties par semaine)",
+      "expected": "pièces sorties par semaine",
+      "observed": "pièces sorties par semaine",
+      "ok": true
+    },
+    {
+      "label": "ACCESSORY : série hebdomadaire recomposée depuis stock_movements = historique renvoyé",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "ACCESSORY : baseline (moyenne des 4 dernières semaines) recalculée",
+      "expected": 0.5,
+      "observed": 0.5,
+      "ok": true
+    },
+    {
+      "label": "ACCESSORY : MAE baseline / modèle, α et nombre de plis recalculés",
+      "expected": [
+        3.45,
+        2.832,
+        0.2,
+        5
+      ],
+      "observed": [
+        3.45,
+        2.832,
+        0.2,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "label": "ACCESSORY : prévision modèle SES recalculée",
+      "expected": 1.15,
+      "observed": 1.15,
+      "ok": true
+    },
+    {
+      "label": "ELECTRONIC_BOARD : série hebdomadaire recomposée depuis stock_movements = historique renvoyé",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "ELECTRONIC_BOARD : baseline (moyenne des 4 dernières semaines) recalculée",
+      "expected": 2.25,
+      "observed": 2.25,
+      "ok": true
+    },
+    {
+      "label": "ELECTRONIC_BOARD : MAE baseline / modèle, α et nombre de plis recalculés",
+      "expected": [
+        4.7,
+        3.958,
+        0.8,
+        5
+      ],
+      "observed": [
+        4.7,
+        3.958,
+        0.8,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "label": "ELECTRONIC_BOARD : prévision modèle SES recalculée",
+      "expected": 0.07,
+      "observed": 0.07,
+      "ok": true
+    },
+    {
+      "label": "MOTOR : série hebdomadaire recomposée depuis stock_movements = historique renvoyé",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "MOTOR : baseline (moyenne des 4 dernières semaines) recalculée",
+      "expected": 1.25,
+      "observed": 1.25,
+      "ok": true
+    },
+    {
+      "label": "MOTOR : MAE baseline / modèle, α et nombre de plis recalculés",
+      "expected": [
+        4.15,
+        3.134,
+        0.8,
+        5
+      ],
+      "observed": [
+        4.15,
+        3.134,
+        0.8,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "label": "MOTOR : prévision modèle SES recalculée",
+      "expected": 0.05,
+      "observed": 0.05,
+      "ok": true
+    },
+    {
+      "label": "PUMP : série hebdomadaire recomposée depuis stock_movements = historique renvoyé",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "PUMP : baseline (moyenne des 4 dernières semaines) recalculée",
+      "expected": 6.5,
+      "observed": 6.5,
+      "ok": true
+    },
+    {
+      "label": "PUMP : MAE baseline / modèle, α et nombre de plis recalculés",
+      "expected": [
+        10.7,
+        9.653,
+        0.2,
+        5
+      ],
+      "observed": [
+        10.7,
+        9.653,
+        0.2,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "label": "PUMP : prévision modèle SES recalculée",
+      "expected": 6.77,
+      "observed": 6.77,
+      "ok": true
+    },
+    {
+      "label": "SENSOR : série hebdomadaire recomposée depuis stock_movements = historique renvoyé",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "SENSOR : baseline (moyenne des 4 dernières semaines) recalculée",
+      "expected": 2.0,
+      "observed": 2.0,
+      "ok": true
+    },
+    {
+      "label": "SENSOR : MAE baseline / modèle, α et nombre de plis recalculés",
+      "expected": [
+        5.8,
+        3.932,
+        0.8,
+        5
+      ],
+      "observed": [
+        5.8,
+        3.932,
+        0.8,
+        5
+      ],
+      "ok": true
+    },
+    {
+      "label": "SENSOR : prévision modèle SES recalculée",
+      "expected": 0.07,
+      "observed": 0.07,
+      "ok": true
+    },
+    {
+      "label": "fenêtre de 4 semaines : toute catégorie sous 6 semaines est marquée INSUFFICIENT_HISTORY (jamais 'OK')",
+      "expected": true,
+      "observed": true,
+      "ok": true
+    },
+    {
+      "label": "weeks=1 et weeks=2 -> 422 (minimum 4)",
+      "expected": [
+        422,
+        422
+      ],
+      "observed": [
+        422,
+        422
+      ],
+      "ok": true
+    },
+    {
+      "label": "prévision reproductible (deux appels consécutifs)",
+      "expected": [
+        [
+          "ACCESSORY",
+          1.15,
+          2.832,
+          3.45
+        ],
+        [
+          "ELECTRONIC_BOARD",
+          0.07,
+          3.958,
+          4.7
+        ],
+        [
+          "MOTOR",
+          0.05,
+          3.134,
+          4.15
+        ],
+        [
+          "PUMP",
+          6.77,
+          9.653,
+          10.7
+        ],
+        [
+          "SENSOR",
+          0.07,
+          3.932,
+          5.8
+        ]
+      ],
+      "observed": [
+        [
+          "ACCESSORY",
+          1.15,
+          2.832,
+          3.45
+        ],
+        [
+          "ELECTRONIC_BOARD",
+          0.07,
+          3.958,
+          4.7
+        ],
+        [
+          "MOTOR",
+          0.05,
+          3.134,
+          4.15
+        ],
+        [
+          "PUMP",
+          6.77,
+          9.653,
+          10.7
+        ],
+        [
+          "SENSOR",
+          0.07,
+          3.932,
+          5.8
+        ]
+      ],
+      "ok": true
+    },
+    {
+      "label": "customer -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "catalog_manager -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "service_account -> 403",
+      "expected": 403,
+      "observed": 403,
+      "ok": true
+    },
+    {
+      "label": "logistics -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "analyst -> 200",
+      "expected": 200,
+      "observed": 200,
+      "ok": true
+    },
+    {
+      "label": "anonyme -> 401",
+      "expected": 401,
+      "observed": 401,
+      "ok": true
+    }
+  ],
+  "notes": [
+    "Granularité : par CATÉGORIE de pièce, pas par référence. Horizon : fixe, 1 semaine (champ forecast_next_week) ; il n'existe pas de paramètre d'horizon. Aucune version de modèle ni registre d'artefacts n'est renvoyé.",
+    "ÉCART DE CONCEPTION constaté : la prévision ignore les sorties de stock des produits INACTIFS (6 pièces sur la fenêtre, catégorie(s) : ['ACCESSORY']) : l'historique de demande est sous-estimé pour ces catégories. La recomposition indépendante ci-dessous applique la même règle (produits ACTIFS) pour valider le calcul lui-même.",
+    "Comparaison à la baseline : gain du modèle sur la moyenne récente = [17.9, 15.8, 24.5, 9.8, 32.2] % ; la MAE est mesurée sur le même historique que celui qui sert à choisir α (aucun jeu de test indépendant) : indicatif seulement. WAPE/MASE non calculés.",
+    "Données : 116 sorties CONSUME synthétiques du jeu de démonstration (du 2026-09-16 au 2026-10-31), 6 à 7 semaines par catégorie : ne prouve aucune valeur réelle ; la fiche l'interdit.",
+    "Cas sans historique / série courte (< 3 semaines : aucune prévision ; baseline seule si les plis manquent) : non rejouable via l'API (les 5 catégories ont 6 à 7 semaines de données synthétiques) ; couvert uniquement par les tests UNITAIRES existants (résultat ci-dessus) qui prouvent la fonction pure, pas l'API."
+  ],
+  "data": {
+    "meta": {
+      "as_of": "2026-11-23",
+      "unit": "pièces sorties par semaine",
+      "weeks_window": 12,
+      "generated_at": "2026-11-23T14:15:33.685049+00:00",
+      "caveats": [
+        "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+        "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+        "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+      ]
+    },
+    "sorties_de_produits_inactifs_exclues_par_le_service": {
+      "pieces": 6,
+      "produits": [
+        1028
+      ]
+    },
+    "recomputed": {
+      "ACCESSORY": {
+        "mae_baseline": 3.45,
+        "mae_model": 2.832,
+        "alpha": 0.2,
+        "gain_pct": 17.9
+      },
+      "ELECTRONIC_BOARD": {
+        "mae_baseline": 4.7,
+        "mae_model": 3.958,
+        "alpha": 0.8,
+        "gain_pct": 15.8
+      },
+      "MOTOR": {
+        "mae_baseline": 4.15,
+        "mae_model": 3.134,
+        "alpha": 0.8,
+        "gain_pct": 24.5
+      },
+      "PUMP": {
+        "mae_baseline": 10.7,
+        "mae_model": 9.653,
+        "alpha": 0.2,
+        "gain_pct": 9.8
+      },
+      "SENSOR": {
+        "mae_baseline": 5.8,
+        "mae_model": 3.932,
+        "alpha": 0.8,
+        "gain_pct": 32.2
+      }
+    },
+    "categories": [
+      {
+        "category": "ACCESSORY",
+        "status": "OK",
+        "weeks_observed": 9,
+        "method": "lissage exponentiel",
+        "forecast_next_week": 1.15,
+        "baseline_forecast": 0.5,
+        "model_forecast": 1.15,
+        "mae_model": 2.832,
+        "mae_baseline": 3.45,
+        "gain_vs_baseline_pct": 17.9,
+        "backtest_folds": 5,
+        "unmet_repair_requests": 0,
+        "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+      },
+      {
+        "category": "ELECTRONIC_BOARD",
+        "status": "OK",
+        "weeks_observed": 10,
+        "method": "lissage exponentiel",
+        "forecast_next_week": 0.07,
+        "baseline_forecast": 2.25,
+        "model_forecast": 0.07,
+        "mae_model": 3.958,
+        "mae_baseline": 4.7,
+        "gain_vs_baseline_pct": 15.8,
+        "backtest_folds": 5,
+        "unmet_repair_requests": 0,
+        "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+      },
+      {
+        "category": "MOTOR",
+        "status": "OK",
+        "weeks_observed": 10,
+        "method": "lissage exponentiel",
+        "forecast_next_week": 0.05,
+        "baseline_forecast": 1.25,
+        "model_forecast": 0.05,
+        "mae_model": 3.134,
+        "mae_baseline": 4.15,
+        "gain_vs_baseline_pct": 24.5,
+        "backtest_folds": 5,
+        "unmet_repair_requests": 1,
+        "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+      },
+      {
+        "category": "PUMP",
+        "status": "OK",
+        "weeks_observed": 10,
+        "method": "lissage exponentiel",
+        "forecast_next_week": 6.77,
+        "baseline_forecast": 6.5,
+        "model_forecast": 6.77,
+        "mae_model": 9.653,
+        "mae_baseline": 10.7,
+        "gain_vs_baseline_pct": 9.8,
+        "backtest_folds": 5,
+        "unmet_repair_requests": 13,
+        "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+      },
+      {
+        "category": "SENSOR",
+        "status": "OK",
+        "weeks_observed": 10,
+        "method": "lissage exponentiel",
+        "forecast_next_week": 0.07,
+        "baseline_forecast": 2.0,
+        "model_forecast": 0.07,
+        "mae_model": 3.932,
+        "mae_baseline": 5.8,
+        "gain_vs_baseline_pct": 32.2,
+        "backtest_folds": 5,
+        "unmet_repair_requests": 0,
+        "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+      }
+    ],
+    "weeks_4": [
+      {
+        "category": "ACCESSORY",
+        "status": "INSUFFICIENT_HISTORY",
+        "weeks_observed": 4,
+        "forecast": 0.5,
+        "method": "moyenne des 4 dernières semaines",
+        "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+      },
+      {
+        "category": "ELECTRONIC_BOARD",
+        "status": "INSUFFICIENT_HISTORY",
+        "weeks_observed": 4,
+        "forecast": 2.25,
+        "method": "moyenne des 4 dernières semaines",
+        "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+      },
+      {
+        "category": "MOTOR",
+        "status": "INSUFFICIENT_HISTORY",
+        "weeks_observed": 4,
+        "forecast": 1.25,
+        "method": "moyenne des 4 dernières semaines",
+        "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+      },
+      {
+        "category": "PUMP",
+        "status": "INSUFFICIENT_HISTORY",
+        "weeks_observed": 4,
+        "forecast": 6.5,
+        "method": "moyenne des 4 dernières semaines",
+        "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+      },
+      {
+        "category": "SENSOR",
+        "status": "INSUFFICIENT_HISTORY",
+        "weeks_observed": 4,
+        "forecast": 2.0,
+        "method": "moyenne des 4 dernières semaines",
+        "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+      }
+    ],
+    "tests_unitaires_existants_prevision": "11 passed, 68 deselected in 1.59s"
+  },
+  "calls": [
+    {
+      "label": "prévision 12 semaines",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": {
+        "weeks": 12
+      },
+      "status": 200,
+      "ms": 296,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "as_of": "2026-11-23",
+        "unit": "pièces sorties par semaine",
+        "weeks_window": 12,
+        "categories": [
+          {
+            "category": "ACCESSORY",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 9,
+            "history": [
+              1,
+              1,
+              0,
+              0,
+              9,
+              2,
+              0,
+              0,
+              "…(+1 éléments)"
+            ],
+            "total_observed": 13,
+            "baseline_forecast": 0.5,
+            "status": "OK",
+            "model_forecast": 1.15,
+            "alpha": 0.2,
+            "mae_model": 2.832,
+            "mae_baseline": 3.45,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 17.9,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 1.15,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "ELECTRONIC_BOARD",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              4,
+              12,
+              14,
+              1,
+              6,
+              12,
+              9,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 58,
+            "baseline_forecast": 2.25,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.958,
+            "mae_baseline": 4.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 15.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "MOTOR",
+            "unmet_repair_requests": 1,
+            "weeks_observed": 10,
+            "history": [
+              7,
+              8,
+              6,
+              4,
+              6,
+              10,
+              5,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 46,
+            "baseline_forecast": 1.25,
+            "status": "OK",
+            "model_forecast": 0.05,
+            "alpha": 0.8,
+            "mae_model": 3.134,
+            "mae_baseline": 4.15,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 24.5,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.05,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "PUMP",
+            "unmet_repair_requests": 13,
+            "weeks_observed": 10,
+            "history": [
+              3,
+              3,
+              22,
+              13,
+              18,
+              10,
+              26,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 95,
+            "baseline_forecast": 6.5,
+            "status": "OK",
+            "model_forecast": 6.77,
+            "alpha": 0.2,
+            "mae_model": 9.653,
+            "mae_baseline": 10.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 9.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 6.77,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "SENSOR",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              6,
+              7,
+              7,
+              7,
+              18,
+              11,
+              8,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 64,
+            "baseline_forecast": 2.0,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.932,
+            "mae_baseline": 5.8,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 32.2,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          }
+        ],
+        "caveats": [
+          "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+          "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+          "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+        ],
+        "generated_at": "2026-11-23T14:15:33.685049+00:00"
+      }
+    },
+    {
+      "label": "catalogue page 1 (catégories)",
+      "role": "admin",
+      "method": "POST",
+      "target": "gateway:/v1/catalog/graphql",
+      "params": null,
+      "status": 200,
+      "ms": 279,
+      "request": {
+        "query": "query($p:Int!){ products(filter:{}, sort: NAME_ASC, page:$p, pageSize:100){ total items{ productId category status } } }",
+        "variables": {
+          "p": 1
+        }
+      },
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "data": {
+          "products": {
+            "total": 69,
+            "items": [
+              {
+                "productId": 6644,
+                "category": "MOTOR",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6643,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6645,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6649,
+                "category": "MOTOR",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6647,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6650,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6651,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              {
+                "productId": 6652,
+                "category": "PUMP",
+                "status": "ACTIVE"
+              },
+              "…(+61 éléments)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "label": "prévision sur 4 semaines (fenêtre minimale)",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": {
+        "weeks": 4
+      },
+      "status": 200,
+      "ms": 266,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "as_of": "2026-11-23",
+        "unit": "pièces sorties par semaine",
+        "weeks_window": 4,
+        "categories": [
+          {
+            "category": "ACCESSORY",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 4,
+            "history": [
+              2,
+              0,
+              0,
+              0
+            ],
+            "total_observed": 2,
+            "baseline_forecast": 0.5,
+            "status": "INSUFFICIENT_HISTORY",
+            "forecast_next_week": 0.5,
+            "method": "moyenne des 4 dernières semaines",
+            "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+          },
+          {
+            "category": "ELECTRONIC_BOARD",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 4,
+            "history": [
+              9,
+              0,
+              0,
+              0
+            ],
+            "total_observed": 9,
+            "baseline_forecast": 2.25,
+            "status": "INSUFFICIENT_HISTORY",
+            "forecast_next_week": 2.25,
+            "method": "moyenne des 4 dernières semaines",
+            "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+          },
+          {
+            "category": "MOTOR",
+            "unmet_repair_requests": 1,
+            "weeks_observed": 4,
+            "history": [
+              5,
+              0,
+              0,
+              0
+            ],
+            "total_observed": 5,
+            "baseline_forecast": 1.25,
+            "status": "INSUFFICIENT_HISTORY",
+            "forecast_next_week": 1.25,
+            "method": "moyenne des 4 dernières semaines",
+            "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+          },
+          {
+            "category": "PUMP",
+            "unmet_repair_requests": 13,
+            "weeks_observed": 4,
+            "history": [
+              26,
+              0,
+              0,
+              0
+            ],
+            "total_observed": 26,
+            "baseline_forecast": 6.5,
+            "status": "INSUFFICIENT_HISTORY",
+            "forecast_next_week": 6.5,
+            "method": "moyenne des 4 dernières semaines",
+            "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+          },
+          {
+            "category": "SENSOR",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 4,
+            "history": [
+              8,
+              0,
+              0,
+              0
+            ],
+            "total_observed": 8,
+            "baseline_forecast": 2.0,
+            "status": "INSUFFICIENT_HISTORY",
+            "forecast_next_week": 2.0,
+            "method": "moyenne des 4 dernières semaines",
+            "note": "historique trop court pour comparer les méthodes : la moyenne récente est affichée seule"
+          }
+        ],
+        "caveats": [
+          "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+          "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+          "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+        ],
+        "generated_at": "2026-11-23T14:15:34.251328+00:00"
+      }
+    },
+    {
+      "label": "weeks=1",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": {
+        "weeks": 1
+      },
+      "status": 422,
+      "ms": 235,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "b8a0c9e1-01c5-4193-a227-3726e2918c01",
+        "detail": "query.weeks: Input should be greater than or equal to 4"
+      }
+    },
+    {
+      "label": "weeks=2",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": {
+        "weeks": 2
+      },
+      "status": 422,
+      "ms": 231,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 422,
+        "code": "VALIDATION_ERROR",
+        "title": "requête invalide",
+        "correlation_id": "9234bbc9-ecce-4df4-974c-4fe07701f6a5",
+        "detail": "query.weeks: Input should be greater than or equal to 4"
+      }
+    },
+    {
+      "label": "rejeu de la prévision (reproductibilité)",
+      "role": "admin",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": {
+        "weeks": 12
+      },
+      "status": 200,
+      "ms": 273,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "as_of": "2026-11-23",
+        "unit": "pièces sorties par semaine",
+        "weeks_window": 12,
+        "categories": [
+          {
+            "category": "ACCESSORY",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 9,
+            "history": [
+              1,
+              1,
+              0,
+              0,
+              9,
+              2,
+              0,
+              0,
+              "…(+1 éléments)"
+            ],
+            "total_observed": 13,
+            "baseline_forecast": 0.5,
+            "status": "OK",
+            "model_forecast": 1.15,
+            "alpha": 0.2,
+            "mae_model": 2.832,
+            "mae_baseline": 3.45,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 17.9,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 1.15,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "ELECTRONIC_BOARD",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              4,
+              12,
+              14,
+              1,
+              6,
+              12,
+              9,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 58,
+            "baseline_forecast": 2.25,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.958,
+            "mae_baseline": 4.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 15.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "MOTOR",
+            "unmet_repair_requests": 1,
+            "weeks_observed": 10,
+            "history": [
+              7,
+              8,
+              6,
+              4,
+              6,
+              10,
+              5,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 46,
+            "baseline_forecast": 1.25,
+            "status": "OK",
+            "model_forecast": 0.05,
+            "alpha": 0.8,
+            "mae_model": 3.134,
+            "mae_baseline": 4.15,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 24.5,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.05,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "PUMP",
+            "unmet_repair_requests": 13,
+            "weeks_observed": 10,
+            "history": [
+              3,
+              3,
+              22,
+              13,
+              18,
+              10,
+              26,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 95,
+            "baseline_forecast": 6.5,
+            "status": "OK",
+            "model_forecast": 6.77,
+            "alpha": 0.2,
+            "mae_model": 9.653,
+            "mae_baseline": 10.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 9.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 6.77,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "SENSOR",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              6,
+              7,
+              7,
+              7,
+              18,
+              11,
+              8,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 64,
+            "baseline_forecast": 2.0,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.932,
+            "mae_baseline": 5.8,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 32.2,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          }
+        ],
+        "caveats": [
+          "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+          "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+          "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+        ],
+        "generated_at": "2026-11-23T14:15:37.773237+00:00"
+      }
+    },
+    {
+      "label": "prévision par customer",
+      "role": "customer",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 403,
+      "ms": 231,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "f4a84cd5-cbbc-4825-b223-b06be1e081c3"
+      }
+    },
+    {
+      "label": "prévision par catalog_manager",
+      "role": "catalog_manager",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 403,
+      "ms": 244,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "b5a7009e-f3c9-4f33-8ef9-2a6193480268"
+      }
+    },
+    {
+      "label": "prévision par service_account",
+      "role": "service_account",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 403,
+      "ms": 233,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 403,
+        "code": "FORBIDDEN",
+        "title": "droits insuffisants",
+        "correlation_id": "7377311f-e6fa-47db-b518-978f61f50c4e"
+      }
+    },
+    {
+      "label": "prévision par logistics",
+      "role": "logistics",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 200,
+      "ms": 338,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "as_of": "2026-11-23",
+        "unit": "pièces sorties par semaine",
+        "weeks_window": 12,
+        "categories": [
+          {
+            "category": "ACCESSORY",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 9,
+            "history": [
+              1,
+              1,
+              0,
+              0,
+              9,
+              2,
+              0,
+              0,
+              "…(+1 éléments)"
+            ],
+            "total_observed": 13,
+            "baseline_forecast": 0.5,
+            "status": "OK",
+            "model_forecast": 1.15,
+            "alpha": 0.2,
+            "mae_model": 2.832,
+            "mae_baseline": 3.45,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 17.9,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 1.15,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "ELECTRONIC_BOARD",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              4,
+              12,
+              14,
+              1,
+              6,
+              12,
+              9,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 58,
+            "baseline_forecast": 2.25,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.958,
+            "mae_baseline": 4.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 15.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "MOTOR",
+            "unmet_repair_requests": 1,
+            "weeks_observed": 10,
+            "history": [
+              7,
+              8,
+              6,
+              4,
+              6,
+              10,
+              5,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 46,
+            "baseline_forecast": 1.25,
+            "status": "OK",
+            "model_forecast": 0.05,
+            "alpha": 0.8,
+            "mae_model": 3.134,
+            "mae_baseline": 4.15,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 24.5,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.05,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "PUMP",
+            "unmet_repair_requests": 13,
+            "weeks_observed": 10,
+            "history": [
+              3,
+              3,
+              22,
+              13,
+              18,
+              10,
+              26,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 95,
+            "baseline_forecast": 6.5,
+            "status": "OK",
+            "model_forecast": 6.77,
+            "alpha": 0.2,
+            "mae_model": 9.653,
+            "mae_baseline": 10.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 9.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 6.77,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "SENSOR",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              6,
+              7,
+              7,
+              7,
+              18,
+              11,
+              8,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 64,
+            "baseline_forecast": 2.0,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.932,
+            "mae_baseline": 5.8,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 32.2,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          }
+        ],
+        "caveats": [
+          "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+          "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+          "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+        ],
+        "generated_at": "2026-11-23T14:15:41.091956+00:00"
+      }
+    },
+    {
+      "label": "prévision par analyst",
+      "role": "analyst",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 200,
+      "ms": 266,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "as_of": "2026-11-23",
+        "unit": "pièces sorties par semaine",
+        "weeks_window": 12,
+        "categories": [
+          {
+            "category": "ACCESSORY",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 9,
+            "history": [
+              1,
+              1,
+              0,
+              0,
+              9,
+              2,
+              0,
+              0,
+              "…(+1 éléments)"
+            ],
+            "total_observed": 13,
+            "baseline_forecast": 0.5,
+            "status": "OK",
+            "model_forecast": 1.15,
+            "alpha": 0.2,
+            "mae_model": 2.832,
+            "mae_baseline": 3.45,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 17.9,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 1.15,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "ELECTRONIC_BOARD",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              4,
+              12,
+              14,
+              1,
+              6,
+              12,
+              9,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 58,
+            "baseline_forecast": 2.25,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.958,
+            "mae_baseline": 4.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 15.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "MOTOR",
+            "unmet_repair_requests": 1,
+            "weeks_observed": 10,
+            "history": [
+              7,
+              8,
+              6,
+              4,
+              6,
+              10,
+              5,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 46,
+            "baseline_forecast": 1.25,
+            "status": "OK",
+            "model_forecast": 0.05,
+            "alpha": 0.8,
+            "mae_model": 3.134,
+            "mae_baseline": 4.15,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 24.5,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.05,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "PUMP",
+            "unmet_repair_requests": 13,
+            "weeks_observed": 10,
+            "history": [
+              3,
+              3,
+              22,
+              13,
+              18,
+              10,
+              26,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 95,
+            "baseline_forecast": 6.5,
+            "status": "OK",
+            "model_forecast": 6.77,
+            "alpha": 0.2,
+            "mae_model": 9.653,
+            "mae_baseline": 10.7,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 9.8,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 6.77,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          },
+          {
+            "category": "SENSOR",
+            "unmet_repair_requests": 0,
+            "weeks_observed": 10,
+            "history": [
+              6,
+              7,
+              7,
+              7,
+              18,
+              11,
+              8,
+              0,
+              "…(+2 éléments)"
+            ],
+            "total_observed": 64,
+            "baseline_forecast": 2.0,
+            "status": "OK",
+            "model_forecast": 0.07,
+            "alpha": 0.8,
+            "mae_model": 3.932,
+            "mae_baseline": 5.8,
+            "backtest_folds": 5,
+            "gain_vs_baseline_pct": 32.2,
+            "method": "lissage exponentiel",
+            "forecast_next_week": 0.07,
+            "note": "le modèle fait moins d'erreur que la moyenne récente sur l'historique"
+          }
+        ],
+        "caveats": [
+          "Les prévisions sont calculées sur les SORTIES de stock confirmées (ventes) : une absence de vente pendant une rupture ne signifie pas une absence de besoin.",
+          "Les demandes de réparation non satisfaites sont données à côté, par catégorie : elles complètent la lecture des ventes.",
+          "Aucune saisonnalité n'est modélisée (historique trop court) ; les erreurs (MAE) sont mesurées sur le même historique, pas sur des données futures."
+        ],
+        "generated_at": "2026-11-23T14:15:41.367427+00:00"
+      }
+    },
+    {
+      "label": "prévision anonyme",
+      "role": "anonyme",
+      "method": "GET",
+      "target": "repairs:/v1/repairs/recommendations/forecast",
+      "params": null,
+      "status": 401,
+      "ms": 232,
+      "request": null,
+      "idempotency_key_sent": false,
+      "replay_header": null,
+      "retry_after": null,
+      "response": {
+        "status": 401,
+        "code": "UNAUTHENTICATED",
+        "title": "authentification requise",
+        "correlation_id": "1c9ba84c-d338-4e05-aad6-73a8b1061b01"
+      }
+    }
+  ]
+}

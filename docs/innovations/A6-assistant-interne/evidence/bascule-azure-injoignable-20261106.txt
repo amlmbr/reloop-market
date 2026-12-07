@@ -1,0 +1,13 @@
+Avant : état=AZURE_UNVERIFIED · azure=UNVERIFIED · local=READY
+
+[1] « Affiche les commandes en échec aujourd'hui » → done en 6.1 s · fournisseur=local · mode=degraded
+    limites : ["mode dégradé : modèle local utilisé après indisponibilité d'Azure (network)"]
+    étapes  : ['demande reçue', 'bascule vers le modèle local (cause : network)', 'list_orders : exécution', "list_orders : ok — 0 commande(s), aujourd'hui (Europe/Paris)", 'réponse prête']
+    actions enregistrées : 0
+
+[2] « Que faire après un contrôle non conforme ? » → done en 23.6 s · fournisseur=local · mode=degraded
+    limites : ["mode dégradé : modèle local utilisé après indisponibilité d'Azure (network)"]
+    étapes  : ['demande reçue', 'bascule vers le modèle local (cause : network)', 'search_authorized_documents : exécution', 'search_authorized_documents : ok — 3 extrait(s)', "réponse écartée (appel d'outil écrit en texte) : nouvelle demande au modèle", 'réponse prête']
+    actions enregistrées : 0
+
+Après : état=AZURE_DEGRADED · échecs consécutifs=2 · disjoncteur ouvert=False · dernière cause=network

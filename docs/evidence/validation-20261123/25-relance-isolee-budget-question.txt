@@ -1,0 +1,9 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+____________ test_a_budget_question_uses_the_multi_plan_by_default ____________
+tests\integration\assistant\test_procurement_and_navigation.py:80: in test_a_budget_question_uses_the_multi_plan_by_default
+    assert src and src[0]["filters"]["parts"] == "multi" and (r["tool_outputs"]["get_purchase_plan"]["mode"] == "multi")
+E   assert ([])
+=========================== short test summary info ===========================
+FAILED tests/integration/assistant/test_procurement_and_navigation.py::test_a_budget_question_uses_the_multi_plan_by_default
+1 failed, 10 deselected in 59.43s
