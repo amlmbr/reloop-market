@@ -20,7 +20,7 @@ spring:
             - id: orders
               uri: ${RELOOP_ORDERS_URL:http://127.0.0.1:8001}
               predicates:
-                - Path=/v1/orders/**,/v1/customers/**,/v1/diagnostics
+                - Path=/v1/orders/**,/v1/offers,/v1/offers/**,/v1/customers/**,/v1/diagnostics
             - id: inventory
               uri: ${RELOOP_INVENTORY_URL:http://127.0.0.1:8002}
               predicates:
@@ -36,7 +36,7 @@ spring:
             - id: repairs
               uri: ${RELOOP_REPAIRS_URL:http://127.0.0.1:8006}
               predicates:
-                - Path=/v1/repairs,/v1/repairs/**,/v1/recommendations
+                - Path=/v1/repairs,/v1/repairs/**,/v1/recommendations,/v1/recommendations/**
             - id: assistant
               uri: ${RELOOP_ASSISTANT_URL:http://127.0.0.1:8007}
               predicates:

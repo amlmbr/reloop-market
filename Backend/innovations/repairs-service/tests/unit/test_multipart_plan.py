@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.schemas.repair import RepairCreate
-from app.services.recommendations import Demand, plan_purchases, plan_purchases_multipart
+from app.services.purchase_plan import Demand, plan_purchases, plan_purchases_multipart
 
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
 

@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -290,6 +290,12 @@ export function createApiClient(opts: ClientOptions) {
     /** Recommandations de pièces (A4, V1) : éligibilité stricte d'abord ; le score est un indice de classement, pas une probabilité de compatibilité. */
     partRecommendations: (p: { context: 'repair' | 'workshop' | 'similar'; repairId?: string; productId?: number; equipmentModel?: string; category?: string; budgetCents?: number; limit?: number }) =>
       request<PartRecommendations>('GET', `/v1/recommendations${qs({ context: p.context, repair_id: p.repairId, product_id: p.productId, equipment_model: p.equipmentModel, category: p.category, budget_cents: p.budgetCents, limit: p.limit })}`),
+    /** « Souvent acheté avec » : produits compatibles et en stock, classés par le modèle de paniers. */
+    basketRecommendations: (productIds: number[], limit = 4) =>
+      request<BasketRecommendations>('GET', `/v1/recommendations/basket?${productIds.map((i) => `product_ids=${i}`).join('&')}&limit=${limit}`),
+    /** Prix du panier avec remises, calculés par orders-service avec la même règle que la commande. */
+    quote: (items: { product_id: number; quantity: number }[]) =>
+      request<Quote>('GET', `/v1/offers/quote?${items.map((i) => `items=${i.product_id}:${i.quantity}`).join('&')}`),
     // ---- assistant (innovations A6/A9) : l'identité vient du jeton ; la réponse du modèle n'est jamais une preuve d'autorité ----
     assistantStatus: () => request<AssistantStatus>('GET', '/v1/assistant/status'),
     /** Tâche asynchrone : 202 puis interrogation de `assistantTask`. Rejouer la MÊME clé ne relance pas le modèle. */

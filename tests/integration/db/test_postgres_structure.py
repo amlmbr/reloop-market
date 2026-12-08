@@ -131,7 +131,7 @@ def test_database_timezone_is_utc(su):
         == [(["TimeZone=UTC"],)]
 
 
-EXPECTED_MIGRATIONS = {"orders": 1, "inventory": 3, "payments": 1}  # inventory : V1 schéma, V2 exemplaires (incrément 5), V3 index du flux gRPC
+EXPECTED_MIGRATIONS = {"orders": 2, "inventory": 3, "payments": 1}  # inventory : V1 schéma, V2 exemplaires (incrément 5), V3 index du flux gRPC
 
 
 def test_flyway_history_has_the_expected_applied_migrations_per_schema(su):

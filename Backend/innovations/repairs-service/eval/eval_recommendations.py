@@ -25,7 +25,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.services.product_recs import Need, history_need, norm, popularity_signal, recommend  # noqa: E402
+from app.services.part_recommendations import Need, history_need, norm, popularity_signal, recommend  # noqa: E402
 
 CATS = ["PUMP", "ELECTRONIC_BOARD", "MOTOR", "SENSOR", "ACCESSORY"]
 NOW = datetime(2026, 11, 6, tzinfo=timezone.utc)

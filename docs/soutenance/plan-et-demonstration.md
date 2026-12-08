@@ -24,6 +24,7 @@
 ```bash
 python scripts/up.py --all                      # pile complète + applications (8081, 8082) ; données de démonstration
 python scripts/demo_requests.py                 # 6 demandes de réparation (plan d'achats, prévision)
+python scripts/publish_offers.py                # remises « souvent acheté avec » (boutique : fiche, panier, commande)
 python scripts/run_tests.py                     # filet de sécurité : static, unit, contract (~1 min)
 ```
 Ouvrir : back-office `http://localhost:8082` (compte `admin.demo`), boutique `http://localhost:8081` (compte `customer.a`), Grafana `http://localhost:13000`, console MinIO `http://localhost:19001`.

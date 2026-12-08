@@ -1,5 +1,5 @@
 """Recommandations de pièces (A4, V1) sur les services RÉELS : catalogue GraphQL, inventaire, droits, éligibilité stricte, démarrage à froid.
-Les calculs (score, diversité) sont testés sans réseau dans Backend/innovations/repairs-service/tests/unit/test_product_recs.py ; ici on vérifie le branchement.
+Les calculs (score, diversité) sont testés sans réseau dans Backend/innovations/repairs-service/tests/unit/test_part_recommendations.py ; ici on vérifie le branchement.
 Passe par la passerelle : la route /v1/recommendations y est déclarée."""
 import httpx
 import pytest

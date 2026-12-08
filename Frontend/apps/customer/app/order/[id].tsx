@@ -3,11 +3,12 @@ import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Button, Card, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
 import { colors, spacing, type StatusTone } from '@reloop/design-tokens';
 import { SignInGate } from '../../src/components';
 import { useAuth } from '@reloop/auth';
 import { useOrder } from '../../src/queries';
+import { BoughtTogether } from '../../src/recommendations';
 
 const MESSAGES: Record<string, { tone: StatusTone; text: string }> = {
   PAID: { tone: 'success', text: 'Paiement accepté (simulé). Votre commande va être préparée.' },
@@ -33,6 +34,7 @@ export default function OrderPage() {
   }
   const o = q.data!;
   const msg = MESSAGES[o.status];
+  const bought = ['PAID', 'PREPARING', 'SHIPPED', 'DELIVERED'].includes(o.status);
   return (
     <ScrollView style={{ backgroundColor: colors.bg }}>
       <Screen testID="order">
@@ -50,11 +52,20 @@ export default function OrderPage() {
           <Text variant="heading">Articles</Text>
           {o.items?.map((i) => (
             <View key={i.product_id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
-              <Text style={{ flexShrink: 1 }}>{i.quantity} × {i.name} <Text variant="caption" muted>({i.sku})</Text></Text>
-              <Text>{formatMoney(i.line_total_cents)}</Text>
+              <View style={{ flexShrink: 1, gap: spacing.xs }}>
+                <Text>{i.quantity} × {i.name} <Text variant="caption" muted>({i.sku})</Text></Text>
+                {i.discount_percent > 0 ? <Badge testID={`order-discount-${i.product_id}`} label={`Remise −${i.discount_percent} %`} tone="success" /> : null}
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                {i.discount_percent > 0 ? <Text variant="small" muted style={{ textDecorationLine: 'line-through' }}>{formatMoney(i.list_unit_price_cents * i.quantity)}</Text> : null}
+                <Text>{formatMoney(i.line_total_cents)}</Text>
+              </View>
             </View>
           ))}
         </Card>
+        {bought && o.items?.length ? (
+          <BoughtTogether afterPurchase productIds={o.items.map((i) => i.product_id)} names={Object.fromEntries(o.items.map((i) => [i.product_id, i.name]))} />
+        ) : null}
         <Card testID="order-history" style={{ gap: spacing.sm }}>
           <Text variant="heading">Suivi</Text>
           <OrderStatusTimeline entries={(o.history ?? []).map((h) => ({ status: h.to_status, at: h.changed_at }))} />

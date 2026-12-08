@@ -1,0 +1,64 @@
+« Souvent acheté avec » et remises : résultats du 2026-12-08
+
+Modèle item2vec-20261208-seed20261208 — paniers SIMULÉS (ml/simulate_baskets.py) : aucune donnée de client réel
+Données : {'baskets': 4000, 'train': 2800, 'validation': 600, 'test': 600, 'products': 49, 'training_pairs': 6532}
+Réglages : {'dimension': 16, 'epochs': 15, 'popularity_weight': 0.5, 'negatives': 5, 'chosen_on': 'validation', 'validation': {'hit_rate_at_5': 0.8622, 'ndcg_at_5': 0.6669, 'cases': 980}}
+Perte : 2.6971 -> 1.6382
+Test modele: {'hit_rate_at_5': 0.8499, 'ndcg_at_5': 0.6491, 'cases': 973}
+Test comptage_achetes_ensemble: {'hit_rate_at_5': 0.8479, 'ndcg_at_5': 0.6365, 'cases': 973}
+Test popularite: {'hit_rate_at_5': 0.2497, 'ndcg_at_5': 0.1432, 'cases': 973}
+Test hasard: {'hit_rate_at_5': 0.111, 'ndcg_at_5': 0.0672, 'cases': 973}
+
+--- statique, unitaires, contrats, JUnit (scripts/run_tests.py --level static,unit,contract,java)
+  Niveau        Étape                                         Résultat   Durée
+  static        secrets                                       OK           1.2 s
+  static        en-têtes de code                              OK           6.6 s
+  static        types TypeScript                              OK          12.1 s
+  unit          catalog-service                               OK           2.7 s
+  unit          insights-service                              OK           2.2 s
+  unit          auth-service (façade Keycloak)                OK           2.0 s
+  unit          gateway-auth-service (validateur JWT de la gateway NGINX) OK           1.9 s
+  unit          repairs-service (+ recommandations A4/A5/A8)  OK           4.1 s
+  unit          pipeline de données : pseudonymisation (sans Spark) OK           0.9 s
+  unit          assistant-service (A6/A9, sans modèle ni réseau) OK           4.1 s
+  unit          JavaScript (tokens, client API, back-office, formulaire client) OK           2.4 s
+  contract      OpenAPI / événements                          OK          11.5 s
+  java          JUnit des services Java (Maven dans Docker)   OK          53.5 s
+
+  13/13 étapes réussies — tout est vert
+
+--- intégration, première passe (les 6 échecs : /v1/offers absent de la table des services du test de conformité)
+--- intégration : db
+........................................................................ [ 50%]
+.......................................................................  [100%]
+143 passed in 20.96s
+--- intégration : services
+        role = next((r for r in ("admin", "service_account") if r in op["x-roles"]), op["x-roles"][0])
+        h = {**auth(tokens[role]), "Idempotency-Key": "conformance-gw-key"}
+>       direct = httpx.request(method.upper(), base_for(path) + concrete(path), headers=h, json={} if method != "get" else None, timeout=20)
+                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       TypeError: unsupported operand type(s) for +: 'NoneType' and 'str'
+
+tests\integration\services\test_contract_conformance.py:71: TypeError
+=========================== short test summary info ===========================
+FAILED tests/integration/services/test_contract_conformance.py::test_implemented_operation_exists_and_is_secured[GET /v1/offers]
+FAILED tests/integration/services/test_contract_conformance.py::test_implemented_operation_exists_and_is_secured[PUT /v1/offers]
+FAILED tests/integration/services/test_contract_conformance.py::test_implemented_operation_exists_and_is_secured[GET /v1/offers/quote]
+FAILED tests/integration/services/test_contract_conformance.py::test_gateway_exposes_every_implemented_operation_with_identical_answers[GET /v1/offers]
+FAILED tests/integration/services/test_contract_conformance.py::test_gateway_exposes_every_implemented_operation_with_identical_answers[PUT /v1/offers]
+FAILED tests/integration/services/test_contract_conformance.py::test_gateway_exposes_every_implemented_operation_with_identical_answers[GET /v1/offers/quote]
+6 failed, 371 passed in 1290.81s (0:21:30)
+--- intégration : repairs
+........................................................................ [ 97%]
+..                                                                       [100%]
+74 passed in 788.55s (0:13:08)
+
+--- après correction : test_contract_conformance.py + test_offers.py
+209 passed in 195.28s
+
+--- navigateur, projet boutique complet
+95 passed (13.2m)
+--- après la dernière retouche du bouton « Ajouter les deux » : customer-offers.spec.ts
+2 passed (53.8s)
+
+Non rejoués : navigateur back-office, intégration auth et assistant, pipeline de données, Kubernetes, deux instances.

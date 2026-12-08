@@ -38,6 +38,7 @@ spec:
             - { name: REPAIRS_CLIENT_SECRET, valueFrom: { secretKeyRef: { name: reloop-secrets, key: KEYCLOAK_REPAIRS_CLIENT_SECRET } } }
             - { name: REPAIRS_CATALOG_URL, value: "http://catalog-service:8004/v1/catalog/graphql" }
             - { name: REPAIRS_INVENTORY_URL, value: "http://stock-service:8002" }
+            - { name: REPAIRS_ORDERS_URL, value: "http://orders-service:8001" }
             - { name: REPAIRS_INVENTORY_GRPC_TARGET, value: "stock-service:9090" }
             # Résolveur DNS du système : celui de gRPC (c-ares) met ici 3 s à résoudre le nom, plus que l'échéance de l'appel (2 s).
             - { name: GRPC_DNS_RESOLVER, value: "native" }

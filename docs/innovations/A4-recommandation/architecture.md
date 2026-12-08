@@ -6,10 +6,10 @@
 GET /v1/recommendations?context=repair|workshop|similar
         │ (passerelle : route /v1/recommendations → repairs-service ; jeton Keycloak validé)
         ▼
-RepairService.recommendations()            ← entrées-sorties : catalogue (GraphQL), stock (inventory), PostgreSQL (historique, acceptations)
+RecommendationService.recommendations()    ← entrées-sorties : catalogue (GraphQL), stock (inventory), PostgreSQL (historique, acceptations)
         │ pré-sélection catalogue (aucun appel réseau) → stock des seuls candidats (borne 40)
         ▼
-product_recs.recommend()                    ← fonction PURE : éligibilité → score → diversité → raisons
+part_recommendations.recommend()            ← fonction PURE : éligibilité → score → diversité → raisons
 ```
 
 ## Pipeline de la fonction pure

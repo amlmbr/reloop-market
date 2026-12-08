@@ -10,6 +10,7 @@ import { FavoriteButton, ProductCard, ProductGallery, STICKY_BAR_SPACE, StickyPu
 import { useAuth } from '@reloop/auth';
 import { useShopProduct } from '../../src/queries';
 import { AskAssistantButton } from '../../src/assistant/AssistantPanel';
+import { BoughtTogether } from '../../src/recommendations';
 
 export default function ProductPage() {
   const { id, qty } = useLocalSearchParams<{ id: string; qty?: string }>();
@@ -107,6 +108,8 @@ export default function ProductPage() {
             <Text variant="caption" muted>Seules les compatibilités « Validées » sont garanties ; les autres sont données à titre indicatif.</Text>
           </Card>
         </View>
+
+        {outOfStock ? null : <BoughtTogether productIds={[p.productId]} names={{ [p.productId]: p.name }} main={{ productId: p.productId, sku: p.sku, name: p.name, priceCents: p.priceCents }} />}
 
         {related.length > 0 ? (
           <View testID="product-related" style={{ gap: spacing.md }}>

@@ -16,13 +16,16 @@ from .core.watcher import auto_match_loop
 from .exceptions.handlers import register_exception_handlers
 from .repositories.repair_repository import RepairRepository
 from .routers import health
+from .routers.recommendations import build_recommendations_router
 from .routers.repairs import build_repairs_router
 from .security import TokenValidator
 from .security.dependencies import make_require
+from .services.recommendation_service import RecommendationService
 from .services.repair_service import RepairService
 
 
-def create_app(settings: Settings | None = None, validator: TokenValidator | None = None, service: RepairService | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, validator: TokenValidator | None = None, service: RepairService | None = None,
+               recommendations: RecommendationService | None = None) -> FastAPI:
     settings = settings or get_settings()
     validator = validator or TokenValidator(settings.issuer, settings.audience, settings.allowed_algorithms, settings.leeway_seconds, jwks_url=settings.jwks_url)
 
@@ -33,9 +36,11 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
             pool = ConnectionPool(f"host={settings.pg_host} port={settings.pg_port} dbname={settings.pg_db} user={settings.pg_user} password={settings.pg_password} connect_timeout=3",
                                   min_size=1, max_size=10, open=False)
             pool.open(wait=False)
-            app.state.service = RepairService(RepairRepository(pool), Neighbours(settings), settings)
-        else:
-            app.state.service = service
+            repository, neighbours = RepairRepository(pool), Neighbours(settings)
+            app.state.service = RepairService(repository, neighbours, settings)
+            app.state.recommendations = RecommendationService(repository, neighbours)
+        else:                                   # tests : services fournis par l'appelant
+            app.state.service, app.state.recommendations = service, recommendations
         # surveillance : une pièce certifiée qui devient disponible rapproche d'elle-même les demandes en attente (sans rien réserver)
         stop = asyncio.Event()
         task = asyncio.create_task(auto_match_loop(app.state.service, settings.auto_match_interval_seconds, stop)) \
@@ -50,7 +55,9 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
     app = FastAPI(title="ReLoop repairs-service", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(CorrelationMetricsMiddleware)
     register_exception_handlers(app)
-    app.include_router(build_repairs_router(make_require(validator)))
+    require = make_require(validator)
+    app.include_router(build_repairs_router(require))
+    app.include_router(build_recommendations_router(require))
     app.include_router(health.router)
     return app
 

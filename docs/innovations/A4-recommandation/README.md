@@ -1,6 +1,18 @@
 # A4 — Recommandation hybride et personnalisée
 
-**Statut dans le projet ReLoop : V1 CONTENU + RÈGLES IMPLÉMENTÉE ET VÉRIFIÉE ; V2 COLLABORATIVE NON DÉVELOPPÉE.**
+**Statut dans le projet ReLoop : V1 CONTENU + RÈGLES IMPLÉMENTÉE ET VÉRIFIÉE ; « SOUVENT ACHETÉ AVEC » (MODÈLE APPRIS SUR DES PANIERS SIMULÉS) VÉRIFIÉ ;
+AUCUNE V2 ÉVALUÉE SUR DE VRAIES DONNÉES.**
+
+## « Souvent acheté avec » et remise (2026-12-08)
+
+Un vecteur par produit, appris sur 4 000 paniers **simulés**, classe des produits compatibles et en stock ; orders-service applique la remise publiée.
+Décision, mesures et limites : [ADR-026](../../adr/ADR-026-recommandation-achats-et-remises.md). Sur le jeu de test simulé, le modèle fait à peine mieux
+qu'un simple comptage (0,850 contre 0,848 de produits retrouvés dans les 5 premiers).
+
+```bash
+python Backend/innovations/repairs-service/ml/train_basket_model.py    # réentraîner (numpy)
+python scripts/publish_offers.py                                        # publier les remises (--clear pour les retirer)
+```
 
 ## Carte de repérage (état du 2026-11-20, après la refonte des paquets)
 
@@ -8,7 +20,7 @@
 |---|---|
 | Besoin métier | Proposer des pièces pertinentes pour un atelier, avec raisons, sans prétendre à un algorithme propriétaire. |
 | Service responsable | `repairs-service` (V1 règles + caractéristiques). |
-| Fichiers et fonctions | `Backend/innovations/repairs-service/app/services/product_recs.py` (`recommend`, `check_eligibility`, `history_need`, `popularity_signal`, `diversify`) · `Backend/innovations/repairs-service/app/services/repair_service.py` (`recommendations`) · `Backend/innovations/repairs-service/app/routers/repairs.py` (`GET /v1/recommendations`) |
+| Fichiers et fonctions | `Backend/innovations/repairs-service/app/services/part_recommendations.py` (`recommend`, `check_eligibility`, `history_need`, `popularity_signal`, `diversify`) · `Backend/innovations/repairs-service/app/services/recommendation_service.py` (`recommendations`) · `Backend/innovations/repairs-service/app/routers/recommendations.py` (`GET /v1/recommendations`) |
 | Contrat | `GET /v1/recommendations?context=repair|workshop|similar` → `PartRecommendations` (`score`, `reason_codes`, `reasons`, `model_version`, `excluded`, `basis`). |
 | Données | Lecture seule : catalogue (GraphQL), exemplaires certifiés (inventory), historique du demandeur et propositions acceptées (`repairs`) ; aucun événement de navigation. |
 | Droits | Tous les rôles lecteurs, **clients compris sur leurs propres données** ; un dossier d'autrui est introuvable (404). |
@@ -19,7 +31,7 @@
 
 ## Réalisation (preuves et limites)
 
-- Code : `Backend/innovations/repairs-service/app/services/product_recs.py` (fonctions pures), `RepairService.recommendations`, endpoint `GET /v1/recommendations` (route passerelle ajoutée), rail « Pour votre atelier » dans l'application client.
+- Code : `Backend/innovations/repairs-service/app/services/part_recommendations.py` (fonctions pures), `RecommendationService.recommendations`, endpoint `GET /v1/recommendations` (route passerelle ajoutée), rail « Pour votre atelier » dans l'application client.
 - Contrat : `PartRecommendations` (`product_id`, `score`, `reason_codes`, `reasons`, `model_version`, `generated_at`, `excluded`, `basis`).
 - Vérifié : 18 tests unitaires (éligibilité, violation nulle sur 200 besoins aléatoires, démarrage à froid, diversité, déterminisme), 8 tests d'intégration sur le catalogue et le stock réels, 1 e2e client, évaluation hors ligne SYNTHÉTIQUE (`evidence/eval_offline_synthetique.md`).
 - Limites : pas d'événements d'impression/clic/panier/favori collectés ; aucune V2 collaborative (historique trop mince) ; l'évaluation est simulée et ne prouve aucune performance réelle. Voir `evaluation.md`.

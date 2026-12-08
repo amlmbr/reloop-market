@@ -32,11 +32,13 @@ Source des exigences : prompt `commun/PROMPT_SOURCE_01.md` et fiches A1–A10. �
 
 | Exigence | Implémentation | Preuve | Statut |
 |---|---|---|---|
-| Éligibilité stricte, violation nulle | `product_recs.check_eligibility` | 200 besoins aléatoires → 0 violation ; intégration sur catalogue/stock réels | **vérifié** |
+| Éligibilité stricte, violation nulle | `part_recommendations.check_eligibility` | 200 besoins aléatoires → 0 violation ; intégration sur catalogue/stock réels | **vérifié** |
 | Contrat `product_id, score, reason_codes, model_version, generated_at` | `GET /v1/recommendations` | tests d'intégration + OpenAPI | **vérifié** |
 | Démarrage à froid | `workshop` sans historique | unitaire + intégration | **vérifié** |
 | Baseline, découpage temporel, P@K/R@K/NDCG@K, couverture | `eval_recommendations.py` | `A4_…/evidence/eval_offline_synthetique.md` | **exécuté sur données SYNTHÉTIQUES** ; pas de performance réelle |
-| V2 collaborative, événements | — | — | **non développé** |
+| « Souvent acheté avec » : modèle appris sur des paniers | `ml/train_basket_model.py`, `basket_model.py`, `GET /v1/recommendations/basket` | `test_basket_recommendations.py` ; ADR-026 (mesures) | **vérifié sur données SIMULÉES** ; à peine mieux qu'un comptage ; aucune performance réelle |
+| Remise calculée par le serveur, dans le panier ou après achat | `orders-service` : migration V2, `OfferPricing`, `/v1/offers` | `OfferPricingTest.java` ; `test_offers.py` (devis, commande, paiement) | **vérifié** ; offres publiées à la main |
+| V2 évaluée sur de vrais achats, événements de navigation | — | — | **non développé** |
 | Dossier à deux références (A5) | `multipart.py` + `plan_purchases_multipart` + migration V2 + saisie + `?parts=multi` + interface | 8 + 11 tests unitaires ; 12 tests d'intégration (budget juste insuffisant → dossier non financé ; stock partiel → achat du seul manquant ; contrainte SQL) ; 2 e2e | **vérifié** ; limites : correspondance/réservation restent « une pièce » (les brouillons A9 reprennent désormais le plan multi, 2026-11-08) ; offres fournisseurs non branchées |
 | Plan sous budget (A5) | `plan_purchases` | intégration `test_recommendations.py` | **vérifié** |
 | Prévision, baseline, rétro-test (A8) | `build_forecast`, `backtest` | tests unitaires/intégration ; MAE | **vérifié** (WAPE/MASE non calculés) |

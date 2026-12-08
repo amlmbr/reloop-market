@@ -535,6 +535,63 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Invalid' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/recommendations/basket:
+    get:
+      tags: [repairs]
+      operationId: getBasketRecommendations
+      summary: "Produits souvent achetés avec ce panier : compatibles et en stock, puis classés par un modèle appris sur des paniers simulés ; le score n'est pas une probabilité d'achat"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      parameters:
+        - { name: product_ids, in: query, required: true, schema: { type: array, minItems: 1, maxItems: 50, items: { type: integer, minimum: 1 } } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 20, default: 4 } }
+      responses:
+        '200': { description: "Produits liés (liste vide si le modèle ne connaît aucun produit du panier)", content: { application/json: { schema: { $ref: '#/components/schemas/BasketRecommendations' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/offers:
+    get:
+      tags: [orders]
+      operationId: listOffers
+      x-implemented: true
+      summary: Remises « acheté avec » actives dont le produit déclencheur est dans la liste
+      x-roles: [admin, analyst, logistics, sales, service_account, customer]
+      parameters:
+        - { name: product_ids, in: query, required: true, schema: { type: array, minItems: 1, maxItems: 50, items: { type: integer, minimum: 1 } } }
+      responses:
+        '200': { description: "Offres actives", content: { application/json: { schema: { $ref: '#/components/schemas/OfferList' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    put:
+      tags: [orders]
+      operationId: publishOffers
+      x-implemented: true
+      summary: "Remplacer l'ensemble des offres publiées (liste vide : plus aucune remise). Rejouable : la même requête donne le même état"
+      x-roles: [admin]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PublishOffers' } } } }
+      responses:
+        '200': { description: "Offres publiées", content: { application/json: { schema: { type: object, required: [published, model_version], properties: { published: { type: integer }, model_version: { type: string } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/offers/quote:
+    get:
+      tags: [orders]
+      operationId: getQuote
+      x-implemented: true
+      summary: "Devis d'un panier avec remises : mêmes règles de prix que la commande (autre produit du panier ou achat du client dans les 30 derniers jours), prix lus dans le catalogue"
+      x-roles: [admin, sales, customer]
+      parameters:
+        - { name: items, in: query, required: true, description: "Une valeur « produit:quantité » par ligne", schema: { type: array, minItems: 1, maxItems: 50, items: { type: string, pattern: '^[1-9][0-9]{0,8}:[1-9][0-9]{0,4}$' } } }
+      responses:
+        '200': { description: "Devis", content: { application/json: { schema: { $ref: '#/components/schemas/Quote' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /v1/repairs/recommendations/purchases:
     get:
       tags: [repairs]
@@ -1755,8 +1812,8 @@ components:
       properties: { customer_id: { type: integer, format: int64 }, items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineInput' } } }
     OrderLine:
       type: object
-      required: [product_id, sku, name, quantity, unit_price_cents, line_total_cents]
-      properties: { product_id: { type: integer }, sku: { type: string }, name: { type: string }, quantity: { type: integer }, unit_price_cents: { $ref: '#/components/schemas/Money' }, line_total_cents: { $ref: '#/components/schemas/Money' } }
+      required: [product_id, sku, name, quantity, unit_price_cents, line_total_cents, list_unit_price_cents, discount_percent]
+      properties: { product_id: { type: integer }, sku: { type: string }, name: { type: string }, quantity: { type: integer }, unit_price_cents: { $ref: '#/components/schemas/Money' }, line_total_cents: { $ref: '#/components/schemas/Money' }, list_unit_price_cents: { $ref: '#/components/schemas/Money' }, discount_percent: { type: integer, minimum: 0, maximum: 30 } }
     Order:
       type: object
       required: [id, customer_id, status, total_cents, currency, created_at, updated_at]
@@ -2129,6 +2186,67 @@ components:
             sources: { type: array, items: { type: object, additionalProperties: true } }
             actions: { type: array, items: { $ref: '#/components/schemas/AssistantUiAction' } }
             limits: { type: array, items: { type: string } }
+    OfferList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [trigger_product_id, offered_product_id, discount_percent, model_version]
+            properties: { trigger_product_id: { type: integer }, offered_product_id: { type: integer }, discount_percent: { type: integer }, model_version: { type: string } }
+    PublishOffers:
+      type: object
+      required: [model_version, items]
+      properties:
+        model_version: { type: string, minLength: 1, maxLength: 100 }
+        items:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required: [trigger_product_id, offered_product_id, discount_percent, score]
+            properties: { trigger_product_id: { type: integer, minimum: 1 }, offered_product_id: { type: integer, minimum: 1 }, discount_percent: { type: integer, minimum: 1, maximum: 30 }, score: { type: number } }
+    Quote:
+      type: object
+      required: [lines, list_total_cents, discount_cents, total_cents, currency]
+      properties:
+        list_total_cents: { $ref: '#/components/schemas/Money' }
+        discount_cents: { $ref: '#/components/schemas/Money' }
+        total_cents: { $ref: '#/components/schemas/Money' }
+        currency: { type: string }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [product_id, quantity, list_unit_price_cents, unit_price_cents, discount_percent, line_total_cents]
+            properties: { product_id: { type: integer }, quantity: { type: integer }, list_unit_price_cents: { $ref: '#/components/schemas/Money' }, unit_price_cents: { $ref: '#/components/schemas/Money' }, discount_percent: { type: integer }, with_product_id: { type: [integer, 'null'] }, line_total_cents: { $ref: '#/components/schemas/Money' } }
+    BasketRecommendations:
+      type: object
+      required: [model_version, training_data, basket, items, offers_available, score_note]
+      properties:
+        model_version: { type: string }
+        training_data: { type: string }
+        basket: { type: array, items: { type: integer } }
+        offers_available: { type: boolean, description: "false si orders-service n'a pas répondu : les produits sont proposés sans remise" }
+        score_note: { type: string }
+        items:
+          type: array
+          items:
+            type: object
+            required: [product_id, sku, name, category, price_cents, score]
+            properties:
+              product_id: { type: integer }
+              sku: { type: string }
+              name: { type: string }
+              category: { type: string }
+              price_cents: { type: integer }
+              score: { type: number }
+              shared_equipment_models: { type: array, items: { type: string } }
+              discount_percent: { type: [integer, 'null'] }
+              with_product_id: { type: [integer, 'null'] }
+              discounted_price_cents: { type: [integer, 'null'] }
     PartRecommendations:
       type: object
       required: [items, model_version, generated_at, context]

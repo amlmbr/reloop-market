@@ -11,6 +11,7 @@ import { useApi } from '../src/api';
 import { useAuth } from '@reloop/auth';
 import { useCart } from '../src/cart/CartProvider';
 import { SignInGate } from '../src/components';
+import { useQuote } from '../src/queries';
 
 type Phase = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'unknown'; message: string } | { kind: 'refused'; message: string; correlationId?: string };
 
@@ -26,6 +27,8 @@ export default function Checkout() {
   const qc = useQueryClient();
   const key = useRef<string>(`web-${Crypto.randomUUID()}`);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const quote = useQuote(lines).data;
+  const totalCents = quote?.total_cents ?? estimatedTotalCents;
 
   if (status !== 'signedIn') return <Screen><SignInGate what="Connectez-vous pour passer commande." /></Screen>;
   if (lines.length === 0) return <Screen><EmptyState title="Votre panier est vide" action={<Button label="Parcourir le catalogue" onPress={() => router.dismissTo('/catalog')} />} /></Screen>;
@@ -35,7 +38,7 @@ export default function Checkout() {
     try {
       const order = await api.createOrder(lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })), key.current);
       void qc.invalidateQueries({ queryKey: ['orders'] });
-      for (const key of ['shop-products', 'shop-product', 'shop-products-by-ids']) void qc.invalidateQueries({ queryKey: [key] });
+      for (const key of ['shop-products', 'shop-product', 'shop-products-by-ids', 'quote']) void qc.invalidateQueries({ queryKey: [key] });
       if (order.status !== 'PAYMENT_FAILED' && order.status !== 'CANCELLED') clear(); // en cas d'échec le panier est conservé pour réessayer
       else key.current = `web-${Crypto.randomUUID()}`; // nouvelle tentative = nouvelle demande métier
       router.replace(`/order/${order.id}`);
@@ -53,12 +56,18 @@ export default function Checkout() {
           {lines.map((l) => (
             <View key={l.productId} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
               <Text style={{ flexShrink: 1 }}>{l.quantity} × {l.name}</Text>
-              <Text>{formatMoney(l.quantity * l.priceCents)}</Text>
+              <Text>{formatMoney(quote?.lines.find((q) => q.product_id === l.productId)?.line_total_cents ?? l.quantity * l.priceCents)}</Text>
             </View>
           ))}
+          {quote && quote.discount_cents > 0 ? (
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
+              <Text variant="small" muted>dont remise « acheté avec »</Text>
+              <Text variant="small" testID="checkout-discount">−{formatMoney(quote.discount_cents)}</Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.sm }}>
             <Text variant="heading">Total estimé</Text>
-            <Text variant="heading" style={{ color: colors.accentStrong }}>{formatMoney(estimatedTotalCents)}</Text>
+            <Text variant="heading" testID="checkout-total" style={{ color: colors.accentStrong }}>{formatMoney(totalCents)}</Text>
           </View>
           <Text variant="caption" muted>
             En confirmant, le stock est réservé 30 minutes le temps du paiement. Le paiement est SIMULÉ dans cet environnement de démonstration : aucune carte n'est demandée ni débitée.
@@ -83,7 +92,7 @@ export default function Checkout() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}><Text variant="heading">Paiement</Text><Badge label="Simulé" tone="info" /></View>
           <Text variant="small" muted>Aucune carte n'est demandée. Le résultat du paiement est simulé par le service de paiement de démonstration.</Text>
         </Card>
-        <Button testID="confirm-order" label={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande · ${formatMoney(estimatedTotalCents)}`} accessibilityLabel={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande, total estimé ${formatMoney(estimatedTotalCents)}`} loading={phase.kind === 'submitting'} onPress={() => void submit()} />
+        <Button testID="confirm-order" label={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande · ${formatMoney(totalCents)}`} accessibilityLabel={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande, total estimé ${formatMoney(totalCents)}`} loading={phase.kind === 'submitting'} onPress={() => void submit()} />
         {phase.kind === 'unknown' ? <Button testID="see-orders" label="Voir mes commandes" variant="secondary" onPress={() => router.dismissTo('/orders')} /> : null}
       </Screen>
     </ScrollView>

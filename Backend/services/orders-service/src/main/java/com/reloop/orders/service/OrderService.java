@@ -2,12 +2,15 @@ package com.reloop.orders.service;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.reloop.common.config.CorrelationFilter;
 import com.reloop.common.event.OutboxWriter;
@@ -29,6 +32,7 @@ import com.reloop.orders.dto.OrderHistoryResponse;
 import com.reloop.orders.dto.SagaResponse;
 import com.reloop.orders.exception.TransientFailure;
 import com.reloop.orders.mapper.OrderMapper;
+import com.reloop.orders.repository.OfferRepository;
 import com.reloop.orders.repository.OrderRepository;
 import com.reloop.orders.repository.SagaRepository;
 import com.reloop.orders.security.Caller;
@@ -57,10 +61,11 @@ public class OrderService {
     private final InventoryClient inventory;
     private final JsonMapper mapper;
     private final boolean simulation;
+    private final OfferRepository offers;
 
     public OrderService(OrderRepository orders, SagaRepository sagas, TransactionTemplate tx, IdempotencyService idem,
                         OutboxWriter outbox, OrderSagaService saga, CatalogueClient catalogue, InventoryClient inventory, JsonMapper mapper,
-                        @Value("${reloop.simulation.enabled:false}") boolean simulation) {
+                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers) {
         this.orders = orders;
         this.sagas = sagas;
         this.tx = tx;
@@ -71,6 +76,7 @@ public class OrderService {
         this.inventory = inventory;
         this.mapper = mapper;
         this.simulation = simulation;
+        this.offers = offers;
     }
 
     // ---- identité et propriété -----------------------------------------------------------------------------------
@@ -101,7 +107,7 @@ public class OrderService {
         }
         long orderId;
         try {
-            Map<Integer, Product> products = loadProducts(in);
+            Map<Integer, Product> products = loadProducts(in.items());
             orderId = createOrder(in, customerId, products, simulate, actor, key);
         } catch (RuntimeException e) { // échec AVANT tout effet métier : la clé est abandonnée, la requête reste rejouable
             tx.executeWithoutResult(st -> idem.release(SCOPE, actor, key));
@@ -133,12 +139,12 @@ public class OrderService {
         return own;
     }
 
-    private Map<Integer, Product> loadProducts(CreateOrderRequest in) {
-        if (new LinkedHashSet<>(in.items().stream().map(OrderLineRequest::productId).toList()).size() != in.items().size()) {
+    Map<Integer, Product> loadProducts(List<OrderLineRequest> lines) {
+        if (new LinkedHashSet<>(lines.stream().map(OrderLineRequest::productId).toList()).size() != lines.size()) {
             throw new ApiException(422, "VALIDATION_ERROR", "un produit ne doit apparaître qu'une fois");
         }
         Map<Integer, Product> out = new LinkedHashMap<>();
-        for (OrderLineRequest l : in.items()) {
+        for (OrderLineRequest l : lines) {
             Optional<Product> p;
             try {
                 p = catalogue.product(l.productId());
@@ -153,15 +159,31 @@ public class OrderService {
         return out;
     }
 
+    /**
+     * Prix facturés : prix du catalogue, moins les remises « acheté avec » actives, déclenchées par un autre produit du panier
+     * ou par un achat récent du client ({@code customerId} nul : devis du personnel, sans historique).
+     */
+    List<OfferPricing.Priced> price(List<OrderLineRequest> lines, Map<Integer, Product> products, Long customerId) {
+        List<OfferPricing.Line> bought = customerId == null ? List.of()
+                : offers.recentlyBought(customerId).stream().map(r -> new OfferPricing.Line(r[0], r[1], r[2])).toList();
+        Set<Integer> used = customerId == null ? Set.of() : new HashSet<>(offers.recentlyOrdered(customerId));
+        List<Integer> triggers = Stream.concat(products.keySet().stream(), bought.stream().map(OfferPricing.Line::productId)).distinct().toList();
+        List<OfferPricing.Offer> active = offers.activeFor(triggers).stream()
+                .map(o -> new OfferPricing.Offer(o.triggerProductId(), o.offeredProductId(), o.discountPercent())).toList();
+        return OfferPricing.apply(lines.stream().map(l -> new OfferPricing.Line(l.productId(), l.quantity(), products.get(l.productId()).priceCents())).toList(),
+                active, bought, used);
+    }
+
     private long createOrder(CreateOrderRequest in, long customerId, Map<Integer, Product> products, String simulate, String actor, String key) {
         return tx.execute(st -> {
-            long total = in.items().stream().mapToLong(l -> l.quantity() * products.get(l.productId()).priceCents()).sum();
+            List<OfferPricing.Priced> priced = price(in.items(), products, customerId);
+            long total = priced.stream().mapToLong(OfferPricing.Priced::totalCents).sum();
             long id = orders.insertOrder(customerId, total);
             List<Map<String, Object>> eventItems = new ArrayList<>();
-            for (OrderLineRequest l : in.items()) {
+            for (OfferPricing.Priced l : priced) {
                 Product p = products.get(l.productId());
-                orders.insertItem(id, p.productId(), p.sku(), p.name(), l.quantity(), p.priceCents());
-                eventItems.add(Map.of("product_id", p.productId(), "quantity", l.quantity(), "unit_price_cents", p.priceCents()));
+                orders.insertItem(id, p.productId(), p.sku(), p.name(), l.quantity(), l.unitPriceCents(), l.listPriceCents(), l.discountPercent());
+                eventItems.add(Map.of("product_id", p.productId(), "quantity", l.quantity(), "unit_price_cents", l.unitPriceCents()));
             }
             orders.insertHistory(id, null, "PENDING", actor, MDC.get(CorrelationFilter.MDC_KEY));
             List<String> steps = new ArrayList<>();

@@ -36,6 +36,8 @@ export type EquipmentModel = S['EquipmentModel'];
 export type PurchasePlan = S['PurchasePlan'];
 export type DemandForecast = S['DemandForecast'];
 export type PartRecommendations = S['PartRecommendations'];
+export type BasketRecommendations = S['BasketRecommendations'];
+export type Quote = S['Quote'];
 
 // --- Assistant (innovations A6/A9) ---
 export type AssistantStatus = S['AssistantStatus'];

@@ -82,6 +82,18 @@ class InventoryGrpc:
             out.update({entry.product_id: [_unit(u) for u in entry.units] for entry in response.items})
         return out
 
+    def availability(self, product_ids: Iterable[int]) -> dict[int, int]:
+        """Quantité disponible à la vente par produit (une entrée par identifiant demandé)."""
+        ids = sorted(set(product_ids))
+        out: dict[int, int] = {}
+        for start in range(0, len(ids), BATCH_SIZE):
+            batch = ids[start:start + BATCH_SIZE]
+            response = self._call(self._current_stub().BatchGetAvailability, inventory_pb2.BatchGetAvailabilityRequest(product_ids=batch))
+            if [entry.product_id for entry in response.items] != batch:
+                raise Upstream("inventaire gRPC : réponse incomplète")
+            out.update({entry.product_id: entry.quantity_available for entry in response.items})
+        return out
+
     def movements(self, since: datetime | None = None, movement_type: str = "") -> list[dict]:
         """Mouvements reçus en STREAMING (sans pagination ni plafond), du plus ancien au plus récent. Un flux interrompu est une erreur :
         la liste partielle est abandonnée, pour ne jamais calculer une prévision sur un historique incomplet."""

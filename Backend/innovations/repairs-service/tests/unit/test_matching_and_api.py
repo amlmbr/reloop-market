@@ -110,6 +110,16 @@ class FakeService:
     def detail(self, rid, v):
         return {"id": str(rid)}
 
+    def complete(self, rid, v, installed_on, cid):
+        if not (v.roles & {"admin", "logistics"}):
+            raise PermissionError()
+        return {"id": str(rid), "status": "COMPLETED"}
+
+
+class FakeRecommendations:
+    def __init__(self, calls):
+        self.calls = calls
+
     def purchase_plan(self, v, budget_cents, cost_ratio, multipart=False):
         self.calls.append(("purchase_plan", v.sub, budget_cents, cost_ratio))
         self.last_multipart = multipart
@@ -121,18 +131,14 @@ class FakeService:
         self.calls.append(("forecast", v.sub, weeks))
         return {"weeks_window": weeks, "categories": []}
 
-    def complete(self, rid, v, installed_on, cid):
-        if not (v.roles & {"admin", "logistics"}):
-            raise PermissionError()
-        return {"id": str(rid), "status": "COMPLETED"}
-
 
 @pytest.fixture()
 def client():
     fake = FakeService()
+    fake_recommendations = FakeRecommendations(fake.calls)
     validator = TokenValidator(ISS, AUD, ["RS256"], leeway=0, key_resolver=lambda t: KEY.public_key())
-    with TestClient(create_app(Settings(), validator, fake)) as c:
-        c.fake = fake
+    with TestClient(create_app(Settings(), validator, fake, fake_recommendations)) as c:
+        c.fake, c.fake_recommendations = fake, fake_recommendations
         yield c
 
 
@@ -201,7 +207,7 @@ def test_recommendation_parameters_are_validated(client):
     assert client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 1000, "cost_ratio": 9}, headers=h).status_code == 422
     assert client.get("/v1/repairs/recommendations/forecast", params={"weeks": 2}, headers=h).status_code == 422
     ok = client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 5000, "cost_ratio": 0.5}, headers=h)
-    assert ok.status_code == 200 and client.fake.calls[-1][0] == "purchase_plan" and client.fake.calls[-1][2:] == (5000, 0.5) and client.fake.last_multipart is False
+    assert ok.status_code == 200 and client.fake.calls[-1][0] == "purchase_plan" and client.fake.calls[-1][2:] == (5000, 0.5) and client.fake_recommendations.last_multipart is False
     multi = client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 5000, "parts": "multi"}, headers=h)
-    assert multi.status_code == 200 and client.fake.last_multipart is True
+    assert multi.status_code == 200 and client.fake_recommendations.last_multipart is True
     assert client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 5000, "parts": "all"}, headers=h).status_code == 422

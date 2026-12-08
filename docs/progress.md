@@ -371,3 +371,15 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Pause à la demande (PC éteint)** pendant l'intégration, puis reprise. Statique, unitaires et Java passés avant la pause.
 - **Vérifié à la reprise** ([preuve](evidence/tests-streaming-integration-20261208.txt)) : contrats 55/55, intégration services 365/365, réparations 74/74, base 143/143 (après suppression, avec accord, d'un client de test sans commande resté de la campagne interrompue). Word et PDF régénérés (23 pages).
 - **Non rejoué** : intégration auth et assistant, données, navigateur. **Restes** : 4 produits de test (`scripts/test_residue.py`). Commit fait ensuite à la demande, sur la branche `streaming-kubernetes-20261208`.
+
+## Recommandation séparée dans repairs-service (2026-12-08)
+- **Demande** : séparer la recommandation dans ses propres fichiers. Aucun changement de comportement, aucun modèle entraîné (règles, optimisation, lissage exponentiel).
+- **Réalisé** : `routers/recommendations.py`, `services/recommendation_service.py`, calculs en `part_recommendations.py` (A4), `purchase_plan.py` (A5) et `demand_forecast.py` (A8) ; règle de visibilité partagée dans `services/visibility.py`. Toujours dans `repairs-service` (pas de nouveau service).
+- **Vérifié** ([preuve](evidence/tests-separation-recommandation-20261208.txt)) : contrat exposé et sortie de l'évaluation identiques avant et après ; unitaires 92, contrats 55, intégration réparations 74/74.
+
+## « Souvent acheté avec » et remises (2026-12-08)
+- **Demande** : recommander un autre produit à l'achat, avec une remise sur celui-ci, à partir d'un vrai modèle entraîné.
+- **Réalisé** : modèle « item2vec » entraîné sur des paniers **simulés** ; `GET /v1/recommendations/basket` ; offres, devis et remise dans `orders-service` (migration V2), dans le même panier ou 30 jours après un achat ; boutique (fiche, panier, récapitulatif, commande) ; `scripts/publish_offers.py` (75 offres publiées sur la pile locale). Décision et mesures : [ADR-026](adr/ADR-026-recommandation-achats-et-remises.md).
+- **Vérifié** ([preuve](evidence/tests-recommandation-achats-remises-20261208.txt)) : statique, unitaires, contrats et JUnit 13/13 ; intégration base 143/143, services 371 puis les 6 échecs corrigés et rejoués, réparations 74/74 ; navigateur boutique 95/95.
+- **Limites** : données simulées, modèle à peine meilleur qu'un comptage ; publication manuelle ; scénario « après achat » vérifié au navigateur avec une liste de suggestions simulée (prix et remise réels).
+- **Non rejoué** : navigateur back-office, intégration auth et assistant, données, Kubernetes (la variable `REPAIRS_ORDERS_URL` y est ajoutée mais pas essayée). **Restes** : 1 produit de test (`scripts/test_residue.py`). Commit fait ensuite à la demande, sur la branche `recommandation-remises-20261208`.

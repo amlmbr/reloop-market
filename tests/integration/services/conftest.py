@@ -87,6 +87,7 @@ def purge_test_data(residue_pattern=None, since_epoch=False):
         orders = [r[0] for r in q(c, "SELECT DISTINCT order_id FROM order_items WHERE product_id = ANY(%s)", (ids,))]
         orders += [r[0] for r in q(c, "SELECT id FROM orders WHERE NOT is_synthetic AND id >= 900000000 AND created_at >= %s", (since,))]
         orders = sorted(set(orders))
+        q(c, "DELETE FROM cross_sell_offers WHERE trigger_product_id = ANY(%s) OR offered_product_id = ANY(%s)", (ids, ids))
         q(c, "DELETE FROM order_status_history WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM saga_instances WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM order_items WHERE order_id = ANY(%s)", (orders,))

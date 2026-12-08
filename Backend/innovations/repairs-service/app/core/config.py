@@ -30,6 +30,7 @@ class Settings(BaseSettings):
     client_secret: str = Field(default="", repr=False)
     catalog_url: str = "http://127.0.0.1:8004/v1/catalog/graphql"
     inventory_url: str = "http://127.0.0.1:8002"
+    orders_url: str = "http://127.0.0.1:8001"           # offres de vente croisée publiées
     inventory_grpc_target: str = "127.0.0.1:9090"     # lecture groupée des exemplaires (contracts/proto)
     inventory_grpc_deadline_seconds: float = 2.0
     inventory_grpc_ca: str | None = None               # certificat de l'autorité : présent = TLS

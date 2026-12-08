@@ -16,6 +16,8 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py repair-create <customer|customer_b> <modèle>  -> crée une demande de réparation (API) et imprime {id, status}
   helper.py unit-reserve <unit_id>     -> un autre acteur réserve l'exemplaire (compte de service)
   helper.py repair-status <id>         -> statut de la demande (lu par le personnel)
+  helper.py offers-setup               -> 3 produits d'essai et 2 remises entre eux (les offres de démonstration ne sont pas touchées)
+  helper.py offers-pair                -> une remise publiée que la fiche du produit principal affiche réellement
   helper.py cleanup                    -> purge tout ce que les tests ont créé
 """
 import json
@@ -57,7 +59,7 @@ def make_product(cm, sa, name, price, stock):
 
 def main():
     cmd = sys.argv[1]
-    if cmd in ("setup", "repairs-setup", "cleanup"):
+    if cmd in ("setup", "repairs-setup", "offers-setup", "cleanup"):
         run_guard.current_run()          # sans exécution active (verrou), ni création ni purge : lancer par `npm run e2e` ou `python scripts/run_tests.py --level e2e`
     pw = kc.seed_password()
     if cmd == "setup":
@@ -170,6 +172,30 @@ def main():
         if out.returncode:
             raise SystemExit(out.stderr)
         print(out.stdout.strip().splitlines()[-1])
+    elif cmd == "offers-setup":
+        from common import pg_connect
+        cm = kc.login("reloop-admin-web", "catalog.demo", pw).access_token
+        sa = kc.service_token()["access_token"]
+        ids = {k: make_product(cm, sa, name, price, 10) for k, name, price in (
+            ("main", "E2E Remise principale", 10000), ("related", "E2E Remise accessoire", 999), ("extra", "E2E Remise complément", 2000))}
+        with pg_connect("orders_owner") as c:      # insertion directe : publier par l'API remplacerait les offres de démonstration
+            for offered, percent in ((ids["related"], 10), (ids["extra"], 20)):
+                q(c, "INSERT INTO cross_sell_offers (trigger_product_id, offered_product_id, discount_percent, score, model_version, published_by) "
+                     "VALUES (%s, %s, %s, 1, 'e2e', 'e2e')", (ids["main"], offered, percent))
+            c.commit()
+        print(json.dumps(ids))
+    elif cmd == "offers-pair":
+        tok = kc.login("reloop-customer-web", "customer.a", pw).access_token
+        found = gql(tok, "{ products(filter:{lifecycle: PUBLISHED, status: ACTIVE}, sort: NAME_ASC, pageSize:100){ items{ productId name priceCents } } }", {})
+        for p in sorted(found["products"]["items"], key=lambda x: -x["priceCents"]):
+            r = httpx.get("http://127.0.0.1:18081/v1/recommendations/basket", params={"product_ids": p["productId"]}, headers=auth(tok), timeout=60)
+            r.raise_for_status()
+            hit = next((i for i in r.json()["items"] if i["discount_percent"]), None)
+            if hit and not p["name"].startswith("E2E"):
+                print(json.dumps({"trigger": p["productId"], "name": p["name"], "offered": hit["product_id"], "percent": hit["discount_percent"]}))
+                break
+        else:
+            raise SystemExit("aucune remise affichable : lancer `python scripts/publish_offers.py`")
     elif cmd == "cleanup":
         purge_test_data()
         print(json.dumps({"cleaned": True}))

@@ -143,7 +143,7 @@ Les résolveurs ne contiennent aucune règle : `services/catalog_service.py` dé
 | | `repository.py` | `repositories/analytics_repository.py` ; `default_range` → `services/indicators.py` |
 | | `main.py` | `services/dashboard_service.py` (cas d'usage) + `services/indicators.py` (indicateurs purs), `routers/{dashboard, health}.py`, `exceptions/handlers.py`, `security/dependencies.py` |
 | repairs-service | `service.py` | `services/repair_service.py` (cas d'usage) + `repositories/repair_repository.py` (SQL) ; `Viewer` → `security/viewer.py` |
-| | `matching.py`, `multipart.py`, `product_recs.py`, `recommendations.py` | `services/…` (inchangés) |
+| | `matching.py`, `multipart.py`, `part_recommendations.py`, `purchase_plan.py`, `demand_forecast.py` | `services/…` (calculs purs) ; cas d'usage dans `services/recommendation_service.py`, routes dans `routers/recommendations.py` (2026-12-08) |
 | | `clients.py` | `clients/neighbours.py` ; `Upstream`, `Refused` → `exceptions/errors.py` |
 | | `watcher.py`, `config.py`, `security.py` | `core/watcher.py`, `core/config.py`, `security/tokens.py` |
 | | `main.py` | `routers/{repairs, health}.py`, `schemas/repair.py`, `exceptions/handlers.py`, `security/dependencies.py`, `core/{logging_config, metrics, middleware}.py` |

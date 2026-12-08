@@ -11,11 +11,11 @@ Ce dossier regroupe, par innovation, la spécification d'origine (fiches du paqu
 | A1 | Réparations | **vérifié** (incrément 5) | `Backend/innovations/repairs-service` |
 | A2 | Traçabilité des exemplaires | **vérifié** (incrément 5) | `Backend/services/inventory-service` |
 | A3 | Rapprochement pièce ↔ demande | **vérifié** (inc. 5–6) | `repairs-service/app/services/matching.py`, `watcher.py` |
-| A4 | Recommandations de pièces | **V1 vérifiée** ; V2 non développée | `repairs-service/app/services/product_recs.py`, `GET /v1/recommendations` |
-| A5 | Priorisation des achats | **plan sous budget et allocation multi-pièces vérifiés** ; les brouillons A9 reprennent le plan multi (`parts=multi`, 2026-11-08) | `repairs-service/app/services/recommendations.py`, `multipart.py`, migration V2 |
+| A4 | Recommandations de pièces | **V1 vérifiée** ; « souvent acheté avec » appris sur données simulées | `repairs-service/app/services/part_recommendations.py`, `GET /v1/recommendations` |
+| A5 | Priorisation des achats | **plan sous budget et allocation multi-pièces vérifiés** ; les brouillons A9 reprennent le plan multi (`parts=multi`, 2026-11-08) | `repairs-service/app/services/purchase_plan.py`, `multipart.py`, migration V2 |
 | A6 | Assistant Foundry + secours Llama | **assistant et Llama local vérifiés** ; **Azure/Foundry : bloqué, jamais exécuté** | `Backend/innovations/assistant-service`, `Frontend/apps/admin/app/assistant.tsx` |
 | A7 | Extraction de documents | **non développé** | — |
-| A8 | Prévision de la demande | **vérifié** (MAE seulement) | `repairs-service/app/services/recommendations.py` |
+| A8 | Prévision de la demande | **vérifié** (MAE seulement) | `repairs-service/app/services/demand_forecast.py` |
 | A9 | Agent d'achats (brouillons approuvables) | **vérifié**, fournisseurs **simulés** | `assistant-service/app/services/proposals.py`, page « Approvisionnements » |
 | A10 | Fine-tuning | **non développé** (décision assumée) | — |
 

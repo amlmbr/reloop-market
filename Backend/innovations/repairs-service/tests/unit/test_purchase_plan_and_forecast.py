@@ -1,8 +1,8 @@
 """Tests unitaires du plan d'achats (A5) et de la prévision (A8) : fonctions pures, aucune entrée/sortie."""
 from datetime import date, datetime, timedelta, timezone
 
-from app.services.recommendations import (BASE_VALUE, Demand, allocate_stock, backtest, build_forecast, forecast_category, infer_category, mean_last, plan_purchases, ses_forecast,
-                                 trim_leading_empty, weekly_demand)
+from app.services.demand_forecast import backtest, build_forecast, forecast_category, mean_last, ses_forecast, trim_leading_empty, weekly_demand
+from app.services.purchase_plan import BASE_VALUE, Demand, allocate_stock, infer_category, plan_purchases
 
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
 

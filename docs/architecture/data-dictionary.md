@@ -9,6 +9,33 @@ Conventions : dates `TIMESTAMPTZ` stockées en UTC (affichage Europe/Paris par l
 
 Rôles : `orders_owner / orders_svc` (propriétaire pour les migrations / exécution limitée).
 
+### `orders.cross_sell_offers` (table)
+
+Remises « acheté avec » publiées. Une publication désactive les précédentes (aucune suppression).
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `trigger_product_id` | integer | non |  |  |
+| `offered_product_id` | integer | non |  |  |
+| `discount_percent` | smallint | non |  |  |
+| `score` | double precision | non |  |  |
+| `model_version` | text | non |  |  |
+| `active` | boolean | non | true |  |
+| `published_by` | text | non |  |  |
+| `published_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `cross_sell_offers_discount_percent_check` | CHECK | `CHECK (((discount_percent >= 1) AND (discount_percent <= 30)))` |
+| `cross_sell_offers_distinct` | CHECK | `CHECK ((trigger_product_id <> offered_product_id))` |
+| `cross_sell_offers_offered_product_id_check` | CHECK | `CHECK ((offered_product_id > 0))` |
+| `cross_sell_offers_trigger_product_id_check` | CHECK | `CHECK ((trigger_product_id > 0))` |
+| `cross_sell_offers_pkey` | PRIMARY KEY | `PRIMARY KEY (trigger_product_id, offered_product_id)` |
+
+| Index | Définition |
+|---|---|
+| `cross_sell_offers_pkey` | `CREATE UNIQUE INDEX cross_sell_offers_pkey ON orders.cross_sell_offers USING btree (trigger_product_id, offered_product_id)` |
+
 ### `orders.customers` (table)
 
 Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
@@ -83,9 +110,13 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `quantity` | integer | non |  |  |
 | `unit_price_cents` | bigint | non |  |  |
 | `line_total_cents` | bigint | oui | généré : ((quantity)::bigint * unit_price_cents) |  |
+| `discount_percent` | smallint | non | 0 |  |
+| `list_unit_price_cents` | bigint | oui |  | Prix catalogue avant remise ; NULL pour les commandes antérieures aux remises. |
 
 | Contrainte | Type | Définition |
 |---|---|---|
+| `order_items_discount_percent_check` | CHECK | `CHECK (((discount_percent >= 0) AND (discount_percent <= 30)))` |
+| `order_items_list_price_check` | CHECK | `CHECK (((list_unit_price_cents IS NULL) OR (list_unit_price_cents >= unit_price_cents)))` |
 | `order_items_product_id_check` | CHECK | `CHECK ((product_id > 0))` |
 | `order_items_quantity_check` | CHECK | `CHECK (((quantity > 0) AND (quantity <= 10000)))` |
 | `order_items_unit_price_cents_check` | CHECK | `CHECK ((unit_price_cents >= 0))` |

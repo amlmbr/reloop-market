@@ -553,6 +553,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/recommendations/basket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Produits souvent achetés avec ce panier : compatibles et en stock, puis classés par un modèle appris sur des paniers simulés ; le score n'est pas une probabilité d'achat */
+        get: operations["getBasketRecommendations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Remises « acheté avec » actives dont le produit déclencheur est dans la liste */
+        get: operations["listOffers"];
+        /** Remplacer l'ensemble des offres publiées (liste vide : plus aucune remise). Rejouable : la même requête donne le même état */
+        put: operations["publishOffers"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offers/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Devis d'un panier avec remises : mêmes règles de prix que la commande (autre produit du panier ou achat du client dans les 30 derniers jours), prix lus dans le catalogue */
+        get: operations["getQuote"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repairs/recommendations/purchases": {
         parameters: {
             query?: never;
@@ -1916,6 +1968,8 @@ export interface components {
             quantity: number;
             unit_price_cents: components["schemas"]["Money"];
             line_total_cents: components["schemas"]["Money"];
+            list_unit_price_cents: components["schemas"]["Money"];
+            discount_percent: number;
         };
         Order: {
             _links?: components["schemas"]["Links"];
@@ -2427,6 +2481,58 @@ export interface components {
                 actions?: components["schemas"]["AssistantUiAction"][];
                 limits?: string[];
             } | null;
+        };
+        OfferList: {
+            items: {
+                trigger_product_id: number;
+                offered_product_id: number;
+                discount_percent: number;
+                model_version: string;
+            }[];
+        };
+        PublishOffers: {
+            model_version: string;
+            items: {
+                trigger_product_id: number;
+                offered_product_id: number;
+                discount_percent: number;
+                score: number;
+            }[];
+        };
+        Quote: {
+            list_total_cents: components["schemas"]["Money"];
+            discount_cents: components["schemas"]["Money"];
+            total_cents: components["schemas"]["Money"];
+            currency: string;
+            lines: {
+                product_id: number;
+                quantity: number;
+                list_unit_price_cents: components["schemas"]["Money"];
+                unit_price_cents: components["schemas"]["Money"];
+                discount_percent: number;
+                with_product_id?: number | null;
+                line_total_cents: components["schemas"]["Money"];
+            }[];
+        };
+        BasketRecommendations: {
+            model_version: string;
+            training_data: string;
+            basket: number[];
+            /** @description false si orders-service n'a pas répondu : les produits sont proposés sans remise */
+            offers_available: boolean;
+            score_note: string;
+            items: {
+                product_id: number;
+                sku: string;
+                name: string;
+                category: string;
+                price_cents: number;
+                score: number;
+                shared_equipment_models?: string[];
+                discount_percent?: number | null;
+                with_product_id?: number | null;
+                discounted_price_cents?: number | null;
+            }[];
         };
         PartRecommendations: {
             /** @example rules-v1.0 */
@@ -3612,6 +3718,115 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getBasketRecommendations: {
+        parameters: {
+            query: {
+                product_ids: number[];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Produits liés (liste vide si le modèle ne connaît aucun produit du panier) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BasketRecommendations"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listOffers: {
+        parameters: {
+            query: {
+                product_ids: number[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Offres actives */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    publishOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublishOffers"];
+            };
+        };
+        responses: {
+            /** @description Offres publiées */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        published: number;
+                        model_version: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getQuote: {
+        parameters: {
+            query: {
+                /** @description Une valeur « produit:quantité » par ligne */
+                items: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Devis */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quote"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
             503: components["responses"]["Unavailable"];
         };

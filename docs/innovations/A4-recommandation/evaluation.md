@@ -4,7 +4,7 @@
 
 | Niveau | Quoi | Où | Résultat |
 |---|---|---|---|
-| Unitaire | éligibilité d'abord, incompatibilité éliminatoire, budget et catégorie éliminatoires, popularité bornée, démarrage à froid, diversité, déterminisme, bornes de `limit` | `Backend/innovations/repairs-service/tests/unit/test_product_recs.py` (18 tests) | passent |
+| Unitaire | éligibilité d'abord, incompatibilité éliminatoire, budget et catégorie éliminatoires, popularité bornée, démarrage à froid, diversité, déterminisme, bornes de `limit` | `Backend/innovations/repairs-service/tests/unit/test_part_recommendations.py` (18 tests) | passent |
 | Propriété | taux de violation d'éligibilité sur 200 besoins aléatoires (modèle, catégorie, budget, popularité piégée) | même fichier | **0 violation** |
 | Intégration | catalogue GraphQL et stock réels, droits (anonyme 401, dossier d'un autre client 404), démarrage à froid, historique, similaires, entrées invalides | `tests/integration/repairs/test_part_recommendations.py` (8 tests) | passent |
 | E2E | rail « Pour votre atelier » dans l'application client | `tests/e2e/specs/customer-repairs.spec.ts` | voir `docs/evidence/` |

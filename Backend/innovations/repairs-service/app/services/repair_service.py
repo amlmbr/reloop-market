@@ -4,7 +4,8 @@
     échoue, la demande reste « MATCHED » (aucune réservation fantôme) ; si l'état est INCONNU (timeout), la nouvelle tentative rejoue la même clé ;
   * chaque changement d'état écrit l'historique (append-only) et l'événement d'outbox dans la MÊME transaction ;
   * l'identité de l'auteur vient du jeton validé, jamais du corps de la requête.
-Le SQL est dans RepairRepository ; les appels aux autres services sont dans Neighbours (clients).
+Le SQL est dans RepairRepository ; les appels aux autres services sont dans Neighbours (clients) ; la recommandation et l'aide à la
+décision sont dans recommendation_service.
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from ..clients.neighbours import Neighbours
@@ -21,8 +22,7 @@ from ..exceptions import Conflict, NotFound, Refused, Upstream
 from ..repositories.repair_repository import RepairRepository
 from ..security.viewer import CAN_COMPLETE, Viewer
 from .matching import match
-from .product_recs import MAX_LIMIT, Need, history_need, norm, popularity_signal, recommend as recommend_parts
-from .recommendations import Demand, build_forecast, infer_category, plan_purchases, plan_purchases_multipart, week_start
+from .visibility import load_visible
 
 log = logging.getLogger("reloop.repairs")
 OPEN_STATES = ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED")
@@ -63,15 +63,8 @@ class RepairService:
         self.repo, self.n, self.s = repo, neighbours, settings
 
     # ---- visibilité ---------------------------------------------------------------------------------------------
-    @staticmethod
-    def _visible(row: dict | None, v: Viewer) -> bool:
-        return row is not None and (v.is_staff or row["created_by"] == v.sub)
-
     def _load(self, c, rid: uuid.UUID, v: Viewer, lock: bool = False) -> dict:
-        row = self.repo.find_request(c, rid, lock)
-        if not self._visible(row, v):
-            raise NotFound()  # 404 aussi pour « existe mais appartient à un autre » : pas de fuite d'existence
-        return row
+        return load_visible(self.repo, c, rid, v, lock)
 
     # ---- sérialisation ------------------------------------------------------------------------------------------
     def _proposal(self, p: dict, v: Viewer) -> dict:
@@ -205,108 +198,6 @@ class RepairService:
             total = self.repo.count_requests(c, ' AND '.join(where), params)
             rows = self.repo.page_requests(c, ' AND '.join(where), params, page_size, (page - 1) * page_size)
             return {"items": [self._view(c, r, v, full=False) for r in rows], "total": total, "page": page, "page_size": page_size}
-
-    # ---- recommandations de pièces (A4, V1) : ouvertes aux clients (leurs propres données) et au personnel -------------------------------------
-    MAX_UNIT_LOOKUPS = 40       # borne des produits dont le stock est lu par requête : l'éligibilité est testée d'abord sur le catalogue, puis sur le stock des seuls candidats
-
-    def recommendations(self, v: Viewer, context: str, repair_id: uuid.UUID | None, product_id: int | None, equipment_model: str | None,
-                        category: str | None, budget_cents: int | None, limit: int) -> dict:
-        products = self.n.products()
-        reference = None
-        basis: dict[str, Any] = {}
-        if context == "repair":
-            model = (equipment_model or "").strip()
-            if repair_id is not None:
-                with self.repo.connection() as c:
-                    row = self._load(c, repair_id, v)            # 404 si le dossier n'est pas visible : mêmes règles que le détail d'un dossier
-                model = row["equipment_model"]
-                category = category or row["category"]
-                budget_cents = budget_cents if budget_cents is not None else row["budget_cents"]
-                basis["repair_id"] = str(repair_id)
-            if not model:
-                raise Conflict("MODEL_REQUIRED", "indiquez un dossier de réparation ou un modèle d'équipement")
-            need = Need(models={norm(model): 1.0}, category=category, budget_cents=budget_cents, explicit=True)
-            basis["equipment_model"] = model
-        elif context == "workshop":
-            with self.repo.connection() as c:
-                rows = self.repo.workshop_history(c, v.sub)
-            if rows:
-                need = history_need([(r["equipment_model"], 1) for r in rows], category=category, budget_cents=budget_cents)
-                basis["history_requests"] = len(rows)
-            else:
-                model = (equipment_model or "").strip()
-                need = Need(models={norm(model): 1.0} if model else {}, category=category, budget_cents=budget_cents, explicit=bool(model or category))
-                basis["history_requests"] = 0
-                if model:
-                    basis["equipment_model"] = model
-        elif context == "similar":
-            reference = next((p for p in products if p["productId"] == product_id), None)
-            if reference is None:
-                raise NotFound()
-            need = Need()
-            basis["product_id"] = product_id
-        else:
-            raise Conflict("UNKNOWN_CONTEXT", "contexte inconnu")
-        basis["category"] = category
-        # pré-sélection sur le catalogue (aucun appel réseau) puis stock des seuls candidats : l'éligibilité réelle est revérifiée par la fonction pure
-        models = set(need.models) | ({norm(c["equipmentModel"]) for c in reference.get("compatibility", [])} if reference else set())
-        def prefilter(p: dict) -> bool:
-            if p.get("status") != "ACTIVE" or p.get("lifecycle") != "PUBLISHED":
-                return False
-            if reference is not None and p["productId"] == reference["productId"]:
-                return False
-            if models and not any(norm(c["equipmentModel"]) in models for c in p.get("compatibility", [])):
-                return False
-            cat = category or (reference.get("category") if reference else None)
-            return not cat or p.get("category") == cat
-        candidates = [p for p in products if prefilter(p)]
-        truncated = len(candidates) > self.MAX_UNIT_LOOKUPS
-        candidates = candidates[: self.MAX_UNIT_LOOKUPS]
-        units = self.n.certified_units(p["productId"] for p in candidates)
-        with self.repo.connection() as c:
-            counts = self.repo.accepted_counts(c)
-        out = recommend_parts(context, need, candidates, units, popularity_signal(counts), min(limit, MAX_LIMIT), reference=reference)
-        out["basis"] = basis
-        if truncated:
-            out.setdefault("limits", []).append(f"examen limité aux {self.MAX_UNIT_LOOKUPS} premiers candidats du catalogue")
-        return out
-
-    # ---- aide à la décision (A5, A8) : réservée au personnel -------------------------------------------------------------------
-    UNMET_STATES = ("SUBMITTED", "MATCHED", "NO_MATCH")   # demandes qui attendent encore une pièce (ACCEPTED : déjà servie)
-
-    def _open_demands(self) -> list[Demand]:
-        with self.repo.connection() as c:
-            rows = self.repo.demand_rows(c, self.UNMET_STATES)
-        return [Demand(id=str(r["id"]), equipment_model=r["equipment_model"], category=r["category"], budget_cents=r["budget_cents"], created_at=r["created_at"],
-                       label=r["requester_label"] or "", additional_categories=tuple(r["additional_categories"] or ())) for r in rows]
-
-    def purchase_plan(self, v: Viewer, budget_cents: int, cost_ratio: float, multipart: bool = False) -> dict:
-        if not v.is_staff:
-            raise PermissionError("réservé au personnel")
-        demands = self._open_demands()
-        products = self.n.products()
-        wanted = {p["productId"] for p in products if any(c["equipmentModel"] for c in p.get("compatibility", []))}
-        available = {pid: len(units) for pid, units in self.n.certified_units(wanted).items()} if demands else {}
-        planner = plan_purchases_multipart if multipart else plan_purchases
-        out = planner(demands, products, available, budget_cents, datetime.now(timezone.utc), cost_ratio)
-        out["generated_at"] = datetime.now(timezone.utc).isoformat()
-        return out
-
-    def forecast(self, v: Viewer, weeks: int) -> dict:
-        if not v.is_staff:
-            raise PermissionError("réservé au personnel")
-        products = self.n.products()
-        category_of = {p["productId"]: p["category"] for p in products}
-        unmet: dict[str, int] = {}
-        for d in self._open_demands():
-            cat = infer_category(d, products)
-            if cat:
-                unmet[cat] = unmet.get(cat, 0) + 1
-        today = datetime.now(timezone.utc).date()
-        first = week_start(today) - timedelta(days=7 * weeks)       # premier lundi de la fenêtre (voir weekly_demand)
-        out = build_forecast(self.n.consumed_since(datetime(first.year, first.month, first.day, tzinfo=timezone.utc)), category_of, unmet, today, weeks)
-        out["generated_at"] = datetime.now(timezone.utc).isoformat()
-        return out
 
     def _reconcile(self, rid: uuid.UUID, v: Viewer) -> None:
         """Une demande ACCEPTED dont l'exemplaire a été rendu au stock (expiration, libération manuelle) redevient MATCHED : jamais d'acceptation fantôme."""

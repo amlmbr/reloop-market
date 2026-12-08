@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from app.services.product_recs import MODEL_VERSION, Need, best_unit, check_eligibility, diversify, history_need, norm, popularity_signal, recommend
+from app.services.part_recommendations import MODEL_VERSION, Need, best_unit, check_eligibility, diversify, history_need, norm, popularity_signal, recommend
 
 NOW = datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
 

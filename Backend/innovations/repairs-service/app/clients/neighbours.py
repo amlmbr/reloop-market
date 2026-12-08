@@ -79,6 +79,17 @@ class Neighbours:
                 return out
             page += 1
 
+    # ---- offres de vente croisée (propriété d'orders-service) -----------------------------------------------------
+    def offers(self, product_ids: Iterable[int]) -> list[dict]:
+        """Remises publiées dont le produit déclencheur est dans la liste."""
+        r = self._call("GET", f"{self.s.orders_url}/v1/offers", params=[("product_ids", i) for i in product_ids])
+        if r.status_code != 200:
+            raise Upstream(f"commandes : réponse {r.status_code}")
+        return r.json()["items"]
+
+    def availability(self, product_ids: Iterable[int]) -> dict[int, int]:
+        return self.inventory_grpc.availability(product_ids)
+
     # ---- inventaire ---------------------------------------------------------------------------------------------
     def certified_units(self, product_ids: Iterable[int]) -> dict[int, list[dict]]:
         """Exemplaires certifiés disponibles de plusieurs produits (gRPC, voir inventory_grpc.py)."""

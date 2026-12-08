@@ -16,7 +16,7 @@ class OrderMapperTest {
     @Test
     void detailKeepsTheHeaderAndAllowsAMissingSaga() {
         OffsetDateTime at = OffsetDateTime.parse("2026-12-07T10:00:00Z");
-        var line = new OrderLineResponse(5, "SKU-5", "Pompe", 2, 100, 200);
+        var line = new OrderLineResponse(5, "SKU-5", "Pompe", 2, 100, 200, 100, 0);
         var detail = OrderMapper.toDetail(new OrderResponse(42, 7, "CREATED", 200, "EUR", at, at), List.of(line), List.of(), null);
         assertEquals(42, detail.id());
         assertEquals(7, detail.customerId());

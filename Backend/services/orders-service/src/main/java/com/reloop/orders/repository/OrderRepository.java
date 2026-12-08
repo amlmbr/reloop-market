@@ -51,9 +51,11 @@ public class OrderRepository {
                 .params(customerId, totalCents).query(Long.class).single();
     }
 
-    public void insertItem(long orderId, int productId, String sku, String name, int quantity, long unitPriceCents) {
-        jdbc.sql("INSERT INTO order_items (order_id, product_id, product_sku, product_name, quantity, unit_price_cents) VALUES (?, ?, ?, ?, ?, ?)")
-                .params(orderId, productId, sku, name, quantity, unitPriceCents).update();
+    public void insertItem(long orderId, int productId, String sku, String name, int quantity, long unitPriceCents, long listUnitPriceCents, int discountPercent) {
+        jdbc.sql("""
+                        INSERT INTO order_items (order_id, product_id, product_sku, product_name, quantity, unit_price_cents, list_unit_price_cents, discount_percent)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)""")
+                .params(orderId, productId, sku, name, quantity, unitPriceCents, listUnitPriceCents, discountPercent).update();
     }
 
     public void insertHistory(long orderId, String from, String to, String actor, String correlationId) {
@@ -67,8 +69,12 @@ public class OrderRepository {
     }
 
     public List<OrderLineResponse> items(long orderId) {
-        return jdbc.sql("SELECT product_id, product_sku, product_name, quantity, unit_price_cents, line_total_cents FROM order_items WHERE order_id = ? ORDER BY product_id")
-                .param(orderId).query((rs, n) -> new OrderLineResponse(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getLong(5), rs.getLong(6))).list();
+        return jdbc.sql("""
+                        SELECT product_id, product_sku, product_name, quantity, unit_price_cents, line_total_cents,
+                               coalesce(list_unit_price_cents, unit_price_cents), discount_percent
+                        FROM order_items WHERE order_id = ? ORDER BY product_id""")
+                .param(orderId).query((rs, n) -> new OrderLineResponse(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getInt(4), rs.getLong(5), rs.getLong(6),
+                        rs.getLong(7), rs.getInt(8))).list();
     }
 
     /** Lignes à réserver : {product_id, quantity}. */

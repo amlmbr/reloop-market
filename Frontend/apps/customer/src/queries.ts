@@ -66,3 +66,11 @@ export function useOrder(id: number) {
     refetchInterval: (q) => (q.state.data && PENDING.has(q.state.data.status) ? 3000 : false), // suivi automatique tant que le paiement n'est pas résolu
   });
 }
+
+/** Devis serveur du panier (prix avec remises). Sans réponse, l'écran affiche l'estimation sans remise : on n'en calcule aucune ici. */
+export function useQuote(lines: { productId: number; quantity: number }[]) {
+  const api = useApi();
+  const enabled = useEnabled();
+  const items = lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })).sort((a, b) => a.product_id - b.product_id);
+  return useQuery({ queryKey: ['quote', items], enabled: enabled && items.length > 0, retry: false, staleTime: 5_000, queryFn: () => api.quote(items) });
+}
