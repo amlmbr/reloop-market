@@ -1,4 +1,4 @@
-"""Client gRPC de stock-service (contracts/proto/inventory/v1) : lecture GROUPÉE des exemplaires certifiés.
+"""Client gRPC de stock-service (contracts/proto/inventory/v1) : lecture GROUPÉE des exemplaires certifiés et FLUX des mouvements de stock.
 
 Remplace un appel REST par produit par un appel pour au plus 100 produits. Échéance courte : au-delà, le résultat est INCONNU (`Upstream`),
 jamais « aucun exemplaire ». Pas de reprise automatique ici : la correspondance se relance (à la demande ou par la surveillance).
@@ -8,7 +8,7 @@ from __future__ import annotations
 import threading
 import uuid
 from collections.abc import Callable, Iterable
-from datetime import timezone
+from datetime import datetime, timezone
 from pathlib import Path
 
 import grpc
@@ -40,8 +40,9 @@ def _channel(target: str, ca_file: str | None, cert_file: str | None, key_file: 
 
 class InventoryGrpc:
     def __init__(self, target: str, bearer: Callable[[], str], forget_token: Callable[[], None], deadline_seconds: float = 2.0,
-                 ca_file: str | None = None, cert_file: str | None = None, key_file: str | None = None):
+                 ca_file: str | None = None, cert_file: str | None = None, key_file: str | None = None, stream_deadline_seconds: float = 30.0):
         self.target = target
+        self.stream_deadline = stream_deadline_seconds
         self.files = (ca_file, cert_file, key_file)
         self.bearer = bearer
         self.forget_token = forget_token
@@ -81,18 +82,42 @@ class InventoryGrpc:
             out.update({entry.product_id: [_unit(u) for u in entry.units] for entry in response.items})
         return out
 
-    def _call(self, method, request):
-        metadata = (("authorization", f"Bearer {self.bearer()}"), ("x-correlation-id", str(uuid.uuid4())))
+    def movements(self, since: datetime | None = None, movement_type: str = "") -> list[dict]:
+        """Mouvements reçus en STREAMING (sans pagination ni plafond), du plus ancien au plus récent. Un flux interrompu est une erreur :
+        la liste partielle est abandonnée, pour ne jamais calculer une prévision sur un historique incomplet."""
+        request = inventory_pb2.StreamStockMovementsRequest(movement_type=movement_type)
+        if since is not None:
+            request.since.FromDatetime(since)
         try:
-            return method(request, timeout=self.deadline, metadata=metadata, wait_for_ready=True)
+            stream = self._current_stub().StreamStockMovements(request, timeout=self.stream_deadline, metadata=self._metadata(), wait_for_ready=True)
+            return [_movement(m) for batch in stream for m in batch.items]
         except grpc.RpcError as e:
-            code = e.code()
-            if code == grpc.StatusCode.UNAUTHENTICATED:
-                self.forget_token()  # jeton refusé : on en redemande un au prochain appel
-                raise Upstream("jeton technique refusé par l'inventaire") from e
-            if code == grpc.StatusCode.DEADLINE_EXCEEDED:
-                raise Upstream(f"inventaire injoignable ou trop lent (plus de {self.deadline:g} s)") from e
-            raise Upstream(f"inventaire injoignable ou en erreur ({code.name})") from e
+            raise self._failure(e, self.stream_deadline) from e
+
+    def _metadata(self) -> tuple[tuple[str, str], ...]:
+        return (("authorization", f"Bearer {self.bearer()}"), ("x-correlation-id", str(uuid.uuid4())))
+
+    def _call(self, method, request):
+        try:
+            return method(request, timeout=self.deadline, metadata=self._metadata(), wait_for_ready=True)
+        except grpc.RpcError as e:
+            raise self._failure(e, self.deadline) from e
+
+    def _failure(self, error: grpc.RpcError, deadline: float) -> Upstream:
+        code = error.code()
+        if code == grpc.StatusCode.UNAUTHENTICATED:
+            self.forget_token()  # jeton refusé : on en redemande un au prochain appel
+            return Upstream("jeton technique refusé par l'inventaire")
+        if code == grpc.StatusCode.DEADLINE_EXCEEDED:
+            return Upstream(f"inventaire injoignable ou trop lent (plus de {deadline:g} s)")
+        return Upstream(f"inventaire injoignable ou en erreur ({code.name})")
+
+
+def _movement(m) -> dict:
+    """Mêmes noms de champs que le REST : le calcul de la prévision ne change pas."""
+    return {"id": m.id, "product_id": m.product_id, "warehouse_id": m.warehouse_id, "movement_type": m.movement_type,
+            "quantity_delta": m.quantity_delta, "reserved_delta": m.reserved_delta,
+            "occurred_at": m.occurred_at.ToDatetime(tzinfo=timezone.utc).isoformat(timespec="microseconds")}
 
 
 def _unit(u) -> dict:

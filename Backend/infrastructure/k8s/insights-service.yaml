@@ -1,0 +1,50 @@
+# insights-service : indicateurs et alertes lus dans le schéma `analytics`, rempli par le pipeline (kafka, outbox-relay, spark-streaming).
+apiVersion: v1
+kind: Service
+metadata: { name: insights-service, namespace: reloop, labels: { app: insights-service } }
+spec:
+  selector: { app: insights-service }
+  ports:
+    - { name: http, port: 8005, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: insights-service, namespace: reloop, labels: { app: insights-service } }
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: insights-service } }
+  template:
+    metadata: { labels: { app: insights-service } }
+    spec:
+      enableServiceLinks: false
+      # Les deux exemplaires sur deux nœuds différents quand c'est possible (matchLabelKeys : chaque version se répartit pour elle-même).
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: insights-service } }, matchLabelKeys: [pod-template-hash] }
+      automountServiceAccountToken: false
+      containers:
+        - name: insights-service
+          image: reloop-insights-service:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 8005 }
+          env:
+            - { name: INSIGHTS_PG_HOST, value: "postgres" }
+            - { name: INSIGHTS_PG_PORT, value: "5432" }
+            - { name: INSIGHTS_PG_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INSIGHTS_SVC_PASSWORD } } }
+            - { name: INSIGHTS_ISSUER, value: "__ISSUER__" }
+            - { name: INSIGHTS_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
+          startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
+          livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          # Continue de servir 5 s après son retrait du registre : le temps que tous les nœuds cessent de lui envoyer des connexions.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
+          securityContext: { allowPrivilegeEscalation: false }
+---
+# Un nœud mis en maintenance ne peut pas emporter les deux exemplaires à la fois.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: insights-service, namespace: reloop }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: insights-service } }

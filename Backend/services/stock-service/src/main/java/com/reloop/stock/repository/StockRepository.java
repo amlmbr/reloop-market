@@ -85,6 +85,21 @@ public class StockRepository {
         return new MovementPageResponse(items, total, page, pageSize);
     }
 
+    /**
+     * Un paquet du flux de mouvements, du plus ancien au plus récent, après le curseur (date, identifiant) et jusqu'à `until`. Pagination par
+     * curseur et non par OFFSET : le coût d'un paquet ne grandit pas avec la position, et une écriture pendant le flux ne décale rien.
+     */
+    public List<MovementResponse> movementsAfter(OffsetDateTime afterAt, long afterId, OffsetDateTime until, String movementType, int limit) {
+        String type = movementType == null || movementType.isBlank() ? "" : " AND movement_type = ?";
+        List<Object> p = new ArrayList<>(List.of(afterAt, afterId, until));
+        if (!type.isEmpty()) { p.add(movementType); }
+        p.add(limit);
+        return jdbc.sql("SELECT id, product_id, warehouse_id, movement_type, quantity_delta, reserved_delta, reservation_id, reference, occurred_at "
+                        + "FROM stock_movements WHERE (occurred_at, id) > (?, ?) AND occurred_at <= ?" + type + " ORDER BY occurred_at, id LIMIT ?")
+                .params(p).query((rs, n) -> new MovementResponse(rs.getLong(1), rs.getInt(2), rs.getLong(3), rs.getString(4), rs.getInt(5), rs.getInt(6),
+                        rs.getObject(7, UUID.class), rs.getString(8), rs.getObject(9, OffsetDateTime.class))).list();
+    }
+
     // ---- écriture (dans la transaction de l'appelant) --------------------------------------------------------
     /** Ajoute la quantité reçue (crée la ligne si besoin). Une violation de CHECK/FK (capacité, entrepôt) remonte en DataIntegrityViolationException. */
     public void upsertReceipt(int productId, long warehouseId, int quantity) {

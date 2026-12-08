@@ -1,0 +1,33 @@
+# Relais outbox : publie dans Kafka les événements écrits par les services. Personne ne l'appelle : pas de Service. Un seul exemplaire ;
+# s'il tombe, les événements attendent dans les tables et Kubernetes le relance.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: outbox-relay, namespace: reloop, labels: { app: outbox-relay } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: outbox-relay } }
+  template:
+    metadata: { labels: { app: outbox-relay } }
+    spec:
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: outbox-relay
+          image: reloop-outbox-relay:dev
+          imagePullPolicy: Never
+          ports:
+            - { name: metrics, containerPort: 9108 }
+          env:
+            - { name: KAFKA_BOOTSTRAP, value: "kafka:9092" }
+            - { name: PG_HOST, value: "postgres" }
+            - { name: PG_ORDERS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ORDERS_SVC_PASSWORD } } }
+            - { name: PG_INVENTORY_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INVENTORY_SVC_PASSWORD } } }
+            - { name: PG_PAYMENTS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_PAYMENTS_SVC_PASSWORD } } }
+            - { name: PG_REPAIRS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_REPAIRS_SVC_PASSWORD } } }
+          readinessProbe: { tcpSocket: { port: metrics }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: metrics }, initialDelaySeconds: 30, periodSeconds: 10 }
+          resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false }

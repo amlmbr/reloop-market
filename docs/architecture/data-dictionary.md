@@ -548,56 +548,69 @@ Rôles : `inventory_owner / inventory_svc` (propriétaire pour les migrations / 
 | `stock_movements_pkey` | `CREATE UNIQUE INDEX stock_movements_pkey ON ONLY inventory.stock_movements USING btree (id, occurred_at)` |
 | `stock_movements_product_idx` | `CREATE INDEX stock_movements_product_idx ON ONLY inventory.stock_movements USING btree (product_id, warehouse_id, occurred_at DESC)` |
 | `stock_movements_reservation_idx` | `CREATE INDEX stock_movements_reservation_idx ON ONLY inventory.stock_movements USING btree (reservation_id) WHERE (reservation_id IS NOT NULL)` |
+| `stock_movements_stream_idx` | `CREATE INDEX stock_movements_stream_idx ON ONLY inventory.stock_movements USING btree (occurred_at, id)` |
 
 ### Partitions
 
 | Partition | Bornes |
 |---|---|
 | `stock_movements_default` | `DEFAULT` |
+| `stock_movements_default_occurred_at_id_idx` | `` |
 | `stock_movements_default_pkey` | `` |
 | `stock_movements_default_product_id_warehouse_id_occurred_at_idx` | `` |
 | `stock_movements_default_reservation_id_idx` | `` |
 | `stock_movements_y2026m08` | `FOR VALUES FROM ('2026-08-01 00:00:00+00') TO ('2026-09-01 00:00:00+00')` |
+| `stock_movements_y2026m08_occurred_at_id_idx` | `` |
 | `stock_movements_y2026m08_pkey` | `` |
 | `stock_movements_y2026m08_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2026m08_reservation_id_idx` | `` |
 | `stock_movements_y2026m09` | `FOR VALUES FROM ('2026-09-01 00:00:00+00') TO ('2026-10-01 00:00:00+00')` |
+| `stock_movements_y2026m09_occurred_at_id_idx` | `` |
 | `stock_movements_y2026m09_pkey` | `` |
 | `stock_movements_y2026m09_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2026m09_reservation_id_idx` | `` |
 | `stock_movements_y2026m10` | `FOR VALUES FROM ('2026-10-01 00:00:00+00') TO ('2026-11-01 00:00:00+00')` |
+| `stock_movements_y2026m10_occurred_at_id_idx` | `` |
 | `stock_movements_y2026m10_pkey` | `` |
 | `stock_movements_y2026m10_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2026m10_reservation_id_idx` | `` |
 | `stock_movements_y2026m11` | `FOR VALUES FROM ('2026-11-01 00:00:00+00') TO ('2026-12-01 00:00:00+00')` |
+| `stock_movements_y2026m11_occurred_at_id_idx` | `` |
 | `stock_movements_y2026m11_pkey` | `` |
 | `stock_movements_y2026m11_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2026m11_reservation_id_idx` | `` |
 | `stock_movements_y2026m12` | `FOR VALUES FROM ('2026-12-01 00:00:00+00') TO ('2027-01-01 00:00:00+00')` |
+| `stock_movements_y2026m12_occurred_at_id_idx` | `` |
 | `stock_movements_y2026m12_pkey` | `` |
 | `stock_movements_y2026m12_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2026m12_reservation_id_idx` | `` |
 | `stock_movements_y2027m01` | `FOR VALUES FROM ('2027-01-01 00:00:00+00') TO ('2027-02-01 00:00:00+00')` |
+| `stock_movements_y2027m01_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m01_pkey` | `` |
 | `stock_movements_y2027m01_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m01_reservation_id_idx` | `` |
 | `stock_movements_y2027m02` | `FOR VALUES FROM ('2027-02-01 00:00:00+00') TO ('2027-03-01 00:00:00+00')` |
+| `stock_movements_y2027m02_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m02_pkey` | `` |
 | `stock_movements_y2027m02_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m02_reservation_id_idx` | `` |
 | `stock_movements_y2027m03` | `FOR VALUES FROM ('2027-03-01 00:00:00+00') TO ('2027-04-01 00:00:00+00')` |
+| `stock_movements_y2027m03_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m03_pkey` | `` |
 | `stock_movements_y2027m03_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m03_reservation_id_idx` | `` |
 | `stock_movements_y2027m04` | `FOR VALUES FROM ('2027-04-01 00:00:00+00') TO ('2027-05-01 00:00:00+00')` |
+| `stock_movements_y2027m04_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m04_pkey` | `` |
 | `stock_movements_y2027m04_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m04_reservation_id_idx` | `` |
 | `stock_movements_y2027m05` | `FOR VALUES FROM ('2027-05-01 00:00:00+00') TO ('2027-06-01 00:00:00+00')` |
+| `stock_movements_y2027m05_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m05_pkey` | `` |
 | `stock_movements_y2027m05_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m05_reservation_id_idx` | `` |
 | `stock_movements_y2027m06` | `FOR VALUES FROM ('2027-06-01 00:00:00+00') TO ('2027-07-01 00:00:00+00')` |
+| `stock_movements_y2027m06_occurred_at_id_idx` | `` |
 | `stock_movements_y2027m06_pkey` | `` |
 | `stock_movements_y2027m06_product_id_warehouse_id_occurred_a_idx` | `` |
 | `stock_movements_y2027m06_reservation_id_idx` | `` |

@@ -46,9 +46,10 @@ Le jury « construit une contradiction » : le but est de défendre des **arbitr
 | Question probable | Réponse honnête | Preuve |
 |---|---|---|
 | « Pourquoi gRPC en plus de REST ? » | Pour les lectures internes fréquentes et groupées : 40 produits en un appel (1,5 ms) au lieu de 40 appels REST (78,9 ms) ; le gain vient surtout du regroupement. REST reste le contrat des navigateurs | ADR-021, `docs/evidence/grpc-vs-rest-20261207.txt` |
+| « Faites-vous du streaming gRPC ? » | Oui, du streaming serveur : la prévision reçoit les mouvements de stock par paquets de 200, le serveur n'avance que si le client suit. Un message par ligne était plus lent que le REST, d'où les paquets. Pas de flux client ni bidirectionnel : aucun besoin | ADR-021, `grpc-streaming-20261208.txt` |
 | « Un certificat interne est volé : que faites-vous ? » | On le révoque : le serveur le refuse à l'appel suivant, même sur une connexion ouverte (environ 1 minute dans Kubernetes) ; autorité locale, commande manuelle | `test_grpc_revocation.py`, README Kubernetes |
 | « Comment les services se trouvent-ils ? » | Sous Compose, par le DNS de Docker ; dans Kubernetes, `Service` et `EndpointSlice` forment le registre, tenu à jour par les sondes | ADR-024 |
-| « Avez-vous de la haute disponibilité ? » | Non. Deux copies par service et un nœud vidé sans erreur sur des lectures, mais sur une seule machine, avec bases et Keycloak en un exemplaire | `kubernetes-20261208-trois-noeuds.txt` |
+| « Avez-vous de la haute disponibilité ? » | Non. Deux copies par service et un nœud vidé sans erreur sur des lectures, mais sur une seule machine, avec bases, Keycloak, Kafka et Spark en un exemplaire. En production : plusieurs machines et bases répliquées | `kubernetes-20261208-pipeline.txt` |
 | « Un double clic crée-t-il deux commandes ? » | Non : clé d'idempotence ; chaque POST a un test de rejeu et d'envois simultanés. Un défaut réel a été trouvé ainsi (double acceptation d'une réparation) | `docs/idempotence.md` |
 | « Pourquoi un `auth-service` si Keycloak existe ? » | C'est une façade demandée par le cours : aucun mot de passe, aucun jeton signé ; les applications parlent toujours à Keycloak | ADR-025 |
 | « GraphQL ne fait-il pas un appel par produit ? » | Non : un DataLoader regroupe la disponibilité d'une page en un seul appel au Stock | ADR-023 |

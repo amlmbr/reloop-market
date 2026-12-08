@@ -20,6 +20,11 @@ Les noms restent ceux de Compose, donc le code ne change pas. PostgreSQL, MongoD
   modifier ces trois `Secret`, et rien d'autre ; la clé de l'autorité n'y est pas publiée.
 - `preStop` de 5 s : sans lui, la mise en maintenance d'un nœud donnait des réponses 503 (copie arrêtée avant d'être oubliée par les autres nœuds).
 
+## Pipeline de données dans le cluster (2026-12-08)
+`insights-service` (deux copies), Kafka, MinIO, le relais outbox et Spark sont déployés dans le cluster, avec les mêmes images, fichiers et
+variables que sous Compose. Kafka, MinIO et les deux traitements sont en **un seul exemplaire** sur le plan de contrôle : les faire entrer dans le
+cluster ne les rend pas hautement disponibles. L'observabilité et les applications web restent hors du cluster.
+
 ## Conséquences et limites
 Voir [Backend/infrastructure/k8s/README.md](../../Backend/infrastructure/k8s/README.md). Preuve :
-`docs/evidence/kubernetes-20261208-trois-noeuds.txt` (13 tests).
+`docs/evidence/kubernetes-20261208-pipeline.txt` (15 tests avec le pipeline ; auparavant 13 sans lui).

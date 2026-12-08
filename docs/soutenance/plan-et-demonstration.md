@@ -104,14 +104,14 @@ Derrière un proxy à interception TLS : `PIP_CERT` et `NODE_EXTRA_CA_CERTS` ver
 **Mise à jour 2026-11-24** : feuille de route chronométrée dans [repetition-chronometree.md](repetition-chronometree.md) (préparation faite, **répétition non réalisée**) ; bilan chiffré : intégration 575/575, e2e 168/168, données 39/39, recette 231/231 ; démarrer Ollama sur le port de `.env` et vérifier `scripts/demo_precheck.py` (17/17) avant de passer devant le jury.
 
 ## 6. Mise à jour du 8 décembre 2026 (remplace les chiffres des sections précédentes)
-**Bilan à citer** : navigateur 183/183, données 39/39, intégration 764 réussis et 4 échecs dus à une mise en veille du PC (rejoués avec succès), Kubernetes 13/13. Après un dernier correctif de l'assistant, seuls ses tests ont été rejoués. La recette A1–A10 (231/231) date du 23 novembre.
+**Bilan à citer** : navigateur 183/183, données 39/39, intégration 764 réussis et 4 échecs dus à une mise en veille du PC (rejoués avec succès), Kubernetes 15/15. Après un dernier correctif de l'assistant, seuls ses tests ont été rejoués. La recette A1–A10 (231/231) date du 23 novembre. Après le streaming gRPC : contrats 55, services 365/365, réparations 74/74, base 143/143.
 
 **Si le jury demande à voir** (preuves, sans démonstration en direct) :
 | Sujet | Montrer |
 |---|---|
-| gRPC et TLS mutuel | `Backend/contracts/proto/inventory/v1/inventory.proto`, ADR-021, `tests/integration/repairs/test_grpc_revocation.py` |
+| gRPC et TLS mutuel | `Backend/contracts/proto/inventory/v1/inventory.proto`, ADR-021, `tests/integration/repairs/test_grpc_revocation.py`, `docs/evidence/grpc-streaming-20261208.txt` |
 | Double clic et plusieurs instances | `docs/idempotence.md`, `docs/evidence/deux-instances-20261208.txt` |
-| Registre de services | ADR-024, `docs/evidence/kubernetes-20261208-trois-noeuds.txt` |
+| Registre de services | ADR-024, `docs/evidence/kubernetes-20261208-pipeline.txt` |
 | Façade d'identité | `python scripts/auth_demo.py` (pile démarrée) |
 
 **À ne plus affirmer** : « gRPC absent », « aucun dépôt Git », « une seule instance testée ». **À ne toujours pas affirmer** : haute disponibilité, CI sur GitHub, Azure, mobile natif, anonymisation.

@@ -68,7 +68,7 @@ module.exports = () => [
   table(['Service', 'Technologie', 'Données', 'Rôle'], [
     ['api-gateway', 'NGINX 1.28 (+ gateway-auth-service, FastAPI)', '—', 'JWT (auth_request), limitation d\'appels, routage'],
     ['orders-service', 'Java 21, Spring Boot', 'schéma `orders`', 'Commandes, Saga, idempotence, outbox'],
-    ['stock-service', 'Java 21, Spring Boot', 'schéma `inventory`', 'Stock, entrepôts, réservations, exemplaires ; serveur gRPC'],
+    ['stock-service', 'Java 21, Spring Boot', 'schéma `inventory`', 'Stock, entrepôts, réservations, exemplaires ; serveur gRPC (dont un flux)'],
     ['payment-service', 'Java 21, Spring Boot', 'schéma `payments`', 'Paiement simulé, tentatives'],
     ['catalog-service', 'Python, FastAPI + GraphQL', 'MongoDB `reloop_catalog`', 'Catalogue et CRUD'],
     ['insights-service', 'Python, FastAPI', 'schéma `analytics`', 'Indicateurs et alertes temps réel'],

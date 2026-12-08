@@ -1,0 +1,46 @@
+Cluster kind « reloop » (1 plan de contrôle, 2 nœuds de travail) avec insights et le pipeline de données — 2026-12-08
+
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 14 items
+
+tests/k8s/test_service_registry.py::test_each_name_points_to_exactly_its_ready_pods PASSED
+tests/k8s/test_service_registry.py::test_the_two_copies_of_each_service_run_on_two_different_nodes PASSED
+tests/k8s/test_service_registry.py::test_nothing_in_the_cluster_depends_on_compose PASSED
+tests/k8s/test_service_registry.py::test_every_service_is_reached_by_its_name PASSED
+tests/k8s/test_service_registry.py::test_an_order_crosses_four_services_found_through_the_registry PASSED
+tests/k8s/test_service_registry.py::test_an_event_crosses_the_whole_data_pipeline_inside_the_cluster 
+alerte de stock bas visible après 31 s
+PASSED
+tests/k8s/test_service_registry.py::test_a_destroyed_pod_is_replaced_in_the_registry_while_calls_keep_succeeding 
+AVANT ['10.244.1.16', '10.244.2.23']  APRÈS ['10.244.1.26', '10.244.2.23']  appels pendant le remplacement : 5, codes [200]
+PASSED
+tests/k8s/test_service_registry.py::test_auth_service_is_reachable_by_its_name_and_the_grpc_port_requires_mutual_tls PASSED
+tests/k8s/test_service_registry.py::test_the_catalog_reads_the_demo_stock_over_grpc_inside_the_cluster PASSED
+tests/k8s/test_service_registry.py::test_a_repair_is_matched_with_a_certified_unit_read_over_grpc PASSED
+tests/k8s/test_service_registry.py::test_certificates_are_renewed_inside_the_cluster_without_restarting_anything PASSED
+tests/k8s/test_service_registry.py::test_orders_survive_the_replacement_of_the_database_pods connexions Keycloak refusées après le remplacement de PostgreSQL : 3
+PASSED
+tests/k8s/test_service_registry.py::test_a_revoked_certificate_is_refused_in_the_cluster_and_its_service_carries_on 
+révocation effective dans le cluster après 6 s : UNAUTHENTICATED certificat client révoqué
+PASSED
+tests/k8s/test_service_registry.py::test_the_application_keeps_answering_while_a_worker_node_is_emptied 
+nœud vidé : reloop-worker ; appels pendant l'opération : 156, échecs : 0 [] ; durée 38 s ; lents ou en échec : []
+PASSED
+
+======================= 14 passed in 391.99s (0:06:31) ========================
+
+--- ajout : flux gRPC dans le cluster ---
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 15 items / 14 deselected / 1 selected
+
+tests/k8s/test_service_registry.py::test_the_forecast_receives_the_stock_movements_as_a_grpc_stream PASSED [100%]
+
+====================== 1 passed, 14 deselected in 22.74s ======================

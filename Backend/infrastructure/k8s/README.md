@@ -21,14 +21,15 @@ Les deux clients gRPC en Python reçoivent `GRPC_DNS_RESOLVER=native` : mesuré 
 Prérequis : Docker Desktop, `kind`, `.env` et l'environnement `.venv`. Compose sert seulement à **construire** les images ; il peut rester arrêté.
 
 ```powershell
-docker compose --profile core build
+docker compose --profile core --profile data build
 ```
 
 ```powershell
 .venv\Scripts\python.exe scripts\k8s.py up
 ```
 
-Le script crée le cluster, démarre les bases, rejoue les migrations, démarre Keycloak, charge les données de démonstration puis les services.
+Le script crée le cluster, démarre les bases, rejoue les migrations, démarre Keycloak, charge les données de démonstration, démarre le pipeline de
+données puis les services. Prévoir plusieurs minutes et plusieurs gigaoctets (l'image Spark seule pèse 2,6 Go).
 
 | Adresse (127.0.0.1) | Rôle |
 |---|---|
@@ -48,17 +49,17 @@ Le script crée le cluster, démarre les bases, rejoue les migrations, démarre 
 
 ## Ce qui est dans le cluster, et ce qui n'y est pas
 
-- **Dedans** : passerelle, validateur de jetons, auth, catalog, stock, orders, payment, repairs, assistant (**2 Pods chacun**, sur deux nœuds de
-  travail) ; PostgreSQL et MongoDB (volumes persistants), Keycloak, `grpc-certs` (sur le plan de contrôle) ; migrations Flyway et Alembic en `Job`.
+- **Dedans** : passerelle, validateur de jetons, auth, catalog, stock, orders, payment, repairs, assistant, insights (**2 Pods chacun**, sur deux
+  nœuds de travail) ; Kafka, MinIO, relais outbox et Spark (**1 Pod chacun**, sur le plan de contrôle) ; PostgreSQL et MongoDB (volumes persistants), Keycloak, `grpc-certs` (sur le plan de contrôle) ; migrations Flyway et Alembic en `Job`.
 - Les fichiers du dépôt (SQL, realm, thème, script des certificats) sont repris tels quels en `ConfigMap` : une seule définition avec Compose.
-- **Pas dedans** : insights, Kafka, outbox-relay, Spark, MinIO, l'observabilité et les applications web (les routes d'insights répondent 502 par
-  la passerelle du cluster). Les événements restent donc dans les tables `outbox_events`.
+- **Pas dedans** : l'observabilité (Prometheus, Grafana, Tempo) et les applications web. Le traitement batch Spark de réconciliation n'est pas
+  planifié dans le cluster.
 
 ## Limites
 
 - Cluster **local** : trois nœuds qui sont trois conteneurs d'une même machine. Démonstration, pas une production ; aucun hébergement distant
   (aucun compte cloud, publication interdite).
-- Bases, Keycloak et autorité des certificats restent en **un seul exemplaire**, sur le plan de contrôle : seul un nœud de travail peut être
+- Bases, Keycloak, Kafka, MinIO, Spark et autorité des certificats restent en **un seul exemplaire**, sur le plan de contrôle : seul un nœud de travail peut être
   mis en maintenance sans coupure.
 - La mise en maintenance est mesurée sur des lectures (état du catalogue et des commandes, liste des commandes), pas sur des écritures.
 - Keycloak en mode développement (HTTP), bases sans réplica ni sauvegarde.

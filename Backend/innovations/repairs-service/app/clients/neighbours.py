@@ -1,4 +1,4 @@
-"""Clients des services voisins (catalogue GraphQL ; inventory en REST et, pour la lecture groupée des exemplaires, en gRPC). Appels bornés (timeouts), jeton de compte de service mis en cache.
+"""Clients des services voisins (catalogue GraphQL ; inventory en REST et, pour les lectures volumineuses, en gRPC). Appels bornés (timeouts), jeton de compte de service mis en cache.
 
 Une erreur réseau devient `Upstream` (jamais confondue avec un refus métier) ; un refus métier d'inventory (409) devient `Refused` avec son code.
 """
@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -83,18 +84,9 @@ class Neighbours:
         """Exemplaires certifiés disponibles de plusieurs produits (gRPC, voir inventory_grpc.py)."""
         return self.inventory_grpc.certified_units(product_ids)
 
-    def movements(self, max_pages: int = 30) -> list[dict]:
-        """Historique des mouvements de stock (le plus récent d'abord) : sert à reconstituer les sorties confirmées (CONSUME) pour la prévision."""
-        out: list[dict] = []
-        for page in range(1, max_pages + 1):
-            r = self._call("GET", f"{self.s.inventory_url}/v1/inventory/movements", params={"page": page, "page_size": 100})
-            if r.status_code != 200:
-                raise Upstream(f"inventaire : réponse {r.status_code}")
-            body = r.json()
-            out += body["items"]
-            if len(out) >= body["total"] or not body["items"]:
-                break
-        return out
+    def consumed_since(self, since: datetime) -> list[dict]:
+        """Sorties de stock confirmées (mouvements CONSUME) depuis `since`, reçues en streaming gRPC : sert à la prévision."""
+        return self.inventory_grpc.movements(since, "CONSUME")
 
     def unit(self, unit_id: str) -> dict | None:
         r = self._call("GET", f"{self.s.inventory_url}/v1/inventory/units/{unit_id}")

@@ -15,6 +15,7 @@ import com.reloop.common.event.OutboxWriter;
 import com.reloop.common.exception.ApiException;
 import com.reloop.stock.config.ReservationProperties;
 import com.reloop.stock.dto.AvailabilityResponse;
+import com.reloop.stock.dto.MovementResponse;
 import com.reloop.stock.dto.MovementPageResponse;
 import com.reloop.stock.dto.ReceiptRequest;
 import com.reloop.stock.dto.ReservationItemResponse;
@@ -78,6 +79,11 @@ public class InventoryService {
 
     public MovementPageResponse movements(Integer productId, Long warehouseId, int page, int pageSize) {
         return stockRepo.movementPage(productId, warehouseId, page, pageSize);
+    }
+
+    /** Un paquet du flux de mouvements (gRPC) : voir StockRepository#movementsAfter. */
+    public List<MovementResponse> movementsAfter(OffsetDateTime afterAt, long afterId, OffsetDateTime until, String movementType, int limit) {
+        return stockRepo.movementsAfter(afterAt, afterId, until, movementType, limit);
     }
 
     public StockLineResponse stockLine(int productId, long warehouseId) {

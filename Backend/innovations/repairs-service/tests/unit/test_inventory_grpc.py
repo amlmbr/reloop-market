@@ -4,6 +4,7 @@ import os
 import tempfile
 import time
 from concurrent import futures
+from datetime import datetime, timezone
 from pathlib import Path
 
 import grpc
@@ -22,6 +23,19 @@ class FakeInventory(inventory_pb2_grpc.InventoryAvailabilityServicer):
         self.fail: grpc.StatusCode | None = None
         self.delay = 0.0
         self.drop_last = False
+        self.requests, self.moves, self.break_after = [], 0, None
+
+    def StreamStockMovements(self, request, context):
+        self.requests.append(request)
+        self.tokens.append(dict(context.invocation_metadata()).get("authorization"))
+        time.sleep(self.delay)
+        for start in range(1, self.moves + 1, 2 if self.break_after else 200):
+            if self.break_after is not None and start > self.break_after:
+                context.abort(grpc.StatusCode.UNAVAILABLE, "coupure de test")
+            end = min(start + (2 if self.break_after else 200), self.moves + 1)
+            yield inventory_pb2.StockMovementBatch(items=[
+                inventory_pb2.StockMovement(id=i, product_id=1, warehouse_id=2, movement_type="CONSUME", quantity_delta=-1,
+                                            occurred_at=Timestamp(seconds=1_800_000_000 + i)) for i in range(start, end)])
 
     def BatchListCertifiedUnits(self, request, context):
         self.batches.append(list(request.product_ids))
@@ -116,3 +130,22 @@ def test_renewed_certificate_files_open_a_new_channel_and_unchanged_ones_do_not(
         client._current_stub()
         client._current_stub()
         assert len(opened) == 2 and client.channel is opened[1]
+
+
+def test_a_stream_returns_every_movement_without_any_cap(fake):
+    servicer, client, _ = fake
+    servicer.moves = 5_000  # au-delà de l'ancien plafond de 3 000 lignes du REST paginé
+    since = datetime(2026, 9, 1, tzinfo=timezone.utc)
+    out = client.movements(since, "CONSUME")
+    assert [m["id"] for m in out] == list(range(1, 5_001))
+    assert out[0] == {"id": 1, "product_id": 1, "warehouse_id": 2, "movement_type": "CONSUME", "quantity_delta": -1, "reserved_delta": 0,
+                      "occurred_at": "2027-01-15T08:00:01.000000+00:00"}
+    assert servicer.requests[0].movement_type == "CONSUME" and servicer.requests[0].since.ToDatetime(tzinfo=timezone.utc) == since
+    assert servicer.tokens == ["Bearer jeton"]
+
+
+def test_a_broken_stream_is_an_error_never_a_partial_history(fake):
+    servicer, client, _ = fake
+    servicer.moves, servicer.break_after = 10, 4
+    with pytest.raises(Upstream, match="UNAVAILABLE"):
+        client.movements()

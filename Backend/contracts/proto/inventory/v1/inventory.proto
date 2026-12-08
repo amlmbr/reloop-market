@@ -1,14 +1,14 @@
 // Contrat gRPC INTERNE de stock-service (service à service ; jamais exposé par la passerelle ni publié sur l'hôte).
 //
 // Serveur : stock-service (Java, port 9090) — com.reloop.stock.grpc.
-// Clients : repairs-service (exemplaires certifiés, app/clients/inventory_grpc.py) ; catalog-service (disponibilité du champ GraphQL
+// Clients : repairs-service (exemplaires certifiés ; mouvements de stock en streaming pour la prévision, app/clients/inventory_grpc.py) ; catalog-service (disponibilité du champ GraphQL
 //           `availability`, app/clients/stock_grpc.py, avec le jeton de l'appelant).
 // Le code généré (Java et Python) est produit à la construction à partir de CE fichier ; il n'est jamais écrit à la main ni versionné.
 // L'API REST /v1 reste le contrat des navigateurs et des intégrateurs (voir contracts/openapi).
 //
-// Règles communes aux deux méthodes :
+// Règles communes aux méthodes :
 //  - authentification : jeton Keycloak en métadonnée `authorization: Bearer …`, revalidé par stock-service (même décodeur que le REST) ;
-//  - échéance : le client fixe une deadline (2 s) ; DEADLINE_EXCEEDED = résultat inconnu, jamais un refus métier ;
+//  - échéance : le client fixe une deadline (2 s ; 30 s pour le flux) ; DEADLINE_EXCEEDED = résultat inconnu, jamais un refus métier ;
 //  - erreurs : INVALID_ARGUMENT (liste vide, plus de 100 identifiants ou identifiant ≤ 0), UNAUTHENTICATED, PERMISSION_DENIED, UNAVAILABLE ;
 //  - évolution : uniquement additive dans le paquet v1 (un numéro de champ n'est jamais réutilisé).
 syntax = "proto3";
@@ -65,9 +65,34 @@ message BatchListCertifiedUnitsResponse {
   repeated ProductCertifiedUnits items = 1; // une entrée par identifiant demandé, dans l'ordre ; `units` vide si aucun exemplaire
 }
 
+// Flux de mouvements : tous les filtres sont facultatifs.
+message StreamStockMovementsRequest {
+  google.protobuf.Timestamp since = 1; // mouvements à partir de cet instant (inclus) ; absent = tout l'historique
+  string movement_type = 2;            // CONSUME, RECEIPT… ; vide = tous
+}
+
+message StockMovement {
+  int64 id = 1;
+  int32 product_id = 2;
+  int64 warehouse_id = 3;
+  string movement_type = 4;
+  int32 quantity_delta = 5;
+  int32 reserved_delta = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}
+
+// Un message du flux : un paquet de mouvements. Un message par ligne coûtait plus cher que le REST paginé (mesuré).
+message StockMovementBatch {
+  repeated StockMovement items = 1; // 1 à 200 mouvements
+}
+
 service InventoryAvailability {
   // Rôles : admin, catalog_manager, analyst, logistics, sales, customer, service_account (comme GET /v1/availability).
   rpc BatchGetAvailability(BatchGetAvailabilityRequest) returns (BatchGetAvailabilityResponse);
   // Rôles : admin, catalog_manager, analyst, logistics, service_account (comme GET /v1/inventory/units).
   rpc BatchListCertifiedUnits(BatchListCertifiedUnitsRequest) returns (BatchListCertifiedUnitsResponse);
+  // STREAMING SERVEUR : des paquets de mouvements, du plus ancien au plus récent, jusqu'à l'instant de la demande. Le serveur lit un paquet
+  // dans la base seulement quand le client peut le recevoir (contre-pression). Un flux interrompu est INCOMPLET : le client ne garde rien.
+  // Rôles : admin, analyst, logistics, service_account (comme GET /v1/inventory/movements).
+  rpc StreamStockMovements(StreamStockMovementsRequest) returns (stream StockMovementBatch);
 }

@@ -1,0 +1,47 @@
+# MinIO DANS le cluster (stockage objet du lac) : un seul exemplaire, volume persistant, sur le plan de contrôle.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: minio-data, namespace: reloop }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: minio, namespace: reloop, labels: { app: minio } }
+spec:
+  selector: { app: minio }
+  ports:
+    - { name: http, port: 9000, targetPort: http }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: minio, namespace: reloop, labels: { app: minio } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: minio } }
+  template:
+    metadata: { labels: { app: minio } }
+    spec:
+      enableServiceLinks: false      # sinon Kubernetes injecte MINIO_PORT, que MinIO prendrait pour un réglage
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      securityContext: { fsGroup: 10001 }
+      containers:
+        - name: minio
+          image: reloop-minio:2025-10-15
+          imagePullPolicy: Never
+          ports:
+            - { name: http, containerPort: 9000 }
+          env:
+            - { name: MINIO_ROOT_USER, value: "__MINIO_ROOT_USER__" }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MINIO_ROOT_PASSWORD } } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          readinessProbe: { httpGet: { path: /minio/health/live, port: http }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /minio/health/live, port: http }, initialDelaySeconds: 30, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 256Mi }, limits: { memory: 1Gi } }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: minio-data } }

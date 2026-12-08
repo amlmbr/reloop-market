@@ -365,3 +365,9 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Vérifié** : Word et PDF régénérés, **23 pages** (limite 15 à 25), annexe F au sommaire ; mise en page contrôlée sur les vignettes des pages. Contrôles `secret_scan.py` et `check_headers.py` relancés. Les tests applicatifs n'ont pas été relancés : aucun code applicatif n'a changé.
 - **Défaut d'outillage** : `export_pdf.ps1` a laissé Word bloqué sans fenêtre à plusieurs reprises ; chemins passés en chaînes simples et étapes affichées, puis deux exports réussis de suite. Cause non établie.
 - **Non fait** : nom de l'équipe sur la page de garde ; répétition de la soutenance. Commit fait ensuite à la demande, sur la branche `dossier-soutenance-20261208`.
+
+## Streaming gRPC et pipeline dans Kubernetes (2026-12-08)
+- **Fait** : `StreamStockMovements` (streaming serveur, migration `inventory` V3, [mesure](evidence/grpc-streaming-20261208.txt)) ; `insights`, Kafka, MinIO, relais et Spark dans le cluster, **tests/k8s 15/15** ([preuve](evidence/kubernetes-20261208-pipeline.txt)) ; dictionnaire, ADR-021/024, sources du dossier, soutenance et matrices mis à jour.
+- **Pause à la demande (PC éteint)** pendant l'intégration, puis reprise. Statique, unitaires et Java passés avant la pause.
+- **Vérifié à la reprise** ([preuve](evidence/tests-streaming-integration-20261208.txt)) : contrats 55/55, intégration services 365/365, réparations 74/74, base 143/143 (après suppression, avec accord, d'un client de test sans commande resté de la campagne interrompue). Word et PDF régénérés (23 pages).
+- **Non rejoué** : intégration auth et assistant, données, navigateur. **Restes** : 4 produits de test (`scripts/test_residue.py`). Commit fait ensuite à la demande, sur la branche `streaming-kubernetes-20261208`.

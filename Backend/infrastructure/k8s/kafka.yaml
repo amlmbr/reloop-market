@@ -1,0 +1,63 @@
+# Kafka DANS le cluster : un seul courtier (comme sous Compose), volume persistant, sur le plan de contrôle. Aucune réplication des topics.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: kafka-data, namespace: reloop }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: kafka, namespace: reloop, labels: { app: kafka } }
+spec:
+  selector: { app: kafka }
+  ports:
+    - { name: tcp, port: 9092, targetPort: tcp }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: kafka, namespace: reloop, labels: { app: kafka } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: kafka } }
+  template:
+    metadata: { labels: { app: kafka } }
+    spec:
+      enableServiceLinks: false      # sinon Kubernetes injecte KAFKA_PORT, que l'image prendrait pour un réglage
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      securityContext: { fsGroup: 1000 }
+      containers:
+        - name: kafka
+          image: apache/kafka:4.3.2
+          imagePullPolicy: Never
+          ports:
+            - { name: tcp, containerPort: 9092 }
+          env:
+            - { name: KAFKA_NODE_ID, value: "1" }
+            - { name: KAFKA_PROCESS_ROLES, value: "broker,controller" }
+            - { name: KAFKA_LISTENERS, value: "INTERNAL://:9092,CONTROLLER://:9093" }
+            - { name: KAFKA_ADVERTISED_LISTENERS, value: "INTERNAL://kafka:9092" }
+            - { name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP, value: "INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT" }
+            - { name: KAFKA_INTER_BROKER_LISTENER_NAME, value: "INTERNAL" }
+            - { name: KAFKA_CONTROLLER_LISTENER_NAMES, value: "CONTROLLER" }
+            # localhost : le nom « kafka » n'a d'adresse qu'une fois le Pod prêt, et le courtier est son propre contrôleur.
+            - { name: KAFKA_CONTROLLER_QUORUM_VOTERS, value: "1@localhost:9093" }
+            - { name: KAFKA_AUTO_CREATE_TOPICS_ENABLE, value: "false" }
+            - { name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR, value: "1" }
+            - { name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR, value: "1" }
+            - { name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS, value: "0" }
+            - { name: KAFKA_LOG_DIRS, value: "/var/lib/kafka/data" }
+            - { name: KAFKA_LOG_RETENTION_HOURS, value: "168" }
+            - { name: CLUSTER_ID, value: "reloop-dev-cluster-0001" }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/kafka/data }
+          startupProbe: { tcpSocket: { port: tcp }, periodSeconds: 5, failureThreshold: 60 }
+          readinessProbe: { tcpSocket: { port: tcp }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: tcp }, periodSeconds: 10, failureThreshold: 6 }
+          resources: { requests: { cpu: 100m, memory: 512Mi }, limits: { memory: 1536Mi } }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: kafka-data } }

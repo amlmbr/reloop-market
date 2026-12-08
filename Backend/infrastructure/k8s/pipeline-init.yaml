@@ -1,0 +1,54 @@
+# Topics Kafka et zones du lac, créés une fois (relançables) : mêmes commandes et mêmes fichiers que sous Compose.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: kafka-init, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: kafka-init
+          image: apache/kafka:4.3.2
+          imagePullPolicy: Never
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              set -e
+              for t in orders inventory payments repairs; do
+                /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic reloop.$t.events --partitions 3 --replication-factor 1 --config retention.ms=604800000
+              done
+              /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: minio-init, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: minio-init
+          image: reloop-minio:2025-10-15
+          imagePullPolicy: Never
+          command: ["/bin/sh", "/init/init.sh"]
+          env:
+            - { name: MINIO_ROOT_USER, value: "__MINIO_ROOT_USER__" }
+            - { name: MINIO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MINIO_ROOT_PASSWORD } } }
+            - { name: MINIO_SPARK_ACCESS_KEY, value: "__MINIO_SPARK_ACCESS_KEY__" }
+            - { name: MINIO_SPARK_SECRET_KEY, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MINIO_SPARK_SECRET_KEY } } }
+            - { name: MC_CONFIG_DIR, value: "/tmp/mc" }
+          volumeMounts:
+            - { name: files, mountPath: /init, readOnly: true }
+            - { name: files, mountPath: /pipeline-policy.json, subPath: pipeline-policy.json, readOnly: true }
+      volumes:
+        - { name: files, configMap: { name: minio-init-files } }

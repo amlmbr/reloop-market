@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Déploie ReLoop dans un cluster Kubernetes local à trois nœuds : services applicatifs en double, PostgreSQL, MongoDB, Keycloak et certificats gRPC.
+"""Déploie ReLoop dans un cluster Kubernetes local à trois nœuds : services applicatifs en double, PostgreSQL, MongoDB, Keycloak, certificats gRPC
+et pipeline de données (Kafka, MinIO, relais outbox, Spark).
 Kubernetes y sert de REGISTRE DE SERVICES. La pile Compose n'a pas besoin de tourner (elle ne sert qu'à construire les images).
 
     python scripts/k8s.py up        # cluster kind « reloop », images, secrets, bases, migrations, données de démonstration, services
@@ -29,14 +30,19 @@ KUBECONFIG = ROOT / ".kube" / "reloop.yaml"
 CLUSTER, NAMESPACE, NODE = "reloop", "reloop", "reloop-control-plane"
 PUBLIC_URL = "http://localhost:18091"                       # Keycloak DU CLUSTER : émetteur des jetons
 HOST_PORTS = {"POSTGRES_PORT": "55433", "MONGO_PORT": "57018", "KEYCLOAK_PORT": "18091", "KEYCLOAK_PUBLIC_URL": PUBLIC_URL}
-SERVICES = ["gateway-auth-service", "auth-service", "catalog-service", "stock-service", "payment-service", "orders-service", "repairs-service", "assistant-service", "api-gateway"]
+SERVICES = ["gateway-auth-service", "auth-service", "catalog-service", "stock-service", "payment-service", "orders-service", "repairs-service", "assistant-service", "insights-service", "api-gateway"]
 INFRA_IMAGES = ["postgres:16.6", "mongo:7.0.16", "quay.io/keycloak/keycloak:26.8.1", "flyway/flyway:11.3.4", "reloop-insights-migrate:dev"]
 DB_JOBS = ["db-bootstrap", "db-migrations", "db-grants"]      # dans cet ordre
+PIPELINE_STORES = ["kafka", "minio"]                          # puis leurs topics et zones (pipeline-init), puis les traitements
+PIPELINE_WORKERS = ["outbox-relay", "spark-streaming"]
+# Tout le pipeline est en un exemplaire sur le plan de contrôle : ses images ne sont chargées que sur ce nœud (Spark pèse 2,6 Go).
+PIPELINE_IMAGES = ["apache/kafka:4.3.2", "reloop-minio:2025-10-15", "reloop-outbox-relay:dev", "reloop-spark-streaming:4.0.5"]
 SECRET_KEYS = ["POSTGRES_PASSWORD", "PG_ORDERS_OWNER_PASSWORD", "PG_ORDERS_SVC_PASSWORD", "PG_INVENTORY_OWNER_PASSWORD", "PG_INVENTORY_SVC_PASSWORD",
                "PG_PAYMENTS_OWNER_PASSWORD", "PG_PAYMENTS_SVC_PASSWORD", "PG_KEYCLOAK_PASSWORD", "PG_ANALYTICS_OWNER_PASSWORD", "PG_ANALYTICS_WRITER_PASSWORD",
                "PG_INSIGHTS_SVC_PASSWORD", "PG_REPAIRS_OWNER_PASSWORD", "PG_REPAIRS_SVC_PASSWORD", "PG_ASSISTANT_OWNER_PASSWORD", "PG_ASSISTANT_SVC_PASSWORD",
                "MONGO_ROOT_PASSWORD", "MONGO_CATALOG_OWNER_PASSWORD", "MONGO_CATALOG_SVC_PASSWORD",
-               "KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_ORDERS_CLIENT_SECRET", "KEYCLOAK_REPAIRS_CLIENT_SECRET", "SEED_USER_PASSWORD"]
+               "KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_ORDERS_CLIENT_SECRET", "KEYCLOAK_REPAIRS_CLIENT_SECRET", "SEED_USER_PASSWORD",
+               "MINIO_ROOT_PASSWORD", "MINIO_SPARK_SECRET_KEY", "PSEUDO_KEY"]
 
 
 def run(command: list[str], input_text: str | None = None, quiet: bool = False) -> str:
@@ -66,11 +72,12 @@ def dotenv() -> dict[str, str]:
     return {k.strip(): v.strip() for k, _, v in pairs}
 
 
-def load_image(image: str) -> None:
+def load_image(image: str, only_node: str | None = None) -> None:
     """kind load, puis import direct dans le nœud quand le magasin d'images de Docker ne permet pas le premier (images multi-plateformes)."""
-    if subprocess.run(["kind", "load", "docker-image", image, "--name", CLUSTER], capture_output=True).returncode == 0:
+    target = ["--nodes", only_node] if only_node else []
+    if subprocess.run(["kind", "load", "docker-image", image, "--name", CLUSTER, *target], capture_output=True).returncode == 0:
         return
-    for node in run(["kind", "get", "nodes", "--name", CLUSTER], quiet=True).split():
+    for node in [only_node] if only_node else run(["kind", "get", "nodes", "--name", CLUSTER], quiet=True).split():
         save = subprocess.Popen(["docker", "save", "--platform", "linux/amd64", image], stdout=subprocess.PIPE)
         imported = subprocess.run(["docker", "exec", "-i", node, "ctr", "--namespace", "k8s.io", "images", "import", "-"], stdin=save.stdout, capture_output=True)
         if save.wait() != 0 or imported.returncode != 0:
@@ -94,6 +101,8 @@ def repository_files() -> list[dict]:
     for schema, service in (("orders", "orders-service"), ("inventory", "stock-service"), ("payments", "payment-service")):
         config_map(f"flyway-{schema}-sql", {p.name: p for p in (backend / "services" / service / "src" / "main" / "resources" / "db" / "migration").glob("*.sql")})
     config_map("grpc-certs-script", {"gen-certs.sh": backend / "infrastructure" / "grpc" / "gen-certs.sh", "publish-certs.py": K8S / "publish-certs.py"})
+    minio = backend / "data-platform" / "minio"
+    config_map("minio-init-files", {"init.sh": minio / "init.sh", "pipeline-policy.json": minio / "pipeline-policy.json"})
     keycloak = backend / "infrastructure" / "keycloak"
     config_map("keycloak-realm", {"reloop-realm.json": keycloak / "realm" / "reloop-realm.json"})
     theme = {p.relative_to(keycloak / "theme" / "reloop").as_posix(): p for p in sorted((keycloak / "theme" / "reloop").rglob("*")) if p.is_file()}
@@ -134,17 +143,17 @@ def up() -> None:
     if missing:
         raise SystemExit(f"variables absentes du .env : {', '.join(missing)}")
     images = [image_of(s) for s in SERVICES] + INFRA_IMAGES
-    absent = [i for i in images if subprocess.run(["docker", "image", "inspect", i], capture_output=True).returncode != 0]
+    absent = [i for i in images + PIPELINE_IMAGES if subprocess.run(["docker", "image", "inspect", i], capture_output=True).returncode != 0]
     if absent:
-        raise SystemExit(f"images absentes ({', '.join(absent)}) : docker compose --profile core build, puis docker pull pour les images publiques")
+        raise SystemExit(f"images absentes ({', '.join(absent)}) : docker compose --profile core --profile data build, puis docker pull pour les images publiques")
 
     KUBECONFIG.parent.mkdir(exist_ok=True)
     if CLUSTER not in run(["kind", "get", "clusters"], quiet=True).split():
         print("création du cluster « reloop »…", flush=True)
         run(["kind", "create", "cluster", "--config", str(K8S / "kind-cluster.yaml"), "--kubeconfig", str(KUBECONFIG), "--wait", "180s"], quiet=True)
-    for image in images:
+    for image, node in [(i, None) for i in images] + [(i, NODE) for i in PIPELINE_IMAGES]:
         print(f"chargement de {image}", flush=True)
-        load_image(image)
+        load_image(image, node)
 
     apply((K8S / "namespace.yaml").read_text(encoding="utf-8"))
     apply({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "reloop-secrets", "namespace": NAMESPACE},
@@ -157,7 +166,9 @@ def up() -> None:
     dns = kubectl("-n", "kube-system", "get", "service", "kube-dns", "-o", "jsonpath={.spec.clusterIP}").strip()
     values = {"ISSUER": f"{PUBLIC_URL}/realms/reloop", "PUBLIC_URL": PUBLIC_URL, "DNS": dns, "THEME_ITEMS": json.dumps(theme_items),
               "PG_SUPERUSER": env.get("POSTGRES_SUPERUSER") or "postgres", "MONGO_ROOT_USER": env.get("MONGO_ROOT_USER") or "mongo_root",
-              "KEYCLOAK_ADMIN_USER": env.get("KEYCLOAK_ADMIN_USER") or "kc_admin"}
+              "KEYCLOAK_ADMIN_USER": env.get("KEYCLOAK_ADMIN_USER") or "kc_admin",
+              "MINIO_ROOT_USER": env.get("MINIO_ROOT_USER") or "minio_root", "MINIO_SPARK_ACCESS_KEY": env.get("MINIO_SPARK_ACCESS_KEY") or "spark_pipeline",
+              "PSEUDO_KEY_ID": env.get("PSEUDO_KEY_ID") or "k1"}
 
     for name in ("postgres", "mongo"):
         apply(manifest(name, values))
@@ -171,6 +182,18 @@ def up() -> None:
         apply(manifest(name, values))
         rolled_out(name)
     load_demo_data(env)
+
+    for name in PIPELINE_STORES:
+        apply(manifest(name, values))
+        rolled_out(name)
+    apply(manifest("pipeline-init", values))
+    kubectl("-n", NAMESPACE, "wait", "--for=condition=complete", "job/kafka-init", "job/minio-init", "--timeout=420s")
+    print("terminé : topics Kafka et zones du lac", flush=True)
+    for name in PIPELINE_WORKERS:
+        apply(manifest(name, values))
+    kubectl("-n", NAMESPACE, "rollout", "restart", *(f"deployment/{w}" for w in PIPELINE_WORKERS))
+    for name in PIPELINE_WORKERS:
+        rolled_out(name)
 
     for service in SERVICES:
         apply(manifest(service, values))

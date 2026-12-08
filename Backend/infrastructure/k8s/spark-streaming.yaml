@@ -1,0 +1,38 @@
+# Spark Structured Streaming (mode local, un seul exemplaire : deux écriraient les mêmes points de reprise). Ceux-ci sont dans MinIO,
+# un Pod relancé reprend donc au dernier lot validé. Personne ne l'appelle : pas de Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: spark-streaming, namespace: reloop, labels: { app: spark-streaming } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: spark-streaming } }
+  template:
+    metadata: { labels: { app: spark-streaming } }
+    spec:
+      enableServiceLinks: false      # sinon Kubernetes injecte des variables SPARK_*
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: spark-streaming
+          image: reloop-spark-streaming:4.0.5
+          imagePullPolicy: Never
+          ports:
+            - { name: ui, containerPort: 4040 }
+          env:
+            - { name: KAFKA_BOOTSTRAP, value: "kafka:9092" }
+            - { name: S3_ENDPOINT, value: "http://minio:9000" }
+            - { name: S3_ACCESS_KEY, value: "__MINIO_SPARK_ACCESS_KEY__" }
+            - { name: S3_SECRET_KEY, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MINIO_SPARK_SECRET_KEY } } }
+            - { name: PG_HOST, value: "postgres" }
+            - { name: PG_ANALYTICS_WRITER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ANALYTICS_WRITER_PASSWORD } } }
+            - { name: PSEUDO_KEY, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PSEUDO_KEY } } }
+            - { name: PSEUDO_KEY_ID, value: "__PSEUDO_KEY_ID__" }
+            - { name: TRIGGER_SECONDS, value: "5" }
+            - { name: SPARK_CORES, value: "2" }
+            - { name: SPARK_DRIVER_MEMORY, value: "1g" }
+          startupProbe: { tcpSocket: { port: ui }, periodSeconds: 5, failureThreshold: 90 }
+          readinessProbe: { tcpSocket: { port: ui }, periodSeconds: 10 }
+          livenessProbe: { tcpSocket: { port: ui }, periodSeconds: 20, failureThreshold: 6 }
+          resources: { requests: { cpu: 200m, memory: 1Gi }, limits: { memory: 2560Mi } }

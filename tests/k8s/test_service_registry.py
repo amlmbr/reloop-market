@@ -37,7 +37,7 @@ kc.OIDC = f"{kc.ISSUER}/protocol/openid-connect"
 
 
 APPS = ("api-gateway", "gateway-auth-service", "auth-service", "catalog-service", "stock-service", "orders-service", "payment-service",
-        "repairs-service", "assistant-service")
+        "repairs-service", "assistant-service", "insights-service")
 
 
 def auth(token: str) -> dict:
@@ -87,7 +87,7 @@ def gw(token, method, path, **kw):
 
 
 def test_each_name_points_to_exactly_its_ready_pods():
-    for service, replicas in [(name, 2) for name in APPS] + [("postgres", 1), ("mongo", 1), ("keycloak", 1)]:
+    for service, replicas in [(name, 2) for name in APPS] + [("postgres", 1), ("mongo", 1), ("keycloak", 1), ("kafka", 1), ("minio", 1)]:
         assert registered(service) == ready_pods(service) and len(registered(service)) == replicas, service
 
 
@@ -110,7 +110,7 @@ def test_nothing_in_the_cluster_depends_on_compose():
 
 
 def test_every_service_is_reached_by_its_name(tokens):
-    for name in ("orders", "inventory", "payment", "catalog", "repairs", "assistant"):
+    for name in ("orders", "inventory", "payment", "catalog", "repairs", "assistant", "insights"):
         r = gw(tokens["admin"], "GET", f"/v1/health/{name}")
         assert r.status_code == 200, (name, r.status_code, r.text[:200])
 
@@ -130,6 +130,26 @@ def test_an_order_crosses_four_services_found_through_the_registry(tokens):
     seen = gw(tokens["customer"], "POST", "/v1/catalog/graphql",
               json={"query": f"{{ product(productId: {pid}) {{ availability {{ quantityAvailable }} }} }}"}).json()           # catalog -> stock (gRPC)
     assert "errors" not in seen and seen["data"]["product"]["availability"]["quantityAvailable"] == 2, seen
+
+
+def test_an_event_crosses_the_whole_data_pipeline_inside_the_cluster(tokens):
+    """Réception de stock bas -> table outbox -> relais -> Kafka -> Spark -> lac MinIO et schéma analytics -> alerte lue par l'API d'insights."""
+    created = gw(tokens["catalog_manager"], "POST", "/v1/catalog/graphql", json={
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {"i": {"sku": new_sku("K"), "name": "Pièce de test pipeline", "category": "PUMP", "priceCents": 5000,
+                            "attributes": {"voltage": 230, "flow_rate": 150, "pressure": 15, "dimensions": {"length_mm": 100}}, "publish": True}}}).json()
+    pid = created["data"]["createProduct"]["productId"]
+    received = gw(tokens["service_account"], "POST", "/v1/inventory", json={"product_id": pid, "warehouse_id": 3, "quantity": 2},
+                  headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert received.status_code == 201, received.text
+    started, deadline, found = time.time(), time.time() + 300, False
+    while not found and time.time() < deadline:
+        r = gw(tokens["admin"], "GET", "/v1/alerts", params={"type": "LOW_STOCK"})
+        assert r.status_code == 200, (r.status_code, r.text[:200])
+        found = any(a["id"] == f"LOW_STOCK:{pid}:3" for a in r.json())
+        time.sleep(0 if found else 3)
+    print(f"\nalerte de stock bas visible après {time.time() - started:.0f} s")
+    assert found, "l'alerte n'est jamais arrivée : relais, Kafka ou Spark"
 
 
 def test_a_destroyed_pod_is_replaced_in_the_registry_while_calls_keep_succeeding(tokens):
@@ -191,6 +211,12 @@ def test_a_repair_is_matched_with_a_certified_unit_read_over_grpc(tokens):
     repair = matched_repair(tokens)
     accepted = gw(tokens["customer"], "POST", f"/v1/repairs/{repair['id']}/proposals/{repair['proposals'][0]['id']}/accept", headers={"Idempotency-Key": uuid.uuid4().hex})
     assert accepted.status_code == 200 and accepted.json()["status"] == "ACCEPTED", accepted.text
+
+
+def test_the_forecast_receives_the_stock_movements_as_a_grpc_stream(tokens):
+    """repairs -> stock en streaming serveur (TLS mutuel), dans le cluster."""
+    r = gw(tokens["admin"], "GET", "/v1/repairs/recommendations/forecast")
+    assert r.status_code == 200 and r.json()["categories"], (r.status_code, r.text[:200])
 
 
 def test_certificates_are_renewed_inside_the_cluster_without_restarting_anything(tokens):

@@ -3,6 +3,10 @@ package com.reloop.stock.grpc;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -15,6 +19,7 @@ import java.util.UUID;
 import java.util.stream.IntStream;
 
 import com.reloop.stock.dto.AvailabilityResponse;
+import com.reloop.stock.dto.MovementResponse;
 import com.reloop.stock.dto.UnitResponse;
 import com.reloop.stock.service.InventoryService;
 import com.reloop.stock.service.UnitService;
@@ -31,6 +36,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.BadJwtException;
@@ -142,5 +148,42 @@ class InventoryGrpcServiceTest {
         assertEquals("A", got.getGrade());
         assertEquals(OffsetDateTime.parse("2026-12-02T09:30:00.250Z").toEpochSecond(), got.getCertifiedAt().getSeconds());
         assertEquals(250_000_000, got.getCertifiedAt().getNanos());
+    }
+
+    private static MovementResponse movement(long id) {
+        return new MovementResponse(id, 5, 2, "CONSUME", -1, 0, null, null, OffsetDateTime.parse("2026-12-01T08:00:00Z").plusSeconds(id));
+    }
+
+    @Test
+    void theStreamSendsEveryChunkInOrderThenCompletes() {
+        OffsetDateTime since = OffsetDateTime.parse("2026-11-01T00:00:00Z");
+        List<MovementResponse> first = IntStream.rangeClosed(1, 200).mapToObj(i -> movement(i)).toList();
+        when(inventory.movementsAfter(any(), anyLong(), any(), eq("CONSUME"), anyInt()))
+                .thenReturn(first).thenReturn(List.of(movement(201))).thenReturn(List.of());
+        var request = StreamStockMovementsRequest.newBuilder().setMovementType("CONSUME")
+                .setSince(com.google.protobuf.Timestamp.newBuilder().setSeconds(since.toEpochSecond())).build();
+
+        var received = new java.util.ArrayList<StockMovement>();
+        stub("service_account").streamStockMovements(request).forEachRemaining(batch -> received.addAll(batch.getItemsList()));
+
+        assertEquals(IntStream.rangeClosed(1, 201).mapToObj(Long::valueOf).toList(), received.stream().map(StockMovement::getId).toList());
+        assertEquals(-1, received.get(0).getQuantityDelta());
+        // le deuxième paquet part du curseur du dernier mouvement envoyé, pas d'un décalage
+        verify(inventory).movementsAfter(eq(first.get(199).occurredAt()), eq(200L), any(), eq("CONSUME"), eq(InventoryGrpcService.STREAM_CHUNK));
+        verify(inventory).movementsAfter(eq(since), eq(0L), any(), eq("CONSUME"), eq(InventoryGrpcService.STREAM_CHUNK));
+    }
+
+    @Test
+    void theStreamIsRefusedToCustomersAndFailsLoudlyWhenTheDatabaseDoes() {
+        var request = StreamStockMovementsRequest.getDefaultInstance();
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> stub("customer").streamStockMovements(request).hasNext()));
+        assertEquals(Status.Code.PERMISSION_DENIED, code(() -> stub("sales").streamStockMovements(request).hasNext()));
+        assertEquals(Status.Code.UNAUTHENTICATED, code(() -> stub(null).streamStockMovements(request).hasNext()));
+        verifyNoInteractions(inventory);
+
+        when(inventory.movementsAfter(any(), anyLong(), any(), any(), anyInt()))
+                .thenReturn(List.of(movement(1))).thenThrow(new DataAccessResourceFailureException("base arrêtée"));
+        var stream = stub("analyst").streamStockMovements(request);
+        assertEquals(Status.Code.UNAVAILABLE, code(() -> stream.forEachRemaining(m -> { })));
     }
 }

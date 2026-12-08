@@ -291,3 +291,73 @@ def test_the_production_client_rereads_its_renewed_certificates():
     assert r.returncode == 0, r.stderr[-1200:]
     assert r.stdout.split() == ["True", "True", "True"]
 
+
+STREAM = """
+import json, sys, grpc
+from datetime import datetime
+from inventory.v1 import inventory_pb2 as pb, inventory_pb2_grpc as rpc
+read = lambda name: open("/certs/" + name, "rb").read()
+tls = grpc.ssl_channel_credentials(read("ca.crt"), private_key=read("client.key"), certificate_chain=read("client.crt"))
+stub = rpc.InventoryAvailabilityStub(grpc.secure_channel("stock-service:9090", tls))
+out = []
+for call in json.load(sys.stdin):
+    request = pb.StreamStockMovementsRequest(movement_type=call.get("type", ""))
+    if call.get("since"):
+        request.since.FromDatetime(datetime.fromisoformat(call["since"]))
+    try:
+        stream = stub.StreamStockMovements(request, timeout=60, metadata=[("authorization", "Bearer " + call["token"])])
+        out.append({"code": "OK", "rows": [[m.id, m.product_id, m.warehouse_id, m.movement_type, m.quantity_delta] for batch in stream for m in batch.items]})
+    except grpc.RpcError as e:
+        out.append({"code": e.code().name})
+print(json.dumps(out))
+"""
+
+
+def streams(*calls: dict) -> list[dict]:
+    r = subprocess.run(["docker", "exec", "-i", REPAIRS_CONTAINER, "python", "-c", STREAM], input=json.dumps(calls), capture_output=True, text=True,
+                       encoding="utf-8", timeout=180)
+    assert r.returncode == 0, r.stderr[-2000:]
+    return json.loads(r.stdout)
+
+
+def rest_movements(token: str) -> list[dict]:
+    rows, page = [], 1
+    while True:
+        body = httpx.get(f"{INVENTORY}/v1/inventory/movements", params={"page": page, "page_size": 100}, headers=auth(token), timeout=30).json()
+        rows += body["items"]
+        if len(rows) >= body["total"]:
+            return rows
+        page += 1
+
+
+def test_the_stream_sends_the_same_journal_as_rest_across_several_chunks(tokens):
+    for _ in range(3):  # le journal doit dépasser un paquet du serveur (200) pour que le curseur soit exercé sur la vraie base
+        model = new_model()
+        certified_unit(tokens, make_product(tokens, "Pompe pour flux gRPC", 4000, [(model, True)]), "A")
+    sa = tokens["service_account"]
+    rest = rest_movements(sa)
+    assert len(rest) > 200, f"journal trop court pour exercer plusieurs paquets : {len(rest)}"
+    consumed = [m for m in rest if m["movement_type"] == "CONSUME"]
+    since = sorted(m["occurred_at"] for m in consumed)[len(consumed) // 2]
+
+    everything, only_consumed, recent = streams({"token": sa}, {"token": sa, "type": "CONSUME"}, {"token": sa, "type": "CONSUME", "since": since})
+
+    row = lambda m: [m["id"], m["product_id"], m["warehouse_id"], m["movement_type"], m["quantity_delta"]]
+    oldest_first = sorted(rest, key=lambda m: (datetime.fromisoformat(m["occurred_at"]), m["id"]))
+    assert everything == {"code": "OK", "rows": [row(m) for m in oldest_first]}
+    assert only_consumed["rows"] == [row(m) for m in oldest_first if m["movement_type"] == "CONSUME"]
+    assert recent["rows"] == [row(m) for m in oldest_first
+                              if m["movement_type"] == "CONSUME" and datetime.fromisoformat(m["occurred_at"]) >= datetime.fromisoformat(since)]
+
+
+def test_the_stream_is_reserved_to_the_same_roles_as_rest(tokens):
+    assert [r["code"] for r in streams({"token": tokens["customer"]}, {"token": tokens["sales"]}, {"token": "pas-un-jeton"})] == \
+           ["PERMISSION_DENIED", "PERMISSION_DENIED", "UNAUTHENTICATED"]
+
+
+def test_the_forecast_reads_the_journal_through_the_stream(tokens):
+    method = "StreamStockMovements"
+    before = grpc_count(method, "OK")
+    r = httpx.get(f"{REPAIRS}/v1/repairs/recommendations/forecast", headers=auth(tokens["admin"]), timeout=90)
+    assert r.status_code == 200, r.text
+    assert grpc_count(method, "OK") >= before + 1

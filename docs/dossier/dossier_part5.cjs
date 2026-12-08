@@ -15,7 +15,7 @@ module.exports = () => [
 
   h2('F.2 Communication entre services et avec les écrans'),
   table(['Sujet', 'Réalisé', 'Limite'], [
-    ['**gRPC** interne (ADR-021)', 'Réparations et Catalogue lisent le Stock ; contrat `.proto` ; jeton revalidé ; port non publié ; **TLS mutuel**, certificats renouvelés sans redémarrage, **révocation** d\'un client et **changement d\'autorité** sans coupure. Pour 40 produits : 78,9 ms en 40 appels REST contre 1,5 ms en un appel gRPC (gain dû surtout au regroupement)', 'autorité locale de développement ; révocation manuelle ; REST interne sans TLS'],
+    ['**gRPC** interne (ADR-021)', 'Réparations et Catalogue lisent le Stock ; contrat `.proto` ; jeton revalidé ; port non publié ; **TLS mutuel**, certificats renouvelés sans redémarrage, **révocation** d\'un client et **changement d\'autorité** sans coupure. Pour 40 produits : 78,9 ms en 40 appels REST contre 1,5 ms en un appel gRPC (gain dû surtout au regroupement). **Streaming serveur** : la prévision reçoit les mouvements de stock en un flux de paquets, avec contre-pression (387 mouvements : 8,6 ms contre 38,2 ms en REST paginé)', 'autorité locale de développement ; révocation manuelle ; REST interne sans TLS ; flux mesuré sur un petit volume'],
     ['**REST** (ADR-023)', 'Liens `_links`, `Location` sur les 201, `Deprecation` / `Sunset` ; une route dépréciée a été retirée (410), avant sa date annoncée', 'listes et ressources de l\'assistant sans `_links`'],
     ['**GraphQL**', 'DataLoaders pour la disponibilité et les pièces compatibles (un appel par page) ; accueil, catalogue, fiche, favoris et panier de la boutique', 'le stock reste propriété du service Stock : champ vide s\'il est injoignable, jamais zéro'],
   ], [2000, 5000, 2638]),
@@ -26,9 +26,9 @@ module.exports = () => [
   h2('F.4 Kubernetes : registre de services (ADR-024)'),
   ...bullets([
     "`Service` et `EndpointSlice` forment le **registre**, les sondes décident qui y est inscrit, le DNS du cluster assure la découverte. Les noms sont ceux de Compose.",
-    "Cluster `kind` : un plan de contrôle et **deux nœuds de travail**, deux copies de chaque service applicatif, PostgreSQL, MongoDB et Keycloak dans le cluster. **13 tests réussis** (`docs/evidence/kubernetes-20261208-trois-noeuds.txt`).",
-    "Vider un nœud donnait des réponses 503 (8 sur 111 appels) : la copie s'arrêtait avant d'être oubliée par le réseau. Un délai `preStop` de 5 s corrige : 0 échec sur 339 lectures en trois essais.",
-    "**Limites** : trois nœuds qui sont trois conteneurs d'une même machine ; bases, Keycloak et autorité des certificats en un exemplaire ; pipeline de données et observabilité hors cluster. Ce n'est pas une production.",
+    "Cluster `kind` : un plan de contrôle et **deux nœuds de travail**, deux copies de chaque service applicatif, PostgreSQL, MongoDB et Keycloak dans le cluster, ainsi que `insights` et le **pipeline de données** (Kafka, MinIO, relais outbox, Spark). **15 tests réussis** (`docs/evidence/kubernetes-20261208-pipeline.txt`) ; un événement de stock bas devient une alerte en 31 s.",
+    "Vider un nœud donnait des réponses 503 (8 sur 111 appels) : la copie s'arrêtait avant d'être oubliée par le réseau. Un délai `preStop` de 5 s corrige : 0 échec sur 339 lectures en trois essais, puis 0 sur 156 avec le pipeline.",
+    "**Limites** : trois nœuds qui sont trois conteneurs d'une même machine ; bases, Keycloak, Kafka, MinIO, Spark et autorité des certificats en un exemplaire ; observabilité et applications web hors cluster. Ce n'est pas une production.",
   ]),
 
   h2('F.5 Structure, identité, dépôt'),
@@ -39,9 +39,10 @@ module.exports = () => [
     ['Statique, unitaires, contrats, JUnit', 'réussis (contrats : 55)'],
     ['Intégration', '**764 réussis, 4 échecs**, 15 ignorés (Kubernetes et deux instances, joués à part). Les 4 échecs : le poste s\'est mis en veille 18 minutes, les jetons ont expiré'],
     ['Après correction d\'un défaut à l\'arrêt de l\'assistant', 'assistant seul rejoué : 310 unitaires, **112 tests d\'intégration réussis** ; la campagne entière n\'a pas été relancée'],
+    ['Après le streaming gRPC (fin de journée)', 'contrats 55, services **365 sur 365**, réparations **74 sur 74**, base **143 sur 143**. Intégration auth et assistant, données et navigateur **non rejoués**'],
     ['Données (Kafka, Spark, Delta)', '**39 sur 39**'],
     ['Navigateur', '**183 sur 183**'],
-    ['Kubernetes', '**13 sur 13**'],
+    ['Kubernetes, avec le pipeline de données', '**15 sur 15**'],
   ], [3600, 6038]),
   p("La recette métier A1–A10 (231 contrôles) date du 20 et du 23 novembre : elle n'a pas été rejouée depuis.", { size: 19 }),
   spacer(),

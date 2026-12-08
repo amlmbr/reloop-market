@@ -12,7 +12,7 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from ..clients.neighbours import Neighbours
@@ -22,7 +22,7 @@ from ..repositories.repair_repository import RepairRepository
 from ..security.viewer import CAN_COMPLETE, Viewer
 from .matching import match
 from .product_recs import MAX_LIMIT, Need, history_need, norm, popularity_signal, recommend as recommend_parts
-from .recommendations import Demand, build_forecast, infer_category, plan_purchases, plan_purchases_multipart
+from .recommendations import Demand, build_forecast, infer_category, plan_purchases, plan_purchases_multipart, week_start
 
 log = logging.getLogger("reloop.repairs")
 OPEN_STATES = ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED")
@@ -302,7 +302,9 @@ class RepairService:
             cat = infer_category(d, products)
             if cat:
                 unmet[cat] = unmet.get(cat, 0) + 1
-        out = build_forecast(self.n.movements(), category_of, unmet, datetime.now(timezone.utc).date(), weeks)
+        today = datetime.now(timezone.utc).date()
+        first = week_start(today) - timedelta(days=7 * weeks)       # premier lundi de la fenêtre (voir weekly_demand)
+        out = build_forecast(self.n.consumed_since(datetime(first.year, first.month, first.day, tzinfo=timezone.utc)), category_of, unmet, today, weeks)
         out["generated_at"] = datetime.now(timezone.utc).isoformat()
         return out
 

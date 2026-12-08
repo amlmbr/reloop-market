@@ -34,6 +34,8 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
     private static final Logger log = LoggerFactory.getLogger(GrpcAuthInterceptor.class);
 
     private static final Map<String, Set<String>> ROLES = Map.of(
+            InventoryAvailabilityGrpc.getStreamStockMovementsMethod().getFullMethodName(),
+            Set.of("admin", "analyst", "logistics", "service_account"),                                            // comme GET /v1/inventory/movements
             InventoryAvailabilityGrpc.getBatchGetAvailabilityMethod().getFullMethodName(),
             Set.of("admin", "catalog_manager", "analyst", "logistics", "sales", "customer", "service_account"),   // comme GET /v1/availability
             InventoryAvailabilityGrpc.getBatchListCertifiedUnitsMethod().getFullMethodName(),

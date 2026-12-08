@@ -1,0 +1,75 @@
+Après le streaming gRPC : contrats, puis intégration base, services, réparations (un dossier à la fois) — 2026-12-08, 17:57
+
+--- contrats : 55 passed
+
+--- intégration : db
+.........................................FF............................. [ 50%]
+........................F..............................................  [100%]
+================================== FAILURES ===================================
+______________________________ test_seed_volumes ______________________________
+
+su = <psycopg.Connection [IDLE] (host=127.0.0.1 port=55432 user=postgres database=reloop) at 0x1bc7d704c20>
+
+    def test_seed_volumes(su):
+>       assert q(su, "SELECT count(*) FROM orders.customers") == [(20,)]
+E       assert [(21,)] == [(20,)]
+E         
+E         At index 0 diff: (21,) != (20,)
+E         Use -v to get more diff
+
+tests\integration\db\test_postgres_data.py:20: AssertionError
+_______________________ test_seed_is_flagged_synthetic ________________________
+
+su = <psycopg.Connection [IDLE] (host=127.0.0.1 port=55432 user=postgres database=reloop) at 0x1bc7d704c20>
+
+    def test_seed_is_flagged_synthetic(su):
+>       assert q(su, "SELECT bool_and(is_synthetic) FROM orders.customers") == [(True,)]
+E       assert [(False,)] == [(True,)]
+E         
+E         At index 0 diff: (False,) != (True,)
+E         Use -v to get more diff
+
+tests\integration\db\test_postgres_data.py:27: AssertionError
+_____ test_flyway_history_has_the_expected_applied_migrations_per_schema ______
+
+su = <psycopg.Connection [IDLE] (host=127.0.0.1 port=55432 user=postgres database=reloop) at 0x1bc7d704c20>
+
+    def test_flyway_history_has_the_expected_applied_migrations_per_schema(su):
+        for s in SCHEMAS:
+>           assert q(su, f"SELECT count(*), bool_and(success) FROM {s}.flyway_schema_history WHERE version IS NOT NULL") == [(EXPECTED_MIGRATIONS.get(s, 1), True)], s
+E           AssertionError: inventory
+E           assert [(3, True)] == [(2, True)]
+E             
+E             At index 0 diff: (3, True) != (2, True)
+E             Use -v to get more diff
+
+tests\integration\db\test_postgres_structure.py:139: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/integration/db/test_postgres_data.py::test_seed_volumes - assert...
+FAILED tests/integration/db/test_postgres_data.py::test_seed_is_flagged_synthetic
+FAILED tests/integration/db/test_postgres_structure.py::test_flyway_history_has_the_expected_applied_migrations_per_schema
+3 failed, 140 passed in 42.76s
+
+--- intégration : services
+........................................................................ [ 19%]
+........................................................................ [ 39%]
+........................................................................ [ 59%]
+........................................................................ [ 78%]
+........................................................................ [ 98%]
+.....                                                                    [100%]
+365 passed in 1816.69s (0:30:16)
+
+--- intégration : repairs
+........................................................................ [ 97%]
+..                                                                       [100%]
+74 passed in 878.07s (0:14:38)
+fin 18:43
+
+--- intégration : db, rejouée après mise à jour du nombre de migrations attendu (inventory : 3)
+FAILED tests/integration/db/test_postgres_data.py::test_seed_volumes - assert...
+FAILED tests/integration/db/test_postgres_data.py::test_seed_is_flagged_synthetic
+2 failed, 141 passed in 17.73s
+Les 2 échecs restants : un client de test (id 215, adresse de test, 0 commande) créé à 16:43 par la campagne interrompue, soit 21 clients au lieu de 20.
+
+--- intégration : db, après suppression du client de test 215 (accord de l'utilisateur)
+143 passed in 15.05s
