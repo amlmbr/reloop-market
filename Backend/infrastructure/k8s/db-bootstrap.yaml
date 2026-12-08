@@ -1,0 +1,64 @@
+# Étape 1 : rôles, bases et schémas PostgreSQL, utilisateurs MongoDB. Mêmes fichiers que sous Compose (ConfigMap), relançables.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: db-bootstrap, namespace: reloop }
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: psql
+          image: postgres:16.6
+          imagePullPolicy: Never
+          command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/bootstrap/01-roles-and-schemas.sql"]
+          env:
+            - { name: PGHOST, value: "postgres" }
+            - { name: PGUSER, value: "__PG_SUPERUSER__" }
+            - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: PGDATABASE, value: "postgres" }
+            - { name: PG_ORDERS_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ORDERS_OWNER_PASSWORD } } }
+            - { name: PG_ORDERS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ORDERS_SVC_PASSWORD } } }
+            - { name: PG_INVENTORY_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INVENTORY_OWNER_PASSWORD } } }
+            - { name: PG_INVENTORY_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INVENTORY_SVC_PASSWORD } } }
+            - { name: PG_PAYMENTS_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_PAYMENTS_OWNER_PASSWORD } } }
+            - { name: PG_PAYMENTS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_PAYMENTS_SVC_PASSWORD } } }
+            - { name: PG_KEYCLOAK_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_KEYCLOAK_PASSWORD } } }
+            - { name: PG_ANALYTICS_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ANALYTICS_OWNER_PASSWORD } } }
+            - { name: PG_ANALYTICS_WRITER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ANALYTICS_WRITER_PASSWORD } } }
+            - { name: PG_INSIGHTS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INSIGHTS_SVC_PASSWORD } } }
+            - { name: PG_REPAIRS_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_REPAIRS_OWNER_PASSWORD } } }
+            - { name: PG_REPAIRS_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_REPAIRS_SVC_PASSWORD } } }
+            - { name: PG_ASSISTANT_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ASSISTANT_OWNER_PASSWORD } } }
+            - { name: PG_ASSISTANT_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ASSISTANT_SVC_PASSWORD } } }
+          volumeMounts:
+            - { name: sql, mountPath: /bootstrap, readOnly: true }
+      volumes:
+        - { name: sql, configMap: { name: db-bootstrap-sql } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: mongo-init, namespace: reloop }
+spec:
+  backoffLimit: 20
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: mongosh
+          image: mongo:7.0.16
+          imagePullPolicy: Never
+          command: ["sh", "-c", 'mongosh --quiet --host mongo -u "$MONGO_ROOT_USER" -p "$MONGO_ROOT_PASSWORD" --authenticationDatabase admin /init/init-catalog.js']
+          env:
+            - { name: MONGO_ROOT_USER, value: "__MONGO_ROOT_USER__" }
+            - { name: MONGO_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MONGO_ROOT_PASSWORD } } }
+            - { name: MONGO_CATALOG_OWNER_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MONGO_CATALOG_OWNER_PASSWORD } } }
+            - { name: MONGO_CATALOG_SVC_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MONGO_CATALOG_SVC_PASSWORD } } }
+          volumeMounts:
+            - { name: init, mountPath: /init, readOnly: true }
+      volumes:
+        - { name: init, configMap: { name: mongo-init-js } }

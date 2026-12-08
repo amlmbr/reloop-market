@@ -27,7 +27,8 @@ class Neighbours:
         self.http = http or httpx.Client(timeout=httpx.Timeout(settings.read_timeout, connect=settings.connect_timeout))
         self._token: tuple[str, float] | None = None
         self._lock = threading.Lock()
-        self.inventory_grpc = InventoryGrpc(settings.inventory_grpc_target, self._bearer, self._forget_token, settings.inventory_grpc_deadline_seconds, settings.inventory_grpc_ca)
+        self.inventory_grpc = InventoryGrpc(settings.inventory_grpc_target, self._bearer, self._forget_token, settings.inventory_grpc_deadline_seconds,
+                                            settings.inventory_grpc_ca, settings.inventory_grpc_cert, settings.inventory_grpc_key)
 
     # ---- jeton technique -------------------------------------------------------------------------------------
     def _bearer(self) -> str:

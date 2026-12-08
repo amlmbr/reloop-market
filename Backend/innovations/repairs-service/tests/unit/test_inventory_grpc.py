@@ -1,13 +1,17 @@
 """Client gRPC de l'inventaire contre un serveur gRPC local factice : lots de 100, jeton, échéance, erreurs. Le vrai stock-service
 est exercé par tests/integration/repairs/test_grpc_inventory.py."""
+import os
+import tempfile
 import time
 from concurrent import futures
+from pathlib import Path
 
 import grpc
 import pytest
 from google.protobuf.timestamp_pb2 import Timestamp
 from inventory.v1 import inventory_pb2, inventory_pb2_grpc
 
+from app.clients import inventory_grpc
 from app.clients.inventory_grpc import InventoryGrpc
 from app.exceptions import Upstream
 
@@ -94,3 +98,21 @@ def test_an_incomplete_answer_is_refused(fake):
     servicer.drop_last = True
     with pytest.raises(Upstream, match="incomplète"):
         client.certified_units([1, 2])
+
+
+def test_renewed_certificate_files_open_a_new_channel_and_unchanged_ones_do_not(monkeypatch):
+    """Logique de relecture, sans réseau (la négociation TLS réelle est testée dans le conteneur : un antivirus peut l'intercepter sur le poste)."""
+    opened = []
+    monkeypatch.setattr(inventory_grpc, "_channel", lambda *a: opened.append(grpc.insecure_channel("127.0.0.1:1")) or opened[-1])
+    with tempfile.TemporaryDirectory() as folder:
+        files = [Path(folder) / n for n in ("ca.crt", "client.crt", "client.key")]
+        for f in files:
+            f.write_text("v1")
+        client = InventoryGrpc("stock-service:9090", lambda: "jeton", lambda: None, 1.0, *map(str, files))
+        client._current_stub()
+        assert len(opened) == 1
+        later = files[1].stat().st_mtime_ns + 1_000_000_000
+        os.utime(files[1], ns=(later, later))
+        client._current_stub()
+        client._current_stub()
+        assert len(opened) == 2 and client.channel is opened[1]

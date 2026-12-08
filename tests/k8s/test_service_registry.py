@@ -7,6 +7,7 @@ import importlib.util
 import json
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -18,18 +19,29 @@ ROOT = Path(__file__).resolve().parents[2]
 for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
     sys.path.insert(0, str(p))
 
-import kc  # noqa: E402
 from run_guard import new_sku  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("services_conftest", ROOT / "tests" / "integration" / "services" / "conftest.py")
-services = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(services)
-auth = services.auth
-
-pytestmark = pytest.mark.integration   # écrit dans la pile partagée : verrou d'exécution et purge, comme les autres
+pytestmark = pytest.mark.integration   # même verrou d'exécution que les autres ; le cluster a ses PROPRES bases, supprimées avec lui
 
 GATEWAY = "http://127.0.0.1:18090"
+KEYCLOAK = "http://localhost:18091"
 NODE = "reloop-control-plane"
+
+# Le client Keycloak des tests, dans une copie pointée sur le Keycloak DU CLUSTER (celui des autres tests reste celui de Compose).
+_spec = importlib.util.spec_from_file_location("kc_cluster", ROOT / "tests" / "integration" / "auth" / "kc.py")
+kc = importlib.util.module_from_spec(_spec)
+sys.modules["kc_cluster"] = kc
+_spec.loader.exec_module(kc)
+kc.BASE, kc.ISSUER = KEYCLOAK, f"{KEYCLOAK}/realms/reloop"
+kc.OIDC = f"{kc.ISSUER}/protocol/openid-connect"
+
+
+APPS = ("api-gateway", "gateway-auth-service", "auth-service", "catalog-service", "stock-service", "orders-service", "payment-service",
+        "repairs-service", "assistant-service")
+
+
+def auth(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
 
 
 def kubectl(*args: str) -> str:
@@ -45,16 +57,14 @@ def cluster():
         httpx.get(f"{GATEWAY}/actuator/health/readiness", timeout=5).raise_for_status()
     except httpx.HTTPError:
         pytest.skip("cluster « reloop » absent : python scripts/k8s.py up")
-    services.purge_test_data()
-    yield
-    services.purge_test_data()
 
 
 @pytest.fixture(scope="module")
 def tokens():
     pw = kc.seed_password()
     out = {name: kc.login(client, user, pw).access_token for name, client, user in (
-        ("admin", "reloop-admin-web", "admin.demo"), ("catalog_manager", "reloop-admin-web", "catalog.demo"), ("customer", "reloop-customer-web", "customer.a"))}
+        ("admin", "reloop-admin-web", "admin.demo"), ("catalog_manager", "reloop-admin-web", "catalog.demo"), ("customer", "reloop-customer-web", "customer.a"),
+        ("logistics", "reloop-admin-web", "logistics.demo"))}
     out["service_account"] = kc.service_token()["access_token"]
     return out
 
@@ -77,9 +87,26 @@ def gw(token, method, path, **kw):
 
 
 def test_each_name_points_to_exactly_its_ready_pods():
-    for service, replicas in (("api-gateway", 1), ("gateway-auth-service", 2), ("auth-service", 2), ("catalog-service", 2), ("stock-service", 1),
-                              ("orders-service", 1), ("payment-service", 1), ("repairs-service", 1), ("assistant-service", 1)):
+    for service, replicas in [(name, 2) for name in APPS] + [("postgres", 1), ("mongo", 1), ("keycloak", 1)]:
         assert registered(service) == ready_pods(service) and len(registered(service)) == replicas, service
+
+
+def nodes_of(service: str) -> set[str]:
+    pods = json.loads(kubectl("get", "pods", "-l", f"app={service}", "-o", "json"))["items"]
+    return {p["spec"]["nodeName"] for p in pods if not p["metadata"].get("deletionTimestamp")}
+
+
+def test_the_two_copies_of_each_service_run_on_two_different_nodes():
+    workers = set(kubectl("get", "nodes", "-l", "!node-role.kubernetes.io/control-plane", "-o", "jsonpath={.items[*].metadata.name}").split())
+    assert len(workers) == 2
+    for service in APPS:
+        assert nodes_of(service) == workers, (service, nodes_of(service))
+
+
+def test_nothing_in_the_cluster_depends_on_compose():
+    """Le nœud n'est relié qu'au réseau de kind : il ne peut pas joindre les conteneurs de Compose, qu'ils tournent ou non."""
+    r = subprocess.run(["docker", "inspect", NODE, "--format", "{{json .NetworkSettings.Networks}}"], capture_output=True, text=True, timeout=60)
+    assert list(json.loads(r.stdout)) == ["kind"], r.stdout[:200]
 
 
 def test_every_service_is_reached_by_its_name(tokens):
@@ -122,16 +149,157 @@ def test_a_destroyed_pod_is_replaced_in_the_registry_while_calls_keep_succeeding
     assert statuses and set(statuses) == {200}, statuses
 
 
-def test_auth_service_is_reachable_by_its_name_and_the_grpc_port_speaks_tls(tokens):
+def test_auth_service_is_reachable_by_its_name_and_the_grpc_port_requires_mutual_tls(tokens):
     public = httpx.get(f"{GATEWAY}/v1/auth/config", timeout=30)
     assert public.status_code == 200 and public.json()["code_challenge_method"] == "S256"
     assert gw(tokens["customer"], "GET", "/v1/auth/me").json()["roles"] == ["customer"]
     log = kubectl("logs", "deployment/stock-service", "--tail=2000")
-    assert "port 9090 (TLS)" in log and "SANS TLS" not in log
+    assert "port 9090 (TLS mutuel)" in log and "SANS TLS" not in log
 
 
-def test_the_catalog_reads_the_stock_over_grpc_tls_inside_the_cluster(tokens):
+def _availability_is_known(token) -> None:
     query = {"query": "{ products(pageSize: 5) { items { availability { quantityAvailable } } } }"}
-    body = gw(tokens["customer"], "POST", "/v1/catalog/graphql", json=query).json()
+    body = gw(token, "POST", "/v1/catalog/graphql", json=query).json()
     assert "errors" not in body, body["errors"][:2]          # sinon STOCK_UNAVAILABLE : certificat refusé ou port injoignable
     assert body["data"]["products"]["items"] and all(i["availability"] is not None for i in body["data"]["products"]["items"])
+
+
+def test_the_catalog_reads_the_demo_stock_over_grpc_inside_the_cluster(tokens):
+    _availability_is_known(tokens["customer"])
+
+
+def matched_repair(tokens) -> dict:
+    """Une demande dont la pièce a un exemplaire certifié : la correspondance exige l'appel gRPC repairs -> stock."""
+    model = f"Machine Kubernetes {uuid.uuid4().hex[:8].upper()}"
+    product = gw(tokens["catalog_manager"], "POST", "/v1/catalog/graphql", json={
+        "query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+        "variables": {"i": {"sku": new_sku("K"), "name": "Pompe de réparation Kubernetes", "category": "PUMP", "priceCents": 4000, "publish": True,
+                            "attributes": {"voltage": 230, "flow_rate": 150, "pressure": 15, "dimensions": {"length_mm": 100}},
+                            "compatibility": [{"equipmentModel": model, "validated": True, "source": "constructeur"}]}}}).json()
+    pid = product["data"]["createProduct"]["productId"]
+    unit = gw(tokens["logistics"], "POST", "/v1/inventory/units", json={"product_id": pid, "warehouse_id": 3, "serial_number": f"SN-K8S-{uuid.uuid4().hex[:10].upper()}", "origin": "test"})
+    assert unit.status_code == 201, unit.text
+    checked = gw(tokens["logistics"], "POST", f"/v1/inventory/units/{unit.json()['id']}/quality-checks", json={"check_type": "FUNCTIONAL", "result": "PASS", "grade": "A"})
+    assert checked.status_code == 201, checked.text
+    repair = gw(tokens["customer"], "POST", "/v1/repairs", json={"equipment_model": model, "symptom": "Fuite"}, headers={"Idempotency-Key": uuid.uuid4().hex}).json()
+    assert repair["status"] == "MATCHED" and not repair["match_error"], repair
+    return repair
+
+
+def test_a_repair_is_matched_with_a_certified_unit_read_over_grpc(tokens):
+    """repairs -> stock en gRPC (certificat client), puis réservation de l'exemplaire."""
+    repair = matched_repair(tokens)
+    accepted = gw(tokens["customer"], "POST", f"/v1/repairs/{repair['id']}/proposals/{repair['proposals'][0]['id']}/accept", headers={"Idempotency-Key": uuid.uuid4().hex})
+    assert accepted.status_code == 200 and accepted.json()["status"] == "ACCEPTED", accepted.text
+
+
+def test_certificates_are_renewed_inside_the_cluster_without_restarting_anything(tokens):
+    def served() -> str:
+        return kubectl("exec", "deployment/grpc-certs", "-c", "grpc-certs", "--", "openssl", "x509", "-noout", "-serial", "-in", "/server/server.crt")
+
+    restarts = lambda: kubectl("get", "pods", "-o", "jsonpath={.items[*].status.containerStatuses[*].restartCount}")
+    before, restarted = served(), restarts()
+    kubectl("exec", "deployment/grpc-certs", "-c", "grpc-certs", "--", "env", "RENEW_BEFORE_SECONDS=99999999", "sh", "/scripts/gen-certs.sh")
+    assert served() != before
+    time.sleep(150)         # le Secret descend dans les Pods au rythme du kubelet, puis le stock relit ses fichiers toutes les 30 s
+    for _ in range(4):      # plusieurs appels : les deux Pods du catalogue sont servis
+        _availability_is_known(tokens["customer"])
+    assert restarts() == restarted
+
+
+def test_orders_survive_the_replacement_of_the_database_pods(tokens):
+    count = lambda: gw(tokens["customer"], "GET", "/v1/orders").json()["total"]
+    before = count()
+    assert before >= 1
+    old = {name: registered(name) for name in ("postgres", "mongo")}
+    for name in ("postgres", "mongo"):
+        kubectl("delete", "pod", "-l", f"app={name}")
+        kubectl("rollout", "status", f"deployment/{name}", "--timeout=240s")
+    deadline = time.time() + 180
+    while time.time() < deadline:          # les services rouvrent leurs connexions
+        r = gw(tokens["customer"], "GET", "/v1/orders")
+        if r.status_code == 200 and gw(tokens["admin"], "GET", "/v1/health/catalog").status_code == 200:
+            break
+        time.sleep(3)
+    assert count() == before
+    _availability_is_known(tokens["customer"])
+    refused = 0
+    while True:     # Keycloak garde des connexions mortes après le remplacement : chacune fait refuser UNE connexion, puis tout reprend
+        try:
+            kc.login("reloop-customer-web", "customer.a", kc.seed_password())
+            break
+        except (AssertionError, kc.LoginRefused):
+            refused += 1
+            assert refused <= 5, "Keycloak ne retrouve pas sa base"
+            time.sleep(2)
+    print(f"connexions Keycloak refusées après le remplacement de PostgreSQL : {refused}")
+    assert all(registered(name) != old[name] for name in old)
+
+
+def test_a_revoked_certificate_is_refused_in_the_cluster_and_its_service_carries_on(tokens):
+    """Le certificat révoqué est gardé de côté et rejoué : la liste arrive dans les Pods du stock par le Secret (délai du kubelet)."""
+    pod = json.loads(kubectl("get", "pods", "-l", "app=repairs-service", "-o", "json"))["items"][0]["metadata"]["name"]
+    kubectl("exec", pod, "--", "sh", "-c", "rm -rf /tmp/avant && mkdir /tmp/avant && cp -L /certs/ca.crt /certs/client.crt /certs/client.key /tmp/avant/")
+    probe = ("import sys, grpc\n"
+             "from inventory.v1 import inventory_pb2 as pb, inventory_pb2_grpc as rpc\n"
+             "read = lambda n: open('/tmp/avant/' + n, 'rb').read()\n"
+             "tls = grpc.ssl_channel_credentials(open('/certs/ca.crt','rb').read(), private_key=read('client.key'), certificate_chain=read('client.crt'))\n"
+             "stub = rpc.InventoryAvailabilityStub(grpc.secure_channel('stock-service:9090', tls))\n"
+             "try:\n"
+             "    stub.BatchGetAvailability(pb.BatchGetAvailabilityRequest(product_ids=[1]), timeout=10)\n"
+             "    print('OK')\n"
+             "except grpc.RpcError as e:\n"
+             "    print(e.code().name + ' ' + (e.details() or ''))\n")
+    old = lambda: kubectl("exec", pod, "--", "python", "-c", probe).strip()
+    assert "révoqué" not in old()
+    kubectl("exec", "deployment/grpc-certs", "-c", "grpc-certs", "--", "sh", "/scripts/gen-certs.sh", "revoke", "repairs")
+    started, deadline, seen = time.time(), time.time() + 240, ""
+    while time.time() < deadline:
+        seen = old()
+        if "révoqué" in seen:
+            break
+        time.sleep(5)
+    print(f"\nrévocation effective dans le cluster après {time.time() - started:.0f} s : {seen}")
+    assert seen.startswith("UNAUTHENTICATED") and "révoqué" in seen
+    time.sleep(60)          # le service a reçu son nouveau certificat par le même chemin
+    _availability_is_known(tokens["customer"])
+    matched_repair(tokens)
+
+
+def test_the_application_keeps_answering_while_a_worker_node_is_emptied(tokens):
+    """Mise en maintenance d'un nœud de travail : ses Pods sont expulsés un par un, l'autre nœud sert pendant ce temps."""
+    node = sorted(nodes_of("catalog-service"))[0]
+    statuses, trace, stop = [], [], threading.Event()
+    began = time.monotonic()
+
+    def probe():
+        while not stop.is_set():
+            for path in ("/v1/health/catalog", "/v1/health/orders", "/v1/orders"):
+                at = time.monotonic()
+                try:
+                    status = gw(tokens["customer"] if path == "/v1/orders" else tokens["admin"], "GET", path).status_code
+                except httpx.HTTPError as e:
+                    status = type(e).__name__
+                statuses.append((path, status))
+                if status != 200 or time.monotonic() - at > 2:
+                    trace.append(f"t+{at - began:.1f}s {path} {status} après {time.monotonic() - at:.1f}s")
+            time.sleep(0.2)
+
+    watchers = [threading.Thread(target=probe) for _ in range(4)]          # plusieurs clients : l'arrêt d'un Pod dure une fraction de seconde
+    for watcher in watchers:
+        watcher.start()
+    try:
+        kubectl("drain", node, "--ignore-daemonsets", "--delete-emptydir-data", "--timeout=300s")
+        for service in APPS:
+            kubectl("rollout", "status", f"deployment/{service}", "--timeout=300s")
+        assert all(node not in nodes_of(service) and len(registered(service)) == 2 for service in APPS)
+        _availability_is_known(tokens["customer"])
+    finally:
+        stop.set()
+        for watcher in watchers:
+            watcher.join(timeout=60)
+        kubectl("uncordon", node)
+    failed = [s for s in statuses if s[1] != 200]
+    print(f"\nnœud vidé : {node} ; appels pendant l'opération : {len(statuses)}, échecs : {len(failed)} {sorted(set(failed))} ; "
+          f"durée {time.monotonic() - began:.0f} s ; lents ou en échec : {trace}")
+    assert statuses and len(failed) <= len(statuses) * 0.02, failed

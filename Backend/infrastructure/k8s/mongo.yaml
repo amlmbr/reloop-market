@@ -1,0 +1,47 @@
+# MongoDB DANS le cluster : volume persistant, NodePort pour le chargement des données et les tests.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: mongo-data, namespace: reloop }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: mongo, namespace: reloop, labels: { app: mongo } }
+spec:
+  type: NodePort
+  selector: { app: mongo }
+  ports:
+    - { name: tcp, port: 27017, targetPort: tcp, nodePort: 30017 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: mongo, namespace: reloop, labels: { app: mongo } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: mongo } }
+  template:
+    metadata: { labels: { app: mongo } }
+    spec:
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: mongo
+          image: mongo:7.0.16
+          imagePullPolicy: Never
+          ports:
+            - { name: tcp, containerPort: 27017 }
+          env:
+            - { name: MONGO_INITDB_ROOT_USERNAME, value: "__MONGO_ROOT_USER__" }
+            - { name: MONGO_INITDB_ROOT_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: MONGO_ROOT_PASSWORD } } }
+          volumeMounts:
+            - { name: data, mountPath: /data/db }
+          readinessProbe: { exec: { command: ["mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"] }, periodSeconds: 10, timeoutSeconds: 10 }
+          livenessProbe: { tcpSocket: { port: tcp }, initialDelaySeconds: 60, periodSeconds: 10 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: mongo-data } }

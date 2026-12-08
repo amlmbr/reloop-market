@@ -9,7 +9,7 @@ import type { Category, ProductSort, Sector } from '@reloop/shared-types';
 import { SignInGate } from '../../src/components';
 import { ProductCard, ProductFilters } from '../../src/catalog-ui';
 import { useAuth } from '@reloop/auth';
-import { useAvailability, useProducts } from '../../src/queries';
+import { useShopProducts } from '../../src/queries';
 import { AskAssistantButton } from '../../src/assistant/AssistantPanel';
 
 const PAGE_SIZE = 8;
@@ -39,10 +39,7 @@ export default function Catalog() {
   useEffect(() => { if (params.q !== undefined) setSearch(params.q); }, [params.q]);
   useEffect(() => setPage(1), [debounced, category, sector, sort]);
 
-  const q = useProducts({ search: debounced, category, sector, sort, page, pageSize: PAGE_SIZE });
-  const ids = q.data?.items.map((p) => p.productId) ?? [];
-  const avail = useAvailability(ids);
-  const byId = new Map((avail.data ?? []).map((a) => [a.product_id, a]));
+  const q = useShopProducts({ search: debounced, category, sector, sort, page, pageSize: PAGE_SIZE });
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
   const activeFilters = (category ? 1 : 0) + (sector ? 1 : 0) + (sort !== 'NAME_ASC' ? 1 : 0) + (search ? 1 : 0);
   const reset = () => { setSearch(''); setCategory(undefined); setSector(undefined); setSort('NAME_ASC'); };
@@ -71,7 +68,7 @@ export default function Catalog() {
           scrollEnabled={false}
           columnWrapperStyle={cols > 1 ? { gap: GAP } : undefined}
           contentContainerStyle={{ gap: GAP }}
-          renderItem={({ item: p }) => <View style={{ flex: 1, maxWidth: cols > 1 ? undefined : '100%' }}><ProductCard product={p} availability={byId.get(p.productId)} /></View>}
+          renderItem={({ item: p }) => <View style={{ flex: 1, maxWidth: cols > 1 ? undefined : '100%' }}><ProductCard product={p} availability={p.availability} /></View>}
         />
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

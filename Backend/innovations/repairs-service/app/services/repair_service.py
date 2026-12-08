@@ -108,13 +108,14 @@ class RepairService:
         with self.repo.connection() as c:
             with c.transaction():
                 prior = self.repo.find_idempotency(c, scope, v.sub, idem_key)
+                if not prior and not self.repo.insert_idempotency(c, scope, v.sub, idem_key, h, rid):
+                    prior = self.repo.find_idempotency(c, scope, v.sub, idem_key)
                 if prior:
                     if prior["request_hash"] != h:
                         raise Conflict("IDEMPOTENCY_KEY_REUSED", "cette clé d'idempotence a déjà servi pour une demande différente")
                     rid, replay = uuid.UUID(prior["response_body"]["id"]), True
                 else:
                     replay = False
-                    self.repo.insert_idempotency(c, scope, v.sub, idem_key, h, rid)
                     self.repo.insert_request(c, rid, v.sub, v.username, body)
                     self.repo.history(c, rid, "REQUESTED", None, "SUBMITTED", v.username)
                     self.repo.outbox(c, "repair.requested", rid, {"equipment_model": body["equipment_model"].strip(), "category": body.get("category"), "status": "SUBMITTED"}, cid)
@@ -331,6 +332,11 @@ class RepairService:
         if v.is_staff and not v.can_decide:
             raise PermissionError()  # logistics / analyst : lecture seule sur les décisions client
 
+    def _already_accepted(self, c, rid: uuid.UUID, pid: uuid.UUID) -> bool:
+        """La même décision est déjà enregistrée (double clic, renvoi) : on la rejoue, et surtout on ne rend pas son exemplaire."""
+        acc = self.repo.accepted_proposal(c, rid)
+        return acc is not None and acc["id"] == pid
+
     def accept(self, rid: uuid.UUID, pid: uuid.UUID, v: Viewer, idem_key: str, cid: str) -> dict:
         self._decider(v)
         with self.repo.connection() as c:
@@ -338,8 +344,10 @@ class RepairService:
             prop = self.repo.find_proposal(c, pid, rid)
         if prop is None:
             raise NotFound()
-        if row["status"] == "ACCEPTED" and prop["status"] == "ACCEPTED":
-            return self.detail(rid, v)  # rejeu idempotent
+        if row["status"] != "MATCHED" or prop["status"] != "PROPOSED":
+            with self.repo.connection() as c:
+                if self._already_accepted(c, rid, pid):
+                    return self.detail(rid, v)  # rejeu idempotent
         if row["status"] != "MATCHED":
             raise Conflict("INVALID_STATE", f"acceptation impossible : demande « {row['status']} »")
         if prop["status"] != "PROPOSED":
@@ -348,6 +356,9 @@ class RepairService:
             unit = self.n.reserve_unit(str(prop["unit_id"]), str(rid), f"accept-{pid}")
         except Refused as e:
             if e.status == 409:
+                with self.repo.connection() as c:
+                    if self._already_accepted(c, rid, pid):
+                        return self.detail(rid, v)
                 with self.repo.connection() as c, c.transaction():
                     self.repo.mark_unavailable_if_proposed(c, pid)
                     self.repo.history(c, rid, "PROPOSAL_UNAVAILABLE", row["status"], row["status"], v.username, {"proposal_id": str(pid), "code": e.code})
@@ -357,13 +368,14 @@ class RepairService:
         try:
             with self.repo.connection() as c, c.transaction():
                 cur = self._load(c, rid, v, lock=True)
-                if cur["status"] != "MATCHED":
-                    raise Conflict("INVALID_STATE", f"la demande a changé entre-temps (« {cur['status']} »)")
-                self.repo.accept_proposal(c, pid, unit["reservation_id"])
-                self.repo.supersede_other_proposals(c, rid, pid)
-                self.repo.set_status(c, rid, "ACCEPTED")
-                self.repo.history(c, rid, "ACCEPTED", "MATCHED", "ACCEPTED", v.username, {"proposal_id": str(pid), "unit_serial": prop["unit_serial"], "on_behalf": row["created_by"] != v.sub})
-                self.repo.outbox(c, "repair.accepted", rid, {"proposal_id": str(pid), "product_id": prop["product_id"], "unit_id": str(prop["unit_id"]), "grade": prop["grade"]}, cid)
+                if not self._already_accepted(c, rid, pid):
+                    if cur["status"] != "MATCHED":
+                        raise Conflict("INVALID_STATE", f"la demande a changé entre-temps (« {cur['status']} »)")
+                    self.repo.accept_proposal(c, pid, unit["reservation_id"])
+                    self.repo.supersede_other_proposals(c, rid, pid)
+                    self.repo.set_status(c, rid, "ACCEPTED")
+                    self.repo.history(c, rid, "ACCEPTED", "MATCHED", "ACCEPTED", v.username, {"proposal_id": str(pid), "unit_serial": prop["unit_serial"], "on_behalf": row["created_by"] != v.sub})
+                    self.repo.outbox(c, "repair.accepted", rid, {"proposal_id": str(pid), "product_id": prop["product_id"], "unit_id": str(prop["unit_id"]), "grade": prop["grade"]}, cid)
         except Conflict:
             try:
                 self.n.release_unit(str(prop["unit_id"]), "ACCEPTANCE_LOST_RACE")

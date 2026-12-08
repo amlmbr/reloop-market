@@ -103,6 +103,10 @@ export interface Product {
   isSynthetic: boolean;
 }
 
+/** Référence telle que la boutique la lit : disponibilité résolue par GraphQL (null = inconnue, jamais zéro) et références compatibles. */
+export type ShopProduct = Product & { availability: Availability | null; compatibleProducts?: ShopProduct[] };
+export interface ShopProductPage { items: ShopProduct[]; total: number; page: number; pageSize: number }
+
 export interface ProductPage {
   items: Product[];
   total: number;

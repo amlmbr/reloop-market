@@ -1,0 +1,82 @@
+# Kubernetes autonome (bases, Keycloak, certificats dans le cluster), cluster créé de zéro, pile Compose arrêtée
+# date : 2026-12-07T22:41:38Z
+# conteneurs Compose reloop-market en cours : 0
+
+## passe 1
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 10 items
+
+tests/k8s/test_service_registry.py::test_each_name_points_to_exactly_its_ready_pods PASSED
+tests/k8s/test_service_registry.py::test_nothing_in_the_cluster_depends_on_compose PASSED
+tests/k8s/test_service_registry.py::test_every_service_is_reached_by_its_name PASSED
+tests/k8s/test_service_registry.py::test_an_order_crosses_four_services_found_through_the_registry PASSED
+tests/k8s/test_service_registry.py::test_a_destroyed_pod_is_replaced_in_the_registry_while_calls_keep_succeeding 
+AVANT ['10.244.0.34', '10.244.0.43']  APRÈS ['10.244.0.43', '10.244.0.44']  appels pendant le remplacement : 7, codes [200]
+PASSED
+tests/k8s/test_service_registry.py::test_auth_service_is_reachable_by_its_name_and_the_grpc_port_requires_mutual_tls PASSED
+tests/k8s/test_service_registry.py::test_the_catalog_reads_the_demo_stock_over_grpc_inside_the_cluster PASSED
+tests/k8s/test_service_registry.py::test_a_repair_is_matched_with_a_certified_unit_read_over_grpc PASSED
+tests/k8s/test_service_registry.py::test_certificates_are_renewed_inside_the_cluster_without_restarting_anything PASSED
+tests/k8s/test_service_registry.py::test_orders_survive_the_replacement_of_the_database_pods connexions Keycloak refusées après le remplacement de PostgreSQL : 3
+PASSED
+
+======================= 10 passed in 133.26s (0:02:13) ========================
+
+## passe 2, même cluster
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 10 items
+
+tests/k8s/test_service_registry.py::test_each_name_points_to_exactly_its_ready_pods PASSED
+tests/k8s/test_service_registry.py::test_nothing_in_the_cluster_depends_on_compose PASSED
+tests/k8s/test_service_registry.py::test_every_service_is_reached_by_its_name PASSED
+tests/k8s/test_service_registry.py::test_an_order_crosses_four_services_found_through_the_registry PASSED
+tests/k8s/test_service_registry.py::test_a_destroyed_pod_is_replaced_in_the_registry_while_calls_keep_succeeding 
+AVANT ['10.244.0.43', '10.244.0.44']  APRÈS ['10.244.0.44', '10.244.0.47']  appels pendant le remplacement : 7, codes [200]
+PASSED
+tests/k8s/test_service_registry.py::test_auth_service_is_reachable_by_its_name_and_the_grpc_port_requires_mutual_tls PASSED
+tests/k8s/test_service_registry.py::test_the_catalog_reads_the_demo_stock_over_grpc_inside_the_cluster PASSED
+tests/k8s/test_service_registry.py::test_a_repair_is_matched_with_a_certified_unit_read_over_grpc PASSED
+tests/k8s/test_service_registry.py::test_certificates_are_renewed_inside_the_cluster_without_restarting_anything PASSED
+tests/k8s/test_service_registry.py::test_orders_survive_the_replacement_of_the_database_pods connexions Keycloak refusées après le remplacement de PostgreSQL : 2
+PASSED
+
+======================= 10 passed in 122.61s (0:02:02) ========================
+
+NAME                                        READY   STATUS      RESTARTS        AGE
+pod/api-gateway-7587869dbd-hlwzs            1/1     Running     0               4m41s
+pod/assistant-service-594b7d894f-7r9lv      1/1     Running     0               4m41s
+pod/auth-service-77fb9c9fc4-h9crf           1/1     Running     0               4m43s
+pod/auth-service-77fb9c9fc4-kjlhk           1/1     Running     0               4m36s
+pod/catalog-service-76bd745cdb-lvhl5        1/1     Running     0               87s
+pod/catalog-service-76bd745cdb-xl7d2        1/1     Running     0               3m35s
+pod/db-bootstrap-7s6q9                      0/1     Completed   0               5m56s
+pod/db-grants-7n5ts                         0/1     Completed   0               5m32s
+pod/flyway-inventory-rp2dd                  0/1     Completed   0               5m39s
+pod/flyway-orders-8zc52                     0/1     Completed   0               5m39s
+pod/flyway-payments-cc2rb                   0/1     Completed   0               5m39s
+pod/gateway-auth-service-775d8fb8f6-2gv9q   1/1     Running     0               4m43s
+pod/gateway-auth-service-775d8fb8f6-2ptzs   1/1     Running     0               4m37s
+pod/grpc-certs-7df44546f-n7bn4              1/1     Running     0               4m52s
+pod/keycloak-fc94bdd57-jbtmq                1/1     Running     0               5m28s
+pod/migrate-analytics-nnwmm                 0/1     Completed   0               5m39s
+pod/migrate-assistant-7xrs9                 0/1     Completed   0               5m39s
+pod/migrate-repairs-8vj4q                   0/1     Completed   0               5m39s
+pod/mongo-6464754ff-wb8h8                   1/1     Running     0               32s
+pod/mongo-init-v7psn                        0/1     Completed   2 (5m55s ago)   5m56s
+pod/orders-service-77dd8669cb-jfs29         1/1     Running     0               4m42s
+pod/payment-service-68b77b4bb-zxsfj         1/1     Running     0               4m42s
+pod/postgres-5cd4fd774b-zr6wk               1/1     Running     0               33s
+pod/repairs-service-7665ffc89b-jpb4r        1/1     Running     0               4m41s
+pod/stock-service-757d749b97-fnggd          1/1     Running     0               4m42s
+
+NAME                                  STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/mongo-data      Bound    pvc-f935def1-b383-4808-9a5c-bbdc72e8b4e7   1Gi        RWO            standard       <unset>                 6m2s
+persistentvolumeclaim/postgres-data   Bound    pvc-f317e9ce-7ce3-4759-a553-1ac851459d7f   2Gi        RWO            standard       <unset>                 6m8s

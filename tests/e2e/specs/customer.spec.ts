@@ -241,6 +241,7 @@ test.describe('panier et commande', () => {
   test('produit archivé pendant que le panier est ouvert : ligne signalée et commande bloquée', async ({ page }) => {
     await login(page);
     await openProduct(page, data().archive, 'archivée');
+    await page.getByTestId('product').getByTestId(`fav-${data().archive}`).click();
     await addToCart(page);
     helper('archive', data().archive);
     await page.getByTestId('tab-cart').click();   // pas via le message d'ajout, qui disparaît au bout de 8 s alors que l'archivage (processus Python) peut durer plus longtemps
@@ -248,6 +249,10 @@ test.describe('panier et commande', () => {
     await expect(page.getByTestId(`cart-unavailable-${data().archive}`)).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('go-checkout')).toBeDisabled();
     await page.getByTestId(`cart-remove-${data().archive}`).click();
+    await page.getByTestId('tab-favorites').click();               // la référence retirée du catalogue est signalée, puis enlevable
+    await expect(page.getByTestId('favorites-missing')).toContainText('1 référence', { timeout: 30_000 });
+    await page.getByTestId('favorites-remove-missing').click();
+    await expect(page.getByTestId('favorites-empty')).toBeVisible();
   });
 
   test('réponse de création perdue (timeout) : résultat inconnu annoncé, relance de la MÊME demande, une seule commande', async ({ page }) => {

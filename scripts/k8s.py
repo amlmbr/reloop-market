@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Déploie les services applicatifs ReLoop dans un cluster Kubernetes local : Kubernetes y sert de REGISTRE DE SERVICES.
+"""Déploie ReLoop dans un cluster Kubernetes local à trois nœuds : services applicatifs en double, PostgreSQL, MongoDB, Keycloak et certificats gRPC.
+Kubernetes y sert de REGISTRE DE SERVICES. La pile Compose n'a pas besoin de tourner (elle ne sert qu'à construire les images).
 
-    python scripts/k8s.py up        # cluster kind « reloop », images, secrets, manifestes, attente des Pods prêts
-    python scripts/k8s.py status    # Services, Pods et adresses inscrites derrière chaque nom
-    python scripts/k8s.py down      # supprime UNIQUEMENT le cluster « reloop »
+    python scripts/k8s.py up        # cluster kind « reloop », images, secrets, bases, migrations, données de démonstration, services
+    python scripts/k8s.py status    # Pods, Services et adresses inscrites derrière chaque nom
+    python scripts/k8s.py down      # supprime UNIQUEMENT le cluster « reloop » (et ses données)
 
-Chaque Service Kubernetes porte le même nom que sous Compose (stock-service, catalog-service…) : le code des services ne change pas.
-Les bases et Keycloak restent dans Compose (`docker compose --profile core up -d` d'abord) et sont inscrits dans le registre par des
-Services sans sélecteur (EndpointSlice vers leur adresse). La passerelle du cluster répond sur http://127.0.0.1:18090.
+Chaque Service Kubernetes porte le même nom que sous Compose (stock-service, catalog-service, postgres…) : le code des services ne change pas.
+La passerelle du cluster répond sur http://127.0.0.1:18090, son Keycloak sur http://localhost:18091.
 
 Le kubeconfig créé par kind reste dans .kube/ (jamais versionné) : le contexte kubectl courant du poste n'est pas modifié. Les secrets sont lus
 dans .env et envoyés à l'API Kubernetes par l'entrée standard : ils ne sont ni affichés ni écrits ailleurs.
@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import os
 import re
 import subprocess
 import sys
@@ -25,11 +26,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 K8S = ROOT / "Backend" / "infrastructure" / "k8s"
 KUBECONFIG = ROOT / ".kube" / "reloop.yaml"
-CLUSTER, NAMESPACE, NODE, NETWORK = "reloop", "reloop", "reloop-control-plane", "reloop-market_default"
+CLUSTER, NAMESPACE, NODE = "reloop", "reloop", "reloop-control-plane"
+PUBLIC_URL = "http://localhost:18091"                       # Keycloak DU CLUSTER : émetteur des jetons
+HOST_PORTS = {"POSTGRES_PORT": "55433", "MONGO_PORT": "57018", "KEYCLOAK_PORT": "18091", "KEYCLOAK_PUBLIC_URL": PUBLIC_URL}
 SERVICES = ["gateway-auth-service", "auth-service", "catalog-service", "stock-service", "payment-service", "orders-service", "repairs-service", "assistant-service", "api-gateway"]
-EXTERNAL = {"postgres": 5432, "mongo": 27017, "keycloak": 8080}     # restent sous Compose
-SECRET_KEYS = ["PG_INVENTORY_SVC_PASSWORD", "PG_ORDERS_SVC_PASSWORD", "PG_PAYMENTS_SVC_PASSWORD", "PG_REPAIRS_SVC_PASSWORD", "PG_ASSISTANT_SVC_PASSWORD",
-               "MONGO_CATALOG_SVC_PASSWORD", "KEYCLOAK_ORDERS_CLIENT_SECRET", "KEYCLOAK_REPAIRS_CLIENT_SECRET"]
+INFRA_IMAGES = ["postgres:16.6", "mongo:7.0.16", "quay.io/keycloak/keycloak:26.8.1", "flyway/flyway:11.3.4", "reloop-insights-migrate:dev"]
+DB_JOBS = ["db-bootstrap", "db-migrations", "db-grants"]      # dans cet ordre
+SECRET_KEYS = ["POSTGRES_PASSWORD", "PG_ORDERS_OWNER_PASSWORD", "PG_ORDERS_SVC_PASSWORD", "PG_INVENTORY_OWNER_PASSWORD", "PG_INVENTORY_SVC_PASSWORD",
+               "PG_PAYMENTS_OWNER_PASSWORD", "PG_PAYMENTS_SVC_PASSWORD", "PG_KEYCLOAK_PASSWORD", "PG_ANALYTICS_OWNER_PASSWORD", "PG_ANALYTICS_WRITER_PASSWORD",
+               "PG_INSIGHTS_SVC_PASSWORD", "PG_REPAIRS_OWNER_PASSWORD", "PG_REPAIRS_SVC_PASSWORD", "PG_ASSISTANT_OWNER_PASSWORD", "PG_ASSISTANT_SVC_PASSWORD",
+               "MONGO_ROOT_PASSWORD", "MONGO_CATALOG_OWNER_PASSWORD", "MONGO_CATALOG_SVC_PASSWORD",
+               "KEYCLOAK_ADMIN_PASSWORD", "KEYCLOAK_ORDERS_CLIENT_SECRET", "KEYCLOAK_REPAIRS_CLIENT_SECRET", "SEED_USER_PASSWORD"]
 
 
 def run(command: list[str], input_text: str | None = None, quiet: bool = False) -> str:
@@ -59,23 +66,60 @@ def dotenv() -> dict[str, str]:
     return {k.strip(): v.strip() for k, _, v in pairs}
 
 
+def load_image(image: str) -> None:
+    """kind load, puis import direct dans le nœud quand le magasin d'images de Docker ne permet pas le premier (images multi-plateformes)."""
+    if subprocess.run(["kind", "load", "docker-image", image, "--name", CLUSTER], capture_output=True).returncode == 0:
+        return
+    for node in run(["kind", "get", "nodes", "--name", CLUSTER], quiet=True).split():
+        save = subprocess.Popen(["docker", "save", "--platform", "linux/amd64", image], stdout=subprocess.PIPE)
+        imported = subprocess.run(["docker", "exec", "-i", node, "ctr", "--namespace", "k8s.io", "images", "import", "-"], stdin=save.stdout, capture_output=True)
+        if save.wait() != 0 or imported.returncode != 0:
+            raise SystemExit(f"image non chargée sur {node} : {image}\n{imported.stderr[-800:].decode('utf-8', 'replace')}")
+
+
 def image_of(service: str) -> str:
     return re.search(r"^\s+image: (\S+)$", (K8S / f"{service}.yaml").read_text(encoding="utf-8"), re.M).group(1)
 
 
-def container_address(service: str) -> str:
-    out = run(["docker", "inspect", f"reloop-market-{service}-1", "--format", "{{json .NetworkSettings.Networks}}"], quiet=True)
-    return json.loads(out)[NETWORK]["IPAddress"]
+def config_map(name: str, files: dict[str, Path]) -> None:
+    apply({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": name, "namespace": NAMESPACE},
+           "data": {key: path.read_text(encoding="utf-8").replace("\r\n", "\n") for key, path in files.items()}})
 
 
-def grpc_certificates() -> None:
-    """Copie dans le cluster les certificats générés par Compose (volumes Docker) : par l'entrée standard, rien n'est écrit sur le poste."""
-    def read(volume: str, name: str) -> str:
-        return run(["docker", "run", "--rm", "--network", "none", "--entrypoint", "cat", "-v", f"reloop-market_{volume}:/v:ro", "postgres:16.6", f"/v/{name}"], quiet=True)
+def repository_files() -> list[dict]:
+    """Les ConfigMap reprennent les fichiers du dépôt (une seule définition avec Compose). Renvoie le plan de montage du thème Keycloak."""
+    database, backend = ROOT / "Backend" / "database", ROOT / "Backend"
+    config_map("db-bootstrap-sql", {p.name: p for p in (database / "postgres" / "bootstrap").glob("*.sql")})
+    config_map("mongo-init-js", {"init-catalog.js": database / "mongodb" / "init-catalog.js"})
+    for schema, service in (("orders", "orders-service"), ("inventory", "stock-service"), ("payments", "payment-service")):
+        config_map(f"flyway-{schema}-sql", {p.name: p for p in (backend / "services" / service / "src" / "main" / "resources" / "db" / "migration").glob("*.sql")})
+    config_map("grpc-certs-script", {"gen-certs.sh": backend / "infrastructure" / "grpc" / "gen-certs.sh", "publish-certs.py": K8S / "publish-certs.py"})
+    keycloak = backend / "infrastructure" / "keycloak"
+    config_map("keycloak-realm", {"reloop-realm.json": keycloak / "realm" / "reloop-realm.json"})
+    theme = {p.relative_to(keycloak / "theme" / "reloop").as_posix(): p for p in sorted((keycloak / "theme" / "reloop").rglob("*")) if p.is_file()}
+    config_map("keycloak-theme", {path.replace("/", "__"): file for path, file in theme.items()})
+    return [{"key": path.replace("/", "__"), "path": path} for path in theme]
 
-    apply({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "grpc-server-tls", "namespace": NAMESPACE},
-           "stringData": {name: read("grpc-server-tls", name) for name in ("server.crt", "server.key")}})
-    apply({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "grpc-ca", "namespace": NAMESPACE}, "data": {"ca.crt": read("grpc-ca", "ca.crt")}})
+
+def manifest(name: str, values: dict[str, str]) -> str:
+    text = (K8S / f"{name}.yaml").read_text(encoding="utf-8")
+    for key, value in values.items():
+        text = text.replace(f"__{key}__", value)
+    return text
+
+
+def rolled_out(name: str) -> None:
+    kubectl("-n", NAMESPACE, "rollout", "status", f"deployment/{name}", "--timeout=600s")
+    print(f"prêt : {name}", flush=True)
+
+
+def load_demo_data(env: dict[str, str]) -> None:
+    """Le chargeur de données du dépôt, pointé sur les bases du cluster (relançable : rien n'est écrit deux fois)."""
+    r = subprocess.run([sys.executable, str(ROOT / "Backend" / "database" / "seeds" / "seed.py")], env={**os.environ, **env, **HOST_PORTS},
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise SystemExit(f"chargement des données en échec (lancez ce script avec .venv) :\n{r.stderr[-1500:]}")
+    print("données de démonstration chargées", flush=True)
 
 
 def routes_for_cluster() -> str:
@@ -89,46 +133,56 @@ def up() -> None:
     missing = [k for k in SECRET_KEYS if not env.get(k)]
     if missing:
         raise SystemExit(f"variables absentes du .env : {', '.join(missing)}")
-    images = [image_of(s) for s in SERVICES]
+    images = [image_of(s) for s in SERVICES] + INFRA_IMAGES
     absent = [i for i in images if subprocess.run(["docker", "image", "inspect", i], capture_output=True).returncode != 0]
     if absent:
-        raise SystemExit(f"images absentes ({', '.join(absent)}) : docker compose --profile core build")
+        raise SystemExit(f"images absentes ({', '.join(absent)}) : docker compose --profile core build, puis docker pull pour les images publiques")
 
     KUBECONFIG.parent.mkdir(exist_ok=True)
     if CLUSTER not in run(["kind", "get", "clusters"], quiet=True).split():
         print("création du cluster « reloop »…", flush=True)
         run(["kind", "create", "cluster", "--config", str(K8S / "kind-cluster.yaml"), "--kubeconfig", str(KUBECONFIG), "--wait", "180s"], quiet=True)
-    if NETWORK not in run(["docker", "inspect", NODE, "--format", "{{json .NetworkSettings.Networks}}"], quiet=True):
-        run(["docker", "network", "connect", NETWORK, NODE], quiet=True)   # les Pods atteignent les bases et Keycloak de Compose
     for image in images:
         print(f"chargement de {image}", flush=True)
-        run(["kind", "load", "docker-image", image, "--name", CLUSTER], quiet=True)
+        load_image(image)
 
     apply((K8S / "namespace.yaml").read_text(encoding="utf-8"))
     apply({"apiVersion": "v1", "kind": "Secret", "metadata": {"name": "reloop-secrets", "namespace": NAMESPACE},
            "data": {k: base64.b64encode(env[k].encode()).decode() for k in SECRET_KEYS}})
     apply({"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": "gateway-routes", "namespace": NAMESPACE}, "data": {"routes.conf": routes_for_cluster()}})
-    grpc_certificates()
-    for name, port in EXTERNAL.items():
-        apply({"apiVersion": "v1", "kind": "Service", "metadata": {"name": name, "namespace": NAMESPACE}, "spec": {"ports": [{"name": "tcp", "port": port}]}})
-        apply({"apiVersion": "discovery.k8s.io/v1", "kind": "EndpointSlice", "addressType": "IPv4",
-               "metadata": {"name": f"{name}-compose", "namespace": NAMESPACE, "labels": {"kubernetes.io/service-name": name}},
-               "ports": [{"name": "tcp", "port": port}], "endpoints": [{"addresses": [container_address(name)]}]})
-
+    theme_items = repository_files()
+    for name in ("grpc-server-tls", "grpc-repairs-tls", "grpc-catalog-tls"):      # vides : remplis par grpc-certs, jamais écrasés ensuite
+        if not kubectl("-n", NAMESPACE, "get", "secret", name, "--ignore-not-found", "-o", "name").strip():
+            kubectl("-n", NAMESPACE, "create", "secret", "generic", name)
     dns = kubectl("-n", "kube-system", "get", "service", "kube-dns", "-o", "jsonpath={.spec.clusterIP}").strip()
-    public_url = env.get("KEYCLOAK_PUBLIC_URL") or "http://localhost:18080"
-    issuer = f"{public_url}/realms/reloop"
+    values = {"ISSUER": f"{PUBLIC_URL}/realms/reloop", "PUBLIC_URL": PUBLIC_URL, "DNS": dns, "THEME_ITEMS": json.dumps(theme_items),
+              "PG_SUPERUSER": env.get("POSTGRES_SUPERUSER") or "postgres", "MONGO_ROOT_USER": env.get("MONGO_ROOT_USER") or "mongo_root",
+              "KEYCLOAK_ADMIN_USER": env.get("KEYCLOAK_ADMIN_USER") or "kc_admin"}
+
+    for name in ("postgres", "mongo"):
+        apply(manifest(name, values))
+        rolled_out(name)
+    kubectl("-n", NAMESPACE, "delete", "job", "--all", "--ignore-not-found")      # un Job ne se modifie pas : il est rejoué
+    for stage in DB_JOBS:
+        apply(manifest(stage, values))
+        kubectl("-n", NAMESPACE, "wait", "--for=condition=complete", "job", "--all", "--timeout=420s")
+        print(f"terminé : {stage}", flush=True)
+    for name in ("keycloak", "grpc-certs"):
+        apply(manifest(name, values))
+        rolled_out(name)
+    load_demo_data(env)
+
     for service in SERVICES:
-        apply((K8S / f"{service}.yaml").read_text(encoding="utf-8").replace("__ISSUER__", issuer).replace("__PUBLIC_URL__", public_url).replace("__DNS__", dns))
-    kubectl("-n", NAMESPACE, "rollout", "restart", "deployment")          # même étiquette d'image après une reconstruction
+        apply(manifest(service, values))
+    kubectl("-n", NAMESPACE, "rollout", "restart", *(f"deployment/{s}" for s in SERVICES))      # même étiquette d'image après une reconstruction
     for service in SERVICES:
-        kubectl("-n", NAMESPACE, "rollout", "status", f"deployment/{service}", "--timeout=420s")
-        print(f"prêt : {service}", flush=True)
+        rolled_out(service)
     status()
 
 
 def status() -> None:
     kubectl("-n", NAMESPACE, "get", "pods", "-o", "wide", quiet=False)
+    kubectl("-n", NAMESPACE, "get", "persistentvolumeclaims", quiet=False)
     kubectl("-n", NAMESPACE, "get", "services", quiet=False)
     kubectl("-n", NAMESPACE, "get", "endpointslices", quiet=False)
 

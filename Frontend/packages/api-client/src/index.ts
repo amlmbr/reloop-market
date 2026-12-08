@@ -9,7 +9,7 @@
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
 import type {
-  Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort,
+  Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
   PartRecommendations, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
@@ -127,6 +127,19 @@ const PRODUCT_FIELDS = `productId sku name category description tags priceCents 
   compatibility { equipmentModel validated source verifiedAt } images { path alt source license credit assetId representation width height isPlaceholder }
   documents { path title docType source } publishedAt archivedAt createdAt updatedAt version isSynthetic`;
 
+const STOCK_FIELD = 'availability { quantityAvailable status }';
+
+type StockRead = Product & { availability?: { quantityAvailable: number; status: Availability['status'] } | null; compatibleProducts?: StockRead[] };
+
+/** Même forme que GET /v1/availability : les écrans n'ont qu'un seul type de disponibilité. */
+function toShopProduct({ availability, compatibleProducts, ...p }: StockRead): ShopProduct {
+  return {
+    ...p,
+    availability: availability ? { product_id: p.productId, quantity_available: availability.quantityAvailable, status: availability.status } : null,
+    ...(compatibleProducts ? { compatibleProducts: compatibleProducts.map(toShopProduct) } : {}),
+  };
+}
+
 export function createApiClient(opts: ClientOptions) {
   const doFetch = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? 15000;
@@ -164,13 +177,15 @@ export function createApiClient(opts: ClientOptions) {
     return json as T;
   }
 
-  async function graphql<T>(query: string, variables: Record<string, unknown>): Promise<T> {
+  /** `optional` : champ dont l'échec laisse le reste de la réponse utilisable (la disponibilité quand le Stock est injoignable : null). */
+  async function graphql<T>(query: string, variables: Record<string, unknown>, optional?: string): Promise<T> {
     const res = await raw('POST', '/v1/catalog/graphql', { query, variables }, {}, false);
     const text = await res.text();
     const json = text ? safeJson(text) : null;
     if (!res.ok) throw toApiError(res, json);
-    const errors = (json as { errors?: { message: string; extensions?: { code?: string; correlation_id?: string } }[] })?.errors;
-    if (errors?.length) {
+    const errors = (json as { errors?: { message: string; path?: (string | number)[]; extensions?: { code?: string; correlation_id?: string } }[] })?.errors;
+    const partial = !!optional && !!(json as { data?: unknown })?.data && !!errors?.every((x) => x.path?.[x.path.length - 1] === optional);
+    if (errors?.length && !partial) {
       const e = errors[0];
       throw new ApiError(200, e.extensions?.code ?? 'GRAPHQL_ERROR', e.message, e.extensions?.correlation_id ?? res.headers.get('x-correlation-id') ?? undefined);
     }
@@ -190,6 +205,26 @@ export function createApiClient(opts: ClientOptions) {
         { f: p.filter ?? null, s: p.sort ?? 'NAME_ASC', p: p.page ?? 1, n: p.pageSize ?? 20 }).then((d) => d.products),
     product: (productId: number) =>
       graphql<{ product: Product | null }>(`query($i: Int!){ product(productId:$i){ ${PRODUCT_FIELDS} } }`, { i: productId }).then((d) => d.product),
+    /** Lecture de la boutique : produits ET disponibilité en une requête (un seul appel groupé au Stock pour toute la page). */
+    shopProducts: (p: { filter?: ProductFilter; sort?: ProductSort; page?: number; pageSize?: number }) =>
+      graphql<{ products: Omit<ShopProductPage, 'items'> & { items: StockRead[] } }>(
+        `query($f: ProductFilter, $s: ProductSort!, $p: Int!, $n: Int!){ products(filter:$f, sort:$s, page:$p, pageSize:$n){ total page pageSize items{ ${PRODUCT_FIELDS} ${STOCK_FIELD} } } }`,
+        { f: p.filter ?? null, s: p.sort ?? 'NAME_ASC', p: p.page ?? 1, n: p.pageSize ?? 20 }, 'availability').then((d): ShopProductPage => ({ ...d.products, items: d.products.items.map(toShopProduct) })),
+    /** Fiche de la boutique : la référence, sa disponibilité et les références partageant un équipement validé. */
+    shopProduct: (productId: number) =>
+      graphql<{ product: StockRead | null }>(
+        `query($i: Int!){ product(productId:$i){ ${PRODUCT_FIELDS} ${STOCK_FIELD} compatibleProducts { ${PRODUCT_FIELDS} ${STOCK_FIELD} } } }`,
+        { i: productId }, 'availability').then((d) => (d.product ? toShopProduct(d.product) : null)),
+    /** Panier et favoris : les références retenues et leur disponibilité, 100 par requête ; une référence retirée est absente de la réponse. */
+    shopProductsByIds: async (productIds: number[]): Promise<ShopProduct[]> => {
+      const found: ShopProduct[] = [];
+      for (let i = 0; i < productIds.length; i += 100) {
+        const d = await graphql<{ productsByIds: StockRead[] }>(
+          `query($i: [Int!]!){ productsByIds(productIds:$i){ ${PRODUCT_FIELDS} ${STOCK_FIELD} } }`, { i: productIds.slice(i, i + 100) }, 'availability');
+        found.push(...d.productsByIds.map(toShopProduct));
+      }
+      return found;
+    },
     createProduct: (input: Record<string, unknown>) =>
       graphql<{ createProduct: Product }>(`mutation($i: CreateProductInput!){ createProduct(input:$i){ ${PRODUCT_FIELDS} } }`, { i: input }).then((d) => d.createProduct),
     updateProduct: (productId: number, input: Record<string, unknown>) =>

@@ -35,7 +35,7 @@ export default function Checkout() {
     try {
       const order = await api.createOrder(lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })), key.current);
       void qc.invalidateQueries({ queryKey: ['orders'] });
-      void qc.invalidateQueries({ queryKey: ['availability'] });
+      for (const key of ['shop-products', 'shop-product', 'shop-products-by-ids']) void qc.invalidateQueries({ queryKey: [key] });
       if (order.status !== 'PAYMENT_FAILED' && order.status !== 'CANCELLED') clear(); // en cas d'échec le panier est conservé pour réessayer
       else key.current = `web-${Crypto.randomUUID()}`; // nouvelle tentative = nouvelle demande métier
       router.replace(`/order/${order.id}`);

@@ -31,6 +31,8 @@ class Settings(BaseSettings):
     # Disponibilité (champ GraphQL `availability`) : gRPC de stock-service. Non configurée => le champ répond « inconnu ».
     stock_grpc_target: str | None = None
     stock_grpc_ca: str | None = None      # certificat de l'autorité : présent = TLS
+    stock_grpc_cert: str | None = None    # certificat et clé de CE service : TLS mutuel
+    stock_grpc_key: str | None = None
 
     max_page_size: int = 100
     max_query_depth: int = 6

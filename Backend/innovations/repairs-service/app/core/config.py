@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     inventory_grpc_target: str = "127.0.0.1:9090"     # lecture groupée des exemplaires (contracts/proto)
     inventory_grpc_deadline_seconds: float = 2.0
     inventory_grpc_ca: str | None = None               # certificat de l'autorité : présent = TLS
+    inventory_grpc_cert: str | None = None             # certificat et clé de CE service : TLS mutuel
+    inventory_grpc_key: str | None = None
     connect_timeout: float = 2.0
     read_timeout: float = 8.0
 

@@ -41,7 +41,7 @@ export function FavoriteButton({ product, size = layout.touchTarget }: { product
  * Photo au cadre 4:3 (objet jamais recadré), libellée « Photo illustrative » quand elle montre une famille de pièces et non la référence vendue ;
  * sans photographie autorisée : « Photo indisponible » (jamais l'image d'une autre référence).
  */
-export function ProductCard({ product: p, availability, eager = false }: { product: Product; availability?: Availability; eager?: boolean; imageHeight?: number }) {
+export function ProductCard({ product: p, availability, eager = false, stockTestPrefix }: { product: Product; availability?: Availability | null; eager?: boolean; imageHeight?: number; stockTestPrefix?: string }) {
   const photo = p.images.find((i) => !i.isPlaceholder) ?? null;
   return (
     <View style={{ position: 'relative' }}>
@@ -56,7 +56,7 @@ export function ProductCard({ product: p, availability, eager = false }: { produ
             <Text variant="heading" testID={`product-price-${p.productId}`} style={{ color: colors.accentStrong, fontVariant: ['tabular-nums'] }}>{formatMoney(p.priceCents, p.currency)}</Text>
             {p.condition ? <Badge label={conditionLabel[p.condition] ?? p.condition} tone="info" /> : null}
           </View>
-          <AvailabilityBadge availability={availability} />
+          <AvailabilityBadge availability={availability} testPrefix={stockTestPrefix} />
         </View>
       </Card>
       <View style={{ position: 'absolute', top: spacing.sm, right: spacing.sm, zIndex: zIndex.sticky }}><FavoriteButton product={p} /></View>

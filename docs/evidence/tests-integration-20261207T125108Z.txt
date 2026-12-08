@@ -28,7 +28,7 @@ E         8228
 tests\integration\db\test_postgres_data.py:91: AssertionError
 _ test_inventory_outage_never_reserves_a_phantom_and_a_retry_with_the_same_key_succeeds _
 
-tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...c8WK4d_hYa6foikLZf1c5Bo6DQ5dY8JhLT7DLvZYZ5mbakDv_BuoG_563Aoqstx0PIbxjdznyTiN_TFZ249uFJ8fcljp7UEDIJ0vrRcbGyIEjKtw', ...}
+tokens = {'admin': '<jeton masqué>', ...}
 sc = {'dear': 8342, 'doc': 8340, 'model': 'Machine Test 864ADD25', 'nounit': 8341, ...}
 
     def test_inventory_outage_never_reserves_a_phantom_and_a_retry_with_the_same_key_succeeds(tokens, sc):

@@ -12,13 +12,17 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: stock-service, namespace: reloop, labels: { app: stock-service } }
 spec:
-  replicas: 1
+  replicas: 2
   selector: { matchLabels: { app: stock-service } }
   template:
     metadata: { labels: { app: stock-service } }
     spec:
       enableServiceLinks: false
+      # Les deux exemplaires sur deux nœuds différents quand c'est possible (matchLabelKeys : chaque version se répartit pour elle-même).
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: stock-service } }, matchLabelKeys: [pod-template-hash] }
       automountServiceAccountToken: false
+      securityContext: { fsGroup: 10001 }
       containers:
         - name: stock-service
           image: reloop-stock-service:dev
@@ -35,12 +39,24 @@ spec:
             - { name: OTEL_ENABLED, value: "false" }
             - { name: RELOOP_GRPC_TLS_CERT, value: "/certs/server.crt" }
             - { name: RELOOP_GRPC_TLS_KEY, value: "/certs/server.key" }
+            - { name: RELOOP_GRPC_TLS_CLIENT_CA, value: "/certs/ca.crt" }
+            - { name: RELOOP_GRPC_TLS_CRL, value: "/certs/revoked.crl" }
           volumeMounts:
             - { name: grpc-tls, mountPath: /certs, readOnly: true }
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 5, failureThreshold: 60 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          # Continue de servir 5 s après son retrait du registre : le temps que tous les nœuds cessent de lui envoyer des connexions.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           resources: { requests: { cpu: 50m, memory: 384Mi }, limits: { memory: 768Mi } }
           securityContext: { allowPrivilegeEscalation: false }
       volumes:
-        - { name: grpc-tls, secret: { secretName: grpc-server-tls } }
+        - { name: grpc-tls, secret: { secretName: grpc-server-tls, defaultMode: 0440 } }
+---
+# Un nœud mis en maintenance ne peut pas emporter les deux exemplaires à la fois.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: stock-service, namespace: reloop }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: stock-service } }

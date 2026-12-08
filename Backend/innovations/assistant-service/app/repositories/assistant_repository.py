@@ -114,18 +114,34 @@ class Repository:
 
     async def set_task(self, tid: str, state: str | None = None, result: dict | None = None, error: str | None = None) -> None:
         async with self.pool.connection() as c:
-            await c.execute("UPDATE tasks SET state = coalesce(%s, state), result = coalesce(%s, result), error = coalesce(%s, error) WHERE id = %s AND state NOT IN ('done','partial','failed','cancelled')",
+            await c.execute("UPDATE tasks SET state = coalesce(%s, state), result = coalesce(%s, result), error = coalesce(%s, error) WHERE id = %s AND state NOT IN ('done','partial','failed','cancelled','interrupted')",
                             (state, Jsonb(result) if result is not None else None, error, tid))
 
-    async def add_step(self, tid: str, step: dict) -> None:
-        async with self.pool.connection() as c:
-            await c.execute("UPDATE tasks SET steps = steps || %s::jsonb, step_count = step_count + 1 WHERE id = %s", (json.dumps([step], ensure_ascii=False), tid))
+    async def add_step(self, tid: str, step: dict) -> str | None:
+        """Renvoie l'état courant de la tâche : une annulation reçue par une autre instance est vue avant l'étape suivante."""
+        r = await self._one("UPDATE tasks SET steps = steps || %s::jsonb, step_count = step_count + 1 WHERE id = %s RETURNING state", (json.dumps([step], ensure_ascii=False), tid))
+        return r["state"] if r else None
 
-    async def fail_stale_tasks(self) -> int:
-        """Au démarrage : une tâche restée « en cours » par un redémarrage du service est marquée INTERROMPUE (reprise explicite possible ; aucune écriture n'est rejouée automatiquement)."""
+    async def heartbeat(self, task_ids: list[str]) -> list[str]:
+        """Signe de vie des tâches exécutées ICI (le déclencheur met `updated_at` à jour) ; renvoie celles qui ont été annulées ailleurs."""
+        if not task_ids:
+            return []
+        rows = await self._all("UPDATE tasks SET state = state WHERE id = ANY(%s::uuid[]) RETURNING id, state", (task_ids,))
+        return [str(r["id"]) for r in rows if r["state"] == "cancelled"]
+
+    async def _interrupt(self, condition: str, param) -> int:
         async with self.pool.connection() as c, c.cursor() as cur:
-            await cur.execute("UPDATE tasks SET state = 'interrupted', error = 'service redémarré pendant l''exécution' WHERE state IN ('queued','running')")
+            await cur.execute("UPDATE tasks SET state = 'interrupted', error = 'service redémarré pendant l''exécution' WHERE state IN ('queued','running') AND " + condition, (param,))
             return cur.rowcount or 0
+
+    async def fail_stale_tasks(self, stale_seconds: float) -> int:
+        """Une tâche « en cours » sans signe de vie (instance tuée) est marquée INTERROMPUE ; celles d'une autre instance vivante ne sont pas
+        touchées. Reprise explicite possible : aucune écriture n'est rejouée automatiquement."""
+        return await self._interrupt("updated_at < now() - make_interval(secs => %s)", stale_seconds)
+
+    async def interrupt_tasks(self, task_ids: list[str]) -> int:
+        """Arrêt normal d'une instance : ses tâches sont rendues reprenables tout de suite."""
+        return await self._interrupt("id = ANY(%s::uuid[])", task_ids) if task_ids else 0
 
     async def claim_resume(self, owner: str, tid: str, audience: str) -> dict | None:
         """Réserve la REPRISE d'une tâche interrompue (UPDATE conditionnel) : même identifiant de tâche, donc mêmes clés d'idempotence pour toute écriture déjà tentée."""

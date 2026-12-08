@@ -98,18 +98,20 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
         bg: list[asyncio.Task] = []
         if repo is None:
             try:
-                n = await app.state.repo.fail_stale_tasks()
+                n = await app.state.repo.fail_stale_tasks(settings.task_stale_seconds)
                 p = await app.state.repo.purge_older_than(settings.retention_days)
-                logging.getLogger("reloop.assistant").info("démarrage : %s tâche(s) interrompue(s) marquée(s) échouées, %s conversation(s) purgée(s) (rétention %s j)", n, p, settings.retention_days)
+                logging.getLogger("reloop.assistant").info("démarrage : %s tâche(s) sans signe de vie marquée(s) interrompues, %s conversation(s) purgée(s) (rétention %s j)", n, p, settings.retention_days)
             except Exception as e:  # noqa: BLE001 : la base peut ne pas être prête ; /health/ready le dira
                 logging.getLogger("reloop.assistant").warning("nettoyage de démarrage impossible : %s", e)
+            bg.append(asyncio.create_task(runner.watch(app.state.repo, settings.task_heartbeat_seconds, settings.task_stale_seconds)))
             local = app.state.router.local
             if hasattr(local, "probe") and settings.provider_mode != "azure":
                 bg.append(asyncio.create_task(local.probe()))            # test de capacités réel du modèle local, en tâche de fond (chargement à froid : plus d'une minute)
             bg.append(asyncio.create_task(automation_service.scheduler(app)))     # ne tourne que si l'identité de service est configurée
         yield
-        for t in list(runner.running.values()) + bg:
+        for t in bg:
             t.cancel()
+        await runner.stop(app.state.repo)
         if pool:
             await pool.close()
 

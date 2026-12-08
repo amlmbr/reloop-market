@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     max_tool_rounds: int = 4
     max_tools_per_round: int = 3
     task_timeout_seconds: float = 240.0
+    task_heartbeat_seconds: float = 3.0        # signe de vie des tâches en cours ; délai maximal pour voir une annulation faite sur une autre instance
+    task_stale_seconds: float = 30.0           # sans signe de vie pendant ce temps : l'instance a disparu, la tâche devient « interrompue »
 
     # Routage des fournisseurs : auto (Azure d'abord, local en secours), azure, local.
     provider_mode: str = "auto"

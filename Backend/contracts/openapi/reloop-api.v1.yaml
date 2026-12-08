@@ -1144,23 +1144,6 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: Tâche non interrompue }
-  /v1/assistant/local/probe:
-    post:
-      tags: [assistant]
-      operationId: probeLocalAssistantProvider
-      deprecated: true
-      summary: "Dépréciée : utiliser /v1/assistant/providers/local/probe. Arrêt prévu le 2027-06-07"
-      x-implemented: true
-      x-roles: [admin]
-      responses:
-        '202':
-          description: Sonde lancée en tâche de fond
-          headers:
-            Deprecation: { $ref: '#/components/headers/Deprecation' }
-            Sunset: { $ref: '#/components/headers/Sunset' }
-          content: { application/json: { schema: { type: object, properties: { accepted: { type: boolean }, note: { type: string } } } } }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/assistant/providers/{name}/probe:
     post:
       tags: [assistant]

@@ -2,7 +2,7 @@
 ================================== FAILURES ===================================
 _ test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft _
 
-tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...2_7fTKy8eguoRiGRT-m-9iLKhsSRP8815W6DEisDdWLELH_V336RPy78NWyiOY3Jgv_x6eyIZ3ewXO4e5TcClK7fH5adw5A8l305oFfBt6zjdvDA', ...}
+tokens = {'admin': '<jeton masque>', ...}
 llama_ready = None
 scenario = {'motor': 6177, 'pid': '5cf3c28b-ce49-45af-a8b7-84053f8125d4', 'pump': 6176, 'rid': '1dacde73-7a2b-404d-8dfc-05d7acfd08d4'}
 

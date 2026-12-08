@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -87,6 +88,11 @@ def main() -> int:
             run_guard.release(run)
 
 
+def mask_tokens(text: str) -> str:
+    """Une preuve est versionnée : pytest y recopie parfois un jeton d'essai (même tronqué) dans le détail d'un échec."""
+    return re.sub(r"eyJ[A-Za-z0-9_.\-]{16,}", "<jeton masqué>", text)
+
+
 def _run(levels: list[str], a) -> int:
     rows, log = [], []
     for lv in levels:
@@ -105,7 +111,7 @@ def _run(levels: list[str], a) -> int:
     print(f"\n  {len(rows) - len(failed)}/{len(rows)} étapes réussies" + (" — ÉCHEC" if failed else " — tout est vert"))
     if a.evidence:
         out = ROOT / "docs" / "evidence" / f"tests-{'+'.join(levels)}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.txt"
-        out.write_text("\n\n".join(log), encoding="utf-8")
+        out.write_text(mask_tokens("\n\n".join(log)), encoding="utf-8")
         print(f"  preuve : {out.relative_to(ROOT).as_posix()}")
     return 1 if failed else 0
 

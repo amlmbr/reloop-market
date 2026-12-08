@@ -1,0 +1,50 @@
+# PostgreSQL DANS le cluster : volume persistant (survit au remplacement du Pod), NodePort pour le chargement des données et les tests.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: postgres-data, namespace: reloop }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: postgres, namespace: reloop, labels: { app: postgres } }
+spec:
+  type: NodePort
+  selector: { app: postgres }
+  ports:
+    - { name: tcp, port: 5432, targetPort: tcp, nodePort: 30432 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: postgres, namespace: reloop, labels: { app: postgres } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: postgres } }
+  template:
+    metadata: { labels: { app: postgres } }
+    spec:
+      enableServiceLinks: false
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      automountServiceAccountToken: false
+      containers:
+        - name: postgres
+          image: postgres:16.6
+          imagePullPolicy: Never
+          ports:
+            - { name: tcp, containerPort: 5432 }
+          env:
+            - { name: POSTGRES_USER, value: "__PG_SUPERUSER__" }
+            - { name: POSTGRES_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: POSTGRES_DB, value: "postgres" }
+            - { name: PGDATA, value: "/var/lib/postgresql/data/pgdata" }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+          # -h 127.0.0.1 : le serveur temporaire de l'initialisation n'écoute que sur la socket locale, il ne compte pas comme prêt.
+          readinessProbe: { exec: { command: ["pg_isready", "-h", "127.0.0.1", "-U", "__PG_SUPERUSER__"] }, periodSeconds: 5, timeoutSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: tcp }, initialDelaySeconds: 60, periodSeconds: 10 }
+          resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 1Gi } }
+      volumes:
+        - { name: data, persistentVolumeClaim: { claimName: postgres-data } }

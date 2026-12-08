@@ -84,3 +84,33 @@ test('la requête de disponibilité sérialise les identifiants', async () => {
   await api.availability([1001, 1002]);
   assert.equal(f.calls[0].url, 'http://gw/v1/availability?product_ids=1001%2C1002');
 });
+
+const reference = { productId: 7, sku: 'RL-7' };
+
+test('boutique : la disponibilité GraphQL prend la forme de /v1/availability, références compatibles comprises', async () => {
+  const f = fake([{ status: 200, body: { data: { product: { ...reference, availability: { quantityAvailable: 3, status: 'LOW' }, compatibleProducts: [{ productId: 8, availability: null }] } } } }]);
+  const p = await createApiClient({ ...base, fetchImpl: f.impl }).shopProduct(7);
+  assert.deepEqual(p?.availability, { product_id: 7, quantity_available: 3, status: 'LOW' });
+  assert.equal(p?.compatibleProducts?.[0].availability, null);
+});
+
+test('boutique : Stock injoignable = disponibilité inconnue (null), le catalogue reste lisible ; toute autre erreur reste une erreur', async () => {
+  const page = { total: 1, page: 1, pageSize: 20, items: [{ ...reference, availability: null }] };
+  const f = fake([
+    { status: 200, body: { data: { products: page }, errors: [{ message: 'stock', path: ['products', 'items', 0, 'availability'], extensions: { code: 'STOCK_UNAVAILABLE' } }] } },
+    { status: 200, body: { data: { products: page }, errors: [{ message: 'refus', path: ['products'], extensions: { code: 'FORBIDDEN' } }] } },
+  ]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  assert.equal((await api.shopProducts({})).items[0].availability, null);
+  await assert.rejects(api.shopProducts({}), (e: ApiError) => e.code === 'FORBIDDEN');
+});
+
+test('panier et favoris : les identifiants partent par lots de 100, avec la disponibilité', async () => {
+  const f = fake([
+    { status: 200, body: { data: { productsByIds: [{ productId: 1, availability: { quantityAvailable: 2, status: 'LOW' } }] } } },
+    { status: 200, body: { data: { productsByIds: [{ productId: 101, availability: null }] } } },
+  ]);
+  const ids = Array.from({ length: 101 }, (_, i) => i + 1);
+  const found = await createApiClient({ ...base, fetchImpl: f.impl }).shopProductsByIds(ids);
+  assert.deepEqual(found.map((p) => [p.productId, p.availability?.quantity_available ?? null]), [[1, 2], [101, null]]);
+});

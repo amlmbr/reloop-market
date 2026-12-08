@@ -1,8 +1,8 @@
 # Idempotence : les POST un par un
 
-Contrôle du 2026-12-07 : chaque route a un test qui l'envoie deux fois sur la pile réelle. Question posée : **que se passe-t-il si la même requête arrive deux fois ?**
-(double clic, renvoi après coupure réseau). Le contrat compte 45 opérations POST. La correspondance POST → test est dans `tests/contract/test_idempotency_coverage.py` : un POST ajouté
-au contrat sans test de rejeu fait échouer les contrats.
+Contrôle du 2026-12-07 : chaque route a un test qui l'envoie deux fois à la suite et un test qui l'envoie plusieurs fois **au même instant**, sur la pile réelle. Question posée : **que se passe-t-il si la même requête arrive deux fois ?**
+(double clic, renvoi après coupure réseau). Le contrat compte 44 opérations POST. La correspondance POST → test est dans `tests/contract/test_idempotency_coverage.py` : un POST ajouté
+au contrat sans ces deux tests fait échouer les contrats.
 
 ## 1. Clé `Idempotency-Key` (le second envoi rejoue la première réponse)
 
@@ -46,16 +46,44 @@ Les clés valent 24 h. Les services Java les purgent périodiquement ; repairs e
 | POST | Effet d'un second envoi |
 |---|---|
 | `/v1/repairs/{id}/match` | une nouvelle recherche ; **si rien n'a changé, rien n'est écrit** (ni historique, ni événement) |
-| `providers/{name}/probe`, `local/probe` (dépréciée) | un second test du fournisseur ; aucune donnée métier |
+| `providers/{name}/probe` | un second test du fournisseur ; aucune donnée métier |
 | `/v1/auth/token`, `/v1/auth/refresh` | refusé (400) : un code et un refresh token ne servent qu'une fois |
 | `/v1/auth/logout` | même résultat (204) |
 
-## Défaut trouvé et corrigé pendant ce contrôle
+## Envois simultanés
 
-Deux clôtures **simultanées** d'une réparation écrivaient deux lignes d'historique et deux événements `repair.completed` : l'état n'était pas
-revérifié après le verrou. Corrigé (même garde sur `cancel`) et couvert par `tests/integration/repairs/test_repairs.py`.
+Six requêtes identiques sont libérées au même instant par une barrière (`tests/integration/burst.py`). Exigé : aucune réponse 5xx et **un seul effet**
+(stock, historique, événements, lignes en base). Selon la route, les envois perdants reçoivent la même réponse ou un 409.
 
-## Limite
+Cas particulier : deux messages identiques à l'assistant au même instant peuvent recevoir `409 REQUEST_IN_PROGRESS` ; renvoyé ensuite avec la même clé,
+le message retrouve la tâche déjà créée.
 
-Les tests rejouent des envois successifs ; les envois **simultanés** ne sont testés que pour les commandes, les réservations, les paiements
-et la clôture d'une réparation. La purge planifiée est testée sur les trois services Java.
+## Défauts trouvés et corrigés
+
+| Route | Ce qui se passait | Correction | Test |
+|---|---|---|---|
+| `/v1/repairs/{id}/complete` (et `cancel`) | deux clôtures simultanées : deux lignes d'historique, deux événements `repair.completed` | l'état est revérifié après le verrou | `repairs/test_repairs.py` |
+| `/v1/repairs/{id}/proposals/{pid}/accept` | **double clic : les envois perdants rendaient au stock l'exemplaire que le gagnant venait de réserver** | la même décision déjà enregistrée est rejouée, sans libération | `repairs/test_burst_repairs.py` |
+| `/v1/repairs` (vu à la lecture du code, non reproduit) | deux écritures de la même clé d'idempotence pouvaient finir en erreur 500 | `ON CONFLICT DO NOTHING`, puis relecture de la clé | `repairs/test_burst_repairs.py` |
+
+## Limites
+
+Un test d'envois simultanés ne prouve pas l'absence de course : il en détecte quand l'ordonnancement les provoque. La purge planifiée est testée sur
+les trois services Java.
+
+## Deux instances par service (2026-12-08)
+
+`compose.replicas.yaml` démarre deux copies de chaque service derrière un répartiteur qui reprend les ports habituels : les fichiers d'envois simultanés
+et de rejeux passent sans changement, les deux copies reçoivent des demandes, aucune réponse 5xx
+([preuve](evidence/deux-instances-20261208.txt)). Le service de paiement n'y reçoit aucun POST par le répartiteur (il est appelé par les commandes, sur
+le réseau interne).
+
+Seul état gardé en mémoire : les tâches en cours de l'assistant. Corrigé pour plusieurs instances :
+
+| Ce qui se passait | Correction | Test |
+|---|---|---|
+| une instance qui démarrait marquait **toutes** les tâches en cours comme interrompues | signe de vie en base ; seule une tâche muette depuis 30 s est interrompue | `assistant/test_task_heartbeat.py`, `tests/replicas` |
+| une annulation reçue par une autre instance n'arrêtait pas le travail | l'instance qui exécute relit l'état à chaque signe de vie et à chaque étape | `tests/unit/test_several_instances.py` |
+| un arrêt normal du service pouvait afficher « annulée par l'utilisateur » | les tâches sont marquées interrompues avant l'arrêt | `tests/unit/test_several_instances.py` |
+
+Une tâche dont l'instance disparaît devient « interrompue » : elle n'est pas reprise automatiquement.

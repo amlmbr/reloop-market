@@ -24,6 +24,9 @@ reloop:
     tls:
       cert: ${RELOOP_GRPC_TLS_CERT:}
       key: ${RELOOP_GRPC_TLS_KEY:}
+      client-ca: ${RELOOP_GRPC_TLS_CLIENT_CA:}        # présent = TLS mutuel
+      crl: ${RELOOP_GRPC_TLS_CRL:}                    # présent = certificats révoqués refusés à chaque appel
+      reload-seconds: ${RELOOP_GRPC_TLS_RELOAD:30}    # certificats renouvelés relus sans redémarrage
   security:
     issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
     jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}

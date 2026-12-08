@@ -1,6 +1,7 @@
 """Exécution des tâches de l'assistant en arrière-plan : une tâche = une demande de chat ; l'état est suivi dans la base, jamais dans le navigateur.
 
-`running` garde les tâches asyncio en cours (annulation). L'idempotence des demandes est en base (table chat_submissions).
+`running` garde les tâches asyncio de CETTE instance. Avec plusieurs instances, tout ce qui doit se voir d'une instance à l'autre est en base :
+annulation, signe de vie (`watch`) et idempotence des demandes (table chat_submissions).
 """
 from __future__ import annotations
 
@@ -18,6 +19,33 @@ class TaskRunner:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.running: dict[str, asyncio.Task] = {}
+
+    async def tick(self, repo_, stale_after: float) -> int:
+        """Signale ses tâches comme vivantes, arrête celles annulées ailleurs, rend reprenables celles d'une instance disparue."""
+        for task_id in await repo_.heartbeat(list(self.running)):
+            job = self.running.get(task_id)
+            if job:
+                job.cancel()
+        return await repo_.fail_stale_tasks(stale_after)
+
+    async def watch(self, repo_, interval: float, stale_after: float) -> None:
+        while True:
+            await asyncio.sleep(interval)
+            try:
+                await self.tick(repo_, stale_after)
+            except Exception as e:  # noqa: BLE001 : base momentanément absente, le tour suivant réessaie
+                logging.getLogger("reloop.assistant").warning("surveillance des tâches impossible ce tour-ci : %s", e)
+
+    async def stop(self, repo_) -> None:
+        jobs = list(self.running.items())
+        try:
+            await repo_.interrupt_tasks([task_id for task_id, _ in jobs])
+        except Exception as e:  # noqa: BLE001 : sans base, le signe de vie manquant fera le même travail
+            logging.getLogger("reloop.assistant").warning("tâches non marquées à l'arrêt : %s", e)
+        for _, job in jobs:
+            job.cancel()
+        if jobs:          # attendre leur fin : la base est fermée juste après
+            await asyncio.wait([job for _, job in jobs], timeout=5)
 
     async def run_task(self, task_id: str, conv_id: str, user: User, repo_, agent: Agent) -> None:
         t0 = time.monotonic()

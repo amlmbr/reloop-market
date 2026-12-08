@@ -18,7 +18,7 @@ import { useAuth } from '@reloop/auth';
 import { ProductCard } from '../../src/catalog-ui';
 import { HomeVideo } from '../../src/HomeVideo';
 import { HERO_PHOTO, SECTOR_PHOTOS } from '../../src/homeMedia';
-import { useAvailability, useProducts } from '../../src/queries';
+import { useProducts, useShopProducts } from '../../src/queries';
 
 const ON_HERO = '#FFFFFF';
 const FAMILY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { PUMP: 'water-outline', ELECTRONIC_BOARD: 'hardware-chip-outline', MOTOR: 'cog-outline', SENSOR: 'pulse-outline', ACCESSORY: 'link-outline' };
@@ -49,10 +49,8 @@ export default function Home() {
   const threeCols = width >= 1200;
   const [search, setSearch] = useState('');
   const go = () => router.navigate((search.trim() ? { pathname: '/catalog', params: { q: search.trim() } } : '/catalog') as never);
-  const featured = useProducts({ search: '', sort: 'UPDATED_DESC', page: 1, pageSize: 4 });
+  const featured = useShopProducts({ search: '', sort: 'UPDATED_DESC', page: 1, pageSize: 4 });
   const featuredItems = featured.data?.items ?? [];
-  const avail = useAvailability(featuredItems.map((p) => p.productId));
-  const byId = new Map((avail.data ?? []).map((a) => [a.product_id, a]));
   const auto = useProducts({ search: '', sector: 'AUTOMOTIVE', sort: 'NAME_ASC', page: 1, pageSize: 1 });
   const aero = useProducts({ search: '', sector: 'AERONAUTICS', sort: 'NAME_ASC', page: 1, pageSize: 1 });
   const indus = useProducts({ search: '', sector: 'INDUSTRIAL', sort: 'NAME_ASC', page: 1, pageSize: 1 });
@@ -132,7 +130,7 @@ export default function Home() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
             {featuredItems.map((p) => (
               <View key={p.productId} style={{ width: cols === 1 ? '100%' : cols === 2 ? '48.5%' : '23.5%' }}>
-                <ProductCard product={p} availability={byId.get(p.productId)} />
+                <ProductCard product={p} availability={p.availability} />
               </View>
             ))}
           </View>

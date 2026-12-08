@@ -283,8 +283,11 @@ git config core.hooksPath ci/hooks
 ```
 Détail : [ci/README.md](ci/README.md).
 
+## Deux instances par service (Compose)
+Surcouche pour éprouver les envois simultanés avec deux copies de chaque service ; commandes de démarrage et de retour en tête de [compose.replicas.yaml](compose.replicas.yaml).
+
 ## Kubernetes (registre de services)
-Les services applicatifs se déploient dans un cluster `kind` local ; chaque `Service` Kubernetes porte le même nom que sous Compose.
+Les services applicatifs, PostgreSQL, MongoDB et Keycloak se déploient dans un cluster `kind` local (deux nœuds de travail, deux copies de chaque service), sans la pile Compose en marche ; chaque `Service` Kubernetes porte le même nom que sous Compose.
 ```powershell
 .venv\Scripts\python.exe scripts\k8s.py up
 ```

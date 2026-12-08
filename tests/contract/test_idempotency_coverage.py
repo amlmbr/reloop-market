@@ -1,4 +1,5 @@
-"""Chaque POST du contrat est relié à un test qui l'envoie deux fois (ou prouve son effet unique). Un nouveau POST sans entrée fait échouer ceci."""
+"""Chaque POST du contrat est relié à un test qui l'envoie deux fois à la suite ET à un test qui l'envoie plusieurs fois au même instant.
+Un nouveau POST sans ces deux entrées fait échouer ceci."""
 import ast
 from pathlib import Path
 
@@ -47,7 +48,6 @@ COVERED = {
     "/v1/assistant/proposals": (A + "test_proposals.py", "test_full_lifecycle_with_hash_binding_and_role_separation"),
     **{f"/v1/assistant/proposals/{{pid}}/{path}": (ASSISTANT, "test_a_draft_is_submitted_approved_or_rejected_only_once") for path in ("submit", "approve", "reject")},
     "/v1/assistant/proposals/{pid}/execute": (A + "test_multipart_proposals.py", "test_multi_cycle_roles_stale_hash_idempotent_execution_and_journal"),
-    "/v1/assistant/local/probe": (ASSISTANT, "test_probing_twice_only_tests_the_provider_again"),
     "/v1/assistant/providers/{name}/probe": (ASSISTANT, "test_probing_twice_only_tests_the_provider_again"),
     "/v1/auth/token": (AUTH, "test_a_code_and_a_refresh_token_work_only_once"),
     "/v1/auth/refresh": (AUTH, "test_a_code_and_a_refresh_token_work_only_once"),
@@ -55,14 +55,56 @@ COVERED = {
 }
 
 
-def test_every_post_of_the_contract_has_a_replay_test():
+BS, BR, BA = S + "test_burst_services.py", R + "test_burst_repairs.py", A + "test_burst_assistant.py"
+UNITS = (BS, "test_unit_reception_check_reservation_release_and_installation_sent_at_once_count_once")
+STOCKING = (BS, "test_a_stock_receipt_confirmation_and_consumption_sent_at_once_count_once")
+LOGIN = (BS, "test_a_code_a_refresh_token_and_a_logout_sent_at_once_are_used_once")
+TASKS = (BA, "test_resume_cancel_and_ack_sent_at_once_act_once")
+RECEIPT_ADMIN = (BA, "test_receipt_revalidation_rejection_and_cancellation_sent_at_once_move_no_stock")
+DRAFT = (BA, "test_a_purchase_draft_created_decided_and_executed_at_once_counts_once")
+
+# Envois simultanés : la même requête libérée au même instant.
+CONCURRENT = {
+    "/v1/customers": (BS, "test_the_same_customer_sent_at_once_is_created_once"),
+    "/v1/orders": (ORDERS, "test_same_key_sent_concurrently_creates_a_single_order"),
+    "/v1/orders/{id}/transitions": (BS, "test_order_transitions_sent_at_once_move_the_order_and_the_stock_once"),
+    "/v1/payments": (S + "test_payment_service.py", "test_concurrent_payments_for_one_order_charge_once"),
+    "/v1/inventory": STOCKING,
+    "/v1/inventory/reservations": (S + "test_stock_service.py", "test_same_idempotency_key_sent_concurrently_reserves_once"),
+    "/v1/inventory/reservations/{id}/confirm": STOCKING,
+    "/v1/inventory/reservations/{id}/release": (S + "test_stock_service.py", "test_concurrent_releases_decrement_only_once"),
+    "/v1/inventory/reservations/{id}/consume": STOCKING,
+    **{f"/v1/inventory/units{path}": UNITS for path in ("", "/{id}/quality-checks", "/{id}/reserve", "/{id}/release", "/{id}/install")},
+    "/v1/repairs": (BR, "test_the_same_request_sent_at_once_creates_one_repair"),
+    "/v1/repairs/{id}/match": (BR, "test_matching_sent_at_once_writes_one_new_round"),
+    "/v1/repairs/{id}/proposals/{pid}/accept": (BR, "test_accepting_at_once_reserves_once_and_keeps_the_reservation"),
+    "/v1/repairs/{id}/proposals/{pid}/reject": (BR, "test_rejecting_at_once_records_one_refusal"),
+    "/v1/repairs/{id}/cancel": (BR, "test_cancelling_at_once_releases_once"),
+    "/v1/repairs/{id}/complete": (R + "test_repairs.py", "test_two_simultaneous_completions_write_one_history_line_and_one_event"),
+    "/v1/assistant/chat": (BA, "test_the_same_message_sent_at_once_creates_one_task"),
+    "/v1/customer-assistant/chat": (BA, "test_the_same_message_sent_at_once_creates_one_task"),
+    **{f"/v1/{who}/{path}": TASKS for who in ("assistant", "customer-assistant") for path in ("tasks/{task_id}/cancel", "tasks/{task_id}/resume", "actions/{action_id}/ack")},
+    "/v1/assistant/reports": (BA, "test_the_same_report_asked_at_once_is_stored_once"),
+    "/v1/assistant/automations/run": (BA, "test_automations_run_at_once_process_each_window_once"),
+    "/v1/assistant/receipts": (BA, "test_a_receipt_uploaded_and_applied_at_once_adds_the_stock_once"),
+    "/v1/assistant/receipts/{bid}/apply": (BA, "test_a_receipt_uploaded_and_applied_at_once_adds_the_stock_once"),
+    **{f"/v1/assistant/receipts/{{bid}}/{path}": RECEIPT_ADMIN for path in ("revalidate", "cancel", "lines/{line_ref}/reject")},
+    "/v1/assistant/proposals": DRAFT,
+    **{f"/v1/assistant/proposals/{{pid}}/{path}": DRAFT for path in ("submit", "approve", "reject", "execute")},
+    "/v1/assistant/providers/{name}/probe": (BA, "test_probes_sent_at_once_only_test_the_provider"),
+    **{f"/v1/auth/{path}": LOGIN for path in ("token", "refresh", "logout")},
+}
+
+
+@pytest.mark.parametrize("table", [COVERED, CONCURRENT], ids=["successifs", "simultanés"])
+def test_every_post_of_the_contract_has_a_replay_test(table):
     posts = {p for p, v in SPEC["paths"].items() if "post" in v}
-    assert posts == set(COVERED), f"sans test : {sorted(posts - set(COVERED))} ; entrées inutiles : {sorted(set(COVERED) - posts)}"
+    assert posts == set(table), f"sans test : {sorted(posts - set(table))} ; entrées inutiles : {sorted(set(table) - posts)}"
 
 
 def test_the_referenced_tests_exist():
     missing = []
-    for file, name in sorted(set(COVERED.values())):
+    for file, name in sorted(set(COVERED.values()) | set(CONCURRENT.values())):
         defined = {n.name for n in ast.parse((ROOT / file).read_text(encoding="utf-8")).body if isinstance(n, ast.FunctionDef)}
         if name not in defined:
             missing.append(f"{file}::{name}")

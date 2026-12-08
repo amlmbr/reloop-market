@@ -1,4 +1,4 @@
-/** Fiche produit : galerie, prix, disponibilité, caractéristiques, compatibilités validées, ajout au panier. */
+/** Fiche produit : galerie, prix, disponibilité, caractéristiques, compatibilités validées, références compatibles, ajout au panier. */
 import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -6,9 +6,9 @@ import { ApiError, describeError } from '@reloop/api-client';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Screen, Text, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
 import { categoryLabel, colors, sectorLabel, spacing } from '@reloop/design-tokens';
 import { AddToCart, AddedNotice, AvailabilityBadge, SignInGate, conditionLabel, humanAttribute } from '../../src/components';
-import { FavoriteButton, ProductGallery, STICKY_BAR_SPACE, StickyPurchaseBar } from '../../src/catalog-ui';
+import { FavoriteButton, ProductCard, ProductGallery, STICKY_BAR_SPACE, StickyPurchaseBar } from '../../src/catalog-ui';
 import { useAuth } from '@reloop/auth';
-import { useAvailability, useProduct } from '../../src/queries';
+import { useShopProduct } from '../../src/queries';
 import { AskAssistantButton } from '../../src/assistant/AssistantPanel';
 
 export default function ProductPage() {
@@ -16,8 +16,7 @@ export default function ProductPage() {
   const productId = Number(id);
   const { status } = useAuth();
   const bp = useBreakpoint();
-  const q = useProduct(productId);
-  const avail = useAvailability(q.data ? [q.data.productId] : []);
+  const q = useShopProduct(productId);
   const [quantity, setQuantity] = useState(() => { const n = Number(qty); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : 1; });   // quantité préremplie par l'assistant : le client confirme lui-même l'ajout
   const [added, setAdded] = useState<number | null>(null);
 
@@ -27,7 +26,8 @@ export default function ProductPage() {
   const p = q.data;
   if (!p) return <Screen><EmptyState testID="product-missing" title="Référence introuvable" hint="Elle n'existe pas ou n'est plus commandable." /></Screen>;
 
-  const a = avail.data?.[0];
+  const a = p.availability;
+  const related = p.compatibleProducts ?? [];
   const outOfStock = a?.status === 'OUT_OF_STOCK';
   const max = a ? Math.max(1, a.quantity_available) : 100;
   const phone = bp === 'phone';
@@ -107,6 +107,20 @@ export default function ProductPage() {
             <Text variant="caption" muted>Seules les compatibilités « Validées » sont garanties ; les autres sont données à titre indicatif.</Text>
           </Card>
         </View>
+
+        {related.length > 0 ? (
+          <View testID="product-related" style={{ gap: spacing.md }}>
+            <Text variant="heading" accessibilityRole="header">Pièces pour les mêmes équipements</Text>
+            <Text variant="caption" muted>Autres références publiées partageant au moins un modèle d'équipement validé avec celle-ci.</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
+              {related.map((r) => (
+                <View key={r.productId} style={{ width: bp === 'phone' ? '100%' : bp === 'tablet' ? '48.5%' : '31.5%' }}>
+                  <ProductCard product={r} availability={r.availability} stockTestPrefix="related-availability" />
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
       </Screen>
       <StickyPurchaseBar price={price} notice={added !== null ? <AddedNotice count={added} name={p.name} /> : undefined}>
         <AddToCart product={p} quantity={quantity} disabled={outOfStock} showNotice={false} onAdded={(n) => { setAdded(n); setTimeout(() => setAdded(null), 8000); }} />

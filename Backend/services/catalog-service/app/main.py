@@ -35,7 +35,8 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
         client = AsyncMongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000)
         app.state.mongo = client
         app.state.service = CatalogService(CatalogRepository(client[settings.mongo_db]), checker)
-        app.state.stock = StockGrpc(settings.stock_grpc_target, ca_file=settings.stock_grpc_ca) if settings.stock_grpc_target else None
+        app.state.stock = StockGrpc(settings.stock_grpc_target, ca_file=settings.stock_grpc_ca,
+                                    cert_file=settings.stock_grpc_cert, key_file=settings.stock_grpc_key) if settings.stock_grpc_target else None
         yield
         if app.state.stock:
             await app.state.stock.close()

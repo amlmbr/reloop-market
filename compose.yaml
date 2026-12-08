@@ -257,11 +257,11 @@ services:
     image: reloop-catalog-service:dev
     profiles: [core, demo]
     depends_on:
-      grpc-certs: { condition: service_completed_successfully }
+      grpc-certs: { condition: service_healthy }
       mongo-init: { condition: service_completed_successfully }
       keycloak: { condition: service_healthy }
     volumes:
-      - grpc-ca:/certs:ro
+      - grpc-catalog-tls:/certs:ro
     environment:
       CATALOG_MONGO_HOST: mongo
       CATALOG_MONGO_PORT: "27017"
@@ -272,20 +272,31 @@ services:
       # Champ GraphQL `availability` (DataLoader). Pas de depends_on : sans le stock, le catalogue répond et dit « inconnu ».
       CATALOG_STOCK_GRPC_TARGET: stock-service:9090
       CATALOG_STOCK_GRPC_CA: /certs/ca.crt
+      CATALOG_STOCK_GRPC_CERT: /certs/client.crt
+      CATALOG_STOCK_GRPC_KEY: /certs/client.key
     ports:
       - "127.0.0.1:8004:8004"
 
   # Services Java 21 / Spring Boot 4.1.2 (rôle PostgreSQL d'exécution limité par service, jamais le superuser).
-  # Certificats du gRPC interne, générés dans des volumes Docker (aucune clé dans le dossier du projet).
+  # Certificats du gRPC interne (TLS mutuel), dans des volumes Docker : aucune clé dans le dossier du projet. Reste démarré pour renouveler
+  # les certificats avant leur expiration ; chaque service ne monte que SES fichiers.
   grpc-certs:
     image: *postgres-image
     profiles: [core, demo]
     network_mode: none
-    entrypoint: ["/bin/sh", "/gen-certs.sh"]
+    entrypoint: ["/bin/sh", "/gen-certs.sh", "watch"]
+    restart: unless-stopped
     volumes:
       - ./Backend/infrastructure/grpc/gen-certs.sh:/gen-certs.sh:ro
+      - grpc-authority:/authority
       - grpc-server-tls:/server
-      - grpc-ca:/ca
+      - grpc-repairs-tls:/repairs
+      - grpc-catalog-tls:/catalog
+    healthcheck:
+      test: ["CMD-SHELL", "test -s /server/server.crt && test -s /server/revoked.crl && test -s /repairs/client.crt && test -s /catalog/client.crt"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
 
   stock-service:
     build:
@@ -295,7 +306,7 @@ services:
     image: reloop-stock-service:dev
     profiles: [core, demo]
     depends_on:
-      grpc-certs: { condition: service_completed_successfully }
+      grpc-certs: { condition: service_healthy }
       db-grants: { condition: service_completed_successfully }
       keycloak: { condition: service_healthy }
     environment:
@@ -312,6 +323,8 @@ services:
       RELOOP_SECURITY_JWKS_URI: http://keycloak:8080/realms/reloop/protocol/openid-connect/certs
       RELOOP_GRPC_TLS_CERT: /certs/server.crt
       RELOOP_GRPC_TLS_KEY: /certs/server.key
+      RELOOP_GRPC_TLS_CLIENT_CA: /certs/ca.crt
+      RELOOP_GRPC_TLS_CRL: /certs/revoked.crl
     volumes:
       - grpc-server-tls:/certs:ro
     ports:
@@ -644,13 +657,13 @@ Connection: close
     image: reloop-repairs-service:dev
     profiles: [core, demo]
     depends_on:
-      grpc-certs: { condition: service_completed_successfully }
+      grpc-certs: { condition: service_healthy }
       db-grants: { condition: service_completed_successfully }
       keycloak: { condition: service_healthy }
       catalog-service: { condition: service_started }
       stock-service: { condition: service_started }
     volumes:
-      - grpc-ca:/certs:ro
+      - grpc-repairs-tls:/certs:ro
     environment:
       REPAIRS_PG_HOST: postgres
       REPAIRS_PG_PORT: "5432"
@@ -663,6 +676,8 @@ Connection: close
       REPAIRS_INVENTORY_URL: http://stock-service:8002
       REPAIRS_INVENTORY_GRPC_TARGET: stock-service:9090
       REPAIRS_INVENTORY_GRPC_CA: /certs/ca.crt
+      REPAIRS_INVENTORY_GRPC_CERT: /certs/client.crt
+      REPAIRS_INVENTORY_GRPC_KEY: /certs/client.key
     ports:
       - "127.0.0.1:${REPAIRS_PORT:-8006}:8006"
 
@@ -782,5 +797,7 @@ volumes:
   promdata:
   tempodata:
   grafanadata:
+  grpc-authority:
   grpc-server-tls:
-  grpc-ca:
+  grpc-repairs-tls:
+  grpc-catalog-tls:

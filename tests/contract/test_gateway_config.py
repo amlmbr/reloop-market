@@ -1,6 +1,8 @@
 """Gateway NGINX : la table de routage couvre CHAQUE chemin du contrat OpenAPI, vers le bon service, et la configuration respecte les règles de
 sécurité écrites (pas de module commercial, limit_req seulement après l'identité, pas de reprise des écritures). Lecture des fichiers, sans réseau."""
 import re
+from datetime import timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import pytest
@@ -101,6 +103,20 @@ def test_the_paths_open_without_a_token_are_exactly_the_public_ones_of_the_contr
     assert {p for p, v in SPEC["paths"].items() if re.search(pattern, p)} == {p for p, v in SPEC["paths"].items() for o in v.values() if isinstance(o, dict) and o.get("x-public")}
     block = SERVER.split(f"location ~ {pattern} {{", 1)[1].split("location /v1/ {", 1)[0]
     assert "limit_req zone=reloop_login" in block
+
+
+def test_a_deprecated_route_is_cut_exactly_at_its_sunset_date():
+    text = (GATEWAY / "deprecations.conf").read_text(encoding="utf-8")
+    sunsets = re.findall(r'^\s+~\^(/v1/\S+?)\(\\\?\|\$\)\s+"(\w{3}, [^"]+ GMT)";', text, re.M)
+    retired = re.findall(r'^\s+"~(\^[^"]+)"\s+"1";', text, re.M)
+    assert len(sunsets) == len(retired) == 1, "chaque route avec un Sunset a sa règle d'arrêt"
+    path, sunset = sunsets[0]
+    day = parsedate_to_datetime(sunset)
+    rule = re.compile(retired[0])
+    stamp = lambda moment: f"{moment.strftime('%Y-%m-%dT%H:%M:%S')}+00:00 {path}"
+    assert not rule.search(stamp(day - timedelta(seconds=1))) and not rule.search(stamp(day - timedelta(days=400)))
+    assert all(rule.search(stamp(day + timedelta(days=d))) for d in (0, 1, 24, 200, 500, 4000))
+    assert "if ($reloop_retired) { return 410; }" in SERVER
 
 
 def test_runtime_image_is_pinned_and_runs_unprivileged():

@@ -1,0 +1,71 @@
+# Certificats du gRPC interne (TLS mutuel) créés et renouvelés DANS le cluster par le même script que sous Compose.
+# Le second conteneur recopie chaque dossier dans SON Secret : un service ne reçoit que le sien, sur n'importe quel nœud.
+# Les trois Secrets sont créés vides par scripts/k8s.py ; ce compte ne peut que les lire et les modifier.
+apiVersion: v1
+kind: ServiceAccount
+metadata: { name: grpc-certs, namespace: reloop }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: { name: grpc-certs-publisher, namespace: reloop }
+rules:
+  - { apiGroups: [""], resources: [secrets], resourceNames: [grpc-server-tls, grpc-repairs-tls, grpc-catalog-tls], verbs: [get, patch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: { name: grpc-certs-publisher, namespace: reloop }
+subjects: [{ kind: ServiceAccount, name: grpc-certs, namespace: reloop }]
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: grpc-certs-publisher }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: grpc-certs, namespace: reloop, labels: { app: grpc-certs } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: grpc-certs } }
+  template:
+    metadata: { labels: { app: grpc-certs } }
+    spec:
+      enableServiceLinks: false
+      serviceAccountName: grpc-certs
+      automountServiceAccountToken: false          # le jeton n'est monté que dans le conteneur qui publie
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      containers:
+        - name: grpc-certs
+          image: postgres:16.6
+          imagePullPolicy: Never
+          command: ["/bin/sh", "/scripts/gen-certs.sh", "watch"]
+          volumeMounts:
+            - { name: script, mountPath: /scripts, readOnly: true }
+            - { name: authority, mountPath: /authority }
+            - { name: server, mountPath: /server }
+            - { name: repairs, mountPath: /repairs }
+            - { name: catalog, mountPath: /catalog }
+          readinessProbe: { exec: { command: ["sh", "-c", "test -s /server/server.crt && test -s /server/revoked.crl && test -s /repairs/client.crt && test -s /catalog/client.crt"] }, periodSeconds: 3 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+        - name: publisher
+          image: reloop-catalog-service:dev          # image Python déjà chargée dans le cluster
+          imagePullPolicy: Never
+          command: ["python", "/scripts/publish-certs.py"]
+          securityContext: { runAsUser: 10001, allowPrivilegeEscalation: false }      # propriétaire des clés privées
+          volumeMounts:
+            - { name: script, mountPath: /scripts, readOnly: true }
+            - { name: server, mountPath: /server, readOnly: true }
+            - { name: repairs, mountPath: /repairs, readOnly: true }
+            - { name: catalog, mountPath: /catalog, readOnly: true }
+            - { name: api-access, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          readinessProbe: { exec: { command: ["test", "-f", "/tmp/published"] }, periodSeconds: 3 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 128Mi } }
+      volumes:
+        - name: api-access
+          projected:
+            sources:
+              - serviceAccountToken: { path: token, expirationSeconds: 3600 }
+              - configMap: { name: kube-root-ca.crt, items: [{ key: ca.crt, path: ca.crt }] }
+        - { name: script, configMap: { name: grpc-certs-script } }
+        - { name: authority, hostPath: { path: /var/reloop/grpc/authority, type: DirectoryOrCreate } }
+        - { name: server, hostPath: { path: /var/reloop/grpc/server, type: DirectoryOrCreate } }
+        - { name: repairs, hostPath: { path: /var/reloop/grpc/repairs, type: DirectoryOrCreate } }
+        - { name: catalog, hostPath: { path: /var/reloop/grpc/catalog, type: DirectoryOrCreate } }

@@ -33,11 +33,13 @@ export function ProductImage({ product, size = 96 }: { product: Pick<Product, 'c
   );
 }
 
-export function AvailabilityBadge({ availability }: { availability?: Availability }) {
+/** undefined = lecture en cours ; null = le Stock n'a pas répondu (jamais présenté comme une rupture). */
+export function AvailabilityBadge({ availability, testPrefix = 'availability' }: { availability?: Availability | null; testPrefix?: string }) {
+  if (availability === null) return <Badge testID={`${testPrefix}-unknown`} label="Disponibilité inconnue" tone="warning" />;
   if (!availability) return <Badge label="Disponibilité…" tone="neutral" />;
-  if (availability.status === 'OUT_OF_STOCK') return <Badge testID="availability-out" label="Rupture de stock" tone="danger" />;
-  if (availability.status === 'LOW') return <Badge testID="availability-low" label={`Stock faible : ${availability.quantity_available} restant${availability.quantity_available > 1 ? 's' : ''}`} tone="warning" />;
-  return <Badge testID="availability-in" label="En stock" tone="success" />;
+  if (availability.status === 'OUT_OF_STOCK') return <Badge testID={`${testPrefix}-out`} label="Rupture de stock" tone="danger" />;
+  if (availability.status === 'LOW') return <Badge testID={`${testPrefix}-low`} label={`Stock faible : ${availability.quantity_available} restant${availability.quantity_available > 1 ? 's' : ''}`} tone="warning" />;
+  return <Badge testID={`${testPrefix}-in`} label="En stock" tone="success" />;
 }
 
 /**

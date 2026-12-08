@@ -1,0 +1,112 @@
+Deux instances par service (compose.replicas.yaml), 08/12/2026.
+
+reloop-market-assistant-service-1 Up 8 minutes (healthy)
+reloop-market-assistant-service-2 Up 7 minutes (healthy)
+reloop-market-auth-service-1 Up 8 minutes (healthy)
+reloop-market-auth-service-2 Up 8 minutes (healthy)
+reloop-market-catalog-service-1 Up 8 minutes (healthy)
+reloop-market-catalog-service-2 Up 8 minutes (healthy)
+reloop-market-gateway-auth-service-1 Up 8 minutes (healthy)
+reloop-market-gateway-auth-service-2 Up 8 minutes (healthy)
+reloop-market-insights-service-1 Up 8 minutes (healthy)
+reloop-market-insights-service-2 Up 8 minutes (healthy)
+reloop-market-orders-service-1 Up 8 minutes (healthy)
+reloop-market-orders-service-2 Up 8 minutes (healthy)
+reloop-market-payment-service-1 Up 8 minutes (healthy)
+reloop-market-payment-service-2 Up 8 minutes (healthy)
+reloop-market-repairs-service-1 Up 8 minutes (healthy)
+reloop-market-repairs-service-2 Up 8 minutes (healthy)
+reloop-market-replica-balancer-1 Up 7 minutes
+reloop-market-stock-service-1 Up 8 minutes (healthy)
+reloop-market-stock-service-2 Up 8 minutes (healthy)
+
+Répartition (répartiteur) : port, instance, nombre de demandes, dont POST, dont réponses 5xx
+8001 172.20.0.14:8001 15 12 0
+8001 172.20.0.33:8001 18 13 0
+8002 172.20.0.16:8002 57 47 0
+8002 172.20.0.20:8002 68 42 0
+8003 172.20.0.15:8003 5 0 0
+8003 172.20.0.19:8003 3 0 0
+8004 172.20.0.26:8004 8 7 0
+8004 172.20.0.27:8004 19 12 0
+8005 172.20.0.12:8005 5 0 0
+8005 172.20.0.18:8005 3 0 0
+8006 172.20.0.29:8006 44 34 0
+8006 172.20.0.30:8006 33 23 0
+8007 172.20.0.31:8007 110 91 0
+8007 172.20.0.32:8007 100 88 0
+8008 172.20.0.21:8008 3 0 0
+8008 172.20.0.24:8008 5 0 0
+
+=== tests/replicas
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 2 items
+
+tests/replicas/test_two_instances.py::test_every_service_runs_twice_and_both_instances_serve PASSED [ 50%]
+tests/replicas/test_two_instances.py::test_a_starting_instance_leaves_the_tasks_of_a_living_one_alone PASSED [100%]
+
+======================== 2 passed in 98.29s (0:01:38) =========================
+=== tests/integration/services/test_burst_services.py
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 5 items
+
+tests/integration/services/test_burst_services.py::test_the_same_customer_sent_at_once_is_created_once PASSED [ 20%]
+tests/integration/services/test_burst_services.py::test_order_transitions_sent_at_once_move_the_order_and_the_stock_once PASSED [ 40%]
+tests/integration/services/test_burst_services.py::test_a_stock_receipt_confirmation_and_consumption_sent_at_once_count_once PASSED [ 60%]
+tests/integration/services/test_burst_services.py::test_unit_reception_check_reservation_release_and_installation_sent_at_once_count_once PASSED [ 80%]
+tests/integration/services/test_burst_services.py::test_a_code_a_refresh_token_and_a_logout_sent_at_once_are_used_once PASSED [100%]
+
+======================== 5 passed in 69.38s (0:01:09) =========================
+=== tests/integration/repairs/test_burst_repairs.py
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 5 items
+
+tests/integration/repairs/test_burst_repairs.py::test_the_same_request_sent_at_once_creates_one_repair PASSED [ 20%]
+tests/integration/repairs/test_burst_repairs.py::test_matching_sent_at_once_writes_one_new_round PASSED [ 40%]
+tests/integration/repairs/test_burst_repairs.py::test_accepting_at_once_reserves_once_and_keeps_the_reservation PASSED [ 60%]
+tests/integration/repairs/test_burst_repairs.py::test_rejecting_at_once_records_one_refusal PASSED [ 80%]
+tests/integration/repairs/test_burst_repairs.py::test_cancelling_at_once_releases_once PASSED [100%]
+
+======================== 5 passed in 62.01s (0:01:02) =========================
+=== tests/integration/assistant/test_burst_assistant.py
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 11 items
+
+tests/integration/assistant/test_burst_assistant.py::test_the_same_message_sent_at_once_creates_one_task[personnel] PASSED [  9%]
+tests/integration/assistant/test_burst_assistant.py::test_the_same_message_sent_at_once_creates_one_task[client] PASSED [ 18%]
+tests/integration/assistant/test_burst_assistant.py::test_resume_cancel_and_ack_sent_at_once_act_once[personnel] PASSED [ 27%]
+tests/integration/assistant/test_burst_assistant.py::test_resume_cancel_and_ack_sent_at_once_act_once[client] PASSED [ 36%]
+tests/integration/assistant/test_burst_assistant.py::test_the_same_report_asked_at_once_is_stored_once PASSED [ 45%]
+tests/integration/assistant/test_burst_assistant.py::test_automations_run_at_once_process_each_window_once PASSED [ 54%]
+tests/integration/assistant/test_burst_assistant.py::test_a_receipt_uploaded_and_applied_at_once_adds_the_stock_once PASSED [ 63%]
+tests/integration/assistant/test_burst_assistant.py::test_receipt_revalidation_rejection_and_cancellation_sent_at_once_move_no_stock PASSED [ 72%]
+tests/integration/assistant/test_burst_assistant.py::test_a_purchase_draft_created_decided_and_executed_at_once_counts_once PASSED [ 81%]
+tests/integration/assistant/test_burst_assistant.py::test_probes_sent_at_once_only_test_the_provider[providers/openrouter/probe] PASSED [ 90%]
+tests/integration/assistant/test_burst_assistant.py::test_probes_sent_at_once_only_test_the_provider[providers/local/probe] PASSED [100%]
+
+======================== 11 passed in 68.96s (0:01:08) ========================
+=== tests/integration/assistant/test_replay_assistant.py
+......                                                                   [100%]
+6 passed in 46.05s
+=== tests/integration/repairs/test_replay_repairs.py
+..                                                                       [100%]
+2 passed in 39.75s
+=== tests/integration/services/test_replay_stock.py
+...                                                                      [100%]
+3 passed in 45.13s

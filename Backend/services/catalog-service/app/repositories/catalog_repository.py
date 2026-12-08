@@ -55,6 +55,9 @@ class CatalogRepository:
     async def get(self, product_id: int) -> dict | None:
         return await self.catalog.find_one({"product_id": product_id})
 
+    async def get_many(self, product_ids: list[int]) -> list[dict]:
+        return [d async for d in self.catalog.find({"product_id": {"$in": product_ids}})]
+
     async def find_sharing_models(self, models: list[str]) -> list[dict]:
         """Références publiées et actives ayant une compatibilité VALIDÉE avec l'un des modèles : une seule requête pour tout un lot."""
         query = {"compatibility": {"$elemMatch": {"equipment_model": {"$in": models}, "validated": True}}, "status": "active", "lifecycle": "published"}

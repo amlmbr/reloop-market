@@ -13,19 +13,28 @@ Sous Compose, un nom comme `stock-service` est résolu par le DNS de Docker. Ici
 Les noms sont ceux de Compose : **aucun code de service ne change**. Seule la passerelle NGINX a deux réglages (`RELOOP_DNS_RESOLVER`,
 `RELOOP_AUTH_UPSTREAM`) et reçoit une table de routage avec les noms complets, car son résolveur n'applique pas les domaines de recherche.
 
+Les deux clients gRPC en Python reçoivent `GRPC_DNS_RESOLVER=native` : mesuré ici, le résolveur propre à gRPC met 3 s à résoudre `stock-service`
+(8 ms avec celui du système), plus que l'échéance de l'appel.
+
 ## Utiliser
 
-Prérequis : Docker Desktop, `kind`, et la pile Compose démarrée (bases et Keycloak).
+Prérequis : Docker Desktop, `kind`, `.env` et l'environnement `.venv`. Compose sert seulement à **construire** les images ; il peut rester arrêté.
 
 ```powershell
-docker compose --profile core up -d --build
+docker compose --profile core build
 ```
 
 ```powershell
 .venv\Scripts\python.exe scripts\k8s.py up
 ```
 
-La passerelle du cluster répond sur `http://127.0.0.1:18090`.
+Le script crée le cluster, démarre les bases, rejoue les migrations, démarre Keycloak, charge les données de démonstration puis les services.
+
+| Adresse (127.0.0.1) | Rôle |
+|---|---|
+| `http://127.0.0.1:18090` | passerelle du cluster |
+| `http://localhost:18091` | Keycloak du cluster (mêmes comptes de démonstration que sous Compose) |
+| `55433`, `57018` | PostgreSQL et MongoDB du cluster (chargement des données, diagnostic) |
 
 ```powershell
 .venv\Scripts\python.exe -m pytest tests\k8s -v
@@ -35,17 +44,29 @@ La passerelle du cluster répond sur `http://127.0.0.1:18090`.
 .venv\Scripts\python.exe scripts\k8s.py down
 ```
 
+`down` supprime le cluster **et ses données**.
+
 ## Ce qui est dans le cluster, et ce qui n'y est pas
 
-- **Dedans** : passerelle, validateur de jetons (2 Pods), auth-service (2 Pods), catalog (2 Pods), stock, orders, payment, repairs, assistant.
-- Les certificats gRPC générés par Compose sont copiés dans le cluster (`Secret` `grpc-server-tls` pour stock, `ConfigMap` `grpc-ca` pour les clients).
-- **Dehors (Compose)** : PostgreSQL, MongoDB, Keycloak, inscrits au registre par des `Service` sans sélecteur ; insights, Kafka, Spark,
-  MinIO et l'observabilité ne sont pas déployés dans le cluster (leurs routes répondent 502 par la passerelle du cluster).
+- **Dedans** : passerelle, validateur de jetons, auth, catalog, stock, orders, payment, repairs, assistant (**2 Pods chacun**, sur deux nœuds de
+  travail) ; PostgreSQL et MongoDB (volumes persistants), Keycloak, `grpc-certs` (sur le plan de contrôle) ; migrations Flyway et Alembic en `Job`.
+- Les fichiers du dépôt (SQL, realm, thème, script des certificats) sont repris tels quels en `ConfigMap` : une seule définition avec Compose.
+- **Pas dedans** : insights, Kafka, outbox-relay, Spark, MinIO, l'observabilité et les applications web (les routes d'insights répondent 502 par
+  la passerelle du cluster). Les événements restent donc dans les tables `outbox_events`.
 
 ## Limites
 
-- Cluster local à un seul nœud : démonstration, pas une production (TLS interne pour le gRPC seulement, pas de `NetworkPolicy`, pas d'autoscaling).
-- gRPC garde sa connexion ouverte : avec plusieurs Pods `stock-service`, un `Service` simple ne répartirait pas les appels un par un.
-- Le cluster et Compose partagent la même base : supprimer le cluster (`down`) après la démonstration.
+- Cluster **local** : trois nœuds qui sont trois conteneurs d'une même machine. Démonstration, pas une production ; aucun hébergement distant
+  (aucun compte cloud, publication interdite).
+- Bases, Keycloak et autorité des certificats restent en **un seul exemplaire**, sur le plan de contrôle : seul un nœud de travail peut être
+  mis en maintenance sans coupure.
+- La mise en maintenance est mesurée sur des lectures (état du catalogue et des commandes, liste des commandes), pas sur des écritures.
+- Keycloak en mode développement (HTTP), bases sans réplica ni sauvegarde.
+- Après le remplacement du Pod PostgreSQL, **quelques connexions à Keycloak sont refusées** (une par connexion de base morte dans son pool), puis tout
+  reprend sans redémarrage. Les services Java et Python rouvrent les leurs sans erreur observée par les tests.
+- Les certificats gRPC arrivent par des `Secret` : `grpc-certs` a le droit de lire et modifier ces trois `Secret` (`publish-certs.py`). Une
+  **révocation** prend effet après leur mise à jour par le kubelet (62 s mesurées), pas immédiatement comme sous Compose. Pas de `cert-manager`.
+- Pas de TLS hors gRPC, pas de `NetworkPolicy`, pas d'autoscaling.
+- gRPC garde sa connexion ouverte : un client reste sur un des deux Pods `stock-service`, le `Service` ne répartit pas les appels un par un.
 - Certains antivirus interceptent le TLS vers l'API du cluster (`x509: certificate signed by unknown authority`) : le script exécute donc
   `kubectl` dans le nœud. Pour utiliser `kubectl` depuis Windows, il faudrait une exception dans l'antivirus (non modifié ici).

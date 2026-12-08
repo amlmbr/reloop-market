@@ -26,6 +26,10 @@ server {
 
     include /etc/nginx/generated/otel-server.inc;
 
+    # Route dont la date d'arrêt est passée (deprecations.conf) : plus aucun appel vers le service.
+    error_page 410 = @err_gone;
+    if ($reloop_retired) { return 410; }
+
     # --- Sondes de la gateway elle-même (publiques : aucune donnée, utilisées par Docker et par les tests) -----------------------
     location = /actuator/health/liveness {
         access_log off;
@@ -130,6 +134,12 @@ server {
         default_type "application/problem+json; charset=utf-8";
         include /etc/nginx/snippets/response-headers.conf;
         return 403 '{"status":403,"code":"FORBIDDEN","title":"Forbidden","detail":"origine ou action non autorisée","correlation_id":"$reloop_cid"}';
+    }
+    location @err_gone {
+        internal;
+        default_type "application/problem+json; charset=utf-8";
+        include /etc/nginx/snippets/response-headers.conf;
+        return 410 '{"status":410,"code":"GONE","title":"Gone","detail":"route arrêtée : la remplaçante est dans l\'en-tête Link","correlation_id":"$reloop_cid"}';
     }
     location @err_not_found {
         internal;

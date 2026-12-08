@@ -3,7 +3,7 @@ F.                                                                       [100%]
 ================================== FAILURES ===================================
 ____________ test_procedure_question_cites_the_authorized_document ____________
 
-tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...7-JSxMJ9zx22zum_ayc-MIw8zVuDC7D9m8rifUr0jq8DkAAszjfkNCm5slMOxjHPjPbfV6CXIdTPcNvHQ3NnBdGZfrB0ZyUcgxjm2LRgqBhGO_og', ...}
+tokens = {'admin': '<jeton masqué>', ...}
 llama_ready = None
 
     def test_procedure_question_cites_the_authorized_document(tokens, llama_ready):

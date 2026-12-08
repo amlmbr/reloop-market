@@ -224,7 +224,7 @@ E       AssertionError: assert ((set() & {'get_repair', 'get_repair_procurement'
 tests\integration\assistant\test_procurement_and_navigation.py:51: AssertionError
 _ test_procurement_answer_separates_covered_parts_purchases_and_the_submitted_draft _
 
-tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...VswYM6e2HhWYB3UkOTNPcGqVPaTdR3eM4TiQucH2vAfNqpIos395-rjnsa2iuKi5rypROP7gxaZQpLoKZxpVYDfjVqNaU5UR1VbtLf32B-bMoPDw', ...}
+tokens = {'admin': '<jeton masqué>', ...}
 llama_ready = None
 scenario = {'motor': 8699, 'pid': '3d3f0ed7-a93b-44c0-bd4c-dc408b183314', 'pump': 8698, 'rid': 'd8394423-221b-48f6-9981-15d6c626f437'}
 
@@ -246,7 +246,7 @@ E       KeyError: 'get_repair_procurement'
 tests\integration\assistant\test_procurement_and_navigation.py:66: KeyError
 _ test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal __
 
-tokens = {'admin': 'eyJhbGciOiJSUzI1NiIsInR5cCIgOiAiSldUIiwia2lkIiA6ICI4VExLYzRGMU9WS1M3WjBhbmNudjNEYTd6dE9wNnMtV09GelkxZ1loMjR...RNtQ5rAPdac_Qbirkf9-Myg37L7RfZlnrc78hK3jx2LEjB_ghWQhFmsOO7qYijeyyXtEEdbfohi1JcyuR7DdsfGM96kkB9IbTgIOdqjkgznn8Y5w', ...}
+tokens = {'admin': '<jeton masqué>', ...}
 world = {'pid': 8704, 'sku': 'RL-TST-R2BC50F-RCPT-F1D02985', 'wcode': 'MRS', 'wid': 3}
 
     def test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal(tokens, world):

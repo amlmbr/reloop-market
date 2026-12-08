@@ -82,7 +82,7 @@ class MemoryRepo:
 
     async def set_task(self, tid, state=None, result=None, error=None):
         t = self.tasks[tid]
-        if t["state"] in ("done", "failed", "cancelled"):
+        if t["state"] in ("done", "failed", "cancelled", "interrupted"):
             return
         t["state"] = state or t["state"]
         t["result"] = result if result is not None else t["result"]
@@ -90,6 +90,19 @@ class MemoryRepo:
 
     async def add_step(self, tid, step):
         self.tasks[tid]["steps"].append(step)
+        return self.tasks[tid]["state"]
+
+    async def heartbeat(self, task_ids):
+        return [t for t in task_ids if self.tasks[t]["state"] == "cancelled"]
+
+    async def fail_stale_tasks(self, stale_seconds):
+        return 0
+
+    async def interrupt_tasks(self, task_ids):
+        busy = [t for t in task_ids if self.tasks[t]["state"] in ("queued", "running")]
+        for t in busy:
+            self.tasks[t]["state"] = "interrupted"
+        return len(busy)
 
     async def log_tool_call(self, tid, cid, name, args, status, source, summary, duration_ms):
         self.tool_log.append({"task": tid, "name": name, "args": args, "status": status, "summary": summary})

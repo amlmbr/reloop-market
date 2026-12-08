@@ -29,6 +29,11 @@ class CatalogService:
     async def get(self, product_id: int) -> dict | None:
         return await self.repo.get(product_id)
 
+    async def get_many(self, product_ids: list[int]) -> list[dict]:
+        """Les références trouvées, dans l'ordre demandé et sans doublon ; une seule lecture."""
+        found = {d["product_id"]: d for d in await self.repo.get_many(product_ids)} if product_ids else {}
+        return [found[i] for i in dict.fromkeys(product_ids) if i in found]
+
     async def compatible_with(self, wanted: list[tuple[int, tuple[str, ...]]], limit: int = 6) -> list[list[dict]]:
         """Pour chaque (référence, ses modèles validés) : les AUTRES références vendables partageant un modèle. Une lecture pour le lot."""
         models = sorted({m for _, own in wanted for m in own})

@@ -1,0 +1,144 @@
+# Étape 2 : les tables. Flyway (services Java, mêmes fichiers SQL) et Alembic (images des services Python), chacun avec le rôle propriétaire de son schéma.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: flyway-orders, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: flyway
+          image: flyway/flyway:11.3.4
+          imagePullPolicy: Never
+          args: ["migrate"]
+          env:
+            - { name: FLYWAY_URL, value: "jdbc:postgresql://postgres:5432/reloop" }
+            - { name: FLYWAY_USER, value: "orders_owner" }
+            - { name: FLYWAY_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ORDERS_OWNER_PASSWORD } } }
+            - { name: FLYWAY_SCHEMAS, value: "orders" }
+            - { name: FLYWAY_DEFAULT_SCHEMA, value: "orders" }
+            - { name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/sql" }
+            - { name: FLYWAY_CREATE_SCHEMAS, value: "false" }
+          volumeMounts:
+            - { name: sql, mountPath: /flyway/sql, readOnly: true }
+      volumes:
+        - { name: sql, configMap: { name: flyway-orders-sql } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: flyway-inventory, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: flyway
+          image: flyway/flyway:11.3.4
+          imagePullPolicy: Never
+          args: ["migrate"]
+          env:
+            - { name: FLYWAY_URL, value: "jdbc:postgresql://postgres:5432/reloop" }
+            - { name: FLYWAY_USER, value: "inventory_owner" }
+            - { name: FLYWAY_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_INVENTORY_OWNER_PASSWORD } } }
+            - { name: FLYWAY_SCHEMAS, value: "inventory" }
+            - { name: FLYWAY_DEFAULT_SCHEMA, value: "inventory" }
+            - { name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/sql" }
+            - { name: FLYWAY_CREATE_SCHEMAS, value: "false" }
+          volumeMounts:
+            - { name: sql, mountPath: /flyway/sql, readOnly: true }
+      volumes:
+        - { name: sql, configMap: { name: flyway-inventory-sql } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: flyway-payments, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: flyway
+          image: flyway/flyway:11.3.4
+          imagePullPolicy: Never
+          args: ["migrate"]
+          env:
+            - { name: FLYWAY_URL, value: "jdbc:postgresql://postgres:5432/reloop" }
+            - { name: FLYWAY_USER, value: "payments_owner" }
+            - { name: FLYWAY_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_PAYMENTS_OWNER_PASSWORD } } }
+            - { name: FLYWAY_SCHEMAS, value: "payments" }
+            - { name: FLYWAY_DEFAULT_SCHEMA, value: "payments" }
+            - { name: FLYWAY_LOCATIONS, value: "filesystem:/flyway/sql" }
+            - { name: FLYWAY_CREATE_SCHEMAS, value: "false" }
+          volumeMounts:
+            - { name: sql, mountPath: /flyway/sql, readOnly: true }
+      volumes:
+        - { name: sql, configMap: { name: flyway-payments-sql } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: migrate-analytics, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: alembic
+          image: reloop-insights-migrate:dev
+          imagePullPolicy: Never
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - { name: MIGRATION_HOST, value: "postgres" }
+            - { name: MIGRATION_PORT, value: "5432" }
+            - { name: MIGRATION_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ANALYTICS_OWNER_PASSWORD } } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: migrate-repairs, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: alembic
+          image: reloop-repairs-service:dev
+          imagePullPolicy: Never
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - { name: MIGRATION_HOST, value: "postgres" }
+            - { name: MIGRATION_PORT, value: "5432" }
+            - { name: MIGRATION_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_REPAIRS_OWNER_PASSWORD } } }
+---
+apiVersion: batch/v1
+kind: Job
+metadata: { name: migrate-assistant, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: alembic
+          image: reloop-assistant-service:dev
+          imagePullPolicy: Never
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - { name: MIGRATION_HOST, value: "postgres" }
+            - { name: MIGRATION_PORT, value: "5432" }
+            - { name: MIGRATION_PASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: PG_ASSISTANT_OWNER_PASSWORD } } }

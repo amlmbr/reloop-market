@@ -88,7 +88,7 @@ def test_receipt_revalidation_line_rejection_and_cancellation_never_move_stock(t
 
 
 def test_probing_twice_only_tests_the_provider_again(tokens):
-    """Fournisseur non configuré : refus identique, aucune écriture métier. La route locale dépréciée et sa remplaçante répondent pareil."""
+    """Fournisseur non configuré : refus identique ; fournisseur local : un second test, aucune écriture métier."""
     admin = tokens["admin"]
     assert [post(f"{INTERNAL}/providers/openrouter/probe", admin).status_code for _ in range(2)] == [409, 409]
-    assert [post(f"{INTERNAL}/{path}", admin).status_code for path in ("local/probe", "providers/local/probe")] == [202, 202]
+    assert [post(f"{INTERNAL}/providers/local/probe", admin).status_code for _ in range(2)] == [202, 202]

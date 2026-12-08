@@ -1,0 +1,25 @@
+# Étape 3 : privilèges fins, une fois les tables créées.
+apiVersion: batch/v1
+kind: Job
+metadata: { name: db-grants, namespace: reloop }
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: psql
+          image: postgres:16.6
+          imagePullPolicy: Never
+          command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/bootstrap/02-post-migrate-grants.sql"]
+          env:
+            - { name: PGHOST, value: "postgres" }
+            - { name: PGUSER, value: "__PG_SUPERUSER__" }
+            - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: reloop-secrets, key: POSTGRES_PASSWORD } } }
+            - { name: PGDATABASE, value: "postgres" }
+          volumeMounts:
+            - { name: sql, mountPath: /bootstrap, readOnly: true }
+      volumes:
+        - { name: sql, configMap: { name: db-bootstrap-sql } }

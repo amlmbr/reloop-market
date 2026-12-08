@@ -1,5 +1,5 @@
-"""Deprecation / Sunset / Link sur la passerelle NGINX réelle. Aucune route /v1 n'est dépréciée : le mécanisme est prouvé sur une seconde
-passerelle jetable, identique, à qui l'on monte une liste de test qui déprécie /v1/warehouses."""
+"""Deprecation / Sunset / Link et arrêt à la date (410) sur la passerelle NGINX réelle. Le mécanisme est prouvé sur une seconde passerelle
+jetable, identique, à qui l'on monte une liste de test : /v1/warehouses dépréciée mais encore servie, /v1/availability déjà arrêtée."""
 import subprocess
 import tempfile
 import time
@@ -19,6 +19,7 @@ HEADERS = ("Deprecation", "Sunset", "Link")
 TEST_LIST = r'''map $request_uri $reloop_deprecation { default ""; ~^/v1/warehouses(/|\?|$) "@1798761599"; }
 map $request_uri $reloop_sunset      { default ""; ~^/v1/warehouses(/|\?|$) "Thu, 31 Dec 2027 23:59:59 GMT"; }
 map $request_uri $reloop_successor   { default ""; ~^/v1/warehouses(/|\?|$) "</v2/warehouses>; rel=\"successor-version\""; }
+map "$time_iso8601 $request_uri" $reloop_retired { default ""; "~^20(2[6-9]|[3-9]\d)\S* /v1/availability(/|\?|$)" "1"; }
 '''
 
 
@@ -56,6 +57,14 @@ def test_a_deprecated_route_announces_it_on_success_and_on_errors(side_gateway, 
         assert r.headers["Link"] == '</v2/warehouses>; rel="successor-version"'
 
 
+def test_after_its_date_a_route_answers_410_and_nothing_reaches_the_service(side_gateway, tokens):
+    for headers in (auth(tokens["logistics"]), {}):
+        gone = httpx.get(f"{side_gateway}/v1/availability?product_ids=1", headers=headers, timeout=20)
+        assert gone.status_code == 410 and gone.json()["code"] == "GONE", gone.text
+        assert gone.headers["content-type"].startswith("application/problem+json") and gone.headers["x-correlation-id"]
+    assert httpx.get(f"{MAIN}/v1/availability?product_ids=1", headers=auth(tokens["logistics"]), timeout=20).status_code == 200
+
+
 def test_other_routes_and_the_real_gateway_announce_nothing(side_gateway, tokens):
     other = httpx.get(f"{side_gateway}/v1/orders?page_size=1", headers=auth(tokens["sales"]), timeout=20)
     real = httpx.get(f"{MAIN}/v1/warehouses", headers=auth(tokens["logistics"]), timeout=20)
@@ -74,11 +83,11 @@ def test_location_crosses_the_gateway_unchanged(tokens):
     assert seen.status_code == 200 and seen.json() == direct.json()
 
 
-def test_the_really_deprecated_route_announces_its_end_on_the_running_gateway():
-    """Sans jeton (401) : les en-têtes sont posés par la gateway et aucune sonde n'est lancée."""
-    old = httpx.post("http://127.0.0.1:18081/v1/assistant/local/probe", timeout=15)
-    assert old.status_code == 401
-    assert old.headers["deprecation"] == "@1796601600" and old.headers["sunset"] == "Mon, 07 Jun 2027 00:00:00 GMT"
-    assert old.headers["link"] == '</v1/assistant/providers/local/probe>; rel="successor-version"'
+def test_the_retired_route_answers_410_on_the_running_gateway_and_names_its_successor(tokens):
+    for headers in ({}, auth(tokens["admin"])):
+        old = httpx.post("http://127.0.0.1:18081/v1/assistant/local/probe", headers=headers, timeout=15)
+        assert old.status_code == 410 and old.json()["code"] == "GONE", old.text
+        assert old.headers["deprecation"] == "@1796601600" and old.headers["sunset"] == "Tue, 08 Dec 2026 00:00:00 GMT"
+        assert old.headers["link"] == '</v1/assistant/providers/local/probe>; rel="successor-version"'
     new = httpx.post("http://127.0.0.1:18081/v1/assistant/providers/local/probe", timeout=15)
     assert new.status_code == 401 and "deprecation" not in new.headers and "sunset" not in new.headers

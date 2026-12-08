@@ -13,6 +13,11 @@ from .permissions import READERS, has_role
 from .product_types import Product, ProductPage, ProductSort, to_product
 
 
+def visible(d: dict, ctx: Context) -> bool:
+    """Un client ne voit que les références publiées et actives ; il ne distingue pas « inexistant » de « non publié »."""
+    return ctx.principal.is_internal or (d["lifecycle"] == "published" and d["status"] == "active")
+
+
 @strawberry.type
 class Query:
     @strawberry.field(permission_classes=[has_role(*READERS)])
@@ -32,6 +37,12 @@ class Query:
     async def product(self, info: Info, product_id: int) -> Optional[Product]:
         ctx: Context = info.context
         d = await ctx.service.get(product_id)
-        if d is None or (not ctx.principal.is_internal and (d["lifecycle"] != "published" or d["status"] != "active")):
-            return None  # un client ne distingue pas « inexistant » de « non publié »
-        return to_product(d)
+        return to_product(d) if d is not None and visible(d, ctx) else None
+
+    @strawberry.field(permission_classes=[has_role(*READERS)])
+    @guard
+    async def products_by_ids(self, info: Info, product_ids: list[int]) -> list[Product]:
+        ctx: Context = info.context
+        if len(product_ids) > ctx.max_page_size:
+            raise fail("VALIDATION_ERROR", f"au plus {ctx.max_page_size} identifiants", info)
+        return [to_product(d) for d in await ctx.service.get_many(product_ids) if visible(d, ctx)]

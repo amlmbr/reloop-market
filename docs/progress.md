@@ -343,3 +343,18 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Limites** : pas de mTLS, REST interne sans TLS, certificat gRPC sans rotation ; les applications web ne passent pas par `auth-service` ; envois simultanés testés seulement pour commandes, réservations, paiements et clôture de réparation ; pas de seconde passe navigateur complète après le correctif du générateur ; CI GitHub non exécutée.
 - **Port Ollama corrigé** (accord de l'utilisateur) : `ASSISTANT_OLLAMA_URL` de `.env` passe de 11600 à 11434, ainsi que le port par défaut des tests et du pré-contrôle ; assistant 13/13 avec le modèle local sans surcharge (`evidence/tests-assistant-ollama-11434-20261207.txt`).
 - **Prochaine action** : premier commit local (à la demande).
+
+## Limites suivantes : TLS mutuel, arrêt de route, GraphQL web, envois simultanés, Kubernetes autonome (2026-12-07, fin)
+- **Demande** : corriger les limites restées dans la matrice.
+- **Réalisé** : gRPC en TLS mutuel avec renouvellement automatique ; 410 à la date de `Sunset` ; accueil, catalogue et fiche en GraphQL ; un test d'envois simultanés pour chaque POST ; PostgreSQL, MongoDB, Keycloak et certificats dans le cluster.
+- **Défaut trouvé et corrigé** : un double clic sur « accepter » une proposition de réparation rendait au stock l'exemplaire que le premier envoi venait de réserver.
+- **Vérifié** : envois simultanés (services 5, réparations 5, assistant 12) ; Kubernetes (`evidence/kubernetes-20261207-autonome.txt`).
+
+## Dernières limites : révocation, route retirée, favoris et panier, deux instances, trois nœuds (2026-12-08)
+- **Demande** : faire tout ce qui restait.
+- **Réalisé** : révocation d'un certificat client et changement d'autorité sans coupure (ADR-021) ; route dépréciée retirée avant sa date annoncée, la passerelle répond 410 ; favoris et panier en une requête GraphQL `productsByIds` (ADR-023) ; deux instances par service avec `compose.replicas.yaml` ([idempotence](idempotence.md)) ; Kubernetes à trois nœuds, deux copies par service, certificats par `Secret` avec un droit limité à ces trois `Secret` (ADR-024).
+- **Défauts trouvés et corrigés** : un favori retiré du catalogue disparaissait sans message ; une instance de l'assistant qui démarrait interrompait les tâches des autres ; une annulation reçue ailleurs n'arrêtait pas le travail ; l'arrêt de l'assistant fermait la base avant la fin de ses tâches ; la mise en maintenance d'un nœud donnait des 503 (8 sur 111 appels), corrigé par un délai `preStop` de 5 s.
+- **Vérifié** : campagne complète (`evidence/tests-static+unit+contract+java+integration+data+e2e-20261208T130530Z.txt`) : statique, unitaires, contrats (55) et JUnit verts, données **39/39**, navigateur **183/183**, intégration **764 réussis, 4 échecs**, 15 ignorés (Kubernetes et deux instances, joués à part). Les 4 échecs viennent d'une mise en veille du PC pendant la campagne (jetons expirés). La correction de l'arrêt de l'assistant est postérieure : ses tests unitaires (310) et d'intégration (112) ont été rejoués (`evidence/tests-assistant-apres-veille-20261208.txt`), pas la campagne entière. Kubernetes **13/13** (`evidence/kubernetes-20261208-trois-noeuds.txt`) ; deux instances (`evidence/deux-instances-20261208.txt`).
+- **Limites** : autorité de certification locale, révocation manuelle ; trois nœuds sur une seule machine, bases et Keycloak en un exemplaire ; aucun hébergement distant ; REST interne sans TLS ; CI GitHub non exécutée.
+- **Environnement** : un fichier journal Docker abîmé faisait échouer deux tests d'audit (conteneur recréé) ; la veille de Windows doit être désactivée avant une campagne.
+- **Prochaine action** : fusion de la branche du commit dans `main` (à la demande).

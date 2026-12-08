@@ -7,6 +7,7 @@ Bascule en cours de tâche : l'historique (messages + résultats d'outils déjà
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import re
@@ -107,7 +108,9 @@ class Agent:
         self.cache = ResponseCache(getattr(settings, "response_cache_ttl_seconds", 600.0))                     # réponses DOCUMENTAIRES seulement (voir context.py)
 
     async def _step(self, task_id: str, kind: str, label: str) -> None:
-        await self.repo.add_step(task_id, {"at": datetime.now(timezone.utc).isoformat(), "type": kind, "label": label})
+        state = await self.repo.add_step(task_id, {"at": datetime.now(timezone.utc).isoformat(), "type": kind, "label": label})
+        if state == "cancelled":
+            raise asyncio.CancelledError        # annulée par une autre instance : aucun outil de plus n'est exécuté
 
     async def _call_tool(self, st: "_RunState", call_id: str, name: str, arguments: dict[str, Any]) -> str:
         """Exécute UN appel d'outil avec les droits de l'utilisateur et renvoie le contenu à montrer au modèle. Partagé par la boucle du modèle et par les demandes de navigation explicites."""

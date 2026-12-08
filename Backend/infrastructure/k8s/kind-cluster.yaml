@@ -1,4 +1,7 @@
-# Cluster local jetable, distinct de tout autre cluster du poste. La passerelle est publiée sur 127.0.0.1:18090 (NodePort 30080).
+# Cluster local jetable à TROIS nœuds, distinct de tout autre cluster du poste. Les services sont sur les deux nœuds de travail ; les bases,
+# Keycloak et l'autorité des certificats restent sur le premier nœud (leurs volumes sont liés à lui).
+# Publiés sur 127.0.0.1 seulement : passerelle 18090, Keycloak 18091,
+# PostgreSQL 55433 et MongoDB 57018 (chargement des données et tests). Des ports distincts de Compose : les deux peuvent tourner.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: reloop
@@ -6,3 +9,8 @@ nodes:
   - role: control-plane
     extraPortMappings:
       - { containerPort: 30080, hostPort: 18090, listenAddress: "127.0.0.1", protocol: TCP }
+      - { containerPort: 30081, hostPort: 18091, listenAddress: "127.0.0.1", protocol: TCP }
+      - { containerPort: 30432, hostPort: 55433, listenAddress: "127.0.0.1", protocol: TCP }
+      - { containerPort: 30017, hostPort: 57018, listenAddress: "127.0.0.1", protocol: TCP }
+  - role: worker
+  - role: worker

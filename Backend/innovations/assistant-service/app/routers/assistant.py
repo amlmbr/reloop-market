@@ -38,8 +38,7 @@ def build_assistant_router(require: Callable) -> APIRouter:
                 "limits": ["Azure/Foundry n'est déclaré prêt qu'après un appel réussi sur un déploiement réellement configuré",
                            "streaming non implémenté : la progression est lue par interrogation de la tâche", "embeddings, OCR et prévision ne sont pas fournis par le modèle local"]}
 
-    @router.post("/v1/assistant/local/probe", status_code=202, deprecated=True)  # remplacée par providers/local/probe (en-têtes posés par la gateway)
-    async def probe(request: Request, _: Caller = Depends(require("admin"))):
+    def probe_local(request: Request) -> dict:
         local = request.app.state.router.local
         if not hasattr(local, "probe"):
             raise HTTPException(404, "sonde indisponible")
@@ -50,7 +49,7 @@ def build_assistant_router(require: Callable) -> APIRouter:
     async def probe_provider(name: str, request: Request, _: Caller = Depends(require("admin"))):
         """Test RÉEL des capacités d'un fournisseur, local compris (réponse en français, appel d'outil typé) : seul son résultat autorise à déclarer l'appel d'outils pour ce fournisseur."""
         if name == "local":
-            return await probe(request, _)
+            return probe_local(request)
         ex = next((e for e in request.app.state.router.extras if e.name == name), None)
         if ex is None or not hasattr(ex.provider, "probe"):
             raise HTTPException(404, "fournisseur inconnu ou sans sonde")

@@ -1239,26 +1239,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/assistant/local/probe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dépréciée : utiliser /v1/assistant/providers/local/probe. Arrêt prévu le 2027-06-07
-         * @deprecated
-         */
-        post: operations["probeLocalAssistantProvider"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/assistant/providers/{name}/probe": {
         parameters: {
             query?: never;
@@ -4954,33 +4934,6 @@ export interface operations {
                 };
                 content?: never;
             };
-        };
-    };
-    probeLocalAssistantProvider: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Sonde lancée en tâche de fond */
-            202: {
-                headers: {
-                    Deprecation: components["headers"]["Deprecation"];
-                    Sunset: components["headers"]["Sunset"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        accepted?: boolean;
-                        note?: string;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     probeAssistantProvider: {

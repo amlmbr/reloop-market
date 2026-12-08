@@ -54,9 +54,10 @@ class RepairRepository:
         c.execute("DELETE FROM idempotency_keys WHERE expires_at < now()")      # clés valables 24 h : les périmées sont supprimées
         return self.one(c, "SELECT request_hash, response_body FROM idempotency_keys WHERE scope=%s AND actor=%s AND idem_key=%s", (scope, actor, key))
 
-    def insert_idempotency(self, c, scope, actor, key, request_hash, rid):
-        c.execute("INSERT INTO idempotency_keys (scope, actor, idem_key, request_hash, response_status, response_body, expires_at) VALUES (%s,%s,%s,%s,201,%s,now()+interval '24 hours')",
-                  (scope, actor, key, request_hash, Jsonb({"id": str(rid)})))
+    def insert_idempotency(self, c, scope, actor, key, request_hash, rid) -> bool:
+        """False : un envoi simultané vient d'écrire la même clé (l'insertion attend sa validation, puis n'écrit rien)."""
+        return c.execute("INSERT INTO idempotency_keys (scope, actor, idem_key, request_hash, response_status, response_body, expires_at) VALUES (%s,%s,%s,%s,201,%s,now()+interval '24 hours') "
+                         "ON CONFLICT DO NOTHING", (scope, actor, key, request_hash, Jsonb({"id": str(rid)}))).rowcount == 1
 
     # ---- demandes -----------------------------------------------------------------------------------------------
     def insert_request(self, c, rid, sub, username, body: dict[str, Any]):

@@ -12,12 +12,15 @@ apiVersion: apps/v1
 kind: Deployment
 metadata: { name: api-gateway, namespace: reloop, labels: { app: api-gateway } }
 spec:
-  replicas: 1
+  replicas: 2
   selector: { matchLabels: { app: api-gateway } }
   template:
     metadata: { labels: { app: api-gateway } }
     spec:
       enableServiceLinks: false
+      # Les deux exemplaires sur deux nœuds différents quand c'est possible (matchLabelKeys : chaque version se répartit pour elle-même).
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: api-gateway } }, matchLabelKeys: [pod-template-hash] }
       automountServiceAccountToken: false
       containers:
         - name: api-gateway
@@ -31,6 +34,8 @@ spec:
           startupProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 5, failureThreshold: 60 }
           readinessProbe: { httpGet: { path: /actuator/health/readiness, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
           livenessProbe: { httpGet: { path: /actuator/health/liveness, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          # Continue de servir 5 s après son retrait du registre : le temps que tous les nœuds cessent de lui envoyer des connexions.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
           securityContext: { allowPrivilegeEscalation: false }
           volumeMounts:
@@ -38,3 +43,11 @@ spec:
       volumes:
         - name: routes
           configMap: { name: gateway-routes }
+---
+# Un nœud mis en maintenance ne peut pas emporter les deux exemplaires à la fois.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: api-gateway, namespace: reloop }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: api-gateway } }

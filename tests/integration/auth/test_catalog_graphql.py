@@ -194,6 +194,19 @@ def test_customer_cannot_fetch_draft_or_archived_by_id(client, tokens):
 # ---------------------------------------------------------------------------------------------------------------
 # Recherche, filtres, tri, pagination
 # ---------------------------------------------------------------------------------------------------------------
+def test_references_are_read_by_ids_in_one_query_with_the_same_visibility(client, tokens):
+    new = lambda publish=False: ok(create(client, tokens["admin"], publish=publish))["createProduct"]["productId"]
+    first = new(publish=True)
+    second = new(publish=True)
+    draft = new()
+    query = "query($i: [Int!]!){ productsByIds(productIds: $i){ productId } }"
+    asked = {"i": [second, draft, first, second, 999_999_999]}
+    read = lambda role: [p["productId"] for p in ok(gql(client, tokens[role], query, asked))["productsByIds"]]
+    assert read("customer") == [second, first]                      # ordre demandé, sans doublon ; brouillon et inconnu absents
+    assert read("admin") == [second, draft, first]
+    assert err(gql(client, tokens["customer"], query, {"i": list(range(1, 102))}))["extensions"]["code"] == "VALIDATION_ERROR"
+
+
 def test_text_search_filter_sort_and_pagination(client, tokens):
     t = tokens["analyst"]
     pumps = ok(gql(client, t, LIST, {"f": {"category": "PUMP"}, "n": 100}))["products"]

@@ -2,21 +2,16 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { useQueries } from '@tanstack/react-query';
 import { Badge, Button, Card, EmptyState, ProductPhoto, Screen, Text, formatMoney } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
-import { useApi } from '../../src/api';
 import { useAuth } from '@reloop/auth';
 import { useCart } from '../../src/cart/CartProvider';
-import { useAvailability } from '../../src/queries';
+import { useShopProductsByIds } from '../../src/queries';
 
 export default function CartScreen() {
   const { lines, estimatedTotalCents, setQuantity, remove, ready } = useCart();
   const { status } = useAuth();
-  const api = useApi();
-  const products = useQueries({ queries: lines.map((l) => ({ queryKey: ['product', l.productId], queryFn: () => api.product(l.productId), enabled: status === 'signedIn', staleTime: 5_000 })) });
-  const avail = useAvailability(lines.map((l) => l.productId));
-  const byAvail = new Map((avail.data ?? []).map((a) => [a.product_id, a]));
+  const { byId, isGone } = useShopProductsByIds(lines.map((l) => l.productId));
 
   if (!ready) return <Screen><EmptyState title="Chargement du panier…" /></Screen>;
   if (lines.length === 0) {
@@ -24,12 +19,11 @@ export default function CartScreen() {
   }
 
   // Vérifications d'affichage (le serveur revérifie tout à la commande) : produit devenu indisponible, prix modifié, stock insuffisant.
-  const issues = lines.map((l, i) => {
-    const p = products[i]?.data;
-    const loaded = products[i]?.isSuccess;
-    const a = byAvail.get(l.productId);
-    const unavailable = loaded && (!p || p.status !== 'ACTIVE' || p.lifecycle !== 'PUBLISHED');
-    const priceChanged = loaded && p && p.priceCents !== l.priceCents ? p.priceCents : null;
+  const issues = lines.map((l) => {
+    const p = byId.get(l.productId);
+    const a = p?.availability;
+    const unavailable = p ? p.status !== 'ACTIVE' || p.lifecycle !== 'PUBLISHED' : isGone(l.productId);
+    const priceChanged = p && p.priceCents !== l.priceCents ? p.priceCents : null;
     const short = a && a.quantity_available < l.quantity ? a.quantity_available : null;
     return { unavailable, priceChanged, short };
   });
@@ -40,10 +34,11 @@ export default function CartScreen() {
       <Screen testID="cart">
         {lines.map((l, i) => {
           const it = issues[i];
+          const p = byId.get(l.productId);
           return (
             <Card key={l.productId} testID={`cart-line-${l.productId}`} style={{ gap: spacing.sm }}>
               <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
-                {products[i]?.data ? <View style={{ width: 72 }}><ProductPhoto image={products[i].data!.images.find((im) => !im.isPlaceholder) ?? null} name={l.name} variant="thumb" /></View> : null}
+                {p ? <View style={{ width: 72 }}><ProductPhoto image={p.images.find((im) => !im.isPlaceholder) ?? null} name={l.name} variant="thumb" /></View> : null}
                 <View style={{ flex: 1, gap: spacing.xs }}>
                   <Text variant="heading">{l.name}</Text>
                   <Text variant="small" muted>{l.sku} · {formatMoney(l.priceCents)} l'unité</Text>

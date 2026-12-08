@@ -143,6 +143,8 @@ type Query {
   "Catalogue paginé (pageSize ≤ 100), filtré et trié."
   products(filter: ProductFilter, sort: ProductSort! = NAME_ASC, page: Int! = 1, pageSize: Int! = 20): ProductPage!
   product(productId: Int!): Product
+  "Références demandées par identifiant (≤ 100), dans l'ordre demandé et en une lecture ; celles que l'appelant ne peut pas voir sont absentes."
+  productsByIds(productIds: [Int!]!): [Product!]!
 }
 
 type Mutation {

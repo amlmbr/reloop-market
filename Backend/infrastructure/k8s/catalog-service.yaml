@@ -17,7 +17,11 @@ spec:
     metadata: { labels: { app: catalog-service } }
     spec:
       enableServiceLinks: false
+      # Les deux exemplaires sur deux nœuds différents quand c'est possible (matchLabelKeys : chaque version se répartit pour elle-même).
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: catalog-service } }, matchLabelKeys: [pod-template-hash] }
       automountServiceAccountToken: false
+      securityContext: { fsGroup: 10001 }
       containers:
         - name: catalog-service
           image: reloop-catalog-service:dev
@@ -32,13 +36,27 @@ spec:
             - { name: CATALOG_ISSUER, value: "__ISSUER__" }
             - { name: CATALOG_JWKS_URL, value: "http://keycloak:8080/realms/reloop/protocol/openid-connect/certs" }
             - { name: CATALOG_STOCK_GRPC_TARGET, value: "stock-service:9090" }
+            # Résolveur DNS du système : celui de gRPC (c-ares) met ici 3 s à résoudre le nom, plus que l'échéance de l'appel (2 s).
+            - { name: GRPC_DNS_RESOLVER, value: "native" }
             - { name: CATALOG_STOCK_GRPC_CA, value: "/certs/ca.crt" }
+            - { name: CATALOG_STOCK_GRPC_CERT, value: "/certs/client.crt" }
+            - { name: CATALOG_STOCK_GRPC_KEY, value: "/certs/client.key" }
           volumeMounts:
-            - { name: grpc-ca, mountPath: /certs, readOnly: true }
+            - { name: grpc-tls, mountPath: /certs, readOnly: true }
           startupProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 5, failureThreshold: 60 }
           readinessProbe: { httpGet: { path: /health/ready, port: http }, periodSeconds: 5, timeoutSeconds: 3, failureThreshold: 3 }
           livenessProbe: { httpGet: { path: /health/live, port: http }, periodSeconds: 10, timeoutSeconds: 3, failureThreshold: 3 }
+          # Continue de servir 5 s après son retrait du registre : le temps que tous les nœuds cessent de lui envoyer des connexions.
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
           resources: { requests: { cpu: 50m, memory: 128Mi }, limits: { memory: 512Mi } }
           securityContext: { allowPrivilegeEscalation: false }
       volumes:
-        - { name: grpc-ca, configMap: { name: grpc-ca } }
+        - { name: grpc-tls, secret: { secretName: grpc-catalog-tls, defaultMode: 0440 } }
+---
+# Un nœud mis en maintenance ne peut pas emporter les deux exemplaires à la fois.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: catalog-service, namespace: reloop }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: catalog-service } }

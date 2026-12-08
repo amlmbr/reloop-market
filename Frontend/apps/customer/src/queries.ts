@@ -18,18 +18,37 @@ export function useProducts(p: { search: string; category?: Category; sector?: S
   });
 }
 
-export function useProduct(id: number) {
+/** Catalogue de la boutique : la disponibilité arrive avec les références (champ GraphQL `availability`). */
+export function useShopProducts(p: Parameters<typeof useProducts>[0]) {
   const api = useApi();
   const enabled = useEnabled();
-  return useQuery({ queryKey: ['product', id], enabled: enabled && id > 0, queryFn: () => api.product(id) });
+  return useQuery({
+    queryKey: ['shop-products', p],
+    enabled,
+    staleTime: 5_000,
+    placeholderData: (prev) => prev,
+    queryFn: () => api.shopProducts({ filter: { search: p.search || undefined, category: p.category, sector: p.sector }, sort: p.sort, page: p.page, pageSize: p.pageSize }),
+  });
 }
 
-/** Disponibilité lue à l'API Stock (jamais dans MongoDB, qui ne porte aucun stock). */
-export function useAvailability(ids: number[]) {
+export function useShopProduct(id: number) {
+  const api = useApi();
+  const enabled = useEnabled();
+  return useQuery({ queryKey: ['shop-product', id], enabled: enabled && id > 0, staleTime: 5_000, queryFn: () => api.shopProduct(id) });
+}
+
+/**
+ * Panier et favoris : les références retenues, disponibilité comprise, en une requête GraphQL.
+ * `byId` ne contient que les références consultables ; `isGone` n'est vrai que lorsque la réponse porte bien sur la liste actuelle.
+ */
+export function useShopProductsByIds(ids: number[]) {
   const api = useApi();
   const enabled = useEnabled();
   const key = [...ids].sort((a, b) => a - b);
-  return useQuery({ queryKey: ['availability', key], enabled: enabled && key.length > 0, queryFn: () => api.availability(key), staleTime: 5_000 });
+  const query = useQuery({ queryKey: ['shop-products-by-ids', key], enabled: enabled && key.length > 0, staleTime: 5_000, placeholderData: (prev) => prev, queryFn: () => api.shopProductsByIds(key) });
+  const byId = new Map((query.data ?? []).map((p) => [p.productId, p]));
+  const answered = query.isSuccess && !query.isPlaceholderData;
+  return { query, byId, isGone: (id: number) => answered && !byId.has(id) };
 }
 
 export function useOrders(page: number) {

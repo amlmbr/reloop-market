@@ -102,3 +102,45 @@ test.describe('Catalogue client : secteurs, références, fiche', () => {
     await page.screenshot({ path: path.join(SHOTS, 'fiche-produit-mobile.png'), fullPage: true });
   });
 });
+
+test.describe('Catalogue client : champs GraphQL groupés', () => {
+  test('la disponibilité arrive avec le catalogue (aucun appel REST de disponibilité) et la fiche propose les pièces des mêmes équipements', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    const rest: string[] = [];
+    page.on('request', (r) => { if (/\/v1\/availability/.test(r.url())) rest.push(r.url()); });
+    await page.getByTestId('tab-catalog').click();
+    await expect(page.getByTestId('catalog-count')).toBeVisible();
+    await expect(page.locator('[data-testid^="availability-"]:visible').first()).toBeVisible();
+    await page.getByTestId('catalog-search').fill('RL-AERBRD-0001');                              // référence de démonstration qui partage ses équipements
+    await expect.poll(() => count(page)).toBe(1);
+    await page.locator('[data-testid^="product-"]').first().click();
+    await expect(page.getByTestId('product-name')).toBeVisible();
+    const related = page.getByTestId('product-related');
+    await expect(related).toBeVisible();
+    await expect(related.locator('[data-testid^="related-availability-"]').first()).toBeVisible();
+    expect(rest).toEqual([]);
+    const name = await page.getByTestId('product-name').innerText();
+    await related.locator('[data-testid^="product-price-"]').first().click();
+    await expect.poll(async () => (await page.getByTestId('product-name').last().innerText()) !== name).toBe(true);
+  });
+
+  test('Stock muet : le catalogue reste affiché et chaque carte dit « Disponibilité inconnue », jamais une rupture', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await login(page);
+    await page.route(/\/v1\/catalog\/graphql/, async (route) => {
+      if (route.request().method() !== 'POST' || !route.request().postData()?.includes('availability')) return route.continue();
+      const response = await route.fetch();
+      const body = await response.json();
+      const items = body.data.products.items;
+      for (const item of items) item.availability = null;
+      body.errors = items.map((_: unknown, i: number) => ({ message: 'stock injoignable', path: ['products', 'items', i, 'availability'], extensions: { code: 'STOCK_UNAVAILABLE' } }));
+      await route.fulfill({ response, json: body });
+    });
+    await page.getByTestId('tab-catalog').click();
+    await expect(page.getByTestId('catalog-count')).toBeVisible();
+    await expect(page.locator('[data-testid="availability-unknown"]:visible').first()).toBeVisible();
+    await expect(page.getByTestId('catalog-error')).toHaveCount(0);
+    await expect(page.locator('[data-testid="availability-out"]:visible')).toHaveCount(0);
+  });
+});
