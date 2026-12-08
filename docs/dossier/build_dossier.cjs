@@ -15,7 +15,7 @@ const cover = [
   p('Stockage SQL et NoSQL · Data Lake et Lakehouse · Plateforme scalable et API · Temps réel', { size: 22 }),
   spacer(600),
   p("**Équipe** : à renseigner avant la remise (noms et rôles ; cette information n'est dans aucun fichier du dépôt)", { size: 22 }),
-  p('**Version** : 24 novembre 2026 (annexes D et E : mises à jour)', { size: 22 }),
+  p('**Version** : 8 décembre 2026 (annexes D, E et F : mises à jour)', { size: 22 }),
   p('**État** : prototype exécuté en local ; les entreprises, clients et données sont fictifs et synthétiques. Les limites et ce qui n\'est pas vérifié sont indiqués dans chaque section et récapitulés au chapitre 11.', { size: 20 }),
 ];
 
@@ -40,7 +40,7 @@ const doc = new Document({
     properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 1250, right: 1134, bottom: 1134, left: 1134 } }, titlePage: true },
     headers: { default: new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [run('ReLoop Market — Dossier technique', { size: 16, color: '566176' })] })] }), first: new Header({ children: [new Paragraph({ children: [] })] }) },
     footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ children: ['Page ', PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], font: FONT, size: 16, color: '566176' })] })] }), first: new Footer({ children: [new Paragraph({ children: [] })] }) },
-    children: [...cover, ...toc, ...require('./dossier_part1.cjs')(), ...require('./dossier_part2.cjs')(), ...require('./dossier_part3.cjs')(), ...require('./dossier_part4.cjs')()],
+    children: [...cover, ...toc, ...require('./dossier_part1.cjs')(), ...require('./dossier_part2.cjs')(), ...require('./dossier_part3.cjs')(), ...require('./dossier_part4.cjs')(), ...require('./dossier_part5.cjs')()],
   }],
 });
 

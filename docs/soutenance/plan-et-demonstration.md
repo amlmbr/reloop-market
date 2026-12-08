@@ -77,7 +77,7 @@ Back-office > **Approvisionnements** : plan d'achats pour 2 000 € (lire les hy
 
 ## 4. Liste de contrôle avant le passage (PowerPoint du sujet, diapo 13)
 - [ ] Tout démarre avec **une seule commande**, expliquée dans le README — *fait pour `scripts/up.py` ; jamais essayé depuis une machine vierge : à tester*.
-- [ ] Chaque volet a son ADR — fait (ADR-001 à 010).
+- [ ] Chaque volet a son ADR — fait (ADR-001 à 025).
 - [ ] Les données de chaque écran sont réelles — vérifié (e2e) ; écran sans traitement = « Indisponible ».
 - [ ] Une panne volontaire est prête — scénarios 3 et 5 ; **à répéter**.
 - [ ] Les tests passent et aucun mot de passe n'est dans le dépôt — `python scripts/run_tests.py` ; `python scripts/secret_scan.py`.
@@ -102,3 +102,16 @@ Derrière un proxy à interception TLS : `PIP_CERT` et `NODE_EXTRA_CA_CERTS` ver
 **À ne pas affirmer** : CI exécutée sur GitHub (non), haute disponibilité (non), anonymisation (non : pseudonymisation, réversible avec la clé ; raw conservée brute), Azure / Foundry (jamais exécuté), A7 et A10 (non développés), mobile natif et lecteur d'écran (non testés), photos d'exemplaire ou de modèle exact (aucune).
 
 **Mise à jour 2026-11-24** : feuille de route chronométrée dans [repetition-chronometree.md](repetition-chronometree.md) (préparation faite, **répétition non réalisée**) ; bilan chiffré : intégration 575/575, e2e 168/168, données 39/39, recette 231/231 ; démarrer Ollama sur le port de `.env` et vérifier `scripts/demo_precheck.py` (17/17) avant de passer devant le jury.
+
+## 6. Mise à jour du 8 décembre 2026 (remplace les chiffres des sections précédentes)
+**Bilan à citer** : navigateur 183/183, données 39/39, intégration 764 réussis et 4 échecs dus à une mise en veille du PC (rejoués avec succès), Kubernetes 13/13. Après un dernier correctif de l'assistant, seuls ses tests ont été rejoués. La recette A1–A10 (231/231) date du 23 novembre.
+
+**Si le jury demande à voir** (preuves, sans démonstration en direct) :
+| Sujet | Montrer |
+|---|---|
+| gRPC et TLS mutuel | `Backend/contracts/proto/inventory/v1/inventory.proto`, ADR-021, `tests/integration/repairs/test_grpc_revocation.py` |
+| Double clic et plusieurs instances | `docs/idempotence.md`, `docs/evidence/deux-instances-20261208.txt` |
+| Registre de services | ADR-024, `docs/evidence/kubernetes-20261208-trois-noeuds.txt` |
+| Façade d'identité | `python scripts/auth_demo.py` (pile démarrée) |
+
+**À ne plus affirmer** : « gRPC absent », « aucun dépôt Git », « une seule instance testée ». **À ne toujours pas affirmer** : haute disponibilité, CI sur GitHub, Azure, mobile natif, anonymisation.

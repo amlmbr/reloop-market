@@ -10,9 +10,9 @@ module.exports = () => [
   p("Au-delà du sujet, la plateforme propose des **extensions métier** : demandes de réparation, traçabilité de chaque exemplaire physique, correspondance expliquée (avec surveillance automatique), **plan d'achats sous budget** et **prévision de la demande**. Ces recommandations sont des règles transparentes, de l'optimisation exacte et de la statistique : elles ne sont pas présentées comme de l'intelligence artificielle générative."),
   h3('Ce qui est démontré, et ce qui ne l\'est pas'),
   table(['', 'Constat'], [
-    ['Vérifié par des tests exécutés', "Bases (schémas, droits, contraintes, sauvegarde et restauration), Keycloak et droits (401/403), Saga et idempotence, concurrence de réservation, panne d'un service (circuit ouvert), pipeline Kafka → Spark → Delta (déduplication, quarantaine, reprise après arrêt brutal), observabilité, extensions de réparation et d'aide à la décision, parcours navigateur (168 scénarios), navigation responsive de 360 à 1440 px."],
-    ['Écrit, jamais exécuté', "Intégration continue GitHub Actions (aucun dépôt distant : validée en syntaxe, commandes exécutées en local) ; application mobile native (aucun émulateur). Le démarrage depuis une copie vierge a été vérifié le 23 novembre (annexe E.3), pas sur une autre machine."],
-    ['Non fait', "Extraction de fiches techniques (A7) et fine-tuning (A10) ; Azure / Foundry jamais exécuté (assistant testé avec un modèle local seulement) ; gRPC et MCP ; événements de navigation (clics) ; alerte de saturation d'entrepôt calculée par le pipeline ; chiffrement du lac au repos et accès distinct sur la zone raw."],
+    ['Vérifié par des tests exécutés', "Bases (schémas, droits, contraintes, sauvegarde et restauration), Keycloak et droits (401/403), Saga et idempotence, concurrence de réservation, panne d'un service (circuit ouvert), pipeline Kafka → Spark → Delta (déduplication, quarantaine, reprise après arrêt brutal), observabilité, extensions de réparation et d'aide à la décision, assistants, gRPC en TLS mutuel, plusieurs instances, Kubernetes en local, parcours navigateur (183 scénarios), navigation responsive de 360 à 1440 px."],
+    ['Écrit, jamais exécuté', "Intégration continue GitHub Actions (aucun dépôt distant : validée en syntaxe ; en local, un contrôle s'exécute à chaque commit) ; application mobile native (aucun émulateur). Le démarrage depuis une copie vierge a été vérifié le 23 novembre (annexe E.3), pas sur une autre machine."],
+    ['Non fait', "Extraction de fiches techniques (A7) et fine-tuning (A10) ; Azure / Foundry jamais exécuté (assistant testé avec un modèle local seulement) ; MCP ; événements de navigation (clics) ; alerte de saturation d'entrepôt calculée par le pipeline ; chiffrement du lac au repos et accès distinct sur la zone raw."],
   ], [2300, 7338]),
   p("Le détail ligne à ligne (fonctions de base, exigences transverses, ajouts) est dans `docs/audit-fiche-projet.md` ; les preuves sont dans `docs/evidence/`.", { size: 19 }),
 
@@ -44,7 +44,7 @@ module.exports = () => [
   h2('2.1 Principes directeurs'),
   ...bullets([
     "**Un propriétaire par donnée.** Chaque service possède son schéma PostgreSQL (rôle SQL dédié) ou sa collection ; un service n'en lit jamais un autre : il appelle son API. Il n'existe aucune clé étrangère entre schémas (contrôlé en SQL : 0).",
-    "**Contrats d'abord.** L'OpenAPI versionnée (`/v1`, 44 opérations), le schéma GraphQL et l'enveloppe d'événements précèdent le code ; les types TypeScript des interfaces en sont générés.",
+    "**Contrats d'abord.** L'OpenAPI versionnée (`/v1`, 106 opérations), le schéma GraphQL et l'enveloppe d'événements précèdent le code ; les types TypeScript des interfaces en sont générés.",
     "**Cohérence choisie, pas subie.** Les invariants du commerce (ne pas vendre deux fois la dernière pièce) imposent la cohérence forte dans un service (PostgreSQL) ; entre services, la cohérence est à terme, coordonnée par une Saga et des écritures idempotentes (CP dans CAP/BASE là où l'exactitude prime).",
     "**Honnêteté des résultats.** Un écran sans traitement derrière affiche « Indisponible » ; un timeout n'est jamais présenté comme un refus.",
   ]),
@@ -56,6 +56,8 @@ module.exports = () => [
     ['Services données', 'FastAPI (Python)', 'GraphQL, calculs analytiques, itération rapide', '—'],
     ['Passerelle', 'NGINX Open Source 1.28 + gateway-auth-service (FastAPI)', 'Vérification du JWT par auth_request, limitation par identité, module commercial non utilisé (ADR-013)', 'Spring Cloud Gateway (conservée pour le retour arrière), module commercial auth_jwt'],
     ['Identité', 'Keycloak 26.8 (OIDC, PKCE)', 'Sessions, rôles, refresh, JWKS éprouvés', 'Service Auth maison (cryptographie « faite maison »)'],
+    ['Appels internes', 'gRPC (Protobuf), TLS mutuel', 'Lectures fréquentes et groupées, contrat typé (ADR-021)', 'REST appel par appel'],
+    ['Registre de services', 'Kubernetes (démonstration locale)', 'Registre, santé et découverte intégrés (ADR-024)', 'Consul, Eureka'],
     ['Flux', 'Kafka 4.3 (KRaft)', 'Relecture, ordre par clé, découplage', 'RabbitMQ, lecture directe des tables'],
     ['Traitement', 'Spark 4.0 Structured Streaming', 'Fenêtres, état, watermark, checkpoints', 'Flink, consommateur maison'],
     ['Lac', 'MinIO (S3) + Delta Lake 4.0', 'Transactions, voyage dans le temps', 'Parquet nu, disque local'],
@@ -66,11 +68,13 @@ module.exports = () => [
   table(['Service', 'Technologie', 'Données', 'Rôle'], [
     ['api-gateway', 'NGINX 1.28 (+ gateway-auth-service, FastAPI)', '—', 'JWT (auth_request), limitation d\'appels, routage'],
     ['orders-service', 'Java 21, Spring Boot', 'schéma `orders`', 'Commandes, Saga, idempotence, outbox'],
-    ['stock-service', 'Java 21, Spring Boot', 'schéma `inventory`', 'Stock, entrepôts, réservations, exemplaires'],
+    ['stock-service', 'Java 21, Spring Boot', 'schéma `inventory`', 'Stock, entrepôts, réservations, exemplaires ; serveur gRPC'],
     ['payment-service', 'Java 21, Spring Boot', 'schéma `payments`', 'Paiement simulé, tentatives'],
     ['catalog-service', 'Python, FastAPI + GraphQL', 'MongoDB `reloop_catalog`', 'Catalogue et CRUD'],
     ['insights-service', 'Python, FastAPI', 'schéma `analytics`', 'Indicateurs et alertes temps réel'],
     ['repairs-service', 'Python, FastAPI', 'schéma `repairs`', 'Réparations, correspondance, achats, prévision'],
+    ['assistant-service', 'Python, FastAPI', 'schéma `assistant`', 'Assistants client et personnel, rapports, réceptions'],
+    ['auth-service', 'Python, FastAPI', '—', 'Façade devant Keycloak, sans mot de passe'],
   ], [2000, 2600, 2300, 2738]),
 
   h1('3. Volet 1 — Stockage des données (SQL et NoSQL)'),

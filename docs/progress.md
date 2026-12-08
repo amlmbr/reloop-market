@@ -357,4 +357,11 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Vérifié** : campagne complète (`evidence/tests-static+unit+contract+java+integration+data+e2e-20261208T130530Z.txt`) : statique, unitaires, contrats (55) et JUnit verts, données **39/39**, navigateur **183/183**, intégration **764 réussis, 4 échecs**, 15 ignorés (Kubernetes et deux instances, joués à part). Les 4 échecs viennent d'une mise en veille du PC pendant la campagne (jetons expirés). La correction de l'arrêt de l'assistant est postérieure : ses tests unitaires (310) et d'intégration (112) ont été rejoués (`evidence/tests-assistant-apres-veille-20261208.txt`), pas la campagne entière. Kubernetes **13/13** (`evidence/kubernetes-20261208-trois-noeuds.txt`) ; deux instances (`evidence/deux-instances-20261208.txt`).
 - **Limites** : autorité de certification locale, révocation manuelle ; trois nœuds sur une seule machine, bases et Keycloak en un exemplaire ; aucun hébergement distant ; REST interne sans TLS ; CI GitHub non exécutée.
 - **Environnement** : un fichier journal Docker abîmé faisait échouer deux tests d'audit (conteneur recréé) ; la veille de Windows doit être désactivée avant une campagne.
-- **Prochaine action** : fusion de la branche du commit dans `main` (à la demande).
+- **Fait ensuite** : branche fusionnée dans `main` à la demande.
+
+## Dossier et soutenance (2026-12-08, suite)
+- **Demande** : mettre à jour le dossier et la soutenance.
+- **Réalisé** : sources du dossier (passages périmés, annexe F, figure d'architecture dont une flèche fausse du paiement vers MongoDB), notes de soutenance, matrice des compétences.
+- **Vérifié** : Word et PDF régénérés, **23 pages** (limite 15 à 25), annexe F au sommaire ; mise en page contrôlée sur les vignettes des pages. Contrôles `secret_scan.py` et `check_headers.py` relancés. Les tests applicatifs n'ont pas été relancés : aucun code applicatif n'a changé.
+- **Défaut d'outillage** : `export_pdf.ps1` a laissé Word bloqué sans fenêtre à plusieurs reprises ; chemins passés en chaînes simples et étapes affichées, puis deux exports réussis de suite. Cause non établie.
+- **Non fait** : nom de l'équipe sur la page de garde ; répétition de la soutenance. Commit fait ensuite à la demande, sur la branche `dossier-soutenance-20261208`.

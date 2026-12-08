@@ -5,6 +5,7 @@
 Format de l'épreuve (fiche EC1, voir `docs/soutenance/plan-et-demonstration.md`) : 30 min = **10 min d'exposé et démonstration + 15 min d'échange + 5 min de délibération**. Le déroulé de 25 minutes du plan complet reste la version longue.
 
 ## 1. T-30 min : mise en place (≈ 10 min)
+**Désactiver la mise en veille du PC** (une veille pendant les tests a fait expirer les jetons le 8 décembre).
 ```powershell
 docker compose --profile core --profile data --profile observability up -d      # les TROIS profils
 curl http://127.0.0.1:11434/api/generate -d "{\"model\":\"llama3.2\",\"prompt\":\"ok\",\"stream\":false}"                                                          # réchauffe le modèle local (rechargement ≈ 6 s après 5 min d'inactivité)
@@ -42,7 +43,7 @@ npx serve -s Frontend/apps/admin/dist -l 8082      # terminal 3
 | 9:30–10:00 | tous | Bilan honnête | `validation-20261123/RAPPORT.md` §5–6 | — |
 
 ## 5. À ne pas affirmer (et réponses courtes)
-CI exécutée sur GitHub (non : jamais, aucun dépôt) ; haute disponibilité (non) ; anonymisation (non : **pseudonymisation**, réversible avec la clé) ; Azure/Foundry (jamais exécuté) ; A7 et A10 (non développés) ; mobile natif et lecteur d'écran (non testés) ; photos d'exemplaire ou de modèle exact (aucune).
+CI exécutée sur GitHub (non : jamais, le dépôt est local) ; haute disponibilité (non : des copies sur une seule machine ne suffisent pas) ; anonymisation (non : **pseudonymisation**, réversible avec la clé) ; Azure/Foundry (jamais exécuté) ; A7 et A10 (non développés) ; mobile natif et lecteur d'écran (non testés) ; photos d'exemplaire ou de modèle exact (aucune).
 
 ## 6. Relevé de la répétition (à remplir ; vide à ce jour)
 | Passage | Date | Durée totale | Écarts de durée par étape | Incident | Correction décidée |

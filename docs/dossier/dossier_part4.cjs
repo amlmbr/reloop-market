@@ -45,7 +45,7 @@ module.exports = () => [
     "**Après l'incident** : fumée de connexion (6/6), e2e complet 168/168 (connexions et rôles par l'interface), données 39/39, puis 575/575 en intégration complète rejouée (expiration du jeton, audiences, droits par objet, appels de service à service) et 168/168 en e2e sur le code final.",
   ]),
 
-  h2('E.6 Git, GitHub et exécution de la CI distante'),
+  h2('E.6 Git, GitHub et exécution de la CI distante (état au 24 novembre)'),
   p("**Aucun dépôt Git n'existe** (ni dans le projet ni dans ses parents) et **aucun accès GitHub n'est utilisable** depuis ce poste (pas de CLI `gh`, pas d'identifiants GitHub, aucun dépôt enregistré dans GitHub Desktop). La CI distante n'a donc **pas** été exécutée ; aucun dépôt n'a été créé ni publié. Préparé : workflow `ci.yml` sans aucun secret, validé par actionlint (0 erreur) et par le rejeu local du job `fast` (218 s) ; répétition à blanc d'un premier commit dans une copie jetable (1 292 fichiers, aucun fichier sensible suivi, aucune valeur secrète retrouvée) ; procédure dans `docs/runbooks/ci-github.md`. **Prérequis restant** : un compte GitHub pouvant créer un dépôt **privé** et une authentification saisie par l'équipe. Point d'attention : `http.sslverify=false` est défini dans la configuration Git globale ; à remplacer par `http.sslCAInfo` avant tout push."),
   h2('E.7 Incidents d\'environnement (aucun n\'est un défaut du produit)'),
   ...bullets([

@@ -30,9 +30,9 @@ module.exports = () => [
     "**Disponibilité** : aucune haute disponibilité n'est revendiquée ; les pannes provoquées et les reprises observées sont décrites dans `docs/architecture/disponibilite-et-pannes.md`.",
   ]),
 
-  h2('D.5 Ce qui reste prévu ou absent'),
+  h2('D.5 Ce qui restait prévu ou absent au 20 novembre'),
   table(['Sujet', 'Statut'], [
-    ['gRPC, MCP', 'absents (contrat `.proto` proposé seulement)'],
+    ['gRPC, MCP', 'gRPC réalisé le 7 décembre (annexe F.2) ; MCP absent'],
     ['Azure / Foundry', '`NOT_CONFIGURED`, jamais exécuté ; Llama local testé'],
     ['A7 (extraction de fiches), A10 (fine-tuning)', 'prévues, non implémentées'],
     ['Pseudonymisation du lac', 'implémentée le 24 novembre (annexe E.4) : codes dès staging, clé hors du dépôt ; raw conservée brute'],

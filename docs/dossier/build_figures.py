@@ -56,11 +56,12 @@ def architecture():
     s.group(20, 160, 1140, 70, "2. Passerelle")
     s.box(330, 178, 500, 44, "api-gateway (NGINX + gateway-auth-service) : JWT, limitation d'appels, routage /v1", [], fill="#DBEAFE")
     s.group(20, 250, 1140, 150, "3. Services (un propriétaire par donnée)")
-    for i, (t, l) in enumerate([("orders", ["Saga, idempotence", "outbox"]), ("inventory", ["stock, réservation", "exemplaires"]), ("payment", ["paiement simulé"]), ("catalog (FastAPI)", ["GraphQL, MongoDB"]),
-                                  ("repairs (FastAPI)", ["correspondance,", "achats, prévision"]), ("insights (FastAPI)", ["indicateurs, alertes"])]):
-        s.box(40 + i * 185, 282, 170, 100, t, l)
+    for i, (t, l) in enumerate([("orders", ["Saga, idempotence", "outbox"]), ("stock", ["réservation,", "exemplaires, gRPC"]), ("payment", ["paiement simulé"]), ("catalog", ["GraphQL, MongoDB"]),
+                                  ("repairs", ["correspondance,", "achats, prévision"]), ("insights", ["indicateurs, alertes"]), ("assistant", ["assistants, rapports,", "réceptions"]), ("auth", ["façade Keycloak"])]):
+        s.box(35 + i * 140, 282, 130, 100, t, l)
+    s.text(310, 396, "gRPC interne (TLS mutuel) : repairs et catalog → stock", size=11, anchor="middle")
     s.group(20, 420, 560, 200, "4. Stockage transactionnel")
-    s.box(40, 455, 250, 70, "PostgreSQL 16", ["schémas orders · inventory · payments", "repairs · analytics (un rôle par service)"], fill="#DBEAFE")
+    s.box(40, 455, 250, 70, "PostgreSQL 16", ["schémas orders · inventory · payments", "repairs · analytics · assistant"], fill="#DBEAFE")
     s.box(310, 455, 250, 70, "MongoDB 7", ["reloop_catalog.catalog", "attributs variables par catégorie"], fill="#DCFCE7")
     s.box(40, 545, 520, 55, "Sauvegarde / restauration testées · EXPLAIN avant/après · partitionnement mensuel", [], fill="#F7F8FC")
     s.group(600, 420, 560, 200, "5. Temps réel et lac de données")
@@ -72,8 +73,8 @@ def architecture():
     s.arrow(175, 128, 475, 178, "")
     s.arrow(445, 128, 520, 178, "")
     s.arrow(580, 222, 580, 250, "REST + GraphQL")
-    s.arrow(125, 382, 165, 455, "SQL", dashed=False)
-    s.arrow(500, 382, 430, 455, "")
+    s.arrow(100, 382, 140, 455, "SQL", dashed=False)
+    s.arrow(520, 382, 450, 455, "")
     s.arrow(735, 490, 750, 490, color=ACC, dashed=True)
     s.arrow(870, 490, 885, 490, color=ACC, dashed=True)
     s.arrow(1015, 490, 1030, 490, color=ACC, dashed=True)
@@ -83,14 +84,14 @@ def architecture():
 
 def saga():
     s = Svg(1180, 520, "Commande : Saga orchestrée, idempotente, avec compensation")
-    xs = {"Client": 100, "orders-service": 430, "catalog": 680, "inventory": 890, "payment": 1090}
+    xs = {"Client": 100, "orders-service": 430, "catalog": 680, "stock": 890, "payment": 1090}
     for name, x in xs.items():
         s.box(x - 75, 55, 150, 38, name, [], fill="#ECE8FF" if name == "Client" else "#FFFFFF")
         s.parts.append(f'<line x1="{x}" y1="93" x2="{x}" y2="500" stroke="#9AA3B8" stroke-width="1.5" stroke-dasharray="4 4"/>')
     steps = [("Client", "orders-service", "POST /v1/orders + Idempotency-Key", 125, INK), ("orders-service", "orders-service", "écrit commande + lignes + saga (1 transaction)", 155, MUTED),
-             ("orders-service", "catalog", "prix de chaque pièce (GraphQL)", 185, INK), ("orders-service", "inventory", "réserve (clé déterministe)", 215, INK),
+             ("orders-service", "catalog", "prix de chaque pièce (GraphQL)", 185, INK), ("orders-service", "stock", "réserve (clé déterministe)", 215, INK),
              ("orders-service", "payment", "paiement (clé déterministe)", 255, INK), ("payment", "orders-service", "refus", 285, RED),
-             ("orders-service", "inventory", "COMPENSATION : libère la réservation", 315, RED), ("orders-service", "orders-service", "commande « paiement refusé » + événement (outbox)", 345, MUTED),
+             ("orders-service", "stock", "COMPENSATION : libère la réservation", 315, RED), ("orders-service", "orders-service", "commande « paiement refusé » + événement (outbox)", 345, MUTED),
              ("orders-service", "Client", "réponse : statut réel (jamais un faux succès)", 385, INK), ("Client", "orders-service", "même clé rejouée : même réponse, aucun 2e paiement", 435, ACC)]
     for a, b, label, y, col in steps:
         if a == b:
