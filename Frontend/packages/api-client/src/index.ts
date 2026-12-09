@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, CancelInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -252,6 +252,10 @@ export function createApiClient(opts: ClientOptions) {
     /** Annulation avec motif, possible tant que le livreur n'a pas pris le colis ; le paiement est remboursé (simulation) et le stock remis. */
     cancelOrder: (id: number, reasonCode: CancelInput['reason_code'], reasonText?: string) =>
       request<OrderDetail>('POST', `/v1/orders/${id}/cancel`, reasonText ? { reason_code: reasonCode, reason_text: reasonText } : { reason_code: reasonCode }),
+    /** Page de paiement du fournisseur (Stripe, mode test) pour une commande en attente de paiement : la carte se saisit là-bas, jamais dans ReLoop. */
+    createPaymentSession: (id: number, platform: 'web' | 'native') => request<PaymentSession>('POST', `/v1/orders/${id}/payment-session`, { platform }),
+    /** Retour de la page de paiement : relit le paiement chez le fournisseur et fait avancer la commande tout de suite. */
+    checkOrderPayment: (id: number) => request<OrderDetail>('POST', `/v1/orders/${id}/payment-check`),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),
     customers: (p: { q?: string; page?: number; pageSize?: number }) =>
       request<CustomerPage>('GET', `/v1/customers${qs({ q: p.q, page: p.page, page_size: p.pageSize })}`),

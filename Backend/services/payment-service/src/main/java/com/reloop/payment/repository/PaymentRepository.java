@@ -12,14 +12,16 @@ import org.springframework.stereotype.Repository;
 /** Accès SQL au schéma `payments` (seul propriétaire : payment-service). Les transactions sont ouvertes par la couche services. */
 @Repository
 public class PaymentRepository {
-    private static final String COLS = "id, order_id, amount_cents, currency, status, provider, provider_reference";
+    private static final String COLS = "id, order_id, amount_cents, currency, status, provider, provider_reference, checkout_session_id, checkout_url, checkout_expires_at";
 
     private final JdbcClient jdbc;
 
     public PaymentRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
 
     private static Payment row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7));
+        java.sql.Timestamp exp = rs.getTimestamp(10);
+        return new Payment(rs.getObject(1, UUID.class), rs.getLong(2), rs.getLong(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7),
+                rs.getString(8), rs.getString(9), exp == null ? null : exp.toInstant());
     }
 
     /** Verrou de ligne : deux demandes concurrentes pour la même commande sont sérialisées. */
@@ -44,13 +46,13 @@ public class PaymentRepository {
     }
 
     /** Lève DuplicateKeyException si un paiement existe déjà pour cette commande (UNIQUE order_id). */
-    public void insertPending(UUID id, long orderId, long amountCents, String currency) {
-        jdbc.sql("INSERT INTO payments (id, order_id, amount_cents, currency, status) VALUES (?, ?, ?, ?, 'PENDING')")
-                .params(id, orderId, amountCents, currency).update();
+    public void insertPending(UUID id, long orderId, long amountCents, String currency, String provider) {
+        jdbc.sql("INSERT INTO payments (id, order_id, amount_cents, currency, status, provider) VALUES (?, ?, ?, ?, 'PENDING', ?)")
+                .params(id, orderId, amountCents, currency, provider).update();
     }
 
     public void markPending(UUID paymentId) {
-        jdbc.sql("UPDATE payments SET status = 'PENDING', version = version + 1 WHERE id = ?").param(paymentId).update();
+        jdbc.sql("UPDATE payments SET status = 'PENDING', checkout_session_id = NULL, checkout_url = NULL, checkout_expires_at = NULL, version = version + 1 WHERE id = ?").param(paymentId).update();
     }
 
     public void updateOutcome(UUID paymentId, String outcome, String providerReference) {
@@ -62,6 +64,21 @@ public class PaymentRepository {
     public int refund(UUID paymentId, String reference, String reason) {
         return jdbc.sql("UPDATE payments SET status = 'REFUNDED', refunded_at = now(), refund_reference = ?, refund_reason = ?, version = version + 1 WHERE id = ? AND status = 'SUCCEEDED'")
                 .params(reference, reason, paymentId).update();
+    }
+
+    /** Enregistre la session de paiement du fournisseur (une seule à la fois : la précédente est remplacée quand elle a expiré). */
+    public void saveSession(UUID paymentId, String sessionId, String url, java.time.Instant expiresAt) {
+        jdbc.sql("UPDATE payments SET checkout_session_id = ?, checkout_url = ?, checkout_expires_at = ?, version = version + 1 WHERE id = ?")
+                .params(sessionId, url, java.sql.Timestamp.from(expiresAt), paymentId).update();
+    }
+
+    public Optional<UUID> findIdBySession(String sessionId) {
+        return jdbc.sql("SELECT id FROM payments WHERE checkout_session_id = ?").param(sessionId).query(UUID.class).optional();
+    }
+
+    /** Tentative encore en attente du fournisseur (la plus récente). */
+    public Optional<UUID> pendingAttemptId(UUID paymentId) {
+        return jdbc.sql("SELECT id FROM payment_attempts WHERE payment_id = ? AND status = 'PENDING' ORDER BY attempt_no DESC LIMIT 1").param(paymentId).query(UUID.class).optional();
     }
 
     public int nextAttemptNo(UUID paymentId) {

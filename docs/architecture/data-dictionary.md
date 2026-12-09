@@ -796,29 +796,35 @@ Rôles : `payments_owner / payments_svc` (propriétaire pour les migrations / ex
 | `currency` | character(3) | non | 'EUR'::bpchar |  |
 | `status` | text | non | 'PENDING'::text |  |
 | `provider` | text | non | 'SIMULATED'::text |  |
-| `provider_reference` | text | oui |  |  |
+| `provider_reference` | text | oui |  | Simulé : SIM-… ; Stripe : identifiant de l'intention de paiement (pi_…) une fois le paiement réussi. |
 | `version` | bigint | non | 0 |  |
 | `created_at` | timestamp with time zone | non | now() |  |
 | `updated_at` | timestamp with time zone | non | now() |  |
 | `refunded_at` | timestamp with time zone | oui |  |  |
 | `refund_reference` | text | oui |  |  |
 | `refund_reason` | text | oui |  | Code technique du motif (ex. ORDER_CANCELLED) ; le motif détaillé du client reste dans orders.shipments. |
+| `checkout_session_id` | text | oui |  | Identifiant de la session de paiement chez le fournisseur (cs_test_…) ; vide pour le paiement simulé. |
+| `checkout_url` | text | oui |  |  |
+| `checkout_expires_at` | timestamp with time zone | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
 | `payments_amount_cents_check` | CHECK | `CHECK ((amount_cents > 0))` |
+| `payments_checkout_complete` | CHECK | `CHECK (((checkout_session_id IS NULL) = ((checkout_url IS NULL) AND (checkout_expires_at IS NULL))))` |
 | `payments_currency_check` | CHECK | `CHECK (((currency)::text = upper((currency)::text)))` |
-| `payments_provider_check` | CHECK | `CHECK ((provider = 'SIMULATED'::text))` |
+| `payments_provider_valid` | CHECK | `CHECK ((provider = ANY (ARRAY['SIMULATED'::text, 'STRIPE'::text])))` |
 | `payments_refund_complete` | CHECK | `CHECK (((status = 'REFUNDED'::text) = ((refunded_at IS NOT NULL) AND (refund_reference IS NOT NULL))))` |
 | `payments_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SUCCEEDED'::text, 'DECLINED'::text, 'UNKNOWN'::text, 'REFUNDED'::text])))` |
 | `payments_succeeded_has_reference` | CHECK | `CHECK (((status <> 'SUCCEEDED'::text) OR (provider_reference IS NOT NULL)))` |
 | `payments_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `payments_checkout_session_id_key` | UNIQUE | `UNIQUE (checkout_session_id)` |
 | `payments_order_id_key` | UNIQUE | `UNIQUE (order_id)` |
 | `payments_provider_reference_key` | UNIQUE | `UNIQUE (provider_reference)` |
 | `payments_refund_reference_key` | UNIQUE | `UNIQUE (refund_reference)` |
 
 | Index | Définition |
 |---|---|
+| `payments_checkout_session_id_key` | `CREATE UNIQUE INDEX payments_checkout_session_id_key ON payments.payments USING btree (checkout_session_id)` |
 | `payments_order_id_key` | `CREATE UNIQUE INDEX payments_order_id_key ON payments.payments USING btree (order_id)` |
 | `payments_pkey` | `CREATE UNIQUE INDEX payments_pkey ON payments.payments USING btree (id)` |
 | `payments_provider_reference_key` | `CREATE UNIQUE INDEX payments_provider_reference_key ON payments.payments USING btree (provider_reference)` |

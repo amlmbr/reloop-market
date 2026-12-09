@@ -259,6 +259,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/{id}/checkout-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Page de paiement hébergée par Stripe (mode test) pour un paiement en attente : le client y saisit sa carte, jamais dans ReLoop
+         * @description Idempotent : une session encore valable plus de 2 minutes est renvoyée telle quelle ; une session expirée est remplacée. Disponible seulement quand le service
+         *     de paiement utilise Stripe (`RELOOP_PAYMENT_PROVIDER=stripe`) ; avec le paiement simulé : 409 `NO_CHECKOUT`. Le webhook de Stripe (`POST /v1/payments/webhooks/stripe`,
+         *     signature `Stripe-Signature`) n'est pas exposé par la gateway.
+         */
+        post: operations["createCheckoutSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -380,6 +402,47 @@ export interface paths {
          *     Rejouer la demande ou l'envoyer deux fois à la fois ne rembourse et ne libère qu'une fois. Après la prise en charge par le livreur : 409.
          */
         post: operations["cancelOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/payment-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Page de paiement du fournisseur (Stripe, mode test) pour une commande qui attend son paiement
+         * @description Réservée au propriétaire de la commande (celle d'un autre est introuvable) ou au personnel. La commande doit être en `PAYMENT_PENDING` ; avec le paiement simulé,
+         *     elle est payée à la création et il n'y a pas de page : 409 `NO_PAYMENT_DUE`. Le client paie sur la page de Stripe puis revient à l'adresse de retour de sa plateforme.
+         */
+        post: operations["createOrderPaymentSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/payment-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retour de la page de paiement : relit le paiement chez le fournisseur et fait avancer la commande tout de suite
+         * @description Propriétaire de la commande ou personnel. Idempotent : sans nouveau paiement, la commande garde son état.
+         */
+        post: operations["checkOrderPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2054,6 +2117,21 @@ export interface components {
             /** @description Obligatoire si le motif est OTHER */
             reason_text?: string | null;
         };
+        PaymentSessionInput: {
+            /**
+             * @description Décide de la page de retour : adresse web ou lien profond de l'application native
+             * @enum {string}
+             */
+            platform: "web" | "native";
+        };
+        PaymentSession: {
+            /** @enum {string} */
+            provider: "STRIPE" | "SIMULATED";
+            /** @description Page de paiement hébergée : la carte se saisit là, jamais dans ReLoop */
+            checkout_url: string;
+            /** Format: date-time */
+            checkout_expires_at?: string | null;
+        };
         Shipment: {
             ticket_number: string;
             carrier: string;
@@ -2215,8 +2293,13 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "SUCCEEDED" | "DECLINED" | "UNKNOWN" | "REFUNDED";
             /** @enum {string} */
-            provider: "SIMULATED";
+            provider: "SIMULATED" | "STRIPE";
+            /** @description Simulé : SIM-… ; Stripe : intention de paiement (pi_…) une fois payé */
             provider_reference?: string | null;
+            /** @description Page de paiement Stripe tant que le paiement est en attente */
+            checkout_url?: string | null;
+            /** Format: date-time */
+            checkout_expires_at?: string | null;
             attempts?: {
                 attempt_no?: number;
                 status?: string;
@@ -3318,6 +3401,40 @@ export interface operations {
             422: components["responses"]["Invalid"];
         };
     };
+    createCheckoutSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    platform: "web" | "native";
+                };
+            };
+        };
+        responses: {
+            /** @description Paiement avec l'adresse de la page de paiement (`checkout_url`) et son échéance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
     dashboardSummary: {
         parameters: {
             query?: never;
@@ -3500,6 +3617,62 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
+        };
+    };
+    createOrderPaymentSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentSessionInput"];
+            };
+        };
+        responses: {
+            /** @description Adresse de la page de paiement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentSession"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    checkOrderPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Commande dans son état actuel (PAID après un paiement réussi) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     ordersDiagnostics: {

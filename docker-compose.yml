@@ -379,6 +379,15 @@ services:
       RELOOP_SECURITY_JWKS_URI: http://keycloak:8080/realms/reloop/protocol/openid-connect/certs
       RELOOP_PAYMENTS_SIMULATION_ENABLED: "true"   # démonstration/tests uniquement
       RELOOP_PAYMENTS_DECLINE_ABOVE_CENTS: ${RELOOP_PAYMENTS_DECLINE_ABOVE_CENTS:-2000000}   # seuil de refus du paiement simulé (défaut 20 000 € ; 20000 = 200 € comme dans le sujet)
+      # Fournisseur de paiement : simulated (défaut) ou stripe (MODE TEST : page de paiement hébergée, cartes de test). Les clés sk_test_… et whsec_… se mettent dans .env (jamais versionné).
+      RELOOP_PAYMENT_PROVIDER: ${RELOOP_PAYMENT_PROVIDER:-simulated}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_API_BASE_URL: ${STRIPE_API_BASE_URL:-https://api.stripe.com}   # seul un faux serveur local (scripts/stripe_stub.py) le change
+      PAYMENT_RETURN_URL_WEB: ${PAYMENT_RETURN_URL_WEB:-http://localhost:8081/payment/return}
+      PAYMENT_RETURN_URL_NATIVE: ${PAYMENT_RETURN_URL_NATIVE:-reloopcustomer://payment/return}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # joindre le faux serveur Stripe lancé sur ce PC
     ports:
       - "127.0.0.1:8003:8003"
     healthcheck:
@@ -465,6 +474,19 @@ Connection: close
   # api-gateway : point d'entrée unique des API (NGINX Open Source 1.28.3). Contrôle d'identité par auth_request -> gateway-auth-service,
   # limitation d'appels (limit_req), CORS, en-têtes d'identité forgés retirés, corrélation ; chaque service revalide le jeton et les droits.
   # Réglages : variables RELOOP_* (voir Backend/gateway/README.md).
+  # stripe-stub : FAUX serveur Stripe local (scripts/stripe_stub.py), pour essayer le paiement par page hébergée sans compte ni clé. N'est PAS Stripe.
+  # Usage : docker compose --profile core --profile stripe-stub up -d stripe-stub, puis payment-service avec RELOOP_PAYMENT_PROVIDER=stripe STRIPE_SECRET_KEY=sk_test_stub STRIPE_API_BASE_URL=http://stripe-stub:8095
+  stripe-stub:
+    image: python:3.12-slim
+    command: ["python", "/app/stripe_stub.py", "--port", "8095"]
+    volumes:
+      - ./scripts/stripe_stub.py:/app/stripe_stub.py:ro
+    environment:
+      STUB_PUBLIC_URL: http://localhost:19095
+    ports:
+      - "127.0.0.1:19095:8095"
+    profiles: [stripe-stub]
+
   api-gateway:
     build:
       context: ./Backend/gateway

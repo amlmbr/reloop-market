@@ -5,6 +5,8 @@ export const config = {
   clientIdWeb: process.env.EXPO_PUBLIC_OIDC_CLIENT_WEB ?? 'reloop-customer-web',
   clientIdMobile: process.env.EXPO_PUBLIC_OIDC_CLIENT_MOBILE ?? 'reloop-customer-mobile',
   scheme: 'reloopcustomer',
+  /** Fournisseur de paiement de l'environnement (reflet de RELOOP_PAYMENT_PROVIDER) : décide des textes ; le serveur reste la seule vérité. 'simulated' (défaut) ou 'stripe'. */
+  paymentProvider: (process.env.EXPO_PUBLIC_PAYMENT_PROVIDER ?? 'simulated') as 'simulated' | 'stripe',
   /** Adresse des médias (photographies, film) lus par les applications NATIVES ; le web les sert lui-même. Publique, sans secret. */
   mediaUrl: (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, ''),
 };

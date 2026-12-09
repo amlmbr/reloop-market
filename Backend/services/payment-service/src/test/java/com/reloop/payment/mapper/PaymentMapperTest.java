@@ -17,7 +17,7 @@ class PaymentMapperTest {
     @Test
     void mapsPaymentAndAttemptsToTheApiObject() {
         UUID id = UUID.randomUUID();
-        Payment p = new Payment(id, 42, 12_500, "EUR", "SUCCEEDED", "SIMULATED", "SIM-AB12CD34");
+        Payment p = new Payment(id, 42, 12_500, "EUR", "SUCCEEDED", "SIMULATED", "SIM-AB12CD34", null, null, null);
         PaymentResponse r = PaymentMapper.toResponse(p, List.of(new PaymentAttempt(1, "DECLINED", false), new PaymentAttempt(2, "SUCCEEDED", true)));
         assertEquals(id, r.id());
         assertEquals(42, r.orderId());
@@ -29,7 +29,7 @@ class PaymentMapperTest {
 
     @Test
     void noAttemptGivesAnEmptyList() {
-        Payment p = new Payment(UUID.randomUUID(), 1, 100, "EUR", "PENDING", "SIMULATED", null);
+        Payment p = new Payment(UUID.randomUUID(), 1, 100, "EUR", "PENDING", "SIMULATED", null, null, null, null);
         assertTrue(PaymentMapper.toResponse(p, List.of()).attempts().isEmpty());
     }
 }

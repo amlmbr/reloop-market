@@ -14,6 +14,8 @@ class RouteRules {
     @Bean @Order(1) RouteRule createOrder() { return new RouteRule(HttpMethod.POST, "/v1/orders", "admin", "sales", "customer"); }
     @Bean @Order(2) RouteRule listOrders() { return new RouteRule(HttpMethod.GET, "/v1/orders", ORDER_READERS); }
     @Bean @Order(3) RouteRule cancel() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/cancel", "admin", "sales", "logistics", "customer"); }
+    @Bean @Order(3) RouteRule paymentSession() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/payment-session", "admin", "sales", "customer"); }
+    @Bean @Order(3) RouteRule paymentCheck() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/payment-check", "admin", "sales", "customer"); }
     @Bean @Order(3) RouteRule transitions() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/transitions", "admin", "logistics"); }
     @Bean @Order(4) RouteRule getOrder() { return new RouteRule(HttpMethod.GET, "/v1/orders/*", ORDER_READERS); }
     @Bean @Order(5) RouteRule readCustomers() { return new RouteRule(HttpMethod.GET, "/v1/customers", "admin", "sales", "analyst"); }

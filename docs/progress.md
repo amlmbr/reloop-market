@@ -428,3 +428,9 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Réalisé** : photos natives (`packages/ui/src/photo.tsx`, JPEG lus à `EXPO_PUBLIC_MEDIA_URL`) et film natif avec `expo-video` (`apps/customer/src/homeui/HomeVideo.tsx`).
 - **Vérifié** (voir `docs/evidence/tests-plateforme-complete-20261209.txt`) : sur Android, photos, film qui joue, commande payée avec ticket, assistant qui répond sur la commande de l'utilisateur connecté, passage en préparation par le back-office web visible sur le téléphone, annulation avec motif et remboursement simulé ; traces supprimées. Régression finale : statique, unitaires, contrats, navigateur 187/187.
 - **Non vérifié** : back-office sur Android, iOS, tablette réelle ; paiement réel (service simulé).
+
+## Paiement par page hébergée Stripe (mode test) (2026-12-09)
+- **Demande** : un système de paiement proche du réel, valable sur web, Android et iOS (React Native). Choix de l'utilisateur : Stripe en mode test.
+- **Réalisé** : `payment-service` (fournisseur `simulated` ou `stripe`, migration V3, client Stripe, session Checkout, relecture, remboursement, webhook signé), `orders-service` (`payment-session`, `payment-check`), contrat OpenAPI, application (« Payer maintenant », page de retour, lien profond), faux serveur local `scripts/stripe_stub.py`. Décision : `docs/adr/ADR-030-paiement-stripe-mode-test.md` ; mise en route : `docs/runbooks/paiement-stripe-test.md`.
+- **Vérifié** : JUnit (11 tests), intégration 10/10 contre le faux serveur, navigateur 2/2, Android : commande payée par la page de paiement dans Chrome puis retour dans l'application. Paiement simulé inchangé : payment 17/17 (avec livraison).
+- **Non vérifié** : le vrai Stripe (il faut les clés de test de l'utilisateur) ; iOS.

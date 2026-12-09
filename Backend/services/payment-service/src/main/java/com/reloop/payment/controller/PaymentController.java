@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.reloop.common.exception.ApiException;
 import com.reloop.common.service.IdempotencyService;
 import com.reloop.common.service.IdempotencyService.Result;
+import com.reloop.payment.dto.CheckoutSessionRequest;
 import com.reloop.payment.dto.CreatePaymentRequest;
 import com.reloop.payment.dto.PaymentResponse;
 import com.reloop.payment.dto.RefundPaymentRequest;
@@ -48,6 +49,20 @@ public class PaymentController {
     public ResponseEntity<String> refund(@PathVariable UUID id, @RequestHeader("Idempotency-Key") String key,
                                          @Valid @RequestBody RefundPaymentRequest in, @AuthenticationPrincipal Jwt jwt) {
         return idem.execute("POST /v1/payments/{id}/refund", jwt.getSubject(), key + ":" + id, in, () -> new Result<>(200, service.refund(id, in.reason())));
+    }
+
+    /** Page de paiement hébergée par Stripe (mode test) pour un paiement en attente. Idempotent : une session encore valable est renvoyée telle quelle. */
+    @PostMapping("/{id}/checkout-session")
+    @PreAuthorize("hasAnyRole('admin','service_account')")
+    public PaymentResponse checkoutSession(@PathVariable UUID id, @Valid @RequestBody CheckoutSessionRequest in) {
+        return service.checkoutSession(id, in.platform());
+    }
+
+    /** Webhook de Stripe : SANS jeton (route publique), authentifié par la signature de l'en-tête Stripe-Signature sur le corps brut. */
+    @PostMapping("/webhooks/stripe")
+    public ResponseEntity<Void> stripeWebhook(@RequestHeader(name = "Stripe-Signature", required = false) String signature, @RequestBody String payload) {
+        service.stripeWebhook(payload, signature);
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping

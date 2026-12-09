@@ -296,6 +296,26 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/payments/{id}/checkout-session:
+    post:
+      tags: [payments]
+      operationId: createCheckoutSession
+      x-implemented: true
+      summary: "Page de paiement hébergée par Stripe (mode test) pour un paiement en attente : le client y saisit sa carte, jamais dans ReLoop"
+      description: |
+        Idempotent : une session encore valable plus de 2 minutes est renvoyée telle quelle ; une session expirée est remplacée. Disponible seulement quand le service
+        de paiement utilise Stripe (`RELOOP_PAYMENT_PROVIDER=stripe`) ; avec le paiement simulé : 409 `NO_CHECKOUT`. Le webhook de Stripe (`POST /v1/payments/webhooks/stripe`,
+        signature `Stripe-Signature`) n'est pas exposé par la gateway.
+      x-roles: [admin, service_account]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [platform], properties: { platform: { type: string, enum: [web, native] } } } } } }
+      responses:
+        '200': { description: "Paiement avec l'adresse de la page de paiement (`checkout_url`) et son échéance", content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/dashboard/summary:
     get:
       x-implemented: true
@@ -389,6 +409,39 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/orders/{id}/payment-session:
+    post:
+      tags: [orders]
+      operationId: createOrderPaymentSession
+      x-implemented: true
+      summary: "Page de paiement du fournisseur (Stripe, mode test) pour une commande qui attend son paiement"
+      description: |
+        Réservée au propriétaire de la commande (celle d'un autre est introuvable) ou au personnel. La commande doit être en `PAYMENT_PENDING` ; avec le paiement simulé,
+        elle est payée à la création et il n'y a pas de page : 409 `NO_PAYMENT_DUE`. Le client paie sur la page de Stripe puis revient à l'adresse de retour de sa plateforme.
+      x-roles: [admin, sales, customer]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PaymentSessionInput' } } } }
+      responses:
+        '200': { description: "Adresse de la page de paiement", content: { application/json: { schema: { $ref: '#/components/schemas/PaymentSession' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/orders/{id}/payment-check:
+    post:
+      tags: [orders]
+      operationId: checkOrderPayment
+      x-implemented: true
+      summary: "Retour de la page de paiement : relit le paiement chez le fournisseur et fait avancer la commande tout de suite"
+      description: "Propriétaire de la commande ou personnel. Idempotent : sans nouveau paiement, la commande garde son état."
+      x-roles: [admin, sales, customer]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Commande dans son état actuel (PAID après un paiement réussi)", content: { application/json: { schema: { $ref: '#/components/schemas/OrderDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /v1/diagnostics:
@@ -1888,6 +1941,18 @@ components:
       properties:
         reason_code: { type: string, enum: [CHANGED_MIND, ORDERED_BY_MISTAKE, FOUND_BETTER_PRICE, DELIVERY_TOO_LONG, WRONG_PRODUCT, OTHER] }
         reason_text: { type: [string, 'null'], maxLength: 300, description: "Obligatoire si le motif est OTHER" }
+    PaymentSessionInput:
+      type: object
+      required: [platform]
+      properties:
+        platform: { type: string, enum: [web, native], description: "Décide de la page de retour : adresse web ou lien profond de l'application native" }
+    PaymentSession:
+      type: object
+      required: [provider, checkout_url]
+      properties:
+        provider: { type: string, enum: [STRIPE, SIMULATED] }
+        checkout_url: { type: string, description: "Page de paiement hébergée : la carte se saisit là, jamais dans ReLoop" }
+        checkout_expires_at: { type: [string, 'null'], format: date-time }
     Shipment:
       type: object
       required: [ticket_number, carrier, status, can_cancel, events]
@@ -2010,8 +2075,10 @@ components:
         amount_cents: { $ref: '#/components/schemas/Money' }
         currency: { type: string }
         status: { type: string, enum: [PENDING, SUCCEEDED, DECLINED, UNKNOWN, REFUNDED] }
-        provider: { type: string, enum: [SIMULATED] }
-        provider_reference: { type: [string, 'null'] }
+        provider: { type: string, enum: [SIMULATED, STRIPE] }
+        provider_reference: { type: [string, 'null'], description: "Simulé : SIM-… ; Stripe : intention de paiement (pi_…) une fois payé" }
+        checkout_url: { type: [string, 'null'], description: "Page de paiement Stripe tant que le paiement est en attente" }
+        checkout_expires_at: { type: [string, 'null'], format: date-time }
         attempts: { type: array, items: { type: object, properties: { attempt_no: { type: integer }, status: { type: string }, is_business_retry: { type: boolean } } } }
     Indicator:
       type: object

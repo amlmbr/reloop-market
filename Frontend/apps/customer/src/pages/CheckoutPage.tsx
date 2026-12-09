@@ -12,6 +12,8 @@ import { useAuth } from '@reloop/auth';
 import { useCart } from '../contexte/CartProvider';
 import { SignInGate } from '../components/Common';
 import { useQuote } from '../services/queries';
+import { openPaymentPage } from '../services/payment';
+import { config } from '../api/config';
 
 type Phase = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'unknown'; message: string } | { kind: 'refused'; message: string; correlationId?: string };
 
@@ -41,6 +43,12 @@ export default function Checkout() {
       for (const key of ['shop-products', 'shop-product', 'shop-products-by-ids', 'quote']) void qc.invalidateQueries({ queryKey: [key] });
       if (order.status !== 'PAYMENT_FAILED' && order.status !== 'CANCELLED') clear(); // en cas d'échec le panier est conservé pour réessayer
       else key.current = `web-${Crypto.randomUUID()}`; // nouvelle tentative = nouvelle demande métier
+      if (order.status === 'PAYMENT_PENDING') {   // fournisseur réel (Stripe, mode test) : le client paie sur la page hébergée, puis revient
+        try {
+          if ((await openPaymentPage(api, order.id)) === 'returned') await api.checkOrderPayment(order.id).catch(() => undefined);
+        } catch { /* la page de paiement est reproposée depuis le suivi de la commande */ }
+        void qc.invalidateQueries({ queryKey: ['order', order.id] });
+      }
       router.replace(`/order/${order.id}`);
     } catch (e) {
       if (e instanceof NetworkError) setPhase({ kind: 'unknown', message: describeError(e) });
@@ -70,7 +78,7 @@ export default function Checkout() {
             <Text variant="heading" testID="checkout-total" style={{ color: colors.accentStrong }}>{formatMoney(totalCents)}</Text>
           </View>
           <Text variant="caption" muted>
-            En confirmant, le stock est réservé 30 minutes le temps du paiement. Le paiement est SIMULÉ dans cet environnement de démonstration : aucune carte n'est demandée ni débitée.
+            En confirmant, le stock est réservé 30 minutes le temps du paiement. Le paiement est SIMULÉ dans cet environnement de démonstration : aucune carte n'est demandée ni débitée. Avec un fournisseur réel (mode test), vous payez sur sa page sécurisée : jamais de carte saisie ici.
           </Text>
         </Card>
 
@@ -89,8 +97,8 @@ export default function Checkout() {
           <Text variant="small" muted>Cette démonstration ne gère ni adresse ni mode de livraison : le service de commandes n'en reçoit aucun, donc aucune adresse n'est demandée ni enregistrée.</Text>
         </Card>
         <Card style={{ gap: spacing.xs }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}><Text variant="heading">Paiement</Text><Badge label="Simulé" tone="info" /></View>
-          <Text variant="small" muted>Aucune carte n'est demandée. Le résultat du paiement est simulé par le service de paiement de démonstration.</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}><Text variant="heading">Paiement</Text><Badge label={config.paymentProvider === 'stripe' ? 'Stripe · mode test' : 'Simulé'} tone="info" /></View>
+          <Text variant="small" muted>{config.paymentProvider === 'stripe' ? "Après confirmation, vous payez sur la page sécurisée de Stripe (mode test : cartes de test, aucun débit réel). Aucune carte n'est saisie dans ReLoop." : "Aucune carte n'est demandée. Le résultat du paiement est simulé par le service de paiement de démonstration."}</Text>
         </Card>
         <Button testID="confirm-order" label={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande · ${formatMoney(totalCents)}`} accessibilityLabel={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande, total estimé ${formatMoney(totalCents)}`} loading={phase.kind === 'submitting'} onPress={() => void submit()} />
         {phase.kind === 'unknown' ? <Button testID="see-orders" label="Voir mes commandes" variant="secondary" onPress={() => router.dismissTo('/orders')} /> : null}

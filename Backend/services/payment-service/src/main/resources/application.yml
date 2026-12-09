@@ -26,6 +26,15 @@ reloop:
     # En-tête X-Simulate (decline | unknown | slow-success) : réservé aux environnements de démonstration/tests.
     simulation-enabled: ${RELOOP_PAYMENTS_SIMULATION_ENABLED:false}
     slow-millis: 4000
+    # Fournisseur : simulated (défaut, aucun appel réseau) ou stripe (MODE TEST : page de paiement hébergée, cartes de test). Les clés viennent de .env, jamais du dépôt.
+    provider: ${RELOOP_PAYMENT_PROVIDER:simulated}
+    stripe:
+      secret-key: ${STRIPE_SECRET_KEY:}
+      webhook-secret: ${STRIPE_WEBHOOK_SECRET:}
+      base-url: ${STRIPE_API_BASE_URL:https://api.stripe.com}
+      return-url-web: ${PAYMENT_RETURN_URL_WEB:http://localhost:8081/payment/return}
+      return-url-native: ${PAYMENT_RETURN_URL_NATIVE:reloopcustomer://payment/return}
+      session-minutes: 30
 
 management:
   endpoints.web.exposure.include: health,info,prometheus

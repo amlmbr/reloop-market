@@ -1,5 +1,6 @@
 package com.reloop.payment.service;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -29,11 +30,13 @@ public class PaymentService {
     private final PaymentRepository repo;
     private final OutboxWriter outbox;
     private final PaymentProperties props;
+    private final StripeGateway stripe;
 
-    public PaymentService(PaymentRepository repo, OutboxWriter outbox, PaymentProperties props) {
+    public PaymentService(PaymentRepository repo, OutboxWriter outbox, PaymentProperties props, StripeGateway stripe) {
         this.repo = repo;
         this.outbox = outbox;
         this.props = props;
+        this.stripe = stripe;
     }
 
     public PaymentProperties props() { return props; }
@@ -48,7 +51,7 @@ public class PaymentService {
         if (existing.isEmpty()) {
             paymentId = UUID.randomUUID();
             try {
-                repo.insertPending(paymentId, in.orderId(), in.amountCents(), in.currency());
+                repo.insertPending(paymentId, in.orderId(), in.amountCents(), in.currency(), props.stripeEnabled() ? "STRIPE" : "SIMULATED");
             } catch (DuplicateKeyException e) { // première demande concurrente pour la même commande
                 throw new ApiException(409, "PAYMENT_IN_PROGRESS", "un paiement est déjà en cours pour cette commande");
             }
@@ -73,6 +76,7 @@ public class PaymentService {
         }
         UUID attemptId = UUID.randomUUID();
         repo.insertAttempt(attemptId, paymentId, attemptNo, idemKey, attemptNo > 1);
+        if (props.stripeEnabled()) return load(paymentId);   // fournisseur réel : le résultat vient de la page de paiement hébergée (session, puis consultation ou webhook)
 
         // « Fournisseur » simulé : décision déterministe, jamais aléatoire.
         String outcome;
@@ -96,14 +100,15 @@ public class PaymentService {
         Payment row = repo.findByIdForUpdate(id);
         if ("REFUNDED".equals(row.status())) return load(id);
         if (!"SUCCEEDED".equals(row.status())) throw new ApiException(409, "NOT_REFUNDABLE", "seul un paiement réussi peut être remboursé (état : " + row.status() + ")");
-        String reference = "SIM-REFUND-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        String reference = "STRIPE".equals(row.provider()) ? stripe.refund(row.providerReference(), "refund-" + id)
+                : "SIM-REFUND-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
         if (repo.refund(id, reference, reason) != 1) throw new ApiException(409, "NOT_REFUNDABLE", "le paiement a changé d'état pendant le remboursement");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("payment_id", id.toString());
         payload.put("order_id", row.orderId());
         payload.put("amount_cents", row.amountCents());
         payload.put("currency", row.currency());
-        payload.put("provider", "SIMULATED");
+        payload.put("provider", row.provider());
         payload.put("refund_reference", reference);
         payload.put("reason", reason);
         outbox.write("payment.refunded", "payment", id.toString(), payload);
@@ -130,7 +135,47 @@ public class PaymentService {
             finish(id, attempt, new CreatePaymentRequest(row.orderId(), row.amountCents(), row.currency(), false), no, "SUCCEEDED",
                     "SIM-" + attempt.toString().substring(0, 8).toUpperCase(), null);
         }
+        if ("STRIPE".equals(row.provider()) && "PENDING".equals(row.status()) && row.checkoutSessionId() != null) syncWithStripe(row);
         return load(id);
+    }
+
+    /** Relit la session chez Stripe : payée -> SUCCEEDED (référence = intention de paiement) ; expirée -> DECLINED ; ouverte -> reste en attente. Idempotent. */
+    private void syncWithStripe(Payment row) {
+        StripeGateway.Session s = stripe.retrieve(row.checkoutSessionId());
+        UUID attempt = repo.pendingAttemptId(row.id()).orElse(null);
+        if (attempt == null) return;
+        int no = repo.attemptNo(attempt);
+        CreatePaymentRequest in = new CreatePaymentRequest(row.orderId(), row.amountCents(), row.currency(), false);
+        if ("paid".equals(s.paymentStatus()) && s.paymentIntent() != null) finish(row.id(), attempt, in, no, "SUCCEEDED", s.paymentIntent(), null);
+        else if ("expired".equals(s.status())) finish(row.id(), attempt, in, no, "DECLINED", null, "CHECKOUT_EXPIRED");
+    }
+
+    /**
+     * Page de paiement hébergée par Stripe pour un paiement en attente. Créée à la demande (le retour dépend de la plateforme : web ou application native) ;
+     * une session encore valable plus de 2 minutes est renvoyée telle quelle, une session expirée est remplacée.
+     */
+    @Transactional
+    public PaymentResponse checkoutSession(UUID id, String platform) {
+        if (!props.stripeEnabled()) throw new ApiException(409, "NO_CHECKOUT", "paiement simulé : aucune page de paiement");
+        if (!repo.exists(id)) throw new ApiException(404, "NOT_FOUND", "paiement introuvable");
+        Payment p = repo.findByIdForUpdate(id);
+        if (!"PENDING".equals(p.status())) throw new ApiException(409, "NOT_PAYABLE", "ce paiement n'est plus en attente (état : " + p.status() + ")");
+        if (p.checkoutUrl() != null && p.checkoutExpiresAt() != null && p.checkoutExpiresAt().isAfter(Instant.now().plusSeconds(120))) return load(id);
+        String base = "native".equals(platform) ? props.stripe().returnUrlNative() : props.stripe().returnUrlWeb();
+        StripeGateway.Session s = stripe.createCheckoutSession(p.orderId(), p.amountCents(), p.currency(), base + (base.contains("?") ? "&" : "?") + "order=" + p.orderId(),
+                "order-" + p.orderId() + "-session-" + UUID.randomUUID());
+        repo.saveSession(id, s.id(), s.url(), Instant.ofEpochSecond(s.expiresAt()));
+        return load(id);
+    }
+
+    /** Webhook Stripe : la signature est vérifiée sur le corps BRUT ; l'événement ne sert que de déclencheur, l'état vient de la relecture de la session (idempotent). */
+    @Transactional
+    public void stripeWebhook(String payload, String signature) {
+        String secret = props.stripe() == null ? null : props.stripe().webhookSecret();
+        if (!StripeSignature.verify(payload, signature, secret, 300, Instant.now())) throw new ApiException(400, "BAD_SIGNATURE", "signature du webhook invalide");
+        String type = StripeEvents.type(payload);
+        String sessionId = StripeEvents.sessionId(payload);
+        if (type != null && type.startsWith("checkout.session.") && sessionId != null) repo.findIdBySession(sessionId).ifPresent(this::resolveAndLoad);
     }
 
     private void finish(UUID paymentId, UUID attemptId, CreatePaymentRequest in, int attemptNo, String outcome, String ref, String reason) {
@@ -143,7 +188,7 @@ public class PaymentService {
             payload.put("attempt_no", attemptNo);
             payload.put("amount_cents", in.amountCents());
             payload.put("currency", in.currency());
-            payload.put("provider", "SIMULATED");
+            payload.put("provider", repo.findById(paymentId).provider());
             if (reason != null) payload.put("decline_reason", reason);
             outbox.write(outcome.equals("SUCCEEDED") ? "payment.succeeded" : "payment.declined", "payment", paymentId.toString(), payload);
         }

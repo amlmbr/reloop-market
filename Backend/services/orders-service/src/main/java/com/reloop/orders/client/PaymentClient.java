@@ -31,6 +31,12 @@ public class PaymentClient {
                 Map.of("reason", reason));
     }
 
+    /** Page de paiement hébergée par le fournisseur (Stripe, mode test) pour un paiement en attente. Rejouable : une session encore valable est renvoyée. */
+    public DownstreamResponse checkoutSession(UUID paymentId, String platform) {
+        return http.call("payment", false, HttpMethod.POST, http.props().paymentUrl() + "/v1/payments/" + paymentId + "/checkout-session", tokens.headers(null, null),
+                Map.of("platform", platform));
+    }
+
     public DownstreamResponse paymentByOrder(long orderId) {
         return http.call("payment", true, HttpMethod.GET, http.props().paymentUrl() + "/v1/payments?order_id=" + orderId, tokens.headers(null, null), null);
     }

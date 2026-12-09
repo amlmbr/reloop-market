@@ -9,6 +9,7 @@ type S = components['schemas'];
 
 export type Order = S['Order'];
 export type OrderDetail = S['OrderDetail'];
+export type PaymentSession = S['PaymentSession'];
 export type OrderPage = S['OrderPage'];
 export type OrderStatus = S['OrderStatus'];
 export type OrderInput = S['OrderInput'];

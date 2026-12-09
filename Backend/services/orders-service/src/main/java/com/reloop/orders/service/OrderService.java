@@ -29,6 +29,8 @@ import com.reloop.orders.dto.OrderLineRequest;
 import com.reloop.orders.dto.OrderLineResponse;
 import com.reloop.orders.dto.OrderPageResponse;
 import com.reloop.orders.dto.OrderResponse;
+import com.reloop.orders.dto.PaymentSessionResponse;
+import com.reloop.orders.client.PaymentClient;
 import com.reloop.orders.dto.OrderHistoryResponse;
 import com.reloop.orders.dto.SagaResponse;
 import com.reloop.orders.dto.ShipmentResponse;
@@ -66,10 +68,11 @@ public class OrderService {
     private final boolean simulation;
     private final OfferRepository offers;
     private final ShipmentRepository shipments;
+    private final PaymentClient payments;
 
     public OrderService(OrderRepository orders, SagaRepository sagas, TransactionTemplate tx, IdempotencyService idem,
                         OutboxWriter outbox, OrderSagaService saga, CatalogueClient catalogue, InventoryClient inventory, JsonMapper mapper,
-                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers, ShipmentRepository shipments) {
+                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers, ShipmentRepository shipments, PaymentClient payments) {
         this.orders = orders;
         this.sagas = sagas;
         this.tx = tx;
@@ -82,6 +85,7 @@ public class OrderService {
         this.simulation = simulation;
         this.offers = offers;
         this.shipments = shipments;
+        this.payments = payments;
     }
 
     // ---- identité et propriété -----------------------------------------------------------------------------------
@@ -231,6 +235,40 @@ public class OrderService {
      * (celle d'un autre est « introuvable »). Naturellement idempotent : rejouer, ou deux demandes simultanées, ne rembourse et ne libère qu'une fois.
      * Le statut passe d'abord à CANCELLING (atomique : la logistique ne peut plus expédier), puis la saga rembourse le paiement simulé et rend le stock.
      */
+    /** Propriétaire de la commande ou personnel ; sinon « introuvable » (jamais « interdit » : on ne révèle pas l'existence de la commande d'un autre). */
+    private OrderResponse ownedOrder(long id, Jwt jwt) {
+        OrderResponse o = order(id);
+        if (!Caller.isStaff(jwt)) {
+            Optional<Long> own = linkedCustomerId(jwt);
+            if (own.isEmpty() || own.get() != o.customerId()) throw new ApiException(404, "NOT_FOUND", "commande introuvable");
+        }
+        return o;
+    }
+
+    /**
+     * Page de paiement du fournisseur (Stripe, mode test) pour une commande qui attend son paiement. La saga est d'abord avancée : le paiement est créé chez
+     * payment-service puis reste « en attente » tant que le client n'a pas payé. Un paiement simulé n'a pas de page : il est réglé à la création.
+     */
+    public PaymentSessionResponse paymentSession(long id, String platform, Jwt jwt) {
+        OrderResponse o = ownedOrder(id, jwt);
+        if (!o.status().equals("PAYMENT_PENDING")) throw new ApiException(409, "NO_PAYMENT_DUE", "cette commande n'attend pas de paiement (état : " + o.status() + ")");
+        DownstreamResponse r = payments.paymentByOrder(id);
+        if (r.status() == 404) { saga.advance(id); r = payments.paymentByOrder(id); }
+        if (r.status() != 200) throw new ApiException(502, "PAYMENT_UNAVAILABLE", "service de paiement indisponible (HTTP " + r.status() + ")");
+        if (!"PENDING".equals(r.str("status"))) throw new ApiException(409, "NO_PAYMENT_DUE", "le paiement de cette commande n'est pas en attente (état : " + r.str("status") + ")");
+        DownstreamResponse s = payments.checkoutSession(java.util.UUID.fromString(r.str("id")), platform);
+        if (s.status() != 200 && s.status() != 201) throw new ApiException(s.status() == 409 ? 409 : 502, s.status() == 409 ? "NO_PAYMENT_DUE" : "PAYMENT_UNAVAILABLE",
+                "page de paiement indisponible (" + s.str("code") + ")");
+        return new PaymentSessionResponse(s.str("provider"), s.str("checkout_url"), s.str("checkout_expires_at"));
+    }
+
+    /** Retour de la page de paiement : relit le paiement chez le fournisseur et fait avancer la commande tout de suite (sinon la reprise planifiée s'en charge). */
+    public OrderDetailResponse paymentCheck(long id, Jwt jwt) {
+        ownedOrder(id, jwt);
+        saga.advance(id);
+        return detail(id, jwt);
+    }
+
     public OrderDetailResponse cancel(long id, CancelOrderRequest in, Jwt jwt) {
         OrderResponse o = order(id);
         if (!Caller.isStaff(jwt)) {

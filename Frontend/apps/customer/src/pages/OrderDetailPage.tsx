@@ -11,9 +11,14 @@ import { useAuth } from '@reloop/auth';
 import { useOrder } from '../services/queries';
 import { useApi } from '../api/ApiProvider';
 import { BoughtTogether } from '../components/Recommendations';
+import { openPaymentPage, paymentErrorMessage } from '../services/payment';
+import { config } from '../api/config';
+
+const TEST_MODE = config.paymentProvider === 'stripe';
+const SIM = TEST_MODE ? '' : ' (simulation)';
 
 const MESSAGES: Record<string, { tone: StatusTone; text: string }> = {
-  PAID: { tone: 'success', text: 'Paiement accepté (simulé). Votre commande va être préparée.' },
+  PAID: { tone: 'success', text: TEST_MODE ? 'Paiement accepté (Stripe, mode test). Votre commande va être préparée.' : 'Paiement accepté (simulé). Votre commande va être préparée.' },
   PAYMENT_FAILED: { tone: 'danger', text: 'Le paiement a été refusé. Le stock réservé a été rendu : votre panier est conservé, vous pouvez réessayer.' },
   CANCELLED: { tone: 'danger', text: "La commande a été annulée (stock insuffisant). Aucun paiement n'a été effectué : votre panier est conservé." },
   PAYMENT_PENDING: { tone: 'warning', text: 'Nous vérifions le résultat du paiement. Cette page se met à jour automatiquement ; vous ne serez pas débité deux fois.' },
@@ -24,7 +29,7 @@ const MESSAGES: Record<string, { tone: StatusTone; text: string }> = {
 
 const EVENT_LABEL: Record<string, string> = {
   TICKET_ISSUED: 'Ticket de livraison émis', PREPARING: 'Commande en préparation', PICKED_UP: 'Colis pris en charge par le livreur', DELIVERED: 'Livré',
-  CANCEL_REQUESTED: 'Annulation demandée', CANCELLED: 'Commande annulée, paiement remboursé (simulation), pièces remises en stock',
+  CANCEL_REQUESTED: 'Annulation demandée', CANCELLED: `Commande annulée, paiement remboursé${SIM}, pièces remises en stock`,
 };
 const REASONS: [string, string][] = [
   ['CHANGED_MIND', "J'ai changé d'avis"], ['ORDERED_BY_MISTAKE', "Commande passée par erreur"], ['WRONG_PRODUCT', 'Ce n\'est pas la bonne pièce'],
@@ -70,6 +75,37 @@ function CancelDialog({ orderId, visible, onClose }: { orderId: number; visible:
   );
 }
 
+/** Commande en attente de paiement chez le fournisseur (Stripe, mode test) : ouvrir la page de paiement, puis relire le résultat. */
+function PayNow({ orderId }: { orderId: number }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['order', orderId] }); void qc.invalidateQueries({ queryKey: ['orders'] }); };
+  const pay = async () => {
+    setBusy(true); setProblem(null);
+    try {
+      if ((await openPaymentPage(api, orderId)) === 'returned') await api.checkOrderPayment(orderId);
+      refresh();
+    } catch (e) { setProblem(paymentErrorMessage(e)); } finally { setBusy(false); }
+  };
+  const verify = async () => {
+    setBusy(true); setProblem(null);
+    try { await api.checkOrderPayment(orderId); refresh(); } catch (e) { setProblem(describeError(e)); } finally { setBusy(false); }
+  };
+  return (
+    <Card testID="order-pay" style={{ gap: spacing.sm }}>
+      <Text variant="heading">Paiement à effectuer</Text>
+      <Text variant="small" muted>Vous payez sur la page sécurisée du fournisseur (mode test : carte de test 4242 4242 4242 4242). Aucune carte n'est saisie dans ReLoop. Le stock est réservé 30 minutes.</Text>
+      {problem ? <Notice testID="order-pay-error" tone="danger">{problem}</Notice> : null}
+      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+        <Button testID="order-pay-now" label="Payer maintenant" loading={busy} onPress={() => void pay()} />
+        <Button testID="order-pay-check" label="J'ai payé : vérifier" variant="secondary" disabled={busy} onPress={() => void verify()} />
+      </View>
+    </Card>
+  );
+}
+
 export default function OrderPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { status } = useAuth();
@@ -103,6 +139,7 @@ export default function OrderPage() {
           <Text variant="caption" muted>Total calculé par le serveur à partir des prix en vigueur à la commande.</Text>
         </Card>
         {msg ? <Notice testID="order-message" tone={msg.tone}>{msg.text}</Notice> : null}
+        {o.status === 'PAYMENT_PENDING' ? <PayNow orderId={o.id} /> : null}
         <Card style={{ gap: spacing.sm }}>
           <Text variant="heading">Articles</Text>
           {o.items?.map((i) => (

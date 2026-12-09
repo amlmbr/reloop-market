@@ -36,13 +36,14 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, ProblemAuthHandlers handlers, JwtAuthenticationConverter converter,
-                                    ObjectProvider<RouteRule> rules) throws Exception {
+                                    ObjectProvider<RouteRule> rules, ObjectProvider<PublicRoute> publicRoutes) throws Exception {
         http.csrf(c -> c.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a -> {
                 a.requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll();
                 // Métriques Prometheus : sans donnée personnelle ni secret ; non routées par la gateway, joignables seulement depuis le réseau Docker / localhost.
                 a.requestMatchers("/actuator/prometheus").permitAll();
+                publicRoutes.orderedStream().forEach(r -> a.requestMatchers(r.method(), r.pattern()).permitAll());   // webhooks : authentifiés par signature
                 rules.orderedStream().forEach(r -> a.requestMatchers(r.method(), r.pattern()).hasAnyRole(r.roles()));
                 a.requestMatchers("/v1/**").authenticated();
                 a.anyRequest().denyAll();

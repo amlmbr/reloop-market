@@ -39,7 +39,7 @@ export default function Account() {
         </Card>
       ) : null}
       <Card style={{ gap: spacing.xs }}>
-        <Text variant="small" muted>Environnement de démonstration · données synthétiques · paiement simulé</Text>
+        <Text variant="small" muted>{`Environnement de démonstration · données synthétiques · ${config.paymentProvider === 'stripe' ? 'paiement Stripe en mode test' : 'paiement simulé'}`}</Text>
         <Text variant="caption" muted>API : {config.apiUrl} · plateforme : {Platform.OS}</Text>
       </Card>
     </Screen>

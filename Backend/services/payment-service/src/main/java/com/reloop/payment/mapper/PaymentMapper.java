@@ -13,6 +13,7 @@ public final class PaymentMapper {
 
     public static PaymentResponse toResponse(Payment p, List<PaymentAttempt> attempts) {
         return new PaymentResponse(p.id(), p.orderId(), p.amountCents(), p.currency(), p.status(), p.provider(), p.providerReference(),
-                attempts.stream().map(a -> new PaymentAttemptResponse(a.attemptNo(), a.status(), a.businessRetry())).toList());
+                attempts.stream().map(a -> new PaymentAttemptResponse(a.attemptNo(), a.status(), a.businessRetry())).toList(),
+                "PENDING".equals(p.status()) ? p.checkoutUrl() : null, "PENDING".equals(p.status()) ? p.checkoutExpiresAt() : null);
     }
 }

@@ -10,6 +10,8 @@ import com.reloop.orders.dto.CreateOrderRequest;
 import com.reloop.orders.dto.OrderDetailResponse;
 import com.reloop.orders.dto.OrderPageResponse;
 import com.reloop.orders.dto.OrderResponse;
+import com.reloop.orders.dto.PaymentSessionRequest;
+import com.reloop.orders.dto.PaymentSessionResponse;
 import com.reloop.orders.dto.TransitionRequest;
 import com.reloop.orders.service.OrderService;
 import jakarta.validation.Valid;
@@ -56,6 +58,20 @@ public class OrderController {
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','service_account','customer')")
     public OrderDetailResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) { return orders.detail(id, jwt); }
+
+    /** Page de paiement du fournisseur pour une commande en attente de paiement (Stripe, mode test). Réservée au propriétaire de la commande ou au personnel. */
+    @PostMapping("/orders/{id}/payment-session")
+    @PreAuthorize("hasAnyRole('admin','sales','customer')")
+    public PaymentSessionResponse paymentSession(@PathVariable long id, @Valid @RequestBody PaymentSessionRequest in, @AuthenticationPrincipal Jwt jwt) {
+        return orders.paymentSession(id, in.platform(), jwt);
+    }
+
+    /** Relit le paiement chez le fournisseur et fait avancer la commande immédiatement (retour de la page de paiement) : évite d'attendre la reprise planifiée. */
+    @PostMapping("/orders/{id}/payment-check")
+    @PreAuthorize("hasAnyRole('admin','sales','customer')")
+    public OrderDetailResponse paymentCheck(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return orders.paymentCheck(id, jwt);
+    }
 
     /** Annulation avec motif, possible avant la prise en charge du colis par le livreur (voir OrderService.cancel). */
     @PostMapping("/orders/{id}/cancel")
