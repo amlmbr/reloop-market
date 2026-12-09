@@ -1,4 +1,4 @@
-"""Chaque service qui a une image possède son `.env.example`, à jour avec compose.yaml, sans aucune valeur secrète."""
+"""Chaque service qui a une image possède son `.env.example`, à jour avec docker-compose.yml, sans aucune valeur secrète."""
 import re
 import subprocess
 import sys

@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Anticiper la demande par catégorie à partir des ventes observées et des demandes non satisfaites. |
 | Service responsable | `repairs-service`. |
-| Fichiers et fonctions | `Backend/innovations/repairs-service/app/services/demand_forecast.py` (`build_forecast`, `backtest`, `ses_forecast`, `forecast_category`, `mean_last`) · `Backend/innovations/repairs-service/app/routers/recommendations.py` (`GET /v1/repairs/recommendations/forecast`) · `Backend/innovations/repairs-service/app/clients/neighbours.py` (`movements`) |
+| Fichiers et fonctions | `Backend/services/repairs-service/app/services/demand_forecast.py` (`build_forecast`, `backtest`, `ses_forecast`, `forecast_category`, `mean_last`) · `Backend/services/repairs-service/app/routers/recommendations.py` (`GET /v1/repairs/recommendations/forecast`) · `Backend/services/repairs-service/app/clients/neighbours.py` (`movements`) |
 | Contrat | `GET /v1/repairs/recommendations/forecast?weeks=4..26`. |
 | Données | Mouvements de stock `CONSUME` (inventory-service) + demandes en attente ; historique synthétique d'environ 7 semaines. |
 | Droits | `admin`, `sales`, `analyst`, `logistics`. |
@@ -19,7 +19,7 @@
 
 ## Réalisation (preuves et limites)
 
-- Code : `Backend/innovations/repairs-service/app/services/demand_forecast.py` (`build_forecast`, `backtest`, lissage exponentiel comparé à la moyenne des 4 dernières semaines) ; `GET /v1/repairs/recommendations/forecast` ; page « Approvisionnements ».
+- Code : `Backend/services/repairs-service/app/services/demand_forecast.py` (`build_forecast`, `backtest`, lissage exponentiel comparé à la moyenne des 4 dernières semaines) ; `GET /v1/repairs/recommendations/forecast` ; page « Approvisionnements ».
 - Vérifié : tests unitaires et d'intégration ; l'historique insuffisant est annoncé comme tel.
 - Limites : seule la MAE est calculée ; **WAPE et MASE ne sont pas calculés**. Historique court (données de démonstration).
 

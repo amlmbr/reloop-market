@@ -20,7 +20,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import env, pg_connect  # noqa: E402
 
 COMPOSE = ["docker", "compose", "--profile", "core", "--profile", "data"]

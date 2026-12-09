@@ -22,7 +22,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import env  # noqa: E402
 
 AUTH = "http://127.0.0.1:18081/v1/auth"

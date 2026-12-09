@@ -22,6 +22,7 @@ import com.reloop.orders.client.CatalogueClient;
 import com.reloop.orders.client.CatalogueClient.Product;
 import com.reloop.orders.client.DownstreamResponse;
 import com.reloop.orders.client.InventoryClient;
+import com.reloop.orders.dto.CancelOrderRequest;
 import com.reloop.orders.dto.CreateOrderRequest;
 import com.reloop.orders.dto.OrderDetailResponse;
 import com.reloop.orders.dto.OrderLineRequest;
@@ -30,9 +31,11 @@ import com.reloop.orders.dto.OrderPageResponse;
 import com.reloop.orders.dto.OrderResponse;
 import com.reloop.orders.dto.OrderHistoryResponse;
 import com.reloop.orders.dto.SagaResponse;
+import com.reloop.orders.dto.ShipmentResponse;
 import com.reloop.orders.exception.TransientFailure;
 import com.reloop.orders.mapper.OrderMapper;
 import com.reloop.orders.repository.OfferRepository;
+import com.reloop.orders.repository.ShipmentRepository;
 import com.reloop.orders.repository.OrderRepository;
 import com.reloop.orders.repository.SagaRepository;
 import com.reloop.orders.security.Caller;
@@ -62,10 +65,11 @@ public class OrderService {
     private final JsonMapper mapper;
     private final boolean simulation;
     private final OfferRepository offers;
+    private final ShipmentRepository shipments;
 
     public OrderService(OrderRepository orders, SagaRepository sagas, TransactionTemplate tx, IdempotencyService idem,
                         OutboxWriter outbox, OrderSagaService saga, CatalogueClient catalogue, InventoryClient inventory, JsonMapper mapper,
-                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers) {
+                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers, ShipmentRepository shipments) {
         this.orders = orders;
         this.sagas = sagas;
         this.tx = tx;
@@ -77,6 +81,7 @@ public class OrderService {
         this.mapper = mapper;
         this.simulation = simulation;
         this.offers = offers;
+        this.shipments = shipments;
     }
 
     // ---- identité et propriété -----------------------------------------------------------------------------------
@@ -216,7 +221,50 @@ public class OrderService {
         List<OrderLineResponse> items = orders.items(id);
         List<OrderHistoryResponse> history = orders.history(id);
         SagaResponse sv = orders.sagaView(id).orElse(null);
-        return OrderMapper.toDetail(o, items, history, sv);
+        ShipmentResponse shipment = shipments.find(id).map(s -> ShipmentTracking.view(o.status(), s, history)).orElse(null);
+        return OrderMapper.toDetail(o, items, history, sv, shipment);
+    }
+
+    // ---- annulation avec motif, avant la prise en charge par le livreur --------------------------------------------------
+    /**
+     * Annule une commande payée tant que le livreur n'a pas pris le colis : le motif est obligatoire. Contrôle d'OBJET : un client n'annule que ses commandes
+     * (celle d'un autre est « introuvable »). Naturellement idempotent : rejouer, ou deux demandes simultanées, ne rembourse et ne libère qu'une fois.
+     * Le statut passe d'abord à CANCELLING (atomique : la logistique ne peut plus expédier), puis la saga rembourse le paiement simulé et rend le stock.
+     */
+    public OrderDetailResponse cancel(long id, CancelOrderRequest in, Jwt jwt) {
+        OrderResponse o = order(id);
+        if (!Caller.isStaff(jwt)) {
+            Optional<Long> own = linkedCustomerId(jwt);
+            if (own.isEmpty() || own.get() != o.customerId()) throw new ApiException(404, "NOT_FOUND", "commande introuvable");
+        }
+        if ("OTHER".equals(in.reasonCode()) && (in.reasonText() == null || in.reasonText().isBlank())) {
+            throw new ApiException(422, "VALIDATION_ERROR", "motif « autre » : précisez le motif dans reason_text");
+        }
+        if (o.status().equals("CANCELLING") || o.status().equals("CANCELLED")) return detail(id, jwt);       // rejeu : état déjà atteint
+        var shipment = shipments.find(id).orElseThrow(() -> new ApiException(409, "NOT_CANCELLABLE", "aucun envoi pour cette commande : elle n'a pas été payée"));
+        if (!ShipmentTracking.canCancel(o.status(), shipment)) {
+            String why = switch (shipment.status()) {
+                case "PICKED_UP" -> "le livreur a déjà pris le colis : l'annulation n'est plus possible";
+                case "DELIVERED" -> "la commande est déjà livrée";
+                default -> "annulation impossible dans l'état " + o.status();
+            };
+            throw new ApiException(409, "NOT_CANCELLABLE", why);
+        }
+        String text = in.reasonText() == null || in.reasonText().isBlank() ? null : in.reasonText().strip();
+        try {
+            tx.executeWithoutResult(st -> {
+                if (orders.updateStatus(id, "CANCELLING", o.status()) != 1) throw new ApiException(409, "NOT_CANCELLABLE", "la commande vient de changer d'état");
+                if (shipments.requestCancel(id, in.reasonCode(), text, jwt.getSubject()) != 1) throw new ApiException(409, "NOT_CANCELLABLE", "l'envoi ne peut plus être annulé");
+                if (!saga.beginCancellation(id)) throw new ApiException(409, "NOT_CANCELLABLE", "cette commande n'a pas de saga terminée : annulation impossible");
+                orders.insertHistory(id, o.status(), "CANCELLING", jwt.getSubject(), MDC.get(CorrelationFilter.MDC_KEY));
+            });
+        } catch (ApiException e) {
+            OrderResponse now = order(id);                                                                       // deux annulations simultanées : la perdante constate l'état atteint
+            if (e.code().equals("NOT_CANCELLABLE") && (now.status().equals("CANCELLING") || now.status().equals("CANCELLED"))) return detail(id, jwt);
+            throw e;
+        }
+        saga.advance(id);
+        return detail(id, jwt);
     }
 
     public OrderPageResponse list(Jwt jwt, String status, OffsetDateTime from, OffsetDateTime to, String sort, int page, int pageSize) {
@@ -261,6 +309,8 @@ public class OrderService {
             int n = orders.updateStatus(id, to, from);
             if (n == 1) {
                 orders.insertHistory(id, from, to, jwt.getSubject(), MDC.get(CorrelationFilter.MDC_KEY));
+                if (to.equals("SHIPPED")) shipments.markPickedUp(id);        // le livreur a pris le colis : l'annulation n'est plus possible
+                if (to.equals("DELIVERED")) shipments.markDelivered(id);
             }
         });
         return order(id);

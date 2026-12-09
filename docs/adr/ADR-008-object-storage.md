@@ -14,7 +14,7 @@ et Quay (`quay.io/minio/minio`) ne contient plus les manifestes (`no such manife
 | Disque local (`file://`) | trivial | n'est pas du stockage objet ; ne démontre pas S3A |
 
 ## Décision
-Compiler **MinIO `RELEASE.2025-10-15T17-29-55Z`** et **`mc` `RELEASE.2025-08-13T08-35-41Z`** dans une image multi-étapes (`Backend/data-platform/minio/Dockerfile`, Go 1.26).
+Compiler **MinIO `RELEASE.2025-10-15T17-29-55Z`** et **`mc` `RELEASE.2025-08-13T08-35-41Z`** dans une image multi-étapes (`Backend/data/minio/Dockerfile`, Go 1.26).
 Un **utilisateur de pipeline** limité aux quatre zones (politique `reloop-pipeline`) est créé à l'initialisation : Spark n'utilise jamais le compte racine.
 
 ## Conséquences

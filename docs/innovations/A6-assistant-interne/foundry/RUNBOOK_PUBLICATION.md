@@ -15,7 +15,7 @@
 
 ## 1. Configuration (sans secret dans Git)
 
-1. Installer l'option Entra dans l'image du service si l'identité Entra est retenue : ajouter `azure-identity` à `Backend/innovations/assistant-service/requirements.txt` puis reconstruire l'image (non fait : dépendance volontairement facultative).
+1. Installer l'option Entra dans l'image du service si l'identité Entra est retenue : ajouter `azure-identity` à `Backend/services/assistant-service/requirements.txt` puis reconstruire l'image (non fait : dépendance volontairement facultative).
 2. Renseigner `.env` (non versionné) : `FOUNDRY_ENDPOINT`, `FOUNDRY_DEPLOYMENT`, `FOUNDRY_API_VERSION`, `FOUNDRY_AUTH=entra`. Avec une clé (déconseillé) : `FOUNDRY_AUTH=api_key` et `FOUNDRY_API_KEY`.
 3. `docker compose --profile core up -d --build assistant-service`.
 4. L'état doit passer de `NOT_CONFIGURED` à `UNVERIFIED` (configuré, jamais appelé) : c'est volontaire.

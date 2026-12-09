@@ -1,26 +1,23 @@
 # A10 — Fine-tuning ciblé et conditionnel
 
-**Statut dans le projet ReLoop : NON DÉVELOPPÉ — DÉCISION ASSUMÉE.**
+**Statut dans le projet ReLoop : RÉALISÉ SUR DONNÉES SYNTHÉTIQUES (2026-12-09), mesuré par des critères automatiques.**
 
-## Carte de repérage (état du 2026-11-20, après la refonte des paquets)
+## Carte de repérage
 
 | Rubrique | Contenu |
 |---|---|
-| Besoin métier | Adapter un modèle seulement si une tâche spécialisée le justifie et qu'une baseline ne suffit pas. |
-| Service responsable | Aucun (non développé, décision assumée). |
-| Fichiers et fonctions | Aucun : aucun script d'entraînement, aucun jeu de données versionné, aucun registre de modèles (recherche automatisée dans `scripts/acceptance_a6_a10.py`). |
-| Contrat | Aucun (`GET /v1/models` répond 404). |
-| Données | Aucune donnée réelle étiquetée ; des fixtures synthétiques ne justifieraient pas un entraînement. |
-| Droits | Sans objet. |
-| Scénario de démonstration | Aucun : expliquer pourquoi l'éligibilité (A4) et les garde-fous (A6) font l'essentiel du gain. |
-| Preuves | `docs/evidence/innovations-acceptance/A10.json`. |
-| Limites | Prérequis : fixer la tâche et le critère de réussite, constituer un jeu validé, mesurer la baseline sur un jeu de test indépendant. |
+| Besoin métier | Répondre aux questions documentaires en citant la source et en refusant quand l'information manque. |
+| Service responsable | `assistant-service` (`ml/`, `app/services/rag_answer.py`). |
+| Données | 466 exemples d'entraînement et 108 cas d'évaluation écrits à partir du corpus et du catalogue de démonstration. |
+| Modèle | `Qwen2.5-1.5B-Instruct` + LoRA, installé dans Ollama (`reloop-rag`) ; poids hors dépôt. |
+| Référence | `llama3.2` et le même Qwen non entraîné. |
+| Résultats et limites | [ADR-027](../../adr/ADR-027-rag-et-fine-tuning.md). |
+| Preuves | `docs/evidence/rag-finetuning-20261209.json`, `test_rag.py`, `scripts/acceptance_a6_a10.py`. |
 
+## Réalisation
 
-## Réalisation (preuves et limites)
-
-- Aucun fine-tuning. Raison : le prompt demande de n'y recourir que si les références/baselines sont insuffisantes ; les mesures disponibles ne le démontrent pas (A4 : l'éligibilité fait l'essentiel du gain ; A6 : les défauts du modèle local relèvent de garde-fous et non d'un manque de connaissance du domaine).
-- Un fine-tuning supposerait un jeu de données réel et étiqueté, absent ici ; il ne serait pas défendable sur des fixtures.
+La demande vient de l'utilisateur. Le modèle apprend une manière de répondre, pas les faits : ceux-ci viennent de la recherche documentaire.
+Pas de registre de modèles, pas de réentraînement automatique, aucune donnée réelle.
 
 > Le reste de ce fichier reprend la fiche d'origine (spécification) ; seule cette section décrit ce qui a réellement été fait et vérifié.
 

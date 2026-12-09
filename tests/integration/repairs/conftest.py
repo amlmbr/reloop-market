@@ -11,7 +11,7 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 
 import kc  # noqa: E402

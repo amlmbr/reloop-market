@@ -22,7 +22,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests" / "integration" / "auth"))
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 import kc  # noqa: E402
 
 OUT = ROOT / "docs" / "evidence" / "innovations-acceptance"

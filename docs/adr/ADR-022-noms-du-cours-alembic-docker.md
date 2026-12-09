@@ -11,7 +11,7 @@ un seul Dockerfile pour les services Java, un seul `.env.example`, aucun `models
 |---|---|
 | Nom du service | `stock-service`, paquet `com.reloop.stock` |
 | Paquets Java | `controller`, `service`, `repository`, `security`, `client`, `exception`, `event`, `mapper` |
-| Docker | un Dockerfile par module Java (contexte commun `Backend/services`) |
+| Docker | un Dockerfile par module Java (contexte commun `services`) |
 | Configuration | un `.env.example` par service, **généré** depuis compose et le code, sans secret |
 | Python | migrations **Alembic** et modèles SQLAlchemy dans `app/models` pour repairs, assistant, insights |
 | CI | dépôt git local ; hook `ci/hooks/pre-commit` ; le workflow GitHub est conservé |

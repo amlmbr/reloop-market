@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, CancelInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -249,6 +249,9 @@ export function createApiClient(opts: ClientOptions) {
     orders: (p: { status?: string; sort?: string; from?: string; to?: string; page?: number; pageSize?: number }) =>
       request<OrderPage>('GET', `/v1/orders${qs({ status: p.status, sort: p.sort, from: p.from, to: p.to, page: p.page, page_size: p.pageSize })}`),
     order: (id: number) => request<OrderDetail>('GET', `/v1/orders/${id}`),
+    /** Annulation avec motif, possible tant que le livreur n'a pas pris le colis ; le paiement est remboursé (simulation) et le stock remis. */
+    cancelOrder: (id: number, reasonCode: CancelInput['reason_code'], reasonText?: string) =>
+      request<OrderDetail>('POST', `/v1/orders/${id}/cancel`, reasonText ? { reason_code: reasonCode, reason_text: reasonText } : { reason_code: reasonCode }),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),
     customers: (p: { q?: string; page?: number; pageSize?: number }) =>
       request<CustomerPage>('GET', `/v1/customers${qs({ q: p.q, page: p.page, page_size: p.pageSize })}`),

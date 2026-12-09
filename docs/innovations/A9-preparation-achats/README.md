@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Préparer un brouillon d'achat, le faire valider par une autre personne, puis l'exécuter de façon simulée. |
 | Service responsable | `assistant-service` (A9) ; le calcul vient de `repairs-service` (A5). |
-| Fichiers et fonctions | `Backend/innovations/assistant-service/app/services/proposals.py` (rôles, empreinte, couverture) · `Backend/innovations/assistant-service/app/routers/proposals.py` (`create_proposal`, `submit`, `approve`, `reject`, `edit`, `execute_proposal`) · `Backend/innovations/assistant-service/app/repositories/assistant_repository.py` (`transition`, `execute_proposal`) · outil `prepare_purchase_proposal` |
+| Fichiers et fonctions | `Backend/services/assistant-service/app/services/proposals.py` (rôles, empreinte, couverture) · `Backend/services/assistant-service/app/routers/proposals.py` (`create_proposal`, `submit`, `approve`, `reject`, `edit`, `execute_proposal`) · `Backend/services/assistant-service/app/repositories/assistant_repository.py` (`transition`, `execute_proposal`) · outil `prepare_purchase_proposal` |
 | Contrat | OpenAPI tag `assistant`, `/v1/assistant/proposals*` (`Idempotency-Key` de 8 caractères minimum ; `budget_eur` ≤ 200 000). |
 | Données | `assistant.purchase_proposals` (version + empreinte du contenu), `proposal_events` (append-only). |
 | Droits | Création et modification : `admin`, `sales`, `logistics` ; **approbation et exécution : `admin` seulement, et jamais le créateur du brouillon** (séparation vérifiable). |
@@ -19,7 +19,7 @@
 
 ## Réalisation (preuves et limites)
 
-- Code : `Backend/innovations/assistant-service/app/services/proposals.py`, table `assistant.purchase_proposals` (+ journal `proposal_events`), endpoints `/v1/assistant/proposals/*`, outil `prepare_purchase_proposal`, interface « Approvisionnements ».
+- Code : `Backend/services/assistant-service/app/services/proposals.py`, table `assistant.purchase_proposals` (+ journal `proposal_events`), endpoints `/v1/assistant/proposals/*`, outil `prepare_purchase_proposal`, interface « Approvisionnements ».
 - Cycle : DRAFT → PENDING_APPROVAL → APPROVED → EXECUTING → COMPLETED ; REJECTED ; EXPIRED (évaluée à la lecture). L'état FAILED existe au schéma mais l'exécution simulée ne peut pas échouer : jamais produit.
 - Garde-fous vérifiés : approbation liée à la version ET à l'empreinte du contenu ; le créateur ne peut pas approuver ; seul un administrateur approuve/exécute ; exécution idempotente ; aucune écriture sans approbation ; fournisseur `SIMULATED` (aucun message ni paiement réel).
 - Vérifié : tests unitaires, 4 tests d'intégration (cycle complet, rôles, empreinte périmée, rejet) et e2e navigateur.

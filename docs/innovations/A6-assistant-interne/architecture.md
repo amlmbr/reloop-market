@@ -12,7 +12,7 @@ Navigateur (back-office)  ──Bearer Keycloak──►  Passerelle (/v1/assist
    │                                                                                 └─ PostgreSQL schéma `assistant` (conversations, tâches, appels d'outils, actions, brouillons)
 ```
 
-## Composants (chemins `Backend/innovations/assistant-service/app/`)
+## Composants (chemins `Backend/services/assistant-service/app/`)
 
 | Fichier | Rôle |
 |---|---|
@@ -36,7 +36,7 @@ Navigateur (back-office)  ──Bearer Keycloak──►  Passerelle (/v1/assist
 
 ## Protocole d'actions d'interface
 
-`propose_ui_action` → validation (`ui_routes.validate`) → vérification d'accès à l'objet avec le jeton de l'utilisateur → ligne `ui_actions` à l'état `authorized` (clé d'idempotence ; une seule ligne en cas de rejeu) → le navigateur traduit `route_id` par sa table fermée (`Frontend/apps/admin/src/assistantActions.ts`, revalidation) → navigation → `POST /actions/{id}/ack` (`executed` ou `failed`). Une action n'est « exécutée » que sur cet accusé ; l'assistant ne dit jamais qu'une page est ouverte.
+`propose_ui_action` → validation (`ui_routes.validate`) → vérification d'accès à l'objet avec le jeton de l'utilisateur → ligne `ui_actions` à l'état `authorized` (clé d'idempotence ; une seule ligne en cas de rejeu) → le navigateur traduit `route_id` par sa table fermée (`Frontend/apps/admin/src/services/assistantActions.ts`, revalidation) → navigation → `POST /actions/{id}/ack` (`executed` ou `failed`). Une action n'est « exécutée » que sur cet accusé ; l'assistant ne dit jamais qu'une page est ouverte.
 
 ## Mémoire et rétention
 

@@ -16,7 +16,7 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 
 from run_guard import new_sku  # noqa: E402

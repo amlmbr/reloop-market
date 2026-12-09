@@ -25,13 +25,13 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[1]
-for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 import kc  # noqa: E402
 from common import pg_superuser  # noqa: E402
 from confluent_kafka import Consumer, TopicPartition  # noqa: E402
 
-GEN = ROOT / "Backend" / "data-platform" / "event-generator" / "generate.py"
+GEN = ROOT / "Backend" / "data" / "event-generator" / "generate.py"
 BOOT = "127.0.0.1:19092"
 TOPIC = "reloop.inventory.events"
 INSIGHTS = "http://127.0.0.1:8005"

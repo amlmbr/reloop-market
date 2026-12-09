@@ -4,11 +4,11 @@
 
 | Niveau | Quoi | Où | Résultat |
 |---|---|---|---|
-| Unitaire | éligibilité d'abord, incompatibilité éliminatoire, budget et catégorie éliminatoires, popularité bornée, démarrage à froid, diversité, déterminisme, bornes de `limit` | `Backend/innovations/repairs-service/tests/unit/test_part_recommendations.py` (18 tests) | passent |
+| Unitaire | éligibilité d'abord, incompatibilité éliminatoire, budget et catégorie éliminatoires, popularité bornée, démarrage à froid, diversité, déterminisme, bornes de `limit` | `Backend/services/repairs-service/tests/unit/test_part_recommendations.py` (18 tests) | passent |
 | Propriété | taux de violation d'éligibilité sur 200 besoins aléatoires (modèle, catégorie, budget, popularité piégée) | même fichier | **0 violation** |
 | Intégration | catalogue GraphQL et stock réels, droits (anonyme 401, dossier d'un autre client 404), démarrage à froid, historique, similaires, entrées invalides | `tests/integration/repairs/test_part_recommendations.py` (8 tests) | passent |
 | E2E | rail « Pour votre atelier » dans l'application client | `tests/e2e/specs/customer-repairs.spec.ts` | voir `docs/evidence/` |
-| Hors ligne | découpage temporel, Precision/Recall/NDCG@K, couverture, taux de violation | `Backend/innovations/repairs-service/eval/eval_recommendations.py` → `evidence/eval_offline_synthetique.md` | ci-dessous |
+| Hors ligne | découpage temporel, Precision/Recall/NDCG@K, couverture, taux de violation | `Backend/services/repairs-service/eval/eval_recommendations.py` → `evidence/eval_offline_synthetique.md` | ci-dessous |
 
 ## Définition de la pertinence
 
@@ -40,5 +40,5 @@ Taux de violation d'éligibilité (top 5, requête repair) : popularité seule *
 ## Relancer
 
 ```bash
-python Backend/innovations/repairs-service/eval/eval_recommendations.py --seeds 5 --out docs/innovations/A4-recommandation/evidence/eval_offline_synthetique.json
+python Backend/services/repairs-service/eval/eval_recommendations.py --seeds 5 --out docs/innovations/A4-recommandation/evidence/eval_offline_synthetique.json
 ```

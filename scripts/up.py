@@ -62,9 +62,9 @@ def ensure_venv() -> None:
         run([sys.executable, "-m", "venv", str(ROOT / ".venv")])
     probe = subprocess.run([str(VENV_PY), "-c", "import psycopg, pymongo"], capture_output=True)
     if probe.returncode != 0:
-        say("installation des dépendances Python (Backend/database/requirements.txt)")
+        say("installation des dépendances Python (Backend/data/database/requirements.txt)")
         cert = os.environ.get("PIP_CERT") or os.environ.get("REQUESTS_CA_BUNDLE")  # réseau d'entreprise à interception TLS : --cert, jamais --trusted-host
-        run([str(VENV_PY), "-m", "pip", "install", "-q", "-r", "Backend/database/requirements.txt", *(["--cert", cert] if cert else [])])
+        run([str(VENV_PY), "-m", "pip", "install", "-q", "-r", "Backend/data/database/requirements.txt", *(["--cert", cert] if cert else [])])
 
 
 def wait_http(url: str, what: str, seconds: int = 120) -> bool:
@@ -126,6 +126,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", action="store_true", help="+ temps réel et lac de données (profil data)")
     ap.add_argument("--all", action="store_true", help="+ observabilité + applications web")
+    ap.add_argument("--orchestration", action="store_true", help="+ Apache Airflow (profil orchestration, environ 1,4 Go de mémoire ; suppose --data)")
     ap.add_argument("--apps", action="store_true", help="+ applications web (export puis service sur 8081 / 8082)")
     ap.add_argument("--backend", action="store_true", help="tout le Backend (profils core + data + observability), sans les applications web")
     ap.add_argument("--frontend", action="store_true", help="seulement les applications web (le Backend doit déjà tourner)")
@@ -133,7 +134,7 @@ def main() -> int:
     ap.add_argument("--rebuild", action="store_true", help="force la reconstruction de toutes les images (sinon seules les images absentes sont construites)")
     ap.add_argument("--down", action="store_true", help="arrête la plateforme (données conservées)")
     a = ap.parse_args()
-    profiles = ["core"] + (["data", "observability"] if (a.all or a.backend) else ["data"] if a.data else [])
+    profiles = ["core"] + (["data", "observability"] if (a.all or a.backend) else ["data"] if a.data or a.orchestration else []) + (["orchestration"] if a.orchestration else [])
 
     if a.frontend:
         say("applications web seules (le Backend doit déjà tourner : python scripts/up.py --backend)")
@@ -143,7 +144,7 @@ def main() -> int:
     ensure_docker()
     if a.down:
         stop_apps()
-        run(compose(["core", "data", "observability", "batch"], "down"))
+        run(compose(["core", "data", "observability", "batch", "orchestration"], "down"))
         say("arrêté (volumes conservés ; `docker compose down -v` les supprimerait)")
         return 0
 
@@ -155,7 +156,7 @@ def main() -> int:
     run(compose(profiles, "up", "-d", *(["--build"] if a.rebuild else []), "--wait", "--wait-timeout", "900"))
     if not a.no_seed:
         say("4/5 données de démonstration (synthétiques, relançable)")
-        run([str(VENV_PY), "Backend/database/seeds/seed.py"], stdout=subprocess.DEVNULL)
+        run([str(VENV_PY), "Backend/data/database/seeds/seed.py"], stdout=subprocess.DEVNULL)
     else:
         say("4/5 données : ignorées (--no-seed)")
     if a.apps or a.all:
@@ -167,6 +168,8 @@ def main() -> int:
     rows = [("Passerelle API", "http://localhost:18081"), ("Keycloak (connexion)", "http://localhost:18080"), ("PostgreSQL", "127.0.0.1:55432"), ("MongoDB", "127.0.0.1:57017")]
     if "data" in profiles:
         rows += [("MinIO (console)", "http://localhost:19001"), ("Spark (interface)", "http://localhost:14040"), ("insights-service", "http://localhost:8005/docs")]
+    if "orchestration" in profiles:
+        rows += [("Airflow (sans authentification, ce PC seulement)", "http://127.0.0.1:18085")]
     if "observability" in profiles:
         rows += [("Prometheus", "http://localhost:19090"), ("Grafana", "http://localhost:13000")]
     if a.apps or a.all:

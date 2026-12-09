@@ -2,28 +2,29 @@
 
 Cette page répond à « où est le code qui s'exécute ? ». Elle donne l'arborescence avant/après, l'équivalence avec l'arborescence attendue par le sujet, la convention de paquets des services Java et Python (inspirée du dépôt de référence `amlmbr/GestionSurveillance`), et la liste des fichiers déplacés. Décisions : [ADR-012](../adr/ADR-012-structure-des-services.md). Preuves d'exécution : `docs/evidence/refonte-structure-20261120/RAPPORT.md`.
 
-## 1. Arborescence (après)
+## 1. Arborescence (depuis le 2026-12-09)
+
+`Backend/` contient tout ce qui tourne côté serveur (contrats, passerelle, services, données, observabilité, infrastructure) ; `Frontend/` contient les interfaces. Les services **innovants** (`repairs-service`, `assistant-service`) sont dans `Backend/services/` avec les autres.
 
 ```text
 reloop-market/
 ├── Backend/
 │   ├── contracts/                     contrats d'abord : openapi/, graphql/catalog.graphql, events/, proto/ (gRPC)
-│   ├── services/                      services de BASE du socle pédagogique (Maven multi-modules : pom.xml, mvnw, .mvn/)
+│   ├── gateway/                       API Gateway NGINX (routes, limitation d'appels, CORS)
+│   ├── services/                      TOUS les services (Maven multi-modules pour Java : pom.xml, mvnw, .mvn/)
 │   │   ├── reloop-common/             module partagé Java : sécurité JWT, erreurs, idempotence, outbox
-│   │   ├── api-gateway/               ancienne gateway Spring Cloud Gateway (conservée : retour arrière, profil rollback)
-│   │   ├── gateway-auth-service/      validateur JWT de la gateway NGINX (FastAPI : routers, services, security, core, exceptions)
-│   │   ├── auth-service/              façade de connexion devant Keycloak (FastAPI)
-│   │   ├── orders-service/            Commandes + Saga          (com.reloop.orders)
+│   │   ├── orders-service/            Commandes + Saga + annulation + ticket de livraison (com.reloop.orders)
 │   │   ├── stock-service/             Stock, entrepôts, exemplaires (com.reloop.stock)
-│   │   ├── payment-service/           Paiement simulé           (com.reloop.payment)
+│   │   ├── payment-service/           Paiement et remboursement simulés (com.reloop.payment)
 │   │   ├── catalog-service/           Catalogue GraphQL (FastAPI + Strawberry, MongoDB)
-│   │   └── insights-service/          Indicateurs et alertes (FastAPI, schéma analytics)
-│   ├── innovations/                   services INNOVANTS, séparés des services de base
-│   │   ├── repairs-service/           A1–A5, A8 (réparations, rapprochement, plan d'achats, prévision)
-│   │   └── assistant-service/         A6, A9 (assistant interne, brouillons d'achat)
-│   ├── data-platform/                 générateur d'événements, relais d'outbox, Spark/Delta, MinIO, catalogue de données
-│   ├── database/                      bootstrap SQL, MongoDB, graines de démonstration
-│   └── infrastructure/                keycloak/ (realm + thème), observability/ (Prometheus, Grafana, Tempo, OTel), k8s/ (registre de services)
+│   │   ├── insights-service/          Indicateurs et alertes (FastAPI, schéma analytics)
+│   │   ├── auth-service/              façade de connexion devant Keycloak (FastAPI)
+│   │   ├── gateway-auth-service/      validateur JWT de la gateway NGINX (FastAPI)
+│   │   ├── repairs-service/           innovation A1–A5, A8 (réparations, rapprochement, plan d'achats, prévision)
+│   │   └── assistant-service/         innovation A6, A9 (assistant interne, RAG, brouillons d'achat)
+│   ├── data/                          outbox-relay/, streaming/ (Spark/Delta), airflow/, minio/, event-generator/, catalog/, database/ (SQL, MongoDB, graines)
+│   ├── observability/                 Prometheus, Grafana, Tempo, OpenTelemetry
+│   └── infrastructure/                keycloak/ (realm + thème), grpc/ (certificats), k8s/
 ├── Frontend/
 │   ├── apps/customer/  apps/admin/    boutique (front-office) et back-office (Expo Router, React Native Web)
 │   └── packages/                      design-tokens, ui, api-client, auth, shared-types
@@ -31,25 +32,38 @@ reloop-market/
 ├── tests/                             integration/ (db, auth, services, repairs, assistant, data), contract/, e2e/
 ├── ci/                                contrôle exécuté à chaque commit (hooks git)
 ├── scripts/                           up.py, run_tests.py, k8s.py, acceptance_*.py, outils
-├── compose.yaml                       point d'entrée Docker Compose (profils core, data, observability, batch)
+├── docker-compose.yml                 point d'entrée Docker Compose (profils core, data, observability, batch, orchestration)
 └── README.md
 ```
+
+### Ce qui a changé le 2026-12-09 (redondances retirées)
+
+| Avant | Après |
+|---|---|
+| `Backend/innovations/{repairs,assistant}-service` | `Backend/services/…` (un seul dossier pour tous les services) |
+| `Backend/services/api-gateway` (ancienne passerelle Spring) | supprimé : doublon de `Backend/gateway` (NGINX) ; code dans l'historique Git |
+| `Backend/database`, `Backend/data-platform/*`, `Backend/orchestration/airflow` | `Backend/data/{database, outbox-relay, streaming, minio, event-generator, catalog, airflow}` |
+| `Backend/infrastructure/observability` | `Backend/observability` |
+| `Backend/start-backend.*`, `Frontend/start-frontend.*`, `Backend/stop-backend.*` | `python scripts/up.py --backend` / `--frontend` / `--down` (et `start-all` / `stop-all` à la racine) |
+| `Backend/README.md`, `Backend/innovations/README.md` | `Backend/services/README.md` |
+| `compose.yaml`, `compose.replicas.yaml` | `docker-compose.yml`, `docker-compose.replicas.yml` |
+
+Les preuves datées (`docs/evidence/`) et l'historique `docs/progress.md` gardent les anciens chemins : ils décrivent l'état au moment de l'exécution.
 
 ### Équivalence avec l'arborescence attendue par le sujet
 
 | Attendu | Dans ReLoop | Remarque |
 |---|---|---|
-| `contracts/` | `Backend/contracts/` | `proto/` : contrat gRPC interne (implémenté, ADR-021) |
-| `services/<service>/` | `Backend/services/<service>/` et `Backend/innovations/<service>/` | les innovations ne multiplient pas les services : 2 services Python au total |
-| `gateway/` | **`Backend/gateway/`** (NGINX) + `Backend/services/gateway-auth-service/` | depuis le 2026-11-20 : NGINX Open Source ; l'ancien module Maven `api-gateway` reste pour le retour arrière |
-| `apps/`, `packages/ui/` (équivalent de `ui/`) | `Frontend/apps/`, `Frontend/packages/ui/` | organisation conservée |
-| `data/` | `Backend/data-platform/` | ingestion (générateur, relais), streaming (Spark), catalogue de données |
-| `infrastructure/{postgres,mongodb,keycloak,minio}` | `Backend/database/{postgres,mongodb}`, `Backend/infrastructure/keycloak`, `Backend/data-platform/minio` | |
-| `observability/` | `Backend/infrastructure/observability/` | |
-| `docs/innovations/A1…A10` | `docs/innovations/A1-demandes-reparation` … `A10-fine-tuning` | déplacées depuis `Backend/innovations/fiches/` |
-| `ci/`, `.github/workflows/` | `ci/` (hook exécuté à chaque commit du dépôt local) et `.github/workflows/` | le workflow GitHub n'a **jamais tourné** (aucun dépôt distant) |
-| `docker-compose.yml` | `compose.yaml` | même rôle (nom Compose v2) |
-| `mvnw`, `pom.xml` par service | un seul `mvnw` et un `pom.xml` parent dans `Backend/services/`, un `pom.xml` par module | écart assumé : build multi-modules `-pl <module> -am` (ADR-012) |
+| `contracts/` | `Backend/contracts/` | `proto/` : contrat gRPC interne (ADR-021) |
+| `services/<service>/` | `Backend/services/<service>/` | innovations comprises |
+| `gateway/` | `Backend/gateway/` (NGINX) + `Backend/services/gateway-auth-service/` | l'ancien module Spring a été retiré (ADR-013) |
+| `data/` | `Backend/data/` | ingestion, streaming Spark, orchestration Airflow, base de démonstration |
+| `observability/` | `Backend/observability/` | |
+| `ui/` | `Frontend/` | n'appelle que la gateway |
+| `docs/innovations/A1…A10` | idem | |
+| `ci/`, `.github/workflows/` | `ci/` (hook à chaque commit) et `.github/workflows/` | le workflow GitHub n'a **jamais tourné** (aucun dépôt distant) |
+| `docker-compose.yml` | `docker-compose.yml` (à la racine) | |
+| `mvnw`, `pom.xml` par service | un seul `mvnw` et un `pom.xml` parent dans `Backend/services/` | écart assumé : build multi-modules `-pl <module> -am` (ADR-012) |
 
 ## 2. Services Java : convention de paquets
 
@@ -85,19 +99,16 @@ Paquet racine `com.reloop.<domaine>` (avant : `fr.efrei.reloop.<domaine>`, tout 
 | | `common/security/{SecurityConfig, ProblemAuthHandlers, ReloopSecurityProperties, RouteRule}` | `common/sec/…` |
 | orders-service | `OrdersController` | `controllers/OrderController` (+ `CustomerController`) |
 | | `Dto` (12 records imbriqués) | `dto/` : `CreateOrderRequest`, `OrderLineRequest`, `OrderResponse`, `OrderLineResponse`, `OrderHistoryResponse`, `SagaResponse`, `OrderDetailResponse`, `OrderPageResponse`, `TransitionRequest`, `CreateCustomerRequest`, `CustomerResponse`, `CustomerPageResponse` |
-| | `OrderService`, `CustomerService` | `services/OrderService`, `services/CustomerService` ; SQL → `repo/OrderRepository`, `repo/CustomerRepository` |
-| | `saga/SagaEngine`, `saga/SagaReconciler` | `services/OrderSagaService`, `services/SagaReconciler` ; SQL → `repo/SagaRepository` ; état → `entity/SagaInstance` |
+| | `OrderService`, `CustomerService` | `Backend/services/OrderService`, `Backend/services/CustomerService` ; SQL → `repo/OrderRepository`, `repo/CustomerRepository` |
+| | `saga/SagaEngine`, `saga/SagaReconciler` | `Backend/services/OrderSagaService`, `Backend/services/SagaReconciler` ; SQL → `repo/SagaRepository` ; état → `entity/SagaInstance` |
 | | `downstream/Clients` | `clients/CatalogueClient`, `InventoryClient`, `PaymentClient`, `ServiceTokenProvider` |
 | | `downstream/Downstream` | `clients/ResilientHttpClient`, `clients/DownstreamResponse`, `exceptions/TransientFailure`, `config/DownstreamProperties` |
 | | `Routes`, `OrderService.hasRole` | `sec/RouteRules`, `sec/Caller` |
 | stock-service | `InventoryController` | `controllers/InventoryController` (stock, réservations) + `controllers/UnitController` (exemplaires) |
 | | `Dto` (22 records) | `dto/` : 9 `…Request`, 13 `…Response` |
-| | `InventoryService`, `UnitService` | `services/…` ; SQL → `repo/StockRepository`, `ReservationRepository`, `UnitRepository` ; `mapper/ReservationMapper`, `UnitMapper` ; `entity/ReservationHead` |
-| | planification (`@Scheduled` du contrôleur) | `services/ReservationSweeper` ; réglages → `config/ReservationProperties` |
+| | `InventoryService`, `UnitService` | `Backend/services/…` ; SQL → `repo/StockRepository`, `ReservationRepository`, `UnitRepository` ; `mapper/ReservationMapper`, `UnitMapper` ; `entity/ReservationHead` |
+| | planification (`@Scheduled` du contrôleur) | `Backend/services/ReservationSweeper` ; réglages → `config/ReservationProperties` |
 | payment-service | `PaymentController`, `Dto`, `PaymentService`, `Routes` | `controllers/`, `dto/` (3), `services/`, `sec/RouteRules` ; `repo/PaymentRepository`, `entity/{Payment, PaymentAttempt}`, `mapper/PaymentMapper`, `config/PaymentProperties` |
-| api-gateway (**ancien**, retour arrière) | `CorsConfig`, `UpstreamHttpConfig` | `config/` |
-| | `HeaderSanitizerFilter`, `RateLimitFilter` | `sec/` |
-| | `UpstreamErrors` | `exceptions/` |
 
 ## 3. Services Python : convention de dossiers
 
@@ -127,7 +138,7 @@ Paquet racine `com.reloop.<domaine>` (avant : `fr.efrei.reloop.<domaine>`, tout 
 | `permissions.py` | `READERS` / `WRITERS` et fabrique `has_role` (contrôle **par opération**) |
 | `context.py` · `errors.py` | contexte authentifié (401 avant exécution), traduction des erreurs du domaine en erreurs GraphQL typées |
 
-Les résolveurs ne contiennent aucune règle : `services/catalog_service.py` décide (validation, publication, archivage, suppression d'un brouillon jamais commandé), `repositories/catalog_repository.py` n'exécute que les requêtes MongoDB. Contrôle de dérive : `tests/unit/test_validation_and_contract.py` compare le SDL exporté par Strawberry au contrat versionné dans les deux sens.
+Les résolveurs ne contiennent aucune règle : `Backend/services/catalog_service.py` décide (validation, publication, archivage, suppression d'un brouillon jamais commandé), `repositories/catalog_repository.py` n'exécute que les requêtes MongoDB. Contrôle de dérive : `tests/unit/test_validation_and_contract.py` compare le SDL exporté par Strawberry au contrat versionné dans les deux sens.
 
 ### Fichiers déplacés (Python)
 
@@ -136,22 +147,22 @@ Les résolveurs ne contiennent aucune règle : `services/catalog_service.py` dé
 | catalog-service | `config.py` | `core/config.py` |
 | | `security.py` | `security/tokens.py` |
 | | `schema.py` | `graphql/{product_types, inputs, context, permissions, errors, queries, mutations, schema}.py` |
-| | `repository.py` | `repositories/catalog_repository.py` (Mongo) + `services/catalog_service.py` (règles) ; erreurs → `exceptions/errors.py` |
-| | `validation.py` | `services/validation.py` + `schemas/product.py` |
+| | `repository.py` | `repositories/catalog_repository.py` (Mongo) + `Backend/services/catalog_service.py` (règles) ; erreurs → `exceptions/errors.py` |
+| | `validation.py` | `Backend/services/validation.py` + `schemas/product.py` |
 | | `main.py` (journaux, métriques, middleware, santé) | `core/{logging_config, metrics, middleware}.py`, `routers/{health, catalog_graphql}.py` |
 | insights-service | `config.py`, `security.py`, `metrics.py` | `core/config.py`, `security/tokens.py`, `core/metrics.py` |
-| | `repository.py` | `repositories/analytics_repository.py` ; `default_range` → `services/indicators.py` |
-| | `main.py` | `services/dashboard_service.py` (cas d'usage) + `services/indicators.py` (indicateurs purs), `routers/{dashboard, health}.py`, `exceptions/handlers.py`, `security/dependencies.py` |
-| repairs-service | `service.py` | `services/repair_service.py` (cas d'usage) + `repositories/repair_repository.py` (SQL) ; `Viewer` → `security/viewer.py` |
-| | `matching.py`, `multipart.py`, `part_recommendations.py`, `purchase_plan.py`, `demand_forecast.py` | `services/…` (calculs purs) ; cas d'usage dans `services/recommendation_service.py`, routes dans `routers/recommendations.py` (2026-12-08) |
+| | `repository.py` | `repositories/analytics_repository.py` ; `default_range` → `Backend/services/indicators.py` |
+| | `main.py` | `Backend/services/dashboard_service.py` (cas d'usage) + `Backend/services/indicators.py` (indicateurs purs), `routers/{dashboard, health}.py`, `exceptions/handlers.py`, `security/dependencies.py` |
+| repairs-service | `service.py` | `Backend/services/repair_service.py` (cas d'usage) + `repositories/repair_repository.py` (SQL) ; `Viewer` → `security/viewer.py` |
+| | `matching.py`, `multipart.py`, `part_recommendations.py`, `purchase_plan.py`, `demand_forecast.py` | `Backend/services/…` (calculs purs) ; cas d'usage dans `Backend/services/recommendation_service.py`, routes dans `routers/recommendations.py` (2026-12-08) |
 | | `clients.py` | `clients/neighbours.py` ; `Upstream`, `Refused` → `exceptions/errors.py` |
 | | `watcher.py`, `config.py`, `security.py` | `core/watcher.py`, `core/config.py`, `security/tokens.py` |
 | | `main.py` | `routers/{repairs, health}.py`, `schemas/repair.py`, `exceptions/handlers.py`, `security/dependencies.py`, `core/{logging_config, metrics, middleware}.py` |
-| assistant-service | `agent.py`, `tools.py`, `intents.py`, `docs.py`, `proposals.py`, `ui_routes.py`, `router.py` | `services/…` |
+| assistant-service | `agent.py`, `tools.py`, `intents.py`, `docs.py`, `proposals.py`, `ui_routes.py`, `router.py` | `Backend/services/…` |
 | | `repository.py` | `repositories/assistant_repository.py` ; `NotFound`, `Conflict` → `exceptions/errors.py` |
 | | `providers/{base, foundry, ollama}.py`, `Gateway` (dans `tools.py`) | `clients/providers/…`, `clients/gateway.py` |
 | | `config.py`, `metrics.py`, `security.py` | `core/config.py`, `core/metrics.py`, `security/tokens.py` |
-| | `main.py` | `routers/{assistant, proposals, health}.py` (minces), `services/{conversation_service, proposal_service, task_runner}.py`, `schemas/assistant.py`, `security/dependencies.py` (`Caller`), `exceptions/handlers.py` (+ `Forbidden` → 403), `core/…` |
+| | `main.py` | `routers/{assistant, proposals, health}.py` (minces), `Backend/services/{conversation_service, proposal_service, task_runner}.py`, `schemas/assistant.py`, `security/dependencies.py` (`Caller`), `exceptions/handlers.py` (+ `Forbidden` → 403), `core/…` |
 
 ## 4. Propriété des données (dictionnaire des domaines)
 
@@ -172,3 +183,7 @@ Aucune clé étrangère entre schémas : `product_id`, `order_id` sont des réf�
 ## 5. Garde d'architecture
 
 `tests/contract/test_layering.py` (18 tests, sans réseau) vérifie à chaque exécution du niveau `contract` que : aucun routeur ou résolveur ne contient de SQL ni n'importe un dépôt ou un pilote ; aucun service Python n'importe FastAPI ou Starlette ; aucun contrôleur ou service Java n'utilise `JdbcClient` (le module `reloop-common`, infrastructure d'idempotence et d'outbox, en est exempté) ; chaque paquet Java suit son chemin sous `com.reloop` ; la classe `…Application` est à la racine du paquet de chaque service.
+
+## Orchestration (2026-12-09)
+`Backend/data/airflow/` : `Dockerfile` (image officielle d'Airflow + client Kafka), `dags/` (`pipeline_monitor.py`, `event_contract_check.py` et `reloop_checks.py`, logique pure),
+`tests/` (15 tests sans Airflow), `webserver_config.py` (démonstration locale sans authentification). Compose : services `airflow-*`, profil `orchestration`.

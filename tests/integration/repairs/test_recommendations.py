@@ -1,7 +1,7 @@
 """Aide à la décision de repairs-service (extensions A5 et A8) sur les services RÉELS : plan d'achats sous budget, prévision de la demande, droits.
 
 Les calculs eux-mêmes (sac à dos, lissage exponentiel, validation glissante) sont testés à part, sans réseau, dans
-Backend/innovations/repairs-service/tests/unit/test_purchase_plan_and_forecast.py ; ici on vérifie le branchement : données lues chez les services voisins, droits, passerelle.
+Backend/services/repairs-service/tests/unit/test_purchase_plan_and_forecast.py ; ici on vérifie le branchement : données lues chez les services voisins, droits, passerelle.
 """
 import httpx
 import pytest

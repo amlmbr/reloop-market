@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
-sys.path.insert(0, str(ROOT / "Backend" / "database" / "seeds"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database" / "seeds"))
 
 from common import mongo_client, pg_connect, pg_superuser  # noqa: E402
 

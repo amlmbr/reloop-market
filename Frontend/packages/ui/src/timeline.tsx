@@ -20,7 +20,7 @@ export function OrderStatusTimeline({ entries, testID }: { entries: TimelineEntr
         const c = statusColors[s.tone];
         const last = i === entries.length - 1;
         return (
-          <View key={i} accessibilityRole="listitem" accessibilityLabel={`${s.label}${e.at ? `, ${formatDateTime(e.at)}` : ''}${last ? ', état actuel' : ''}`} style={{ flexDirection: 'row', gap: spacing.md }}>
+          <View key={i} role="listitem" accessibilityLabel={`${s.label}${e.at ? `, ${formatDateTime(e.at)}` : ''}${last ? ', état actuel' : ''}`} style={{ flexDirection: 'row', gap: spacing.md }}>
             <View style={{ alignItems: 'center', width: 24 }}>
               <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: c.bg, borderWidth: last ? borders.strong : borders.thin, borderColor: last ? colors.borderStrong : c.fg, alignItems: 'center', justifyContent: 'center' }}>
                 <Text variant="caption" style={{ color: c.fg, fontWeight: '800', lineHeight: 14 }}>{ICON[s.tone]}</Text>

@@ -1,4 +1,4 @@
-"""api-gateway (Spring Cloud Gateway Server WebMVC) : jeton validé à l'entrée, routage, en-têtes d'identité forgés retirés,
+"""api-gateway (NGINX) : jeton validé à l'entrée, routage, en-têtes d'identité forgés retirés,
 limitation d'appels par utilisateur, corrélation, amont indisponible. Gateway et services réels, vrai Keycloak."""
 import os
 import subprocess

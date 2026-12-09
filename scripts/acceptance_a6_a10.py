@@ -1,6 +1,7 @@
 """Recette A6–A10 (assistant, extraction, prévision, brouillons d'achat, fine-tuning) et parcours transversal. Voir acceptance_lib.py."""
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import time
@@ -141,7 +142,7 @@ def a7() -> Evidence:
     ev.check("dépôt de fiche : 404 (route inexistante)", 404, up.status_code)
     spec = (ROOT / "Backend" / "contracts" / "openapi" / "reloop-api.v1.yaml").read_text(encoding="utf-8")
     ev.check("contrat OpenAPI : aucune opération d'extraction/document", False, any(w in spec.lower() for w in ("/extraction", "/datasheet", "/v1/documents")))
-    compose = (ROOT / "compose.yaml").read_text(encoding="utf-8").lower()
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8").lower()
     ev.check("compose : aucun service d'extraction/OCR", False, any(w in compose for w in ("ocr", "extraction", "tesseract", "docling")))
     ev.note("A7 est PRÉVU et non développé (docs/innovations/A7-extraction-fiches/README.md). Prérequis pour le lancer : choisir un moteur OCR/extraction (Azure Document Intelligence ou local), réunir des fiches annotées, définir le jeu d'évaluation par champ AVANT le code, créer un worker + API de jobs et la publication via l'API Catalogue (idempotente, version vérifiée).")
     ev.note("Étape disponible aujourd'hui : saisie MANUELLE des compatibilités/attributs dans le catalogue (formulaire dynamique du back-office, GraphQL createProduct/updateProduct avec version optimiste) — c'est la brique de publication, sans extraction.")
@@ -223,7 +224,7 @@ def a8() -> Evidence:
     ev.data["weeks_4"] = [{"category": c["category"], "status": c["status"], "weeks_observed": c["weeks_observed"], "forecast": c["forecast_next_week"], "method": c["method"], "note": c.get("note")} for c in short["categories"]]
     ev.check("fenêtre de 4 semaines : toute catégorie sous 6 semaines est marquée INSUFFICIENT_HISTORY (jamais 'OK')", True, all(c["status"] == "INSUFFICIENT_HISTORY" for c in short["categories"] if c["weeks_observed"] < 6))
     ev.check("weeks=1 et weeks=2 -> 422 (minimum 4)", (422, 422), tuple(ev.call(f"weeks={w}", "admin", "GET", "repairs", "/v1/repairs/recommendations/forecast", params={"weeks": w}).status_code for w in (1, 2)))
-    ut = subprocess.run([str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "pytest", "tests/unit", "-q", "-k", "forecast or history or backtest or ses", "--no-header", "-p", "no:cacheprovider"], capture_output=True, text=True, timeout=300, cwd=ROOT / "Backend" / "innovations" / "repairs-service")
+    ut = subprocess.run([str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "pytest", "tests/unit", "-q", "-k", "forecast or history or backtest or ses", "--no-header", "-p", "no:cacheprovider"], capture_output=True, text=True, timeout=300, cwd=ROOT / "Backend" / "services" / "repairs-service")
     ev.data["tests_unitaires_existants_prevision"] = ut.stdout.strip().splitlines()[-1] if ut.stdout.strip() else ut.stderr[-300:]
     ev.note("Cas sans historique / série courte (< 3 semaines : aucune prévision ; baseline seule si les plis manquent) : non rejouable via l'API (les 5 catégories ont 6 à 7 semaines de données synthétiques) ; couvert uniquement par les tests UNITAIRES existants (résultat ci-dessus) qui prouvent la fonction pure, pas l'API.")
     again = ev.call("rejeu de la prévision (reproductibilité)", "admin", "GET", "repairs", "/v1/repairs/recommendations/forecast", params={"weeks": 12}).json()
@@ -326,25 +327,20 @@ def a9() -> Evidence:
 
 # =====================================================================================================================================
 def a10() -> Evidence:
-    ev = Evidence("A10", "Fine-tuning : recherche d'une expérience (jeu de données versionné, baseline, évaluation indépendante)")
-    candidates = []
-    for pat in ("*finetune*", "*fine_tune*", "*fine-tune*", "*lora*", "*train*.jsonl", "*dataset*"):
-        for p in ROOT.rglob(pat):
-            if any(x in p.parts for x in ("node_modules", ".venv", ".git", "dist", "test-results", "__pycache__")):
-                continue
-            rel = p.relative_to(ROOT).as_posix()
-            if rel == "Backend/database/seeds/dataset.py":          # faux positif examiné : jeu de données de DÉMONSTRATION des bases (commandes, stock), sans lien avec un entraînement de modèle
-                txt = p.read_text(encoding="utf-8", errors="ignore").lower()
-                ev.data["faux_positif_examine"] = {"fichier": rel, "contient_train_ou_finetune": any(w in txt for w in ("fine-tun", "finetun", "jsonl", "lora"))}
-                continue
-            candidates.append(rel)
-    ev.data["fichiers_candidats"] = sorted(set(candidates))[:30]
-    ev.check("aucun script/jeu de données de fine-tuning dans le dépôt", True, len(candidates) == 0, None)
+    ev = Evidence("A10", "Fine-tuning : jeu de données versionné, référence de comparaison, évaluation indépendante, poids hors dépôt")
+    ml = ROOT / "Backend" / "services" / "assistant-service" / "ml"
+    train = [json.loads(x) for x in (ml / "data" / "train.jsonl").read_text(encoding="utf-8").splitlines() if x]
+    held = [json.loads(x) for x in (ml / "data" / "eval.jsonl").read_text(encoding="utf-8").splitlines() if x]
+    seen = {r["messages"][1]["content"].rsplit("Question : ", 1)[-1] for r in train}
+    ev.data["exemples"] = {"entrainement": len(train), "evaluation": len(held)}
+    ev.check("jeu d'entraînement et d'évaluation versionnés", True, len(train) > 0 and len(held) > 0)
+    ev.check("aucune question d'évaluation ne figure dans l'entraînement", 0, sum(r["question"] in seen for r in held))
+    weights = [p.relative_to(ROOT).as_posix() for pat in ("*.gguf", "*.safetensors") for p in ROOT.rglob(pat)
+               if not any(x in p.parts for x in ("node_modules", ".venv", ".git"))]
+    ev.check("aucun poids de modèle dans le dépôt", 0, len(weights))
+    adr = (ROOT / "docs" / "adr" / "ADR-027-rag-et-fine-tuning.md").read_text(encoding="utf-8")
+    ev.check("la décision compare à une référence (llama3.2) et dit ses limites", True, "llama3.2" in adr and "récite" in adr)
     readme = (ROOT / "docs" / "innovations" / "A10-fine-tuning" / "README.md").read_text(encoding="utf-8")
-    ev.check("la fiche déclare 'NON DÉVELOPPÉ — DÉCISION ASSUMÉE'", True, "NON DÉVELOPPÉ" in readme)
-    ev.data["experiences_voisines_non_equivalentes"] = ["A4 évaluation hors ligne SYNTHÉTIQUE (règles, pas de modèle entraîné)", "A8 rétro-test MAE (lissage exponentiel, pas un LLM)", "A6 évaluation du comportement du modèle local (scripts/eval_assistant.py, 10 cas)"]
-    r = ev.call("route d'entraînement/registre de modèles", "admin", "GET", "gateway", "/v1/models")
-    ev.check("aucun registre de modèles exposé (404)", 404, r.status_code)
-    ev.note("A10 est PRÉVU : ni jeu de données versionné, ni baseline fixée, ni évaluation indépendante, ni registre de modèle. Prérequis : fixer d'abord la tâche et le critère de réussite (classification de demandes ou extraction), constituer un jeu validé avec droits de réutilisation, déduplication et découpage sans fuite, mesurer la baseline (prompt + règles) sur un jeu de test indépendant, vérifier le support (Azure fine-tuning réel ou ressources/licence locales).")
-    ev.note("Les évaluations existantes (A4, A6, A8) servent de baselines possibles mais ne sont pas un fine-tuning et ne prouvent pas son intérêt.")
+    ev.check("la fiche déclare l'expérience réalisée sur données synthétiques", True, "RÉALISÉ SUR DONNÉES SYNTHÉTIQUES" in readme)
+    ev.note("Mesures automatiques sur données synthétiques ; aucun registre de modèles, aucun réentraînement automatique.")
     return ev

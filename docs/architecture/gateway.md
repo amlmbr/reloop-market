@@ -2,7 +2,7 @@
 
 > **État : implémenté et vérifié le 2026-11-20** (voir [le rapport de recette](../evidence/migration-nginx-20261120/RAPPORT.md)). Décision : [ADR-013](../adr/ADR-013-migration-gateway-nginx.md), qui remplace la partie « produit » de [ADR-005](../adr/ADR-005-gateway-and-toolchain.md).
 > **Produit** : NGINX **1.28.3** (image `nginx:1.28.3-alpine-otel`, modules `http_auth_request`, `http_stub_status`, `ngx_otel_module`) + `gateway-auth-service` (FastAPI, PyJWT). **Rien de commercial** : le module `ngx_http_auth_jwt_module` (NGINX Plus) n'est pas utilisé.
-> **Code** : `Backend/gateway/` (configuration NGINX, image) et `Backend/services/gateway-auth-service/` (validateur). **Port hôte** : `GATEWAY_PORT` (défaut **18081**, inchangé : aucun client à modifier). L'ancienne gateway Spring est conservée pour le retour arrière : [runbook](../runbooks/gateway-rollback.md).
+> **Code** : `Backend/gateway/` (configuration NGINX, image) et `Backend/services/gateway-auth-service/` (validateur). **Port hôte** : `GATEWAY_PORT` (défaut **18081**, inchangé : aucun client à modifier). L'ancienne gateway Spring a été retirée du dépôt le 2026-12-09 (historique Git, commit 081ca93).
 > Table des routes et des fonctions avant/après : [gateway-avant-apres.md](gateway-avant-apres.md).
 
 ## Rôle

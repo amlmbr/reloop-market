@@ -36,7 +36,7 @@ Le mode suit la **largeur disponible**, pas l'appareil : un navigateur PC rédui
 | Tablette 768–1023 | rail d'icônes + burger vers un tiroir (rubriques secondaires, profil, déconnexion) ; pas de barre inférieure en double |
 | Téléphone < 768 | barre du haut compacte (burger ou retour, titre, recherche) + **barre inférieure fixe de 5 destinations** respectant les zones sûres + tiroir pour le reste |
 
-**Une seule configuration de menu par application** (`Frontend/apps/customer/src/nav.ts`, `NAV` dans `Frontend/apps/admin/src/shell.tsx`) alimente barre latérale, rail, barre inférieure et tiroir.
+**Une seule configuration de menu par application** (`Frontend/apps/customer/src/components/navigation.ts`, `NAV` dans `Frontend/apps/admin/src/components/Shell.tsx`) alimente barre latérale, rail, barre inférieure et tiroir.
 - Boutique, barre inférieure : Boutique, Favoris, Panier (badge réel = nombre d'articles), **Mes réparations** (déjà développé : pas de route vide), Profil. Dans le tiroir : Catalogue, Mes commandes, Aide.
 - Back-office, barre inférieure : Vue, Commandes, Catalogue, Stock, Santé (noms accessibles complets : « Vue d'ensemble », « Logistique », « Observabilité »). Tiroir : Réparations, Approvisionnements, Assistant, Réglages, déconnexion.
 - Les extensions non développées (Approvisionnements, Assistant) restent visibles mais portent la mention **« Non disponible »** ; leurs écrans expliquent pourquoi.
@@ -52,7 +52,7 @@ Le mode suit la **largeur disponible**, pas l'appareil : un navigateur PC rédui
 | OrderStatusTimeline | `Frontend/packages/ui/src/timeline.tsx` | oui |
 | StatusBadge, EmptyState, ErrorState, LoadingSkeleton | existants (`Badge`/`OrderStatusBadge`, `EmptyState`, `ErrorState`, `Skeleton`/`LoadingList`) — **noms conservés, non renommés** | oui |
 | CollapsibleFilters (ajout) | `Frontend/packages/ui/src/filters.tsx` : filtres repliés derrière « Filtres (n) » sur téléphone (back-office) | oui |
-| ProductCard, ProductGallery, ProductFilters, StickyPurchaseBar | `Frontend/apps/customer/src/catalog-ui.tsx` | boutique seulement |
+| ProductCard, ProductGallery, ProductFilters, StickyPurchaseBar | `Frontend/apps/customer/src/components/CatalogUi.tsx` | boutique seulement |
 | CartLine | **non extrait** : les lignes de panier restent dans `cart.tsx` | — |
 | ResponsiveDataList | **non implémenté** : les listes du back-office sont déjà des cartes empilables ; aucun tableau irréductible n'a été créé | — |
 Aucun module `.web.tsx` n'a été nécessaire ; les rares API web (`inert`, focus, transitions CSS) sont gardées par `Platform.OS === 'web'`.

@@ -1,6 +1,6 @@
 # Catalogue de données (généré)
 
-> Généré le 2026-11-24 08:19 UTC par `Backend/data-platform/catalog/gen_catalog.py` à partir des **métadonnées réelles** des tables Delta (MinIO). Ne pas éditer à la main : relancer le script.
+> Généré le 2026-11-24 08:19 UTC par `Backend/data/catalog/gen_catalog.py` à partir des **métadonnées réelles** des tables Delta (MinIO). Ne pas éditer à la main : relancer le script.
 
 ## Lignage
 

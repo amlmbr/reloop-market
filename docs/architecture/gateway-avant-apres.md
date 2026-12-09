@@ -1,6 +1,6 @@
 # Migration de la gateway : table avant / après
 
-Avant : Spring Cloud Gateway Server WebMVC 5.0.2 (Spring Boot 4.1.2, Java 21), module `Backend/services/api-gateway` — **conservé** pour le retour arrière ([runbook](../runbooks/gateway-rollback.md)).
+Avant : Spring Cloud Gateway Server WebMVC 5.0.2 (Spring Boot 4.1.2, Java 21), ancien module `api-gateway` — **retiré** du dépôt le 2026-12-09 (récupérable dans l'historique Git, commit 081ca93).
 Après : NGINX 1.28.3 Open Source (`Backend/gateway/`) + `gateway-auth-service` (`Backend/services/gateway-auth-service/`). Décision : [ADR-013](../adr/ADR-013-migration-gateway-nginx.md). Fonctionnement : [gateway.md](gateway.md).
 Les numéros de ligne « avant » sont ceux du code **avant** migration (inchangé dans le dépôt) ; les preuves sont dans [le rapport de recette](../evidence/migration-nginx-20261120/RAPPORT.md).
 

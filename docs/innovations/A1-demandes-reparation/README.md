@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Structurer les demandes de réparation d'un atelier (équipement, pièce principale, jusqu'à 3 pièces complémentaires, budget) pour suivre, rapprocher et prioriser. |
 | Service responsable | `repairs-service` (innovation, FastAPI, schéma PostgreSQL `repairs`) — un module, pas un service dédié à A1. |
-| Fichiers et fonctions | `Backend/innovations/repairs-service/app/routers/repairs.py` (`create`, `list_`, `get`, `accept`, `reject`, `cancel`, `complete`) · `Backend/innovations/repairs-service/app/services/repair_service.py` (`create`, `detail`, `accept`, `cancel`, `complete`) · `Backend/innovations/repairs-service/app/repositories/repair_repository.py` · `Backend/innovations/repairs-service/app/schemas/repair.py` (`RepairCreate`) · migrations `db/migration/V1__repairs_schema.sql`, `V2__additional_parts.sql` |
+| Fichiers et fonctions | `Backend/services/repairs-service/app/routers/repairs.py` (`create`, `list_`, `get`, `accept`, `reject`, `cancel`, `complete`) · `Backend/services/repairs-service/app/services/repair_service.py` (`create`, `detail`, `accept`, `cancel`, `complete`) · `Backend/services/repairs-service/app/repositories/repair_repository.py` · `Backend/services/repairs-service/app/schemas/repair.py` (`RepairCreate`) · migrations `db/migration/V1__repairs_schema.sql`, `V2__additional_parts.sql` |
 | Contrat | OpenAPI `Backend/contracts/openapi/reloop-api.v1.yaml`, tag `repairs` ; client TypeScript `Frontend/packages/api-client`. |
 | Données | `repairs.repair_requests`, `repair_proposals`, `repair_events` (append-only), `idempotency_keys`, `outbox_events` ; données de test synthétiques. |
 | Droits | Création : `customer`, `sales`, `admin` ; lecture : + `logistics`, `analyst` ; clôture : `admin`, `logistics`. Un client ne voit que ses dossiers (404 sinon, `RepairService._load`). |
@@ -19,7 +19,7 @@
 
 ## Réalisation (preuves et limites)
 
-- Code : `Backend/innovations/repairs-service/` (demandes, propositions expliquées, acceptation avec réservation idempotente, annulation, clôture), migration `db/migration/V1__repairs_schema.sql`.
+- Code : `Backend/services/repairs-service/` (demandes, propositions expliquées, acceptation avec réservation idempotente, annulation, clôture), migration `db/migration/V1__repairs_schema.sql`.
 - Contrat : `Backend/contracts/openapi/reloop-api.v1.yaml` (tag `repairs`) ; clients : `Frontend/packages/api-client`.
 - Interfaces : application client `/repairs`, back-office `/repairs`.
 - Vérifié : tests unitaires et d'intégration (`tests/integration/repairs`), e2e client et back-office (voir `docs/evidence/increment5-*` et `docs/evidence/inc6-e2e-final-*`).

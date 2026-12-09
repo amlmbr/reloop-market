@@ -6,6 +6,7 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py archive <product_id>       -> archive le produit (catalog_manager)
   helper.py order <customer|customer_b> <product_id> <qty>  -> crée une commande pour ce client, imprime {id,status}
   helper.py orders-count <product_id>  -> nombre de commandes contenant ce produit
+  helper.py ship <order_id>            -> la logistique passe la commande en préparation puis expédiée (le livreur prend le colis)
   helper.py customer                   -> crée un client commercial d'essai (non synthétique, purgé par cleanup)
   helper.py orders-since <heures>      -> nombre de commandes créées sur la période (lecture directe du service)
   helper.py order-created <id>         -> created_at (ISO UTC) d'une commande ; helper.py orders-window <from> <to> -> nombre de commandes dans [from, to[ (API)
@@ -29,7 +30,7 @@ from pathlib import Path
 import httpx
 
 ROOT = Path(__file__).resolve().parents[2]
-for p in (ROOT / "tests", ROOT / "tests" / "integration" / "auth", ROOT / "tests" / "integration" / "services", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests", ROOT / "tests" / "integration" / "auth", ROOT / "tests" / "integration" / "services", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 import kc  # noqa: E402
 import run_guard  # noqa: E402  (verrou d'exécution et propriété des données : tests/run_guard.py)
@@ -87,6 +88,12 @@ def main():
                        headers={**auth(tok), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=60)
         r.raise_for_status()
         print(json.dumps({"id": r.json()["id"], "status": r.json()["status"]}))
+    elif cmd == "ship":
+        lg = kc.login("reloop-admin-web", "logistics.demo", pw).access_token
+        for target in ("PREPARING", "SHIPPED"):
+            r = httpx.post(f"{ORDERS}/v1/orders/{int(sys.argv[2])}/transitions", json={"to": target}, headers=auth(lg), timeout=60)
+            r.raise_for_status()
+        print(json.dumps({"id": int(sys.argv[2]), "status": r.json()["status"]}))
     elif cmd == "orders-count":
         with pg_superuser() as c:
             c.autocommit = True
@@ -167,7 +174,7 @@ def main():
         r.raise_for_status()
         print(json.dumps({"status": r.json()["status"]}))
     elif cmd == "generate":
-        gen = ROOT / "Backend" / "data-platform" / "event-generator" / "generate.py"
+        gen = ROOT / "Backend" / "data" / "event-generator" / "generate.py"
         out = subprocess.run([sys.executable, str(gen), "--bootstrap", "127.0.0.1:19092", "--scenario", *sys.argv[2:]], capture_output=True, text=True, timeout=120)
         if out.returncode:
             raise SystemExit(out.stderr)

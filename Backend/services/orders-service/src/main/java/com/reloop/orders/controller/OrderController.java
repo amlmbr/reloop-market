@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.reloop.common.exception.ApiException;
 import com.reloop.orders.client.ResilientHttpClient;
+import com.reloop.orders.dto.CancelOrderRequest;
 import com.reloop.orders.dto.CreateOrderRequest;
 import com.reloop.orders.dto.OrderDetailResponse;
 import com.reloop.orders.dto.OrderPageResponse;
@@ -55,6 +56,13 @@ public class OrderController {
     @GetMapping("/orders/{id}")
     @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','service_account','customer')")
     public OrderDetailResponse get(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) { return orders.detail(id, jwt); }
+
+    /** Annulation avec motif, possible avant la prise en charge du colis par le livreur (voir OrderService.cancel). */
+    @PostMapping("/orders/{id}/cancel")
+    @PreAuthorize("hasAnyRole('admin','sales','logistics','customer')")
+    public OrderDetailResponse cancel(@PathVariable long id, @Valid @RequestBody CancelOrderRequest in, @AuthenticationPrincipal Jwt jwt) {
+        return orders.cancel(id, in, jwt);
+    }
 
     @PostMapping("/orders/{id}/transitions")
     @PreAuthorize("hasAnyRole('admin','logistics')")

@@ -39,11 +39,11 @@
 ### C1.3 — Lac de données (Data Lake)
 | Exigence | Implémentation | Test | Résultat | Preuve | Statut |
 |---|---|---|---|---|---|
-| Quatre zones sur stockage objet | MinIO ; `raw`, `staging` (`events_valid`, `quarantine`), `curated`, `consumption` ; Delta Lake 4.0.1 | `test_pipeline.py::test_the_four_zones_hold_delta_tables`, `test_zone_counts_are_consistent…` | passe (31/31, 2026-11-20) | `Backend/data-platform/streaming/pipeline.py:49-57` | Vérifié |
-| Batch **et** streaming | streaming Spark en continu ; batch `spark-batch` (profil `batch`) = **réconciliation** du streaming, pas une chaîne d'ingestion indépendante | `test_batch_reconciliation_explains_every_streaming_difference` | passe (31/31, 2026-11-20) | `Backend/data-platform/streaming/batch.py` | Partiel |
+| Quatre zones sur stockage objet | MinIO ; `raw`, `staging` (`events_valid`, `quarantine`), `curated`, `consumption` ; Delta Lake 4.0.1 | `test_pipeline.py::test_the_four_zones_hold_delta_tables`, `test_zone_counts_are_consistent…` | passe (31/31, 2026-11-20) | `Backend/data/streaming/pipeline.py:49-57` | Vérifié |
+| Batch **et** streaming | streaming Spark en continu ; batch `spark-batch` (profil `batch`) = **réconciliation** du streaming, pas une chaîne d'ingestion indépendante | `test_batch_reconciliation_explains_every_streaming_difference` | passe (31/31, 2026-11-20) | `Backend/data/streaming/batch.py` | Partiel |
 | Qualité et quarantaine avec motifs | événements invalides écartés vers `staging/quarantine` avec leurs motifs | `test_raw_zone_keeps_everything_untouched…` | passe (31/31, 2026-11-20) | `pipeline.py` | Vérifié |
 | Pseudonymisation des emails dès staging | code HMAC à clé dès staging, clé hors dépôt (ADR-015) ; l'e-mail est de plus interdit par le contrat d'événement | `test_pseudonymisation.py` | passe (39/39, 2026-12-08) | ADR-015 | Vérifié (raw conservée brute) |
-| Accès limité à `raw` | identifiants MinIO du pipeline (clé dédiée) ; politique `pipeline-policy.json` | — | non testé par un test d'accès refusé | `Backend/data-platform/minio/pipeline-policy.json` | Non exécuté |
+| Accès limité à `raw` | identifiants MinIO du pipeline (clé dédiée) ; politique `pipeline-policy.json` | — | non testé par un test d'accès refusé | `Backend/data/minio/pipeline-policy.json` | Non exécuté |
 | Catalogue de données et traçabilité | `gen_catalog.py` (origine, responsable, mise à jour par jeu de données) ; `event_id`, `batch_id` | génération du catalogue | à jour | `docs/architecture/data-catalog.md` | Vérifié |
 | Time-travel | lecture d'une version antérieure de `curated` | `test_time_travel_reads_an_earlier_version_of_curated` | passe (31/31, 2026-11-20) | `tests/integration/data/test_pipeline.py:209` | Vérifié |
 
@@ -69,7 +69,7 @@
 ### C2.2 — Streaming distribué
 | Exigence | Implémentation | Test | Résultat | Preuve | Statut |
 |---|---|---|---|---|---|
-| Kafka, partitions, consommateurs | 3 partitions par topic ; relais d'outbox → Kafka ; Spark lit Kafka | `test_topics_exist_with_three_partitions` | passe (31/31, 2026-11-20) | `compose.yaml:483` | Vérifié |
+| Kafka, partitions, consommateurs | 3 partitions par topic ; relais d'outbox → Kafka ; Spark lit Kafka | `test_topics_exist_with_three_partitions` | passe (31/31, 2026-11-20) | `docker-compose.yml:483` | Vérifié |
 | Fenêtres, état, watermark | fenêtres d'une minute, watermark de 10 min, état par clé (stock) | `test_order_peak_raises_a_spike_alert…`, `test_stock_rebuilt_from_event_deltas…` | passe (31/31, 2026-11-20) | `pipeline.py:396-420` | Vérifié |
 | Reprise après arrêt brutal | checkpoints S3 ; `txnAppId`/`txnVersion` | `test_hard_kill_of_spark_loses_nothing_and_duplicates_nothing`, `test_kafka_outage_does_not_lose_events…` | passe (31/31, 2026-11-20) | `pipeline.py:293,401-420` | Vérifié |
 | Garantie obtenue | **au moins une fois** à la lecture, **effet exactement une fois** à l'arrivée en `curated` (déduplication par `event_id` + écritures transactionnelles Delta) | `test_outbox_is_drained_and_every_event_reaches_curated_exactly_once`, `test_chaos_run_matches_the_expected_counts_exactly` | passe (31/31, 2026-11-20) | ADR-007 | Vérifié (sorties `consumption` : recalcul par clé, pas exactement-une-fois formel) |
@@ -85,7 +85,7 @@
 | Exigence | Implémentation | Test | Résultat | Preuve | Statut |
 |---|---|---|---|---|---|
 | Levier mesuré avant/après | compaction `OPTIMIZE` des tables Delta : alerte de stock bas 60,3 s → 21,1 s ; résolution 42,3 s → 18,6 s | `test_delta_tables_are_kept_compact`, `test_low_stock_alert_cycle_meets_its_latency_budget` ; sonde `scripts/probe_stock_alert.py` | passe le 2026-11-20 (budget de latence respecté) ; mesure chiffrée du 2026-11-07, non rejouée | `docs/evidence/stock-alert-latency.md`, `stock-alert-probe-before.json`, `…-after.json` | Vérifié |
-| Indicateurs : latence, lag, débit, taille des fichiers, durée des lots | `reloop_pipeline_age_seconds`, `reloop_pipeline_ingested_offset` + `kafka-exporter` (lag), journal Spark (durée des lots), nombre de fichiers Delta | `test_pipeline_lag_is_a_real_number_near_zero_when_the_pipeline_is_healthy` | passe (31/31, 2026-11-20) | `Backend/infrastructure/observability/` | Partiel : latence **événement → écran** mesurée sur **un** scénario ; pas de p95 sur un volume ; débit non mesuré en charge |
+| Indicateurs : latence, lag, débit, taille des fichiers, durée des lots | `reloop_pipeline_age_seconds`, `reloop_pipeline_ingested_offset` + `kafka-exporter` (lag), journal Spark (durée des lots), nombre de fichiers Delta | `test_pipeline_lag_is_a_real_number_near_zero_when_the_pipeline_is_healthy` | passe (31/31, 2026-11-20) | `Backend/observability/` | Partiel : latence **événement → écran** mesurée sur **un** scénario ; pas de p95 sur un volume ; débit non mesuré en charge |
 
 ## Points à faire préciser par le certificateur
 1. **Calcul du total « sur 20 »** : huit compétences notées 0, 2, 3 ou 5 donnent au plus 40 points ; la grille ne dit pas comment ramener ce total à 20 (division par 2 ? pondération par compétence ?).

@@ -3,11 +3,11 @@
 ```
 keycloak/realm/       reloop-realm.json : realm, clients (PKCE), rôles, comptes de démonstration, comptes de service (importé au démarrage)
 keycloak/theme/       thème de connexion « reloop » (CSS, logo) monté en lecture seule dans le conteneur
-observability/
+Backend/observability/
   prometheus/         collecte des métriques et règles d'alerte
   grafana/            tableaux de bord et alertes PROVISIONNÉS (aucune configuration manuelle)
   otel/, tempo/       traces OpenTelemetry (collecteur -> Tempo)
   tools/              gen_dashboards.py : génère les tableaux de bord Grafana (JSON provisionnés)
 ```
 
-Le fichier `compose.yaml` (à la racine) assemble tout : profils `core` (métier), `data` (temps réel), `observability`, `batch`.
+Le fichier `docker-compose.yml` (à la racine) assemble tout : profils `core` (métier), `data` (temps réel), `observability`, `batch`.

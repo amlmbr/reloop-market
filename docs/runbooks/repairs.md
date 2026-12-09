@@ -12,7 +12,7 @@ docker compose --profile core up -d --build
 Le ré-import supprime le realm local puis le recrée depuis `Backend/infrastructure/keycloak/realm/reloop-realm.json` : les utilisateurs de démonstration sont recréés, ceux inscrits à la main sont perdus (développement uniquement).
 `repairs-service` : http://localhost:8006 (direct) ou `/v1/repairs*` via la gateway. Santé : `/v1/health/repairs`.
 
-**Derrière un intermédiaire TLS d'entreprise** : le build Docker de `repairs-service` (`pip install`) peut échouer en `CERTIFICATE_VERIFY_FAILED`. Déposer le PEM des autorités racine sous `Backend/innovations/repairs-service/corporate-ca.pem`
+**Derrière un intermédiaire TLS d'entreprise** : le build Docker de `repairs-service` (`pip install`) peut échouer en `CERTIFICATE_VERIFY_FAILED`. Déposer le PEM des autorités racine sous `Backend/services/repairs-service/corporate-ca.pem`
 (ignoré par Git) ; le Dockerfile l'utilise alors (`pip --cert`). Jamais `--trusted-host`.
 
 ## Parcours
@@ -43,7 +43,7 @@ Aucune demande ni aucun exemplaire n'est semé : tout est créé par les parcour
 
 ## Tests
 ```bash
-(cd Backend/innovations/repairs-service && ../../.venv/Scripts/python -m pytest -q)             # 14 tests unitaires (barème, droits, validation)
+(cd Backend/services/repairs-service && ../../../.venv/Scripts/python -m pytest -q)             # 14 tests unitaires (barème, droits, validation)
 .venv/Scripts/python -m pytest tests/integration/repairs -q                        # 23 tests : exemplaires (10) et réparations (13), services réels
 .venv/Scripts/python -m pytest tests/integration/db -q                             # inclut droits, contraintes, immuabilité, déclencheur
 .venv/Scripts/python -m pytest tests/integration/data/test_repair_events.py -q     # événements jusqu'à curated (profil data)

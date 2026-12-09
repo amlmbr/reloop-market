@@ -5,7 +5,7 @@ Principe : base FRAÎCHE jetable (jamais vos bases ni votre .env) -> amorçage d
 synthétique -> export SQL / archive -> `docker build` -> vérification des comptes -> `docker save`. Les mots de passe de l'image sont
 PUBLICS (reloop_demo) : ce ne sont pas ceux de .env et ne doivent jamais servir ailleurs. Rien n'est publié : les images restent locales.
 
-    .venv/Scripts/python scripts/build_demo_images.py            # construit + vérifie + exporte Backend/database/demo/dist/reloop-demo-images.tar.gz
+    .venv/Scripts/python scripts/build_demo_images.py            # construit + vérifie + exporte Backend/data/database/demo/dist/reloop-demo-images.tar.gz
 Prérequis : Docker démarré, images postgres:16.6, mongo:7.0.16, flyway/flyway:11.3.4 présentes ou téléchargeables.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DEMO = ROOT / "Backend" / "database" / "demo"
+DEMO = ROOT / "Backend" / "data" / "database" / "demo"
 DIST = DEMO / "dist"
 NET, PG, MG = "reloop-demo-build", "rl-demo-pg", "rl-demo-mongo"
 PW = "reloop_demo"
@@ -85,7 +85,7 @@ def main() -> int:
         time.sleep(3)
 
         say("rôles, schémas, privilèges (mêmes scripts que le projet)")
-        boot = (ROOT / "Backend" / "database" / "postgres" / "bootstrap").as_posix()
+        boot = (ROOT / "Backend" / "data" / "database" / "postgres" / "bootstrap").as_posix()
         envs = [x for v in PG_VARS for x in ("-e", f"{v}={PW}")]
         run("docker", "run", "--rm", "--network", NET, "-v", f"{boot}:/bootstrap:ro", "-e", f"PGHOST={PG}", "-e", "PGUSER=postgres", "-e", f"PGPASSWORD={PW}", "-e", "PGDATABASE=postgres",
             *envs, "postgres:16.6", "psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/bootstrap/01-roles-and-schemas.sql")
@@ -101,7 +101,7 @@ def main() -> int:
             "postgres:16.6", "psql", "-v", "ON_ERROR_STOP=1", "-q", "-f", "/bootstrap/02-post-migrate-grants.sql")
 
         say("catalogue MongoDB (validateur, index)")
-        run("docker", "run", "--rm", "--network", NET, "-v", f"{(ROOT / 'Backend' / 'database' / 'mongodb').as_posix()}:/init:ro", "-e", f"MONGO_CATALOG_OWNER_PASSWORD={PW}", "-e", f"MONGO_CATALOG_SVC_PASSWORD={PW}",
+        run("docker", "run", "--rm", "--network", NET, "-v", f"{(ROOT / 'Backend' / 'data' / 'database' / 'mongodb').as_posix()}:/init:ro", "-e", f"MONGO_CATALOG_OWNER_PASSWORD={PW}", "-e", f"MONGO_CATALOG_SVC_PASSWORD={PW}",
             "-e", "MONGO_ROOT_USER=mongo_root", "-e", f"MONGO_ROOT_PASSWORD={PW}", "mongo:7.0.16", "mongosh", "--quiet", "--host", MG, "-u", "mongo_root", "-p", PW,
             "--authenticationDatabase", "admin", "/init/init-catalog.js")
 
@@ -109,7 +109,7 @@ def main() -> int:
         env = {**os.environ, "POSTGRES_PORT": str(PG_PORT), "MONGO_PORT": str(MG_PORT), "POSTGRES_PASSWORD": PW, "MONGO_ROOT_USER": "mongo_root", "MONGO_ROOT_PASSWORD": PW,
                "MONGO_CATALOG_OWNER_PASSWORD": PW, "MONGO_CATALOG_SVC_PASSWORD": PW, **{v: PW for v in PG_VARS}}
         py = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-        r = subprocess.run([str(py), str(ROOT / "Backend" / "database" / "seeds" / "seed.py")], env=env, cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run([str(py), str(ROOT / "Backend" / "data" / "database" / "seeds" / "seed.py")], env=env, cwd=ROOT, capture_output=True, text=True)
         if r.returncode:
             raise SystemExit("seed.py a échoué :\n" + (r.stdout + r.stderr)[-1500:])
         say(r.stdout.strip().splitlines()[0])

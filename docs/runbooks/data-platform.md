@@ -26,10 +26,10 @@ Premier démarrage : le relais publie les 566 événements du jeu de démonstrat
 
 ## Rejouer une démonstration
 ```bash
-python Backend/data-platform/event-generator/generate.py --scenario chaos --orders 40     # doublons + tardifs + invalides ; imprime le décompte attendu
-python Backend/data-platform/event-generator/generate.py --scenario peak --orders 40      # rafale -> alerte ORDER_SPIKE
-python Backend/data-platform/event-generator/generate.py --scenario declines --orders 8   # refus -> alerte PAYMENT_FAILURE
-python Backend/data-platform/event-generator/generate.py --scenario lowstock              # stock bas -> alerte LOW_STOCK ; puis : --scenario restock --product <id>
+python Backend/data/event-generator/generate.py --scenario chaos --orders 40     # doublons + tardifs + invalides ; imprime le décompte attendu
+python Backend/data/event-generator/generate.py --scenario peak --orders 40      # rafale -> alerte ORDER_SPIKE
+python Backend/data/event-generator/generate.py --scenario declines --orders 8   # refus -> alerte PAYMENT_FAILURE
+python Backend/data/event-generator/generate.py --scenario lowstock              # stock bas -> alerte LOW_STOCK ; puis : --scenario restock --product <id>
 ```
 Sans `--seed`, deux exécutions ne produisent jamais les mêmes `event_id` (sinon le pipeline les écarterait comme doublons).
 Remise à zéro complète (Kafka, MinIO, analytics ; conserve les données métier) : `python scripts/reset_data_platform.py --yes`.
@@ -44,14 +44,14 @@ Remise à zéro complète (Kafka, MinIO, analytics ; conserve les données méti
 ## Batch, catalogue, voyage dans le temps
 ```bash
 docker compose --profile core --profile data --profile batch run --rm spark-batch   # réconciliation batch vs streaming (ligne RAPPORT)
-python Backend/data-platform/catalog/gen_catalog.py                                          # régénère docs/architecture/data-catalog.md
+python Backend/data/catalog/gen_catalog.py                                          # régénère docs/architecture/data-catalog.md
 ```
 Voyage dans le temps : `DeltaTable('s3://curated/events', version=N)` (Python) ou `option('versionAsOf', N)` (Spark).
 
 ## Tests
 ```bash
 .venv/Scripts/python -m pytest tests/integration/data -q       # pipeline, API insights, observabilité (~15 min ; inclut arrêts de conteneurs)
-(cd Backend/services/insights-service && ../../.venv/Scripts/python -m pytest -q)   # 17 tests unitaires
+(cd Backend/services/insights-service && ../../../.venv/Scripts/python -m pytest -q)   # 17 tests unitaires
 ```
 Les tests des services Java (`tests/integration/services`) exigent aussi le profil `data` (le contrat inclut insights-service).
 

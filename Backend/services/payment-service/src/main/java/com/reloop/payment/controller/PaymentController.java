@@ -7,6 +7,7 @@ import com.reloop.common.service.IdempotencyService;
 import com.reloop.common.service.IdempotencyService.Result;
 import com.reloop.payment.dto.CreatePaymentRequest;
 import com.reloop.payment.dto.PaymentResponse;
+import com.reloop.payment.dto.RefundPaymentRequest;
 import com.reloop.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -39,6 +40,14 @@ public class PaymentController {
             try { Thread.sleep(service.props().slowMillis()); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         }
         return response;
+    }
+
+    /** Remboursement simulé (annulation d'une commande avant la prise en charge). Idempotent : la même clé rejoue la même réponse. */
+    @PostMapping("/{id}/refund")
+    @PreAuthorize("hasAnyRole('admin','service_account')")
+    public ResponseEntity<String> refund(@PathVariable UUID id, @RequestHeader("Idempotency-Key") String key,
+                                         @Valid @RequestBody RefundPaymentRequest in, @AuthenticationPrincipal Jwt jwt) {
+        return idem.execute("POST /v1/payments/{id}/refund", jwt.getSubject(), key + ":" + id, in, () -> new Result<>(200, service.refund(id, in.reason())));
     }
 
     @GetMapping

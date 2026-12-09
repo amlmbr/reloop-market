@@ -1,6 +1,6 @@
 # Refonte de « Mes réparations » (client) — formulaire en trois étapes
 
-Date : 2026-11-07. Périmètre : **interface seulement** (écran `Frontend/apps/customer/app/repairs/index.tsx`, détail `[id].tsx`). Aucune règle serveur n'a changé : le formulaire réutilise `POST /v1/repairs` et le champ `additional_categories` (voir [A5](../../innovations/A5-priorisation-achats/README.md)). Les extensions multi-pièces de la correspondance (A3), de la réservation et des brouillons d'achat (A9) restent des chantiers séparés.
+Date : 2026-11-07. Périmètre : **interface seulement** (écran `Frontend/apps/customer/src/pages/RepairsPage.tsx`, détail `[id].tsx`). Aucune règle serveur n'a changé : le formulaire réutilise `POST /v1/repairs` et le champ `additional_categories` (voir [A5](../../innovations/A5-priorisation-achats/README.md)). Les extensions multi-pièces de la correspondance (A3), de la réservation et des brouillons d'achat (A9) restent des chantiers séparés.
 
 Captures du rendu réel : `docs/evidence/repairs-redesign/` (données de test e2e) et `docs/evidence/repairs-redesign-demo/` (modèles de démonstration, sans soumission).
 
@@ -8,7 +8,7 @@ Captures du rendu réel : `docs/evidence/repairs-redesign/` (données de test e2
 | Élément | Choix |
 |---|---|
 | Direction visuelle | fond ivoire, boutons vert jade, dégradé léger (ivoire → menthe) dessiné en SVG dans l'en-tête, bordures fines, titres en serif système (Georgia / `serif`, aucune police embarquée) |
-| Portée de la palette | **locale** à l'écran : `Frontend/apps/customer/src/repairs/theme.ts`. Les jetons globaux, la coque (barre latérale violette, barre du haut, barre inférieure) et les autres écrans ne changent pas |
+| Portée de la palette | **locale** à l'écran : `Frontend/apps/customer/src/components/repairs/theme.ts`. Les jetons globaux, la coque (barre latérale violette, barre du haut, barre inférieure) et les autres écrans ne changent pas |
 | Illustrations | recadrages des maquettes fournies (pompe, carte, moteur, capteur, machine), fond rendu transparent : `Frontend/apps/customer/assets/repairs/`. **Indicatives** : ce ne sont pas des photos du stock. « Accessoires » n'a pas d'image dans les maquettes : illustration SVG générée du projet (teintée jade) |
 | Étape 1 — Équipement | cartes de modèles **issues de l'API** (`GET /v1/repairs/equipment-models`, avec le nombre de références compatibles et validées) ; numéro de série facultatif conservé ; chargement, liste vide et indisponibilité (avec « Réessayer ») gérés |
 | Étape 2 — Pièces | grille de catégories illustrées (pièce principale, choix unique) + carte « Peu importe » ; section distincte « Pièces complémentaires » avec puces supprimables, bouton « Ajouter », compteur « n sur 3 » et mention « Jusqu'à 3 catégories » ; verrouillée tant qu'aucune principale n'est choisie |
@@ -27,7 +27,7 @@ Entre étapes : fondu + léger déplacement latéral en 220 ms (`motion.page`). 
 Étapes : navigation nommée, `aria-current="step"`, nom « Étape n sur 3 : …, terminée / en cours / à venir » ; les étapes passées et celles dont les précédentes sont valides sont des boutons. Cartes : `radio` / `checkbox` avec `aria-checked`, activables à Espace et Entrée (traité explicitement : react-native-web ne le fait que pour les rôles `button` et `link`). Après un changement d'étape ou une erreur, le focus va au titre de l'étape ou au champ fautif. Feuille mobile : le focus entre dans la feuille, Échap la ferme, le focus revient au bouton. Anneau de focus visible **au clavier seulement** (équivalent de `:focus-visible`). Contrastes de la palette vérifiés par test (11 paires, AA).
 
 ## Vérifié (navigateur Chromium, pile Docker réelle, Keycloak)
-Voir `docs/progress.md`, section « Refonte de Mes réparations », pour les nombres et les journaux. Fichiers : `tests/e2e/specs/customer-repairs-wizard.spec.ts` (12 scénarios), `customer-repairs.spec.ts` (adapté), `Frontend/apps/customer/src/repairs/rules.test.ts` (9 tests).
+Voir `docs/progress.md`, section « Refonte de Mes réparations », pour les nombres et les journaux. Fichiers : `tests/e2e/specs/customer-repairs-wizard.spec.ts` (12 scénarios), `customer-repairs.spec.ts` (adapté), `Frontend/apps/customer/src/services/repairsRules.test.ts` (9 tests).
 
 ## Non vérifié / limites
 - **Android et iOS** : jamais exécutés. `position: sticky` n'existe pas en natif : le bas de page n'y est pas collé (repli : les boutons suivent le formulaire) ; la gestion du clavier natif (`KeyboardAvoidingView`) est écrite, non essayée.

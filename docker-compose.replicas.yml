@@ -1,0 +1,49 @@
+# Deux instances de chaque service qui reçoit des demandes, derrière un répartiteur qui reprend les ports habituels (8001 à 8008) :
+# les tests d'envois simultanés s'exécutent donc sans changement. Surcouche de docker-compose.yml, jamais seule.
+#
+#   démarrer : docker compose -f docker-compose.yml -f docker-compose.replicas.yml --profile core --profile data up -d --wait
+#   vérifier : python -m pytest tests/replicas -v
+#   revenir  : docker compose -f docker-compose.yml -f docker-compose.replicas.yml --profile core --profile data rm -sf replica-balancer
+#              docker compose --profile core --profile data up -d --wait
+#
+# Restent en un exemplaire : bases, Keycloak, gateway NGINX (publie 18081), relais d'événements et flux Spark (traitement, pas de demandes).
+
+x-two: &two
+  ports: !reset []
+  deploy:
+    replicas: 2
+
+services:
+  catalog-service: *two
+  stock-service: *two
+  payment-service: *two
+  orders-service: *two
+  auth-service: *two
+  gateway-auth-service: *two
+  repairs-service: *two
+  assistant-service: *two
+  insights-service: *two
+
+  replica-balancer:
+    image: nginx:1.28.3-alpine-otel
+    profiles: [core]
+    command: ["nginx", "-c", "/etc/nginx/balancer.conf", "-g", "daemon off;"]
+    depends_on:
+      catalog-service: { condition: service_healthy }
+      stock-service: { condition: service_healthy }
+      payment-service: { condition: service_healthy }
+      orders-service: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+      repairs-service: { condition: service_healthy }
+      assistant-service: { condition: service_healthy }
+    volumes:
+      - ./Backend/infrastructure/replicas/balancer.conf:/etc/nginx/balancer.conf:ro
+    ports:
+      - "127.0.0.1:8001:8001"
+      - "127.0.0.1:8002:8002"
+      - "127.0.0.1:8003:8003"
+      - "127.0.0.1:8004:8004"
+      - "127.0.0.1:${INSIGHTS_PORT:-8005}:8005"
+      - "127.0.0.1:${REPAIRS_PORT:-8006}:8006"
+      - "127.0.0.1:${ASSISTANT_PORT:-8007}:8007"
+      - "127.0.0.1:8008:8008"

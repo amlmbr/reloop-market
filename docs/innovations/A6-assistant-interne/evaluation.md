@@ -4,7 +4,7 @@ Les mesures de **qualité**, de **sécurité**, de **latence** et de **coût** s
 
 ## 1. Sécurité et logique (déterministes, sans modèle : fournisseurs et passerelle scriptés)
 
-`Backend/innovations/assistant-service/tests/unit/` — **97 tests**, tous passés.
+`Backend/services/assistant-service/tests/unit/` — **97 tests**, tous passés.
 
 | Risque | Test | Résultat |
 |---|---|---|

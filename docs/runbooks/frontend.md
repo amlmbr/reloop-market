@@ -80,14 +80,14 @@ Points connus avant un essai :
 
 ## Navigation responsive, favoris, composants (complément design)
 Voir [docs/design/responsive-and-motion.md](../design/responsive-and-motion.md). En pratique :
-- Coque unique `ResponsiveAppShell` (`Frontend/packages/ui/src/shell.tsx`) pilotée par **une** configuration de menu par application (`Frontend/apps/customer/src/nav.ts`, `NAV` dans `Frontend/apps/admin/src/shell.tsx`) ; mode choisi par la largeur : téléphone < 768, tablette 768–1023, bureau ≥ 1024 (`breakpoints` dans les tokens).
-- Boutique : favoris locaux par compte (`Frontend/apps/customer/src/favorites.tsx`), grille adaptative, filtres latéraux (bureau) ou feuille (autres), galerie, barre d'achat fixe sur téléphone (`Frontend/apps/customer/src/catalog-ui.tsx`), chronologie de commande.
+- Coque unique `ResponsiveAppShell` (`Frontend/packages/ui/src/shell.tsx`) pilotée par **une** configuration de menu par application (`Frontend/apps/customer/src/components/navigation.ts`, `NAV` dans `Frontend/apps/admin/src/components/Shell.tsx`) ; mode choisi par la largeur : téléphone < 768, tablette 768–1023, bureau ≥ 1024 (`breakpoints` dans les tokens).
+- Boutique : favoris locaux par compte (`Frontend/apps/customer/src/contexte/FavoritesProvider.tsx`), grille adaptative, filtres latéraux (bureau) ou feuille (autres), galerie, barre d'achat fixe sur téléphone (`Frontend/apps/customer/src/components/CatalogUi.tsx`), chronologie de commande.
 - Tests : `tests/e2e/specs/customer-responsive.spec.ts` et `admin-responsive.spec.ts` (largeurs 360, 390, 768, 1024, 1440). Captures réelles : `node --env-file=../../.env shots-responsive.mjs <dossier>` (depuis `tests/e2e`).
 - Thème Keycloak : `Backend/infrastructure/keycloak/theme/reloop/login/resources/css/reloop.css` (monté en lecture seule dans le conteneur ; rechargement du navigateur suffit).
 
 ## Tableau de bord et illustrations (refonte)
-- `Frontend/apps/admin/src/analytics.ts` : fonctions pures (séries horaires/journalières, indicateurs, variation vs période précédente, répartition, entonnoir, carte de chaleur Europe/Paris), testées (`analytics.test.ts`, 8 tests). Le chiffre d'affaires ne compte que les statuts payés.
-- `Frontend/apps/admin/src/dashboard.tsx` : page d'accueil du back-office ; toutes les valeurs viennent de l'API (commandes, stock, entrepôts, alertes, état du pipeline) ; une source en échec affiche « Indisponible » pour sa carte seulement.
+- `Frontend/apps/admin/src/services/analytics.ts` : fonctions pures (séries horaires/journalières, indicateurs, variation vs période précédente, répartition, entonnoir, carte de chaleur Europe/Paris), testées (`analytics.test.ts`, 8 tests). Le chiffre d'affaires ne compte que les statuts payés.
+- `Frontend/apps/admin/src/homeui/Dashboard.tsx` : page d'accueil du back-office ; toutes les valeurs viennent de l'API (commandes, stock, entrepôts, alertes, état du pipeline) ; une source en échec affiche « Indisponible » pour sa carte seulement.
 - `Frontend/packages/ui/src/charts.tsx` (graphiques SVG) et `Frontend/packages/ui/src/art.tsx` (`ProductArt`, `HeroArt`) : partagés par les deux applications ; dépendance `react-native-svg`.
 - `Card` cliquable : survol (web) = légère élévation, appui = enfoncement.
 

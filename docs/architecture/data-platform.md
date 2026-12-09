@@ -45,3 +45,10 @@ Compteurs cumulés par requête dans `analytics.pipeline_status` : valides, inva
 ## Schéma `analytics` (PostgreSQL, migrations dans `Backend/services/insights-service/db/migration`)
 `sales_by_minute`, `payments_by_minute`, `stock_levels` (colonne générée `available`), `alerts` (clé déterministe → idempotent), `pipeline_status` (+ signe de vie), `ingest_offsets`.
 Rôles : `analytics_owner` (migrations), `analytics_writer` (upserts du pipeline, ni DELETE ni DDL), `insights_svc` (SELECT seulement) ; aucun ne lit les schémas des autres services (testé).
+
+## Orchestration : Apache Airflow (2026-12-09, ADR-029)
+Profil Compose `orchestration` (à la demande, environ 1,4 Go) : `python scripts/up.py --orchestration` ou
+`docker compose --profile core --profile data --profile orchestration up -d`. Interface : `http://127.0.0.1:18085` (sans authentification, boucle locale seulement).
+Deux DAGs de **supervision en lecture seule** (`Backend/data/airflow/dags/`) : `reloop_pipeline_monitor` (toutes les 5 minutes : topics Kafka, application et quatre requêtes
+de Spark Structured Streaming) et `reloop_event_contract_check` (toutes les 15 minutes : derniers messages de chaque topic contre `envelope.v1.json`). Airflow ne démarre ni n'arrête
+le streaming. Nouveaux types d'événements : `order.cancelled` et `payment.refunded` (contrat et pipeline).

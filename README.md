@@ -40,11 +40,11 @@ Le projet vise les équipements **professionnels et embarqués** : machines à c
                  │  REST + GraphQL, jeton JWT dans chaque requête
                  ▼
  ┌───────────────────────────────────────────────────────────────┐
- │ Backend/gateway (NGINX)  :18081   (porte d'entrée unique)     │
+ │ gateway (NGINX)  :18081   (porte d'entrée unique)     │
  │ jeton vérifié (gateway-auth-service) · limite · route         │
  └──┬───────────┬───────────┬──────────┬──────────┬───────────┬───┘
     ▼           ▼           ▼          ▼          ▼           ▼
- orders      inventory   payment    catalog    insights   ┌── Backend/innovations ──┐
+ orders      inventory   payment    catalog    insights   ┌── services ──┐
  commandes   stock +     paiement   catalogue  indicateurs │ repairs-service  A1–A5, │
  + Saga      exemplaires simulé     (GraphQL)  + alertes   │  A8 (réparations,       │
  (Java)      (Java)      (Java)     (Python)   (Python)    │  plan d'achats, prévis.)│
@@ -73,41 +73,39 @@ Tableau détaillé des appels entre services : [docs/architecture/services-overv
 ```
 reloop-market/
 ├── Backend/                          Tout ce qui tourne côté serveur
-│   ├── gateway/                      API Gateway NGINX Open Source (routes, limitation d'appels, CORS) — point d'entrée public unique
-│   ├── services/                     Services métier de base
-│   │   ├── gateway-auth-service/     validateur JWT interne appelé par NGINX (Python, FastAPI)
-│   │   ├── auth-service/             connexion, jetons et rôles : façade devant Keycloak (Python, FastAPI)
-│   │   ├── api-gateway/              ancienne passerelle Spring Cloud Gateway (conservée : retour arrière)
-│   │   ├── orders-service/           commandes + Saga (Java)
-│   │   ├── stock-service/        stock, réservations, exemplaires (Java)
-│   │   ├── payment-service/          paiement simulé (Java)
-│   │   ├── reloop-common/            bibliothèque Java partagée (sécurité, idempotence, outbox)
+│   ├── contracts/                    contrats : OpenAPI (REST), GraphQL, gRPC, enveloppe d'événement
+│   ├── gateway/                      API Gateway NGINX (routes, limitation d'appels, CORS) : point d'entrée public unique
+│   ├── services/                     TOUS les services, de base et innovants
+│   │   ├── orders-service/           commandes, Saga, annulation, ticket de livraison (Java)
+│   │   ├── stock-service/            stock, réservations, exemplaires traçables (Java)
+│   │   ├── payment-service/          paiement et remboursement simulés (Java)
 │   │   ├── catalog-service/          catalogue GraphQL (Python, FastAPI)
-│   │   ├── insights-service/         indicateurs et alertes (Python, FastAPI)
-│   │   └── pom.xml · mvnw            construction Maven multi-modules (un Dockerfile et un .env.example par service)
-│   ├── innovations/                  Services INNOVANTS (séparés des services de base)
-│   │   ├── repairs-service/          A1 réparations · A3 rapprochement · A4 recommandations · A5 plan d'achats · A8 prévision
-│   │   └── assistant-service/        A6 assistant interne · A9 brouillons d'achat approuvables
-│   ├── data-platform/                outbox-relay, Spark (streaming), MinIO, générateur d'événements, catalogue de données
-│   ├── infrastructure/               Keycloak (realm, thème), Prometheus, Grafana, OpenTelemetry, Tempo, k8s/
-│   ├── database/                     amorçage PostgreSQL/MongoDB, jeux de données de démonstration
-│   ├── contracts/                    contrats : OpenAPI (REST), GraphQL, enveloppe d'événement
-│   ├── start-backend.ps1 / .sh       lance tout le Backend
-│   └── stop-backend.ps1 / .sh        arrête le Backend
-├── Frontend/                         Tout ce qui tourne dans le navigateur
-│   ├── apps/
-│   │   ├── customer/                 boutique client (Expo / React Native Web)
-│   │   └── admin/                    back-office (Expo / React Native Web)
+│   │   ├── auth-service/             connexion, jetons et rôles : façade devant Keycloak (Python)
+│   │   ├── gateway-auth-service/     validateur JWT interne appelé par NGINX (Python)
+│   │   ├── insights-service/         indicateurs et alertes (Python)
+│   │   ├── repairs-service/          innovation : A1 réparations · A3 rapprochement · A4 recommandations · A5 plan d'achats · A8 prévision
+│   │   ├── assistant-service/        innovation : A6 assistant (RAG, outils, droits) · A9 brouillons d'achat approuvables
+│   │   ├── reloop-common/            bibliothèque Java partagée (sécurité, idempotence, outbox)
+│   │   └── pom.xml · mvnw            construction Maven multi-modules
+│   ├── data/                         tout le traitement de données
+│   │   ├── outbox-relay/ · streaming/   relais de l'outbox vers Kafka · Spark Structured Streaming + Delta
+│   │   ├── airflow/                  orchestration (supervision Kafka et Spark)
+│   │   ├── minio/ · event-generator/    lac de données (S3) · générateur d'événements
+│   │   ├── catalog/                  catalogue de données
+│   │   └── database/                 amorçage PostgreSQL/MongoDB, jeux de données de démonstration
+│   ├── observability/                Prometheus, Grafana, OpenTelemetry, Tempo
+│   └── infrastructure/               Keycloak (realm, thème), certificats gRPC, k8s/
+├── Frontend/                         Tout ce qui tourne dans le navigateur (n'appelle que la gateway)
+│   ├── apps/customer/                boutique client (Expo / React Native Web)
+│   ├── apps/admin/                   back-office (Expo / React Native Web)
 │   ├── packages/                     design-tokens, ui, api-client, auth, shared-types (générés depuis l'OpenAPI)
-│   ├── start-frontend.ps1 / .sh      lance les deux applications web
-│   └── start-frontend-dev.ps1        mode développement (rechargement à chaud)
-├── tests/                            integration · contract · e2e (navigateur, Playwright)
+│   └── start-dev.ps1                 mode développement (rechargement à chaud)
+├── docs/                             ADR, schémas, dossier technique, runbooks, preuves, fiches A1…A10, matrices d'exigences
 ├── ci/                               contrôle exécuté à chaque commit (voir ci/README.md)
-├── scripts/                          outils : up.py (démarrage), setup.py (secrets), k8s.py, tests, recette A1–A10, sauvegarde
-├── docs/                             architecture, ADR, innovations/ (fiches A1…A10), runbooks, preuves d'exécution, matrices d'exigences
-├── compose.yaml                      tous les conteneurs (profils core, data, observability, batch)
-├── start-all.ps1 / .sh               lance TOUT (Backend + Frontend)
-├── stop-all.ps1 / .sh                arrête TOUT
+├── tests/                            integration · contract · e2e (navigateur, Playwright)
+├── scripts/                          outils : up.py (démarrage), setup.py (secrets), k8s.py, tests, recette, sauvegarde
+├── docker-compose.yml                tous les conteneurs (profils core, data, observability, batch, orchestration)
+├── start-all.ps1 / .sh               lance TOUT (Backend + Frontend) · stop-all.ps1 / .sh : arrête TOUT
 ├── package.json · package-lock.json  espace de travail npm (Frontend + tests e2e)
 ├── .env.example                      modèle de configuration (le vrai `.env` est généré, jamais versionné)
 └── README.md
@@ -116,7 +114,7 @@ reloop-market/
 ### Où est le code qui s'exécute ?
 Chaque service est découpé en couches qui portent le même nom partout ; le détail et la liste des fichiers déplacés sont dans [docs/architecture/structure-des-dossiers.md](docs/architecture/structure-des-dossiers.md) (décision : [ADR-012](docs/adr/ADR-012-structure-des-services.md)).
 
-| Besoin | Java (`Backend/services/<service>/src/main/java/com/reloop/<domaine>/`) | Python (`<service>/app/`) |
+| Besoin | Java (`Backend/services/<service>/src/main/java/com/reloop/<domaine>/`) | Python (`Backend/services/<service>/app/`) |
 |---|---|---|
 | Une route HTTP / GraphQL | `controller/` | `routers/` (catalogue : `graphql/queries.py`, `mutations.py`) |
 | Le format des requêtes et réponses | `dto/` (`…Request`, `…Response`) | `schemas/` |
@@ -140,15 +138,15 @@ Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/arch
 
 | ID | Innovation | Où | État vérifié |
 |---|---|---|---|
-| A1 | Demande de réparation (pièce principale + jusqu'à 3 pièces complémentaires) | `Backend/innovations/repairs-service` | Vérifié de bout en bout |
+| A1 | Demande de réparation (pièce principale + jusqu'à 3 pièces complémentaires) | `Backend/services/repairs-service` | Vérifié de bout en bout |
 | A2 | Traçabilité des exemplaires (réception, contrôle, réservation, installation) | `Backend/services/stock-service` | Vérifié de bout en bout |
-| A3 | Rapprochement automatique pièce ↔ demande, expliqué | `Backend/innovations/repairs-service` | Vérifié (pièce principale) |
-| A4 | Recommandations de pièces expliquées (règles) | `Backend/innovations/repairs-service` | Vérifié (V1 règles) |
-| A5 | Plan d'achats sous budget, mono et **multi-pièces** | `Backend/innovations/repairs-service` | Vérifié de bout en bout |
-| A6 | Assistant interne (outils, sources, droits, actions d'interface) | `Backend/innovations/assistant-service` | Vérifié en local (Llama) ; Foundry bloqué |
+| A3 | Rapprochement automatique pièce ↔ demande, expliqué | `Backend/services/repairs-service` | Vérifié (pièce principale) |
+| A4 | Recommandations de pièces expliquées (règles) | `Backend/services/repairs-service` | Vérifié (V1 règles) |
+| A5 | Plan d'achats sous budget, mono et **multi-pièces** | `Backend/services/repairs-service` | Vérifié de bout en bout |
+| A6 | Assistant interne (outils, sources, droits, actions d'interface) | `Backend/services/assistant-service` | Vérifié en local (Llama) ; Foundry bloqué |
 | A7 | Extraction de fiches techniques | — | Prévu |
-| A8 | Prévision de la demande | `Backend/innovations/repairs-service` | Vérifié partiellement |
-| A9 | Brouillons d'achat approuvables (fournisseur simulé) | `Backend/innovations/assistant-service` | Vérifié de bout en bout |
+| A8 | Prévision de la demande | `Backend/services/repairs-service` | Vérifié partiellement |
+| A9 | Brouillons d'achat approuvables (fournisseur simulé) | `Backend/services/assistant-service` | Vérifié de bout en bout |
 | A10 | Fine-tuning | — | Prévu |
 
 Détail, preuves et limites : [docs/innovations/](docs/innovations/README.md) et [docs/evidence/innovations-acceptance/RAPPORT.md](docs/evidence/innovations-acceptance/RAPPORT.md).
@@ -162,7 +160,7 @@ Le modèle de données est **générique** : les catégories (pompe, moteur, cap
 | Embarqué automobile | calculateur moteur (ECU), capteurs ABS, pompe de direction assistée, moteurs d'accessoires (10 références, 4 modèles de véhicule fictifs) | **catalogue + stock chargés** (2026-11-13) |
 | Embarqué aéronautique | calculateur FADEC, pompes hydrauliques de commande de vol, capteurs Pitot, servomoteurs de gouverne (10 références, 4 modèles d'appareil fictifs) | **catalogue + stock chargés** (2026-11-13) |
 
-Pour l'automobile et l'aéronautique : `python scripts/run_tests.py`-compatible, réutilise les 5 catégories et le schéma existants (`Backend/database/seeds/dataset.py#SECTORS`, fonction `build_extra_sector_products`). Une demande de réparation fonctionne déjà sur ces modèles (ex. « Citadine E-Compact 1 »), avec un rapprochement honnête : **aucun exemplaire n'y est pré-certifié** (comme pour le café, la certification vient des flux réels, pas du jeu de données), donc une demande répond `NO_MATCH` tant qu'aucun exemplaire n'a été reçu puis contrôlé pour ces références. Non fait : simulation de commandes/paiements pour ces secteurs (° volontairement, pour ne rien changer à l'historique café déjà testé), exemplaires certifiés pré-chargés, contrôles qualité spécifiques (traçabilité renforcée aéronautique, numéro de série réglementaire).
+Pour l'automobile et l'aéronautique : `python scripts/run_tests.py`-compatible, réutilise les 5 catégories et le schéma existants (`Backend/data/database/seeds/dataset.py#SECTORS`, fonction `build_extra_sector_products`). Une demande de réparation fonctionne déjà sur ces modèles (ex. « Citadine E-Compact 1 »), avec un rapprochement honnête : **aucun exemplaire n'y est pré-certifié** (comme pour le café, la certification vient des flux réels, pas du jeu de données), donc une demande répond `NO_MATCH` tant qu'aucun exemplaire n'a été reçu puis contrôlé pour ces références. Non fait : simulation de commandes/paiements pour ces secteurs (° volontairement, pour ne rien changer à l'historique café déjà testé), exemplaires certifiés pré-chargés, contrôles qualité spécifiques (traçabilité renforcée aéronautique, numéro de série réglementaire).
 
 Pour ajouter un autre secteur : un bloc dans `SECTORS` (modèles d'équipement, intitulés par catégorie, étiquettes, fourchettes de prix) ; aucun service, migration ni contrat à modifier.
 
@@ -218,10 +216,10 @@ La première fois, comptez **25 à 40 minutes** (construction des images) ; ensu
 | Je veux… | Commande (Windows) | Équivalent Linux/macOS |
 |---|---|---|
 | **Tout** (Backend + Frontend) | `.\start-all.ps1` | `./start-all.sh` |
-| **Seulement le Backend** | `.\Backend\start-backend.ps1` | `./Backend/start-backend.sh` |
-| **Seulement le Frontend** (Backend déjà lancé) | `.\Frontend\start-frontend.ps1` | `./Frontend/start-frontend.sh` |
-| Frontend en **mode développement** | `.\Frontend\start-frontend-dev.ps1` | `npx --workspace @reloop/customer expo start --web --port 8081` |
-| Arrêter le Backend | `.\Backend\stop-backend.ps1` | `./Backend/stop-backend.sh` |
+| **Seulement le Backend** | `python scripts/up.py --backend` | `python scripts/up.py --backend` |
+| **Seulement le Frontend** (Backend déjà lancé) | `python scripts/up.py --frontend` | `python scripts/up.py --frontend` |
+| Frontend en **mode développement** | `.\Frontend\start-dev.ps1` | `npx --workspace @reloop/customer expo start --web --port 8081` |
+| Arrêter sans effacer les données | `python scripts/up.py --down` | `python scripts/up.py --down` |
 | **Tout arrêter** | `.\stop-all.ps1` | `./stop-all.sh` |
 
 Les scripts appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--down`). Les données sont conservées à l'arrêt (volumes Docker) ; `docker compose ... down -v` les efface.
@@ -230,10 +228,10 @@ Les scripts appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--do
 ```bash
 python scripts/setup.py                       # 1. génère .env (secrets locaux aléatoires)
 python -m venv .venv                          # 2. environnement Python
-.venv/Scripts/python -m pip install -r Backend/database/requirements.txt
+.venv/Scripts/python -m pip install -r Backend/data/database/requirements.txt
 npm install                                   # 3. dépendances du Frontend
 docker compose --profile core --profile data --profile observability up -d --build   # 4. Backend
-.venv/Scripts/python Backend/database/seeds/seed.py                                    # 5. données de démonstration
+.venv/Scripts/python Backend/data/database/seeds/seed.py                                    # 5. données de démonstration
 npm run export:web -w @reloop/customer -w @reloop/admin                               # 6. construire le Frontend
 npx serve -s Frontend/apps/customer/dist -l 8081                                       #    (terminal 2)
 npx serve -s Frontend/apps/admin/dist -l 8082                                          #    (terminal 3)
@@ -272,7 +270,7 @@ Lancez les niveaux **un par un** (un seul niveau par appel).
 
 **Dépendances des tests** : `start-all` n'installe dans `.venv` que celles des bases. Avant les niveaux `unit`, `contract` et `integration`, installez celles des services :
 ```bash
-.venv/Scripts/pip install -r Backend/services/catalog-service/requirements.txt -r Backend/services/insights-service/requirements.txt -r Backend/services/gateway-auth-service/requirements.txt -r Backend/services/auth-service/requirements.txt -r Backend/innovations/repairs-service/requirements.txt -r Backend/innovations/assistant-service/requirements.txt
+.venv/Scripts/pip install -r Backend/services/catalog-service/requirements.txt -r Backend/services/insights-service/requirements.txt -r Backend/services/gateway-auth-service/requirements.txt -r Backend/services/auth-service/requirements.txt -r Backend/services/repairs-service/requirements.txt -r Backend/services/assistant-service/requirements.txt
 ```
 (vérifié le 2026-11-23 sur une copie vierge : sans cela, `tests/integration/auth/test_catalog_graphql.py` échoue avec `No module named 'fastapi'`).
 
@@ -284,7 +282,7 @@ git config core.hooksPath ci/hooks
 Détail : [ci/README.md](ci/README.md).
 
 ## Deux instances par service (Compose)
-Surcouche pour éprouver les envois simultanés avec deux copies de chaque service ; commandes de démarrage et de retour en tête de [compose.replicas.yaml](compose.replicas.yaml).
+Surcouche pour éprouver les envois simultanés avec deux copies de chaque service ; commandes de démarrage et de retour en tête de [docker-compose.replicas.yml](docker-compose.replicas.yml).
 
 ## Kubernetes (registre de services)
 Les services applicatifs, PostgreSQL, MongoDB et Keycloak se déploient dans un cluster `kind` local (deux nœuds de travail, deux copies de chaque service), sans la pile Compose en marche ; chaque `Service` Kubernetes porte le même nom que sous Compose.
@@ -324,7 +322,7 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - Conventions du dépôt : [AGENTS.md](AGENTS.md)
 - Idempotence de chaque POST : [docs/idempotence.md](docs/idempotence.md)
 - Avancement et statuts réels : [docs/progress.md](docs/progress.md) · exigences : [docs/requirements-matrix.md](docs/requirements-matrix.md)
-- Backend : [Backend/README.md](Backend/README.md) · Frontend : [Frontend/README.md](Frontend/README.md) · Innovations : [Backend/innovations/README.md](Backend/innovations/README.md)
+- Services (y compris les innovations) : [Backend/services/README.md](Backend/services/README.md) · Interfaces : [Frontend/README.md](Frontend/README.md) · Données : [Backend/data/README.md](Backend/data/README.md)
 
 ## Contribution et encadrement
 Équipe : à renseigner. Projet réalisé dans le cadre d'un projet EFREI. Encadrement : à renseigner.

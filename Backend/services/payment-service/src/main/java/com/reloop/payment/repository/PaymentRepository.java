@@ -58,6 +58,12 @@ public class PaymentRepository {
                 .params(outcome, providerReference, paymentId).update();
     }
 
+    /** Passe SUCCEEDED -> REFUNDED ; renvoie 0 si le paiement n'était pas à l'état SUCCEEDED (déjà remboursé, refusé, inconnu). */
+    public int refund(UUID paymentId, String reference, String reason) {
+        return jdbc.sql("UPDATE payments SET status = 'REFUNDED', refunded_at = now(), refund_reference = ?, refund_reason = ?, version = version + 1 WHERE id = ? AND status = 'SUCCEEDED'")
+                .params(reference, reason, paymentId).update();
+    }
+
     public int nextAttemptNo(UUID paymentId) {
         return jdbc.sql("SELECT COALESCE(max(attempt_no), 0) + 1 FROM payment_attempts WHERE payment_id = ?").param(paymentId).query(Integer.class).single();
     }

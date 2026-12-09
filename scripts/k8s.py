@@ -95,15 +95,15 @@ def config_map(name: str, files: dict[str, Path]) -> None:
 
 def repository_files() -> list[dict]:
     """Les ConfigMap reprennent les fichiers du dépôt (une seule définition avec Compose). Renvoie le plan de montage du thème Keycloak."""
-    database, backend = ROOT / "Backend" / "database", ROOT / "Backend"
+    database = ROOT / "Backend" / "data" / "database"
     config_map("db-bootstrap-sql", {p.name: p for p in (database / "postgres" / "bootstrap").glob("*.sql")})
     config_map("mongo-init-js", {"init-catalog.js": database / "mongodb" / "init-catalog.js"})
     for schema, service in (("orders", "orders-service"), ("inventory", "stock-service"), ("payments", "payment-service")):
-        config_map(f"flyway-{schema}-sql", {p.name: p for p in (backend / "services" / service / "src" / "main" / "resources" / "db" / "migration").glob("*.sql")})
-    config_map("grpc-certs-script", {"gen-certs.sh": backend / "infrastructure" / "grpc" / "gen-certs.sh", "publish-certs.py": K8S / "publish-certs.py"})
-    minio = backend / "data-platform" / "minio"
+        config_map(f"flyway-{schema}-sql", {p.name: p for p in (ROOT / "Backend" / "services" / service / "src" / "main" / "resources" / "db" / "migration").glob("*.sql")})
+    config_map("grpc-certs-script", {"gen-certs.sh": ROOT / "Backend" / "infrastructure" / "grpc" / "gen-certs.sh", "publish-certs.py": K8S / "publish-certs.py"})
+    minio = ROOT / "Backend" / "data" / "minio"
     config_map("minio-init-files", {"init.sh": minio / "init.sh", "pipeline-policy.json": minio / "pipeline-policy.json"})
-    keycloak = backend / "infrastructure" / "keycloak"
+    keycloak = ROOT / "Backend" / "infrastructure" / "keycloak"
     config_map("keycloak-realm", {"reloop-realm.json": keycloak / "realm" / "reloop-realm.json"})
     theme = {p.relative_to(keycloak / "theme" / "reloop").as_posix(): p for p in sorted((keycloak / "theme" / "reloop").rglob("*")) if p.is_file()}
     config_map("keycloak-theme", {path.replace("/", "__"): file for path, file in theme.items()})
@@ -124,7 +124,7 @@ def rolled_out(name: str) -> None:
 
 def load_demo_data(env: dict[str, str]) -> None:
     """Le chargeur de données du dépôt, pointé sur les bases du cluster (relançable : rien n'est écrit deux fois)."""
-    r = subprocess.run([sys.executable, str(ROOT / "Backend" / "database" / "seeds" / "seed.py")], env={**os.environ, **env, **HOST_PORTS},
+    r = subprocess.run([sys.executable, str(ROOT / "Backend" / "data" / "database" / "seeds" / "seed.py")], env={**os.environ, **env, **HOST_PORTS},
                        capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise SystemExit(f"chargement des données en échec (lancez ce script avec .venv) :\n{r.stderr[-1500:]}")

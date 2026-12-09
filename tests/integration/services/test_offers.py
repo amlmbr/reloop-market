@@ -1,11 +1,14 @@
 """Remises « acheté avec » de bout en bout sur la pile réelle : publication réservée à l'administration, devis, commande facturée au prix
 remisé (paiement compris), remise après achat une seule fois, et cohérence avec les recommandations du modèle.
 Les offres publiées avant ces tests sont remises en place à la fin."""
+import uuid
+
 import httpx
 import pytest
 
-from conftest import CATALOG, ORDERS, PAYMENT, auth, q
+from conftest import CATALOG, INVENTORY, ORDERS, PAYMENT, auth, q
 from common import pg_connect
+from run_guard import new_sku
 from test_orders_service import get_order, make_product, order  # noqa: F401  (make_product est une fixture)
 
 GATEWAY = "http://127.0.0.1:18081"
@@ -117,3 +120,33 @@ def test_recommended_discount_is_the_price_the_server_charges(tokens):
     assert item["discount_percent"] == 15 and item["with_product_id"] == trigger["productId"]
     line = next(x for x in quote(customer, (trigger["productId"], 1), (picked, 1), base=GATEWAY).json()["lines"] if x["product_id"] == picked)
     assert line["unit_price_cents"] == item["discounted_price_cents"]
+
+
+def test_a_product_added_today_is_recommended_without_retraining(tokens):
+    """Un moteur aéronautique ajouté au catalogue, compatible avec un équipement existant : proposé et déclencheur de propositions, marqué « estimé »."""
+    manager, customer = tokens["catalog_manager"], tokens["customer"]
+
+    def catalog(token, query, variables=None):
+        r = httpx.post(CATALOG, json={"query": query, "variables": variables or {}}, headers=auth(token), timeout=30)
+        assert r.status_code == 200 and not r.json().get("errors"), r.text
+        return r.json()["data"]
+
+    aero = catalog(customer, "{ products(filter:{lifecycle: PUBLISHED, status: ACTIVE, sector: AERONAUTICS}, sort: NAME_ASC, pageSize:50){ "
+                             "items{ productId category compatibility{ equipmentModel } } } }")["products"]["items"]
+    host = next(p for p in aero if p["category"] != "MOTOR" and p["compatibility"])
+    model = host["compatibility"][0]["equipmentModel"]
+    new = catalog(manager, "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }", {"i": {
+        "sku": new_sku("T"), "name": "Moteur d'essai aéronautique", "category": "MOTOR", "sector": "AERONAUTICS", "priceCents": 90000, "publish": True,
+        "attributes": {"voltage": 24, "power_w": 400, "rotation_speed_rpm": 3000},
+        "compatibility": [{"equipmentModel": model, "validated": False}]}})["createProduct"]["productId"]
+    r = httpx.post(f"{INVENTORY}/v1/inventory", json={"product_id": new, "warehouse_id": 3, "quantity": 5},
+                   headers={**auth(tokens["service_account"]), "Idempotency-Key": "offres-" + uuid.uuid4().hex}, timeout=30)
+    assert r.status_code == 201, r.text
+
+    def recommend(pid):
+        r = httpx.get(f"{GATEWAY}/v1/recommendations/basket", params={"product_ids": pid, "limit": 20}, headers=auth(customer), timeout=60)
+        assert r.status_code == 200, r.text
+        return {i["product_id"]: i for i in r.json()["items"]}
+
+    assert recommend(new), "acheter le nouveau produit doit donner des propositions"
+    assert recommend(host["productId"])[new]["estimated"] is True

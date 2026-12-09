@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Outbox transactionnelle : l'événement est écrit dans la MÊME transaction que la donnée métier (appeler depuis une
  * méthode @Transactional). Un relais (incrément 4) le publie vers Kafka en at-least-once ; event_id sert à dédupliquer.
- * Enveloppe : contracts/events/envelope.v1.json. Aucun secret ni donnée personnelle dans le payload.
+ * Enveloppe : Backend/contracts/events/envelope.v1.json. Aucun secret ni donnée personnelle dans le payload.
  */
 @Component
 public class OutboxWriter {

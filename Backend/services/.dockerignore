@@ -2,3 +2,9 @@
 catalog-service
 **/.idea
 **/*.iml
+# Services Python : leur contexte de construction est leur propre dossier (voir docker-compose.yml) ; ils n'ont rien à faire dans le contexte Java.
+auth-service
+gateway-auth-service
+insights-service
+repairs-service
+assistant-service

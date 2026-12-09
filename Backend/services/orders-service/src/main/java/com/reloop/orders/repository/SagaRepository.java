@@ -42,7 +42,7 @@ public class SagaRepository {
 
     /** Vrai si la saga est terminée ou si son bail de reprise est échu (exécutant disparu). */
     public boolean abandoned(long orderId) {
-        return jdbc.sql("SELECT state IN ('COMPLETED','COMPENSATED','FAILED') OR next_action_at IS NULL OR next_action_at <= now() FROM saga_instances WHERE order_id = ?")
+        return jdbc.sql("SELECT state IN ('COMPLETED','COMPENSATED','FAILED','CANCELLED') OR next_action_at IS NULL OR next_action_at <= now() FROM saga_instances WHERE order_id = ?")
                 .param(orderId).query(Boolean.class).single();
     }
 
@@ -59,6 +59,14 @@ public class SagaRepository {
                 WHERE id = ? AND version = ?""")
                 .params(state, mapper.writeValueAsString(steps), reservationId, paymentId, error, attempts, nextAction, nextAction, (double) delaySeconds, s.id(), s.version())
                 .update();
+    }
+
+    /** Rouvre la saga d'une commande payée pour l'annuler (remboursement puis libération du stock) ; 0 si elle n'est pas à l'état COMPLETED. */
+    public int startCancellation(long orderId) {
+        return jdbc.sql("""
+                UPDATE saga_instances SET state = 'CANCELLING', steps_completed = steps_completed || '["CANCEL_REQUESTED"]'::jsonb, attempt_count = 0, last_error = NULL,
+                       next_action = 'ADVANCE', next_action_at = now() + interval '30 seconds', version = version + 1
+                WHERE order_id = ? AND state = 'COMPLETED'""").param(orderId).update();
     }
 
     // ---- réconciliateur --------------------------------------------------------------------------------------

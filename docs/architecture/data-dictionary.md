@@ -144,7 +144,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `order_status_history_to_valid` | CHECK | `CHECK ((to_status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text])))` |
+| `order_status_history_to_valid` | CHECK | `CHECK ((to_status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text])))` |
 | `order_status_history_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id)` |
 | `order_status_history_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 
@@ -185,7 +185,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | Contrainte | Type | Définition |
 |---|---|---|
 | `orders_currency_check` | CHECK | `CHECK (((currency)::text = upper((currency)::text)))` |
-| `orders_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text])))` |
+| `orders_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text])))` |
 | `orders_total_cents_check` | CHECK | `CHECK ((total_cents >= 0))` |
 | `orders_customer_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (customer_id) REFERENCES orders.customers(id)` |
 | `orders_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
@@ -245,7 +245,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 |---|---|---|
 | `saga_instances_attempt_count_check` | CHECK | `CHECK ((attempt_count >= 0))` |
 | `saga_next_action_pair` | CHECK | `CHECK (((next_action IS NULL) = (next_action_at IS NULL)))` |
-| `saga_state_valid` | CHECK | `CHECK ((state = ANY (ARRAY['STARTED'::text, 'STOCK_RESERVING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAYMENT_UNKNOWN'::text, 'COMPLETED'::text, 'COMPENSATING'::text, 'COMPENSATED'::text, 'COMPENSATION_FAILED'::text, 'FAILED'::text])))` |
+| `saga_state_valid` | CHECK | `CHECK ((state = ANY (ARRAY['STARTED'::text, 'STOCK_RESERVING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAYMENT_UNKNOWN'::text, 'COMPLETED'::text, 'COMPENSATING'::text, 'COMPENSATED'::text, 'COMPENSATION_FAILED'::text, 'FAILED'::text, 'CANCELLING'::text, 'CANCELLED'::text])))` |
 | `saga_instances_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id)` |
 | `saga_instances_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `saga_instances_order_id_key` | UNIQUE | `UNIQUE (order_id)` |
@@ -255,6 +255,46 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `saga_instances_order_id_key` | `CREATE UNIQUE INDEX saga_instances_order_id_key ON orders.saga_instances USING btree (order_id)` |
 | `saga_instances_pkey` | `CREATE UNIQUE INDEX saga_instances_pkey ON orders.saga_instances USING btree (id)` |
 | `saga_next_action_idx` | `CREATE INDEX saga_next_action_idx ON orders.saga_instances USING btree (next_action_at) WHERE (next_action IS NOT NULL)` |
+
+### `orders.shipments` (table)
+
+Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, livraison, annulation avec motif.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `order_id` | bigint | non |  |  |
+| `ticket_number` | text | non |  |  |
+| `carrier` | text | non | 'Transporteur simulé'::text |  |
+| `status` | text | non | 'TICKET_ISSUED'::text |  |
+| `issued_at` | timestamp with time zone | non | now() |  |
+| `picked_up_at` | timestamp with time zone | oui |  |  |
+| `delivered_at` | timestamp with time zone | oui |  |  |
+| `cancel_reason_code` | text | oui |  |  |
+| `cancel_reason_text` | text | oui |  |  |
+| `cancel_requested_by` | text | oui |  |  |
+| `cancel_requested_at` | timestamp with time zone | oui |  |  |
+| `cancelled_at` | timestamp with time zone | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `shipments_cancel_reason_code_check` | CHECK | `CHECK ((cancel_reason_code = ANY (ARRAY['CHANGED_MIND'::text, 'ORDERED_BY_MISTAKE'::text, 'FOUND_BETTER_PRICE'::text, 'DELIVERY_TOO_LONG'::text, 'WRONG_PRODUCT'::text, 'OTHER'::text])))` |
+| `shipments_cancel_reason_text_check` | CHECK | `CHECK (((cancel_reason_text IS NULL) OR (length(cancel_reason_text) <= 300)))` |
+| `shipments_cancel_request_complete` | CHECK | `CHECK (((cancel_reason_code IS NULL) = (cancel_requested_at IS NULL)))` |
+| `shipments_cancelled_has_reason` | CHECK | `CHECK (((status <> 'CANCELLED'::text) OR ((cancel_reason_code IS NOT NULL) AND (cancelled_at IS NOT NULL))))` |
+| `shipments_other_needs_text` | CHECK | `CHECK (((cancel_reason_code IS DISTINCT FROM 'OTHER'::text) OR (length(btrim(COALESCE(cancel_reason_text, ''::text))) > 0)))` |
+| `shipments_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['TICKET_ISSUED'::text, 'PICKED_UP'::text, 'DELIVERED'::text, 'CANCELLED'::text])))` |
+| `shipments_ticket_number_check` | CHECK | `CHECK ((ticket_number ~ '^LIV-[0-9]{8}-[A-Z0-9]{6}$'::text))` |
+| `shipments_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id)` |
+| `shipments_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `shipments_order_id_key` | UNIQUE | `UNIQUE (order_id)` |
+| `shipments_ticket_number_key` | UNIQUE | `UNIQUE (ticket_number)` |
+
+| Index | Définition |
+|---|---|
+| `shipments_order_id_key` | `CREATE UNIQUE INDEX shipments_order_id_key ON orders.shipments USING btree (order_id)` |
+| `shipments_pkey` | `CREATE UNIQUE INDEX shipments_pkey ON orders.shipments USING btree (id)` |
+| `shipments_ticket_number_key` | `CREATE UNIQUE INDEX shipments_ticket_number_key ON orders.shipments USING btree (ticket_number)` |
 
 ### Triggers
 
@@ -760,23 +800,29 @@ Rôles : `payments_owner / payments_svc` (propriétaire pour les migrations / ex
 | `version` | bigint | non | 0 |  |
 | `created_at` | timestamp with time zone | non | now() |  |
 | `updated_at` | timestamp with time zone | non | now() |  |
+| `refunded_at` | timestamp with time zone | oui |  |  |
+| `refund_reference` | text | oui |  |  |
+| `refund_reason` | text | oui |  | Code technique du motif (ex. ORDER_CANCELLED) ; le motif détaillé du client reste dans orders.shipments. |
 
 | Contrainte | Type | Définition |
 |---|---|---|
 | `payments_amount_cents_check` | CHECK | `CHECK ((amount_cents > 0))` |
 | `payments_currency_check` | CHECK | `CHECK (((currency)::text = upper((currency)::text)))` |
 | `payments_provider_check` | CHECK | `CHECK ((provider = 'SIMULATED'::text))` |
-| `payments_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SUCCEEDED'::text, 'DECLINED'::text, 'UNKNOWN'::text])))` |
+| `payments_refund_complete` | CHECK | `CHECK (((status = 'REFUNDED'::text) = ((refunded_at IS NOT NULL) AND (refund_reference IS NOT NULL))))` |
+| `payments_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SUCCEEDED'::text, 'DECLINED'::text, 'UNKNOWN'::text, 'REFUNDED'::text])))` |
 | `payments_succeeded_has_reference` | CHECK | `CHECK (((status <> 'SUCCEEDED'::text) OR (provider_reference IS NOT NULL)))` |
 | `payments_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `payments_order_id_key` | UNIQUE | `UNIQUE (order_id)` |
 | `payments_provider_reference_key` | UNIQUE | `UNIQUE (provider_reference)` |
+| `payments_refund_reference_key` | UNIQUE | `UNIQUE (refund_reference)` |
 
 | Index | Définition |
 |---|---|
 | `payments_order_id_key` | `CREATE UNIQUE INDEX payments_order_id_key ON payments.payments USING btree (order_id)` |
 | `payments_pkey` | `CREATE UNIQUE INDEX payments_pkey ON payments.payments USING btree (id)` |
 | `payments_provider_reference_key` | `CREATE UNIQUE INDEX payments_provider_reference_key ON payments.payments USING btree (provider_reference)` |
+| `payments_refund_reference_key` | `CREATE UNIQUE INDEX payments_refund_reference_key ON payments.payments USING btree (refund_reference)` |
 | `payments_status_created_idx` | `CREATE INDEX payments_status_created_idx ON payments.payments USING btree (status, created_at DESC)` |
 
 ### Triggers

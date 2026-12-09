@@ -24,10 +24,12 @@
       "type": "string",
       "enum": [
         "order.created",
+        "order.cancelled",
         "reservation.created",
         "stock.movement",
         "payment.succeeded",
         "payment.declined",
+        "payment.refunded",
         "unit.received",
         "unit.quality_checked",
         "unit.reserved",
@@ -69,6 +71,13 @@
       "currency",
       "items[product_id, quantity, unit_price_cents]"
     ],
+    "order.cancelled": [
+      "order_id",
+      "customer_id",
+      "total_cents",
+      "currency",
+      "reason_code  (CHANGED_MIND, ORDERED_BY_MISTAKE, FOUND_BETTER_PRICE, DELIVERY_TOO_LONG, WRONG_PRODUCT, OTHER)"
+    ],
     "reservation.created": [
       "reservation_id",
       "order_id",
@@ -97,6 +106,15 @@
       "currency",
       "provider = SIMULATED",
       "decline_reason"
+    ],
+    "payment.refunded": [
+      "payment_id",
+      "order_id",
+      "amount_cents",
+      "currency",
+      "provider = SIMULATED",
+      "refund_reference",
+      "reason"
     ],
     "unit.received": [
       "unit_id",

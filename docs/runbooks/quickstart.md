@@ -1,6 +1,6 @@
 # Démarrage rapide : tout lancer, pas à pas
 
-> **Le plus simple** : `start-all.ps1` (Windows) ou `./start-all.sh` à la racine lance tout ; `Backend/start-backend.*` et `Frontend/start-frontend.*` lancent chaque moitié. Voir le [README](../../README.md#lancer-le-projet). Le détail ci-dessous explique chaque étape.
+> **Le plus simple** : `start-all.ps1` (Windows) ou `./start-all.sh` à la racine lance tout ; `python scripts/up.py --backend` et `python scripts/up.py --frontend` lancent chaque moitié. Voir le [README](../../README.md#lancer-le-projet). Le détail ci-dessous explique chaque étape.
 
 Trois façons de démarrer selon ce que vous voulez voir. Tous les ports sont liés à `127.0.0.1`.
 
@@ -12,11 +12,11 @@ Trois façons de démarrer selon ce que vous voulez voir. Tous les ports sont li
 
 ## A. Bases de démonstration (PostgreSQL + MongoDB déjà remplies)
 ```bash
-docker load -i Backend/database/demo/dist/reloop-demo-images.tar.gz     # si vous avez reçu le fichier ; sinon : python scripts/build_demo_images.py
-docker compose -f Backend/database/demo/dist/compose.demo.yaml up -d
+docker load -i Backend/data/database/demo/dist/reloop-demo-images.tar.gz     # si vous avez reçu le fichier ; sinon : python scripts/build_demo_images.py
+docker compose -f Backend/data/database/demo/dist/compose.demo.yaml up -d
 ```
 PostgreSQL `postgresql://postgres:reloop_demo@127.0.0.1:55433/reloop` · MongoDB `mongodb://reloop_demo:reloop_demo@127.0.0.1:57018/reloop_catalog?authSource=admin`.
-Contenu, requêtes d'exemple et avertissements : `Backend/database/demo/README-DEMO.md`. Ces mots de passe sont publics : démonstration locale uniquement.
+Contenu, requêtes d'exemple et avertissements : `Backend/data/database/demo/README-DEMO.md`. Ces mots de passe sont publics : démonstration locale uniquement.
 > Vos installations locales de PostgreSQL / MongoDB ne sont pas touchées : les images utilisent les ports 55433 et 57018 (le projet complet : 55432 et 57017).
 
 ## B. Plateforme complète
@@ -28,14 +28,14 @@ python scripts/setup.py
 
 # 2. outils de test et de seed
 python -m venv .venv
-.venv/Scripts/python -m pip install -r Backend/database/requirements.txt          # Linux/macOS : .venv/bin/python
+.venv/Scripts/python -m pip install -r Backend/data/database/requirements.txt          # Linux/macOS : .venv/bin/python
 npm install
 
 # 3. tout démarrer (bases, migrations, Keycloak, 7 services, Kafka, Spark, MinIO, Prometheus, Grafana…)
 docker compose --profile core --profile data --profile observability up -d --build
 
 # 4. jeu de données synthétique (une seule fois, quand postgres et mongo sont « healthy »)
-.venv/Scripts/python Backend/database/seeds/seed.py
+.venv/Scripts/python Backend/data/database/seeds/seed.py
 
 # 5. interfaces web (build de production servi en statique sur les origines autorisées par Keycloak)
 npm run export:web -w @reloop/customer
@@ -69,10 +69,10 @@ Suite complète des tests et temps attendus : `AGENTS.md`.
 
 ### Démonstrations utiles
 ```bash
-python Backend/data-platform/event-generator/generate.py --scenario chaos --orders 40     # événements synthétiques : doublons, retards, invalides
+python Backend/data/event-generator/generate.py --scenario chaos --orders 40     # événements synthétiques : doublons, retards, invalides
 python scripts/reset_data_platform.py --yes                                      # remet Kafka / MinIO / analytics à zéro (garde les données métier)
 docker compose --profile core --profile data --profile batch run --rm spark-batch   # réconciliation batch vs streaming
-python Backend/data-platform/catalog/gen_catalog.py                                      # catalogue de données généré
+python Backend/data/catalog/gen_catalog.py                                      # catalogue de données généré
 ```
 
 ### Arrêter / nettoyer

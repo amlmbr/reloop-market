@@ -10,7 +10,7 @@
 4. **Limitation d'appels** : `limit_req` par **identité vérifiée** (`sub`, 20 r/s, rafale 60 : mêmes valeurs qu'avant), appliquée après une redirection interne (`try_files` → `@routed`), car `limit_req` précède `auth_request` dans les phases NGINX ; filet par adresse TCP ; `limit_conn` en amont.
 5. **Échec fermé** : validateur indisponible ⇒ `503 AUTH_UNAVAILABLE`, jamais un accès.
 6. **Résolution dynamique des services** (`resolver 127.0.0.11` + variables dans `proxy_pass`) plutôt que des blocs `upstream` figés au démarrage.
-7. **Retour arrière conservé** : le module Spring et son image restent construisibles ; service Compose `api-gateway-spring` (profil `rollback`) reprenant le nom DNS `api-gateway`. Procédure testée : [gateway-rollback.md](../runbooks/gateway-rollback.md).
+7. **Retour arrière** : il a été testé le 2026-11-20. Le 2026-12-09, le module Spring `api-gateway`, son service Compose `api-gateway-spring` et le runbook ont été **retirés** du dépôt (doublon avec le dossier `Backend/gateway/`, mise en conformité avec l'arborescence du cours). Le code reste récupérable dans l'historique Git (commit 081ca93 et antérieurs).
 8. **Observabilité** : `nginx-prometheus-exporter` (compteurs), `gwauth_*` (validateur), spans `ngx_otel_module` → `spanmetrics` (durée et statut par route), journal d'accès JSON.
 
 ## Choix du langage du validateur (justification)

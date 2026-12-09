@@ -13,15 +13,30 @@ Deux applications **Expo / React Native Web** (le même code peut cibler le mobi
 | `packages/auth` | Connexion OIDC (PKCE) partagée. |
 | `packages/shared-types` | Types **générés** depuis `Backend/contracts/openapi` (`npm run gen:types`). |
 
-## Lancer le Frontend
-Le Backend doit déjà tourner (`Backend/start-backend`).
+## Lancer les interfaces
+Le Backend doit déjà tourner (`python scripts/up.py --backend`).
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Frontend\start-frontend.ps1        # build de production servi sur 8081 et 8082
-powershell -ExecutionPolicy Bypass -File .\Frontend\start-frontend-dev.ps1    # mode développement (rechargement à chaud), boutique
+python scripts/up.py --frontend                                # build de production servi sur 8081 et 8082
+powershell -ExecutionPolicy Bypass -File .\Frontend\start-dev.ps1    # mode développement (rechargement à chaud), boutique
 ```
-```bash
-./Frontend/start-frontend.sh
+
+## Organisation d'une application (même forme pour la boutique et le back-office)
+Même découpage que le dépôt de référence (`src/` : axiosapi, components, contexte, homeui, loginui, pages, services), adapté à React Native multiplateforme (web, Android, iOS).
+
 ```
+apps/<customer|admin>/
+├── app/                routes Expo Router : un fichier = une route = UNE ligne qui rend une page (+ les _layout)
+├── assets/ public/     images, film d'accueil ; page web
+└── src/
+    ├── api/            ≈ axiosapi : config.ts (adresse de la passerelle) et ApiProvider.tsx (client d'API avec le jeton en mémoire)
+    ├── components/     composants réutilisables (carte produit, coque de navigation, assistant, formulaire de réparation…)
+    ├── contexte/       états partagés : panier, favoris, assistant, droits du back-office
+    ├── homeui/         écran d'accueil (boutique) ou vue d'ensemble (back-office) et ses blocs
+    ├── loginui/        retour de connexion Keycloak (AuthCallbackPage)
+    ├── pages/          un écran par route : Catalogue, Panier, Commande, Produit, Réparations… (admin : Commandes, Logistique, Réceptions…)
+    └── services/       appels à l'API (queries.ts, TanStack Query) et logique pure testée (règles, calculs, actions de l'assistant)
+```
+Une page ne contient pas d'appel réseau direct : elle passe par `services/queries.ts`. Les tests unitaires (`*.test.ts`) sont à côté du module testé dans `services/`.
 
 ## Règles
 Jetons en mémoire seulement (jamais en stockage navigateur) ; jamais de secret dans une variable `EXPO_PUBLIC_*` ; un écran sans traitement derrière affiche « Indisponible », jamais de chiffres inventés ; états des composants exposés en `aria-*`.

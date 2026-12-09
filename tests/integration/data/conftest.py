@@ -15,14 +15,14 @@ from confluent_kafka.admin import AdminClient
 from deltalake import DeltaTable
 
 ROOT = Path(__file__).resolve().parents[3]
-for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 
 import kc  # noqa: E402
 from common import pg_connect, pg_superuser  # noqa: E402
 from run_guard import new_sku  # noqa: E402  (SKU marqué par l'identité de l'exécution : voir tests/run_guard.py)
 
-GENERATOR = ROOT / "Backend" / "data-platform" / "event-generator" / "generate.py"
+GENERATOR = ROOT / "Backend" / "data" / "event-generator" / "generate.py"
 KAFKA = f"127.0.0.1:{os.environ.get('KAFKA_EXTERNAL_PORT', '19092')}"
 MINIO = f"http://127.0.0.1:{os.environ.get('MINIO_API_PORT', '19000')}"
 GATEWAY = f"http://127.0.0.1:{os.environ.get('GATEWAY_PORT', '18081')}"

@@ -7,26 +7,26 @@ Une recherche web non concluante n'est pas une vérification.
 
 | Composant | Version | Où | Vérification |
 |---|---|---|---|
-| PostgreSQL | `postgres:16.6` | compose.yaml | image tirée, migrations et 107 tests exécutés |
-| MongoDB | `mongo:7.0.16` | compose.yaml | idem (authentification activée) |
-| Flyway | `flyway/flyway:11.3.4` | compose.yaml | migrations appliquées depuis une base vide, relance « up to date » |
+| PostgreSQL | `postgres:16.6` | docker-compose.yml | image tirée, migrations et 107 tests exécutés |
+| MongoDB | `mongo:7.0.16` | docker-compose.yml | idem (authentification activée) |
+| Flyway | `flyway/flyway:11.3.4` | docker-compose.yml | migrations appliquées depuis une base vide, relance « up to date » |
 | Docker Compose | v2.37.1 (Docker Desktop) | poste | `docker compose config` / `up` |
-| Keycloak | `quay.io/keycloak/keycloak:26.8.1` | compose.yaml | version lue sur keycloak.org/downloads ; image tirée ; realm importé ; 76 tests |
+| Keycloak | `quay.io/keycloak/keycloak:26.8.1` | docker-compose.yml | version lue sur keycloak.org/downloads ; image tirée ; realm importé ; 76 tests |
 | Python (outillage de tests) | 3.12.0 | poste | venv `.venv` |
 | catalog-service | fastapi 0.162.0, strawberry-graphql 0.339.1, PyJWT 2.15.1, cryptography 50.0.2, pydantic 2.14.2, starlette 1.10.0, uvicorn 0.54.0, pymongo 4.13.2 | `Backend/services/catalog-service/requirements.txt` ; image `python:3.12-slim` | image construite et exécutée ; tests unitaires + intégration |
 | Java | Temurin 21.0.13 (`eclipse-temurin:21-jre`), compilation `maven:3.9-eclipse-temurin-21`, Maven 3.9.9 (wrapper) | Backend/services/Dockerfile | jars construits et exécutés |
 | Spring Boot | 4.1.2 (spring.io/projects/spring-boot, 2026-11-03) | Backend/services/pom.xml | 3 services démarrés, 97 tests |
 | Spring Cloud | 2025.1.2 « Oakwood » (spring.io/projects/spring-cloud : 4.1.x pris en charge à partir de 2025.1.2) | Backend/services/pom.xml (BOM) | utilisé par la gateway |
-| NGINX (gateway publique) | image `nginx:1.28.3-alpine-otel` (1.28.3, ngx_otel_module) | Backend/gateway | `nginx -V`, `nginx -t`, 18 + 21 + 5 tests d'intégration |
-| nginx-prometheus-exporter | `nginx/nginx-prometheus-exporter:1.5.1` | compose.yaml | cible Prometheus « up » |
+| NGINX (gateway publique) | image `nginx:1.28.3-alpine-otel` (1.28.3, ngx_otel_module) | gateway | `nginx -V`, `nginx -t`, 18 + 21 + 5 tests d'intégration |
+| nginx-prometheus-exporter | `nginx/nginx-prometheus-exporter:1.5.1` | docker-compose.yml | cible Prometheus « up » |
 | gateway-auth-service | Python 3.12, FastAPI 0.162.0, PyJWT 2.15.1 | Backend/services/gateway-auth-service | 23 tests unitaires + intégration |
 | Spring Cloud Gateway (historique, retour arrière) | `spring-cloud-starter-gateway-server-webmvc` 5.0.2 (BOM Spring Cloud 2025.1.2) | Backend/services/api-gateway | retour arrière exécuté le 2026-11-20 |
 | Resilience4j | 2.3.0 (circuitbreaker, retry, bulkhead) | orders-service | circuit observé OPEN puis CLOSED |
 | Expo SDK | 58.0.22 (docs.expo.dev : React Native 0.88, React 19.3.0, Node ≥ 22.13) ; expo-router ~58.0.29, react-native-reanimated 4.7.1, react-native-worklets 0.13.0, react-native-web ^0.21.4, expo-auth-session ~58.0.16 | package.json des apps (fixées par `expo install`) | bundle web exporté, 26 scénarios e2e |
 | TypeScript / TanStack Query | TypeScript ~6.0.3 (imposé par Expo) ; @tanstack/react-query ^5.105.3 | package.json | `tsc --noEmit` propre |
 | Playwright | @playwright/test 1.64.1, Chromium 1248 | tests/e2e | 26 scénarios |
-| Outils de contrat | openapi-spec-validator 0.9.0, PyYAML 6.0.3, jsonschema 4.25.0 | Backend/database/requirements.txt | contrats validés |
-| psycopg / pymongo / pytest / python-dotenv | 3.2.9 / 4.13.2 / 8.4.1 / 1.1.1 | Backend/database/requirements.txt | installés, tests exécutés |
+| Outils de contrat | openapi-spec-validator 0.9.0, PyYAML 6.0.3, jsonschema 4.25.0 | Backend/data/database/requirements.txt | contrats validés |
+| psycopg / pymongo / pytest / python-dotenv | 3.2.9 / 4.13.2 / 8.4.1 / 1.1.1 | Backend/data/database/requirements.txt | installés, tests exécutés |
 
 Remarque réseau : `pip` échouait (`CERTIFICATE_VERIFY_FAILED`, certificat d'un intermédiaire TLS dans le magasin Windows).
 Résolu **sans désactiver TLS** en exportant le magasin de certificats Windows en PEM et en passant `pip install --cert <pem>`.

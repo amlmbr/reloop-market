@@ -1,12 +1,12 @@
 # Vue d'ensemble : services, technologies, liens d'API, données
 
-Tout ce qui suit est **réellement déployé par `compose.yaml`** (profils `core`, `data`, `observability`, `batch`). Les ports sont publiés sur `127.0.0.1` uniquement.
+Tout ce qui suit est **réellement déployé par `docker-compose.yml`** (profils `core`, `data`, `observability`, `batch`). Les ports sont publiés sur `127.0.0.1` uniquement.
 
 ## 1. Services applicatifs et technologies
 
 | Service | Rôle | Langage / framework | Port | Données | Image |
 |---|---|---|---|---|---|
-| **api-gateway** | point d'entrée unique : contrôle du jeton (`auth_request`), limitation d'appels par utilisateur, retrait des en-têtes d'identité forgés, CORS, routage | **NGINX Open Source 1.28.3** (`Backend/gateway`) | `18081` (→ 8080) | aucune (compteurs en mémoire partagée de NGINX) | `reloop-api-gateway:nginx-1.28.3` |
+| **api-gateway** | point d'entrée unique : contrôle du jeton (`auth_request`), limitation d'appels par utilisateur, retrait des en-têtes d'identité forgés, CORS, routage | **NGINX Open Source 1.28.3** (`gateway`) | `18081` (→ 8080) | aucune (compteurs en mémoire partagée de NGINX) | `reloop-api-gateway:nginx-1.28.3` |
 | **gateway-auth-service** | valide le JWT Keycloak pour NGINX (signature, algorithme, exp/nbf, issuer, audience) ; ne décide d'aucun droit | Python 3.12 · FastAPI · PyJWT | interne `8009` (non publié) | aucune (cache JWKS en mémoire) | `reloop-gateway-auth-service` |
 | **auth-service** | connexion, jetons, déconnexion, profil et rôles : façade devant Keycloak, sans mot de passe ni secret | Python 3.12 · FastAPI | `8008` | aucune | `reloop-auth-service` |
 | **orders-service** | clients commerciaux, commandes, **Saga orchestrée** (réservation → paiement → compensation), idempotence, outbox | Java 21 · Spring Boot 4.1.2 · Resilience4j 2.3.0 · JDBC | `8001` | PostgreSQL schéma `orders` | `reloop-orders-service` |
@@ -95,10 +95,10 @@ Types d'événements (contrat `Backend/contracts/events/envelope.v1.json`) : `or
 | `Frontend/apps/customer`, `Frontend/apps/admin` | interfaces Expo / React Native Web |
 | `Frontend/packages/` | `design-tokens` (couleurs, contrastes testés), `ui` (composants et graphiques), `api-client`, `auth` (OIDC), `shared-types` (**générés depuis l'OpenAPI**) |
 | `Backend/services/` | services métier de base : `reloop-common` (sécurité, idempotence, outbox), `orders-service`, `stock-service`, `payment-service`, `api-gateway` (ancienne gateway Spring, conservée : retour arrière) (Java) ; `catalog-service`, `insights-service`, `gateway-auth-service` (Python) ; `Backend/gateway/` : configuration NGINX |
-| `Backend/innovations/` | services **innovants** : `repairs-service` (A1, A3, A4, A5, A8), `assistant-service` (A6, A9) ; fiches A1 à A10 dans `docs/innovations/` |
-| `Backend/data-platform/` | `outbox-relay`, `streaming` (Spark), `event-generator`, `minio`, `catalog` (catalogue de données) |
+| `Backend/services/` (innovations) | services **innovants** : `repairs-service` (A1, A3, A4, A5, A8), `assistant-service` (A6, A9) ; fiches A1 à A10 dans `docs/innovations/` |
+| `data/` | `outbox-relay`, `streaming` (Spark), `event-generator`, `minio`, `catalog` (catalogue de données) |
 | `Backend/infrastructure/` | `keycloak` (realm, thème), `observability` (Prometheus, Grafana, OTel, Tempo) |
-| `Backend/database/` | amorçage PostgreSQL, validateur MongoDB, **jeux de données de démonstration** |
+| `Backend/data/database/` | amorçage PostgreSQL, validateur MongoDB, **jeux de données de démonstration** |
 | `Backend/contracts/` | OpenAPI, GraphQL SDL, enveloppe d'événement |
 | `tests/` | `integration` (db, auth, services, repairs, data), `contract`, `e2e` (Playwright) |
 | `scripts/` | installation, remise à zéro, sauvegarde/restauration, dictionnaire |

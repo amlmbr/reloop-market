@@ -20,7 +20,7 @@ import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tests" / "integration" / "auth"))
-sys.path.insert(0, str(ROOT / "Backend" / "innovations" / "repairs-service" / "app" / "services"))
+sys.path.insert(0, str(ROOT / "Backend" / "services" / "repairs-service" / "app" / "services"))
 import basket_model  # noqa: E402  (même code et même modèle que repairs-service)
 import kc  # noqa: E402  (aide de test : connexion Keycloak réelle)
 
@@ -28,13 +28,14 @@ GATEWAY = "http://127.0.0.1:18081"
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 QUERY = """query($p: Int!){ products(filter:{lifecycle: PUBLISHED, status: ACTIVE}, sort: NAME_ASC, page:$p, pageSize:100){
-  total items{ productId priceCents compatibility{ equipmentModel } } } }"""
+  total items{ productId category priceCents compatibility{ equipmentModel } } } }"""
 
 
 def choose(products: list[dict], model: basket_model.BasketModel, per_product: int, discount: int) -> list[dict]:
     """Paires publiables : modèle d'équipement commun, produit remisé moins cher (à prix égal, identifiant plus grand : règle d'orders-service)."""
     models = {p["productId"]: {c["equipmentModel"].strip().casefold() for c in p["compatibility"]} for p in products}
     price = {p["productId"]: p["priceCents"] for p in products}
+    model, _ = model.with_new_products({p["productId"]: (p["category"], models[p["productId"]]) for p in products})   # produits ajoutés après l'entraînement
     offers = []
     for trigger in sorted(price):
         candidates = [pid for pid in price if pid != trigger and models[pid] & models[trigger]

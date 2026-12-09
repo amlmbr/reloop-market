@@ -1,0 +1,66 @@
+package com.reloop.orders.repository;
+
+import java.time.OffsetDateTime;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import com.reloop.orders.entity.Shipment;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+/** Accès SQL à `shipments` (ticket de livraison, prise en charge, livraison, annulation). Les transactions sont ouvertes par la couche services. */
+@Repository
+public class ShipmentRepository {
+    private static final String COLS = "order_id, ticket_number, carrier, status, issued_at, picked_up_at, delivered_at, cancel_reason_code, cancel_reason_text, "
+            + "cancel_requested_by, cancel_requested_at, cancelled_at";
+
+    private final JdbcClient jdbc;
+
+    public ShipmentRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    private static Shipment row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
+        return new Shipment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class), rs.getObject(6, OffsetDateTime.class),
+                rs.getObject(7, OffsetDateTime.class), rs.getString(8), rs.getString(9), rs.getString(10), rs.getObject(11, OffsetDateTime.class), rs.getObject(12, OffsetDateTime.class));
+    }
+
+    public Optional<Shipment> find(long orderId) {
+        return jdbc.sql("SELECT " + COLS + " FROM shipments WHERE order_id = ?").param(orderId).query(ShipmentRepository::row).optional();
+    }
+
+    /**
+     * Émet le ticket d'une commande qui vient d'être payée ; sans effet si elle en a déjà un. Une collision de numéro (rarissime) fait tirer un autre numéro :
+     * `ON CONFLICT DO NOTHING` évite de faire échouer la transaction.
+     */
+    public void issue(long orderId, Supplier<String> tickets) {
+        for (int attempt = 0; attempt < 8; attempt++) {
+            int inserted = jdbc.sql("""
+                            INSERT INTO shipments (order_id, ticket_number)
+                            SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM shipments WHERE order_id = ?)
+                            ON CONFLICT (ticket_number) DO NOTHING""").params(orderId, tickets.get(), orderId).update();
+            if (inserted == 1 || find(orderId).isPresent()) return;
+        }
+        throw new IllegalStateException("commande " + orderId + " : aucun numéro de ticket libre après 8 tirages");
+    }
+
+    public int markPickedUp(long orderId) {
+        return jdbc.sql("UPDATE shipments SET status = 'PICKED_UP', picked_up_at = now() WHERE order_id = ? AND status = 'TICKET_ISSUED'").param(orderId).update();
+    }
+
+    public int markDelivered(long orderId) {
+        return jdbc.sql("UPDATE shipments SET status = 'DELIVERED', delivered_at = now() WHERE order_id = ? AND status = 'PICKED_UP'").param(orderId).update();
+    }
+
+    /** Enregistre la demande d'annulation et son motif (une seule fois, et seulement avant la prise en charge). */
+    public int requestCancel(long orderId, String code, String text, String actor) {
+        return jdbc.sql("""
+                UPDATE shipments SET cancel_reason_code = ?, cancel_reason_text = ?, cancel_requested_by = ?, cancel_requested_at = now()
+                WHERE order_id = ? AND status = 'TICKET_ISSUED' AND cancel_requested_at IS NULL""").params(code, text, actor, orderId).update();
+    }
+
+    public int completeCancel(long orderId) {
+        return jdbc.sql("UPDATE shipments SET status = 'CANCELLED', cancelled_at = now() WHERE order_id = ? AND status = 'TICKET_ISSUED' AND cancel_requested_at IS NOT NULL")
+                .param(orderId).update();
+    }
+}

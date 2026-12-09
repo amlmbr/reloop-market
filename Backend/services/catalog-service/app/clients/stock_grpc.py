@@ -1,4 +1,4 @@
-"""Client gRPC (asynchrone) de stock-service : disponibilité GROUPÉE (contracts/proto/inventory/v1).
+"""Client gRPC (asynchrone) de stock-service : disponibilité GROUPÉE (Backend/contracts/proto/inventory/v1).
 
 Le jeton transmis est celui de l'appelant : stock-service le revalide et applique SES droits ; le catalogue n'élève aucun privilège et ne
 stocke aucune quantité. Au-delà de l'échéance la disponibilité est INCONNUE (`StockUnavailable`), jamais zéro.

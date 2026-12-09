@@ -62,3 +62,22 @@ Le jury « construit une contradiction » : le but est de défendre des **arbitr
 | « Est-il meilleur qu'une simple requête ? » | À peine : 0,850 contre 0,848 pour le comptage « achetés ensemble » (popularité 0,250, hasard 0,111). Nous le disons tel quel | ADR-026 | À réévaluer sur de vrais achats |
 | « Le client peut-il tricher sur la remise ? » | Non : l'interface n'envoie aucun prix ; orders-service calcule la remise pour le devis et pour la commande | `OfferPricing`, `test_offers.py` | Deux commandes au même instant pourraient profiter deux fois de la remise « après achat » |
 | « Qui décide des remises ? » | Le modèle propose les paires, un administrateur les publie (10 % par défaut, 30 % au plus) et peut les retirer | `scripts/publish_offers.py` | Publication manuelle ; aucun effet sur les ventes mesuré |
+| « Et un produit ajouté ce matin ? » | Il est proposé tout de suite s'il partage un équipement avec des pièces connues (classement estimé, signalé à l'écran) ; une commande réentraîne le modèle | `test_offers.py`, `scripts/retrain_recommendations.py` | Estimation non mesurée ; réentraînement manuel |
+
+## Chatbot : RAG et fine-tuning
+
+| Question | Réponse courte | Preuve | Limite à dire |
+|---|---|---|---|
+| « Est-ce un vrai RAG ? » | Oui : embeddings `bge-m3`, droits appliqués avant la recherche, source citée. Bon passage dans les 3 premiers 72 % du temps, contre 46 % par mots-clés | ADR-027, `ml/eval_rag.py` | 8 documents seulement ; 1 question sur 4 ne trouve pas le bon passage |
+| « Avez-vous fine-tuné un modèle ? » | Oui : Qwen 1,5 B, LoRA, 466 exemples, Colab T4, 26 minutes. Il cite le bon document 74 à 87 % du temps (llama3.2 : 40 %) et refuse quand l'information manque 83 % du temps (llama3.2 : 4 %) | ADR-027, `ml/evaluate_llm.py` | Il récite beaucoup (perte quasi nulle) et refuse à tort 1 fois sur 5 |
+| « Pourquoi ne pas tout confier à ce modèle ? » | Il sait rédiger à partir d'extraits, pas piloter les outils ; ceux-ci restent à llama3.2 et aux règles | `app/services/agent.py` | Deux modèles à maintenir |
+
+## Livraison, annulation et Airflow
+
+| Question | Réponse courte | Preuve | Limite à dire |
+|---|---|---|---|
+| « Le client peut-il annuler ? » | Oui, tant que le livreur n'a pas pris le colis, avec un motif obligatoire ; le paiement est remboursé (simulation) et le stock remis | ADR-028, `test_delivery.py` | Transporteur et remboursement simulés ; course à la milliseconde possible |
+| « Deux annulations en même temps ? » | Un seul remboursement et une seule remise en stock (test d'envois simultanés) | `test_burst_services.py` | — |
+| « Le chatbot peut-il annuler pour moi ? » | Non : il dit si c'est possible et ouvre la page ; vous choisissez le motif et confirmez | `test_customer_commerce.py` | — |
+| « À quoi sert Airflow ici ? » | À superviser la chaîne Kafka -> Spark Streaming (toutes les 5 minutes) et à contrôler les événements contre le contrat (toutes les 15 minutes) | ADR-029 | Il ne démarre pas Spark ; interface sans authentification, en local seulement |
+| « Pourquoi le contrôle de contrat est-il rouge ? » | Il a trouvé de vrais messages invalides laissés par les scénarios de panne : c'est sa fonction | `airflow-20261209.txt` | Reste rouge tant qu'ils sont dans les 200 derniers messages |

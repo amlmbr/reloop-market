@@ -7,10 +7,28 @@
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "plugins": ["expo-router", "expo-secure-store"],
-    "web": { "bundler": "metro", "output": "single", "name": "ReLoop Market", "shortName": "ReLoop", "themeColor": "#0F6B4F", "backgroundColor": "#F8F5EC" },
-    "ios": { "bundleIdentifier": "fr.efrei.reloop.customer", "supportsTablet": true },
-    "android": { "package": "fr.efrei.reloop.customer" },
-    "experiments": { "typedRoutes": false }
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-video"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "ReLoop Market",
+      "shortName": "ReLoop",
+      "themeColor": "#0F6B4F",
+      "backgroundColor": "#F8F5EC"
+    },
+    "ios": {
+      "bundleIdentifier": "fr.efrei.reloop.customer",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "fr.efrei.reloop.customer"
+    },
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

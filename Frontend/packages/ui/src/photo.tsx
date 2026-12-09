@@ -1,19 +1,47 @@
 /**
- * Photographie de produit — version NATIVE (iOS / Android) : le chargement des photographies n'est PAS implémenté (les fichiers sont servis par l'application web) ;
- * l'écran affiche l'état explicite « Photo indisponible ». Statut : non testé sur appareil. La version web (photo.web.tsx) est la version vérifiée.
+ * Photographie de produit — version NATIVE (iOS / Android). Même règles que la version web (photo.web.tsx) : cadre à ratio réservé, image jamais déformée
+ * (`contain`), libellé de représentation visible, état « Photo indisponible » explicite quand aucune photographie autorisée n'existe ou que le fichier ne charge pas.
+ * Les fichiers sont ceux de l'application web (`/photos/<asset>-<largeur>.jpg`) : sur mobile ils sont lus à l'adresse EXPO_PUBLIC_MEDIA_URL
+ * (par défaut la boutique web locale, http://localhost:8081 ; en production, le CDN ou le serveur statique des médias). Le JPEG est le seul format lu partout.
  */
-import React from 'react';
-import { View } from 'react-native';
+import React, { useState } from 'react';
+import { Image, View } from 'react-native';
 import type { ProductImage } from '@reloop/shared-types';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import { Text } from './index';
-import type { PhotoVariant } from './photo-shared';
+import { assetIdOf, photoWidths, representationLabel, type PhotoVariant } from './photo-shared';
 
-export function ProductPhoto({ name, variant = 'card', testID }: { image?: ProductImage | null; name: string; variant?: PhotoVariant; eager?: boolean; showBadge?: boolean; testID?: string }) {
+declare const process: { env: Record<string, string | undefined> };   // Expo remplace `process.env.EXPO_PUBLIC_*` à la construction
+
+/** Adresse de base des médias (photographies, film) : variable PUBLIQUE, aucun secret. */
+export const MEDIA_URL = (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, '');
+
+export function ProductPhoto({ image, name, variant = 'card', showBadge = true, testID }: { image?: ProductImage | null; name: string; variant?: PhotoVariant; eager?: boolean; showBadge?: boolean; testID?: string }) {
+  const [failed, setFailed] = useState(false);
+  const usable = image && !failed && !image.isPlaceholder ? image : null;
+  const ratio = (variant === 'gallery' || variant === 'hero') && usable?.width && usable?.height ? usable.width / usable.height : 4 / 3;
+  const radius = variant === 'thumb' ? radii.sm : variant === 'hero' ? radii.xl : radii.md;
+  const frame = { width: '100%' as const, aspectRatio: ratio, overflow: 'hidden' as const, backgroundColor: colors.surfaceAlt, borderRadius: radius, borderWidth: borders.thin, borderColor: colors.border };
+  if (!usable) {
+    return (
+      <View testID={testID ?? 'photo-frame'} accessible accessibilityRole="image" accessibilityLabel={`Photo indisponible : ${name}`}
+        style={{ ...frame, alignItems: 'center', justifyContent: 'center', padding: variant === 'thumb' ? 2 : spacing.md }}>
+        {variant === 'thumb' ? null : <Text variant="small" muted>Photo indisponible</Text>}
+      </View>
+    );
+  }
+  const widths = photoWidths(usable.width);
+  const width = variant === 'thumb' ? widths[0] : widths[Math.min(1, widths.length - 1)];
+  const label = representationLabel(usable);
   return (
-    <View testID={testID ?? 'photo-frame'} accessible accessibilityRole="image" accessibilityLabel={`Photo indisponible : ${name}`}
-      style={{ width: '100%', aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceAlt, borderRadius: radii.md, borderWidth: borders.thin, borderColor: colors.border, padding: spacing.sm }}>
-      <Text variant="small" muted>Photo indisponible{variant === 'thumb' ? '' : ' sur mobile natif'}</Text>
+    <View testID={testID ?? 'photo-frame'} style={frame}>
+      <Image source={{ uri: `${MEDIA_URL}/photos/${assetIdOf(usable)}-${width}.jpg` }} accessible accessibilityRole="image" accessibilityLabel={usable.alt ?? name}
+        resizeMode="contain" onError={() => setFailed(true)} style={{ width: '100%', height: '100%' }} />
+      {showBadge && label && variant !== 'thumb' ? (
+        <View testID="photo-badge" style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: borders.thin, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+          <Text variant="small">{label.short}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }

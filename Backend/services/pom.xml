@@ -23,7 +23,6 @@
     <module>stock-service</module>
     <module>payment-service</module>
     <module>orders-service</module>
-    <module>api-gateway</module>
   </modules>
 
   <properties>

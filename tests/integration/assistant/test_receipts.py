@@ -230,7 +230,7 @@ def test_verification_helpers_recognise_a_real_write_in_the_real_stock_journal(t
     # Plusieurs services ont un paquet « app » : après les tests d'un autre service dans le même processus, il faut mettre le sien de côté.
     ours = lambda: [k for k in sys.modules if k == "app" or k.startswith("app.")]
     others = {k: sys.modules.pop(k) for k in ours()}
-    root = str(Path(__file__).resolve().parents[3] / "Backend" / "innovations" / "assistant-service")
+    root = str(Path(__file__).resolve().parents[3] / "Backend" / "services" / "assistant-service")
     sys.path.insert(0, root)
     try:
         from app.clients.gateway import Gateway

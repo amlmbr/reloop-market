@@ -1,0 +1,96 @@
+/** Coque du back-office : configuration unique du menu (barre latérale, rail, barre inférieure, tiroir), porte d'accès par rôle et en-têtes de page. */
+import React from 'react';
+import { View } from 'react-native';
+import { router, usePathname } from 'expo-router';
+import { useAuth } from '@reloop/auth';
+import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, type NavItem } from '@reloop/ui';
+import { colors, radii, spacing } from '@reloop/design-tokens';
+import { isInternal, roleLabel } from '../contexte/permissions';
+import { useLiveAlerts } from '../services/queries';
+
+/**
+ * UNE configuration de navigation pour la barre latérale, le rail, la barre inférieure et le tiroir. Barre inférieure (5) : Vue, Commandes, Catalogue, Stock, Santé.
+ * Une extension non développée resterait visible MAIS annoncée « Non disponible » (champ `note`) : son écran dirait honnêtement pourquoi.
+ */
+export const NAV: NavItem[] = [
+  { id: 'overview', group: 'Opérations', href: '/', label: "Vue d'ensemble", shortLabel: 'Vue', icon: 'speedometer-outline', testID: 'nav-overview', bottom: true },
+  { id: 'orders', group: 'Opérations', href: '/orders', label: 'Commandes', icon: 'receipt-outline', testID: 'nav-orders', bottom: true },
+  { id: 'catalog', group: 'Opérations', href: '/catalog', label: 'Catalogue', icon: 'pricetags-outline', testID: 'nav-catalog', bottom: true },
+  { id: 'logistics', group: 'Opérations', href: '/logistics', label: 'Logistique', shortLabel: 'Stock', icon: 'cube-outline', testID: 'nav-logistics', bottom: true },
+  { id: 'observability', group: 'Opérations', href: '/observability', label: 'Observabilité', shortLabel: 'Santé', icon: 'pulse-outline', testID: 'nav-observability', bottom: true },
+  { id: 'repairs', group: 'Pilotage', href: '/repairs', label: 'Réparations', icon: 'construct-outline', testID: 'nav-repairs', secondary: true },
+  { id: 'procurement', group: 'Pilotage', href: '/procurement', label: 'Approvisionnements', icon: 'cart-outline', testID: 'nav-procurement', secondary: true },
+  { id: 'receipts', group: 'Pilotage', href: '/receipts', label: 'Réceptions', icon: 'download-outline', testID: 'nav-receipts', secondary: true },
+  { id: 'reports', group: 'Pilotage', href: '/reports', label: 'Rapports', icon: 'document-text-outline', testID: 'nav-reports', secondary: true },
+  { id: 'assistant', group: 'Pilotage', href: '/assistant', label: 'Assistant', icon: 'sparkles-outline', testID: 'nav-assistant', secondary: true },
+  { id: 'settings', group: 'Pilotage', href: '/settings', label: 'Réglages', icon: 'settings-outline', testID: 'nav-settings', secondary: true },
+];
+
+const TITLE: [RegExp, string][] = [
+  [/^\/$/, "Vue d'ensemble"], [/^\/orders/, 'Commandes'], [/^\/catalog/, 'Catalogue'], [/^\/logistics/, 'Logistique'], [/^\/observability/, 'Observabilité'],
+  [/^\/repairs/, 'Réparations'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
+];
+
+/** Coque du back-office : même identité que la boutique, densité adaptée au travail quotidien ; session, alertes et déconnexion. */
+export function Shell({ children }: { children: React.ReactNode }) {
+  const path = usePathname();
+  const { user, signOut } = useAuth();
+  const live = useLiveAlerts();
+  const count = live.data?.items.length ?? 0;
+  const roles = user?.roles.map((r) => roleLabel[r] ?? r).join(', ') || 'Aucun rôle';
+  return (
+    <ResponsiveAppShell
+      brand={{ name: 'ReLoop Market', tagline: 'Espace atelier' }}
+      items={NAV}
+      pathname={path}
+      title={TITLE.find(([re]) => re.test(path))?.[1] ?? 'Back-office'}
+      onNavigate={(href) => router.navigate(href as never)}
+      user={user ? { name: user.username ?? 'Utilisateur', detail: roles } : null}
+      onSignOut={() => void signOut()}
+      signOutTestID="signout" userTestID="session-user"
+      search={{ placeholder: 'Rechercher une référence', testID: 'topbar-search', onSubmit: (q) => router.navigate((q ? { pathname: '/catalog', params: { q } } : '/catalog') as never) }}
+      alerts={{ count, testID: 'topbar-alerts', label: live.isError ? 'Alertes en direct indisponibles' : count > 0 ? `${count} alerte${count > 1 ? 's' : ''} active${count > 1 ? 's' : ''}` : 'Aucune alerte active', onPress: () => router.navigate('/') }}
+    >
+      {children}
+    </ResponsiveAppShell>
+  );
+}
+
+/** Contrôle d'accès de la coque : session requise, puis un rôle interne. Le serveur revérifie de toute façon chaque appel. */
+export function Gate({ children }: { children: React.ReactNode }) {
+  const { status, user, signIn, signOut, error } = useAuth();
+  if (status === 'loading') return <Screen><EmptyState testID="auth-loading" title="Chargement de votre session…" /></Screen>;
+  if (status === 'signedOut') {
+    return (
+      <SignInPanel title="Back-office ReLoop Market" brand={{ name: 'ReLoop Market', tagline: 'Espace atelier' }}
+        hint={`Accès réservé à l'équipe interne. La connexion est hébergée par Keycloak : l'application ne voit jamais votre mot de passe.${error ? `\n${error}` : ''}`}
+        error={error ?? null} onSignIn={() => void signIn()} />
+    );
+  }
+  if (!isInternal(user?.roles)) {
+    return (
+      <Screen>
+        <EmptyState testID="forbidden-gate" title="Accès refusé" hint="Votre compte n'a aucun rôle du back-office (administrateur, catalogue, analyste, logistique, commercial)."
+          action={<Button label="Se déconnecter" variant="secondary" onPress={() => void signOut()} />} />
+      </Screen>
+    );
+  }
+  return <Shell>{children}</Shell>;
+}
+
+export function PageHeader({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+  return (
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md, flexWrap: 'wrap' }}>
+      <View style={{ gap: spacing.xs, flexShrink: 1 }}>
+        <Text variant="title" testID="page-title">{title}</Text>
+        {subtitle ? <Text muted>{subtitle}</Text> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+/** Droit absent : message explicite (le serveur refuserait de toute façon). */
+export function NoRight({ what }: { what: string }) {
+  return <View testID="no-right" style={{ padding: spacing.lg, borderRadius: radii.md, backgroundColor: colors.surfaceAlt, gap: spacing.xs }}><Badge label="Droit insuffisant" tone="neutral" /><Text muted>{what}</Text></View>;
+}

@@ -1,0 +1,2 @@
+# Ajouts à l'image Airflow officielle (jsonschema, requests et pendulum y sont déjà).
+confluent-kafka==2.16.1

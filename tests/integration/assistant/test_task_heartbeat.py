@@ -9,7 +9,7 @@ from pathlib import Path
 from psycopg_pool import AsyncConnectionPool
 
 ROOT = Path(__file__).resolve().parents[3]
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import env, pg_port, pg_superuser  # noqa: E402
 
 
@@ -21,7 +21,7 @@ def sql(statement: str, *params):
 
 def repository_class():
     """Chargé sous un nom à part : plusieurs services ont un paquet `app`, et la campagne les exécute dans un même processus."""
-    folder = ROOT / "Backend" / "innovations" / "assistant-service" / "app"
+    folder = ROOT / "Backend" / "services" / "assistant-service" / "app"
     if "assistant_app" not in sys.modules:
         spec = importlib.util.spec_from_file_location("assistant_app", folder / "__init__.py", submodule_search_locations=[str(folder)])
         sys.modules["assistant_app"] = module = importlib.util.module_from_spec(spec)

@@ -7,8 +7,8 @@ Prérequis : Docker Desktop démarré, Python 3.12.
 python scripts/setup.py                                   # génère .env (secrets aléatoires locaux, non versionnés)
 docker compose --profile core up -d                       # postgres, mongo, bootstrap, Flyway, grants, init Mongo, keycloak, catalog-service
 python -m venv .venv
-.venv/Scripts/python -m pip install -r Backend/database/requirements.txt   # sous Linux/macOS : .venv/bin/python
-.venv/Scripts/python Backend/database/seeds/seed.py               # jeu SYNTHÉTIQUE déterministe, relançable
+.venv/Scripts/python -m pip install -r Backend/data/database/requirements.txt   # sous Linux/macOS : .venv/bin/python
+.venv/Scripts/python Backend/data/database/seeds/seed.py               # jeu SYNTHÉTIQUE déterministe, relançable
 ```
 Si `pip` échoue avec `CERTIFICATE_VERIFY_FAILED` (proxy/intermédiaire TLS) : exporter le magasin de certificats du système en PEM
 et utiliser `pip install --cert <fichier.pem> ...`. Ne pas utiliser `--trusted-host`.

@@ -73,7 +73,7 @@ les trois services Java.
 
 ## Deux instances par service (2026-12-08)
 
-`compose.replicas.yaml` démarre deux copies de chaque service derrière un répartiteur qui reprend les ports habituels : les fichiers d'envois simultanés
+`docker-compose.replicas.yml` démarre deux copies de chaque service derrière un répartiteur qui reprend les ports habituels : les fichiers d'envois simultanés
 et de rejeux passent sans changement, les deux copies reçoivent des demandes, aucune réponse 5xx
 ([preuve](evidence/deux-instances-20261208.txt)). Le service de paiement n'y reçoit aucun POST par le répartiteur (il est appelé par les commandes, sur
 le réseau interne).

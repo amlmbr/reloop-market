@@ -8,7 +8,7 @@
     "tool_calling": "function_calling_execute_cote_application",
     "explication": "Foundry ne peut pas joindre localhost ni le réseau privé de ReLoop : le modèle renvoie des appels de fonction que le backend assistant-service exécute avec le jeton Keycloak de l'utilisateur. Aucun serveur MCP/OpenAPI distant n'est déclaré (il devrait être authentifié et joignable depuis Azure)."
   },
-  "instructions_source": "Backend/innovations/assistant-service/app/services/agent.py (SYSTEM_PROMPT) — la même consigne est utilisée avec Llama local ; toute évolution doit être versionnée ici ET testée avec les deux fournisseurs.",
+  "instructions_source": "Backend/services/assistant-service/app/services/agent.py (SYSTEM_PROMPT) — la même consigne est utilisée avec Llama local ; toute évolution doit être versionnée ici ET testée avec les deux fournisseurs.",
   "parameters": { "temperature": 0 },
   "tools": [
     { "name": "list_repairs", "roles": ["admin", "sales", "logistics", "analyst"], "ecriture": false },

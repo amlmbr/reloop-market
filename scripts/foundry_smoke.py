@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "Backend" / "innovations" / "assistant-service"))
+sys.path.insert(0, str(ROOT / "Backend" / "services" / "assistant-service"))
 
 from app.clients.providers.base import ProviderNotConfigured, ProviderRefused, ProviderUnavailable  # noqa: E402
 from app.clients.providers.foundry import FoundryProvider  # noqa: E402

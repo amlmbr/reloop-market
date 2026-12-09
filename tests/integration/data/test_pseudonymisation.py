@@ -14,7 +14,7 @@ from confluent_kafka import Producer
 
 from conftest import KAFKA, ROOT, delta, table, wait_until
 
-sys.path.insert(0, str(ROOT / "Backend" / "data-platform" / "streaming"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "streaming"))
 import pseudonym  # noqa: E402
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)+")

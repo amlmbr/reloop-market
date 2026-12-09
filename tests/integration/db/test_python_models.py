@@ -11,8 +11,8 @@ import pytest
 from common import pg_superuser
 
 ROOT = Path(__file__).resolve().parents[3]
-SERVICES = {"repairs": ROOT / "Backend" / "innovations" / "repairs-service",
-            "assistant": ROOT / "Backend" / "innovations" / "assistant-service",
+SERVICES = {"repairs": ROOT / "Backend" / "services" / "repairs-service",
+            "assistant": ROOT / "Backend" / "services" / "assistant-service",
             "analytics": ROOT / "Backend" / "services" / "insights-service"}
 TECHNICAL = ("flyway_schema_history", "alembic_version")
 FRESH_DB = "reloop_migration_check"

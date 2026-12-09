@@ -53,6 +53,6 @@ def test_event_contract_declares_how_personal_data_is_pseudonymised_in_the_lake(
     env = json.loads((ROOT / "Backend" / "contracts" / "events" / "envelope.v1.json").read_text(encoding="utf-8"))
     pseudo = env["x-lake"]["pseudonymisation"]
     assert "customer_code" in pseudo["payload.customer_id"] and "RGPD" in pseudo["not_anonymisation"]
-    src = (ROOT / "Backend" / "data-platform" / "streaming" / "pipeline.py").read_text(encoding="utf-8")
+    src = (ROOT / "Backend" / "data" / "streaming" / "pipeline.py").read_text(encoding="utf-8")
     assert "customer_code STRING" in src and "customer_id BIGINT" not in src
 

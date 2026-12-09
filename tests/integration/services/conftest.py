@@ -8,7 +8,7 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
-for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 
 import kc  # noqa: E402
@@ -88,6 +88,7 @@ def purge_test_data(residue_pattern=None, since_epoch=False):
         orders += [r[0] for r in q(c, "SELECT id FROM orders WHERE NOT is_synthetic AND id >= 900000000 AND created_at >= %s", (since,))]
         orders = sorted(set(orders))
         q(c, "DELETE FROM cross_sell_offers WHERE trigger_product_id = ANY(%s) OR offered_product_id = ANY(%s)", (ids, ids))
+        q(c, "DELETE FROM shipments WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM order_status_history WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM saga_instances WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM order_items WHERE order_id = ANY(%s)", (orders,))

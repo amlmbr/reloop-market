@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** Accès SQL au schéma `orders` : commandes, lignes, historique de statuts, saga. Les transactions sont ouvertes par la couche services. */
 @Repository
 public class OrderRepository {
-    private static final String ORDER_COLS = "id, customer_id, status, total_cents, currency, created_at, updated_at";
+    private static final String ORDER_COLS = "id, customer_id, status, total_cents, currency, created_at, updated_at, (SELECT s.ticket_number FROM shipments s WHERE s.order_id = orders.id)";
 
     private final JdbcClient jdbc;
     private final JsonMapper mapper;
@@ -32,7 +32,7 @@ public class OrderRepository {
 
     private static OrderResponse orderRow(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
         return new OrderResponse(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getLong(4), rs.getString(5),
-                rs.getObject(6, OffsetDateTime.class), rs.getObject(7, OffsetDateTime.class));
+                rs.getObject(6, OffsetDateTime.class), rs.getObject(7, OffsetDateTime.class), rs.getString(8));
     }
 
     // ---- identité du client commercial -----------------------------------------------------------------------

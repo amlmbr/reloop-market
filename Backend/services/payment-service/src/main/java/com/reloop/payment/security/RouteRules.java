@@ -11,5 +11,6 @@ import org.springframework.http.HttpMethod;
 class RouteRules {
     @Bean @Order(1) RouteRule create() { return new RouteRule(HttpMethod.POST, "/v1/payments", "admin", "service_account"); }
     @Bean @Order(2) RouteRule readByOrder() { return new RouteRule(HttpMethod.GET, "/v1/payments", "admin", "service_account"); }
+    @Bean @Order(2) RouteRule refund() { return new RouteRule(HttpMethod.POST, "/v1/payments/*/refund", "admin", "service_account"); }
     @Bean @Order(3) RouteRule readById() { return new RouteRule(HttpMethod.GET, "/v1/payments/*", "admin", "service_account"); }
 }

@@ -2,7 +2,7 @@
 """Charge le jeu de données de démonstration ReLoop Market dans VOS bases locales (MongoDB et/ou PostgreSQL installés sur le poste),
 sous forme d'une NOUVELLE base nommée `reloop_market` : aucune base existante (ex. ProduitsDB, postgres) n'est modifiée.
 
-Source : les conteneurs de démonstration (`docker compose -f Backend/database/demo/compose.demo.yaml up -d`, ports 55433 et 57018, mots de passe PUBLICS `reloop_demo`).
+Source : les conteneurs de démonstration (`docker compose -f Backend/data/database/demo/compose.demo.yaml up -d`, ports 55433 et 57018, mots de passe PUBLICS `reloop_demo`).
 Cible  : le serveur local (MongoDB sans authentification par défaut ; PostgreSQL : le mot de passe est demandé, jamais écrit ni affiché).
 
   python scripts/load_local_databases.py mongo                         # MongoDB local 127.0.0.1:27017 -> base reloop_market

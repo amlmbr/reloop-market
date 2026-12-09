@@ -17,7 +17,7 @@ Date : 2026-11-07. Applique la maquette « Vue d'ensemble » au front-office (cl
 - **En-tête** ivoire : fil d'Ariane « groupe / page » (bureau), recherche en pilule, cloche d'alertes réelle, **menu du compte** (initiales ; `aria-haspopup="menu"`, `aria-expanded` ; le focus entre dans le menu, Échap ou un clic extérieur le ferme, le focus revient au bouton).
 - **Téléphone** : burger en haut, barre inférieure ivoire (rubrique active en menthe), tiroir jade foncé (focus piégé, Échap, arrière-plan inerte, retour du focus au burger).
 
-## 3. Vue d'ensemble de l'atelier (`Frontend/apps/admin/src/dashboard.tsx`, `overviewBlocks.tsx`, `overview.ts`)
+## 3. Vue d'ensemble de l'atelier (`Frontend/apps/admin/src/homeui/Dashboard.tsx`, `overviewBlocks.tsx`, `overview.ts`)
 Composition : **indicateurs** (Commandes, Chiffre d'affaires payé, Réparations ouvertes, Alertes de stock) → **graphique des commandes à côté de « À traiter »** → **Derniers dossiers** → « Analyse détaillée » (panier moyen, taux de rupture, répartition, entonnoir, affluence, entrepôts, alertes en direct, correspondances, pipeline : blocs d'origine conservés).
 
 | Bloc | Source (API réelle) | Dépend de la période ? |

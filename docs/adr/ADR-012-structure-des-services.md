@@ -14,10 +14,10 @@ Avant la refonte, chaque service Java était plat (`fr.efrei.reloop.orders` : un
 
 ## Décision
 Option **C**.
-- **Java** : paquet racine `com.reloop.<domaine>` (groupId Maven `com.reloop`), classe `…Application` à la racine, sous-paquets `controllers`, `dto`, `services`, `repo`, `sec`, `config`, `exceptions`, et `clients`, `entity`, `mapper`, `events` **seulement s'ils sont utilisés**. Objets d'API nommés `…Request` / `…Response`, un fichier par objet. Le SQL est dans `repo/` (`JdbcClient`), les transactions restent dans `services/`. Le module partagé `reloop-common` suit la même convention (`com.reloop.common`).
+- **Java** : paquet racine `com.reloop.<domaine>` (groupId Maven `com.reloop`), classe `…Application` à la racine, sous-paquets `controllers`, `dto`, `services`, `repo`, `sec`, `config`, `exceptions`, et `clients`, `entity`, `mapper`, `events` **seulement s'ils sont utilisés**. Objets d'API nommés `…Request` / `…Response`, un fichier par objet. Le SQL est dans `repo/` (`JdbcClient`), les transactions restent dans `Backend/services/`. Le module partagé `reloop-common` suit la même convention (`com.reloop.common`).
 - **Python** : `routers`, `schemas`, `services`, `clients`, `repositories`, `security`, `core`, `exceptions` (+ `graphql/` pour le catalogue) ; `main.py` ne fait que câbler. `models/` n'est pas créé (pas d'ORM).
 - **Maven** : un seul wrapper (`Backend/services/mvnw`) et un POM parent ; un module par service, construit par `-pl <module> -am`. Pas de `mvnw` par service : l'image Docker n'en a pas besoin et un seul wrapper évite de dupliquer la version de Maven.
-- **Innovations** : pas de service supplémentaire par innovation. `Backend/innovations/` ne contient que les deux services Python qui les portent ; les fiches A1–A10 sont dans `docs/innovations/`.
+- **Innovations** : pas de service supplémentaire par innovation. `Backend/services/` héberge aussi les deux services Python qui les portent (`repairs-service`, `assistant-service` ; avant le 2026-12-09 ils étaient dans un dossier `innovations/` séparé) ; les fiches A1–A10 sont dans `docs/innovations/`.
 
 ## Conséquences
 - (+) Un contrôleur ne contient aucune requête SQL ; un `repo` ne contient aucune règle ; les tests d'intégration existants (234 + 76 + …) passent sans changement de comportement.

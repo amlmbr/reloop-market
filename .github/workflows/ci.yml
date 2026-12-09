@@ -36,7 +36,7 @@ jobs:
       - name: Environnement Python (.venv) et dépendances JavaScript
         run: |
           python -m venv .venv
-          .venv/bin/pip install -q -r Backend/database/requirements.txt -r Backend/services/catalog-service/requirements.txt -r Backend/services/insights-service/requirements.txt -r Backend/services/gateway-auth-service/requirements.txt -r Backend/services/auth-service/requirements.txt -r Backend/innovations/repairs-service/requirements.txt -r Backend/innovations/assistant-service/requirements.txt
+          .venv/bin/pip install -q -r Backend/data/database/requirements.txt -r Backend/services/catalog-service/requirements.txt -r Backend/services/insights-service/requirements.txt -r Backend/services/gateway-auth-service/requirements.txt -r Backend/services/auth-service/requirements.txt -r Backend/services/repairs-service/requirements.txt -r Backend/services/assistant-service/requirements.txt
           npm ci
       - name: Secrets (la valeur de chaque secret du .env ne doit apparaître nulle part)
         run: python scripts/setup.py >/dev/null && python scripts/secret_scan.py
@@ -45,7 +45,7 @@ jobs:
       - name: static + unit + contract
         run: python scripts/run_tests.py --level static,unit,contract --evidence
       - name: "Gateway NGINX : image épinglée et configuration valide (nginx -t)"
-        run: docker build -t reloop-gateway-ci Backend/gateway && docker run --rm reloop-gateway-ci nginx -t
+        run: docker build -t reloop-gateway-ci gateway && docker run --rm reloop-gateway-ci nginx -t
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preuves-fast, path: docs/evidence/tests-*.txt, if-no-files-found: ignore }

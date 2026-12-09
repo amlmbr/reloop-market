@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-for p in (ROOT / "tests", ROOT / "tests" / "integration" / "auth", ROOT / "tests" / "integration" / "services", ROOT / "Backend" / "database"):
+for p in (ROOT / "tests", ROOT / "tests" / "integration" / "auth", ROOT / "tests" / "integration" / "services", ROOT / "Backend" / "data" / "database"):
     sys.path.insert(0, str(p))
 
 import run_guard  # noqa: E402

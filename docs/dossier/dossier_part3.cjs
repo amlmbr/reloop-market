@@ -34,7 +34,8 @@ module.exports = () => [
   table(['Sujet', 'Statut'], [
     ['gRPC, MCP', 'gRPC réalisé le 7 décembre (annexe F.2) ; MCP absent'],
     ['Azure / Foundry', '`NOT_CONFIGURED`, jamais exécuté ; Llama local testé'],
-    ['A7 (extraction de fiches), A10 (fine-tuning)', 'prévues, non implémentées'],
+    ['A7 (extraction de fiches)', 'prévue, non implémentée'],
+    ['A10 (fine-tuning)', 'réalisé sur données synthétiques le 9 décembre (Colab) ; mesures automatiques'],
     ['Pseudonymisation du lac', 'implémentée le 24 novembre (annexe E.4) : codes dès staging, clé hors du dépôt ; raw conservée brute'],
     ['Alerte « panier abandonné »', 'absente (le panier n\'existe que dans le navigateur)'],
     ['Alerte de remplissage > 90 %', 'signalée à l\'écran, pas calculée par Spark en flux'],

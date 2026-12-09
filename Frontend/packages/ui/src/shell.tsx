@@ -254,7 +254,7 @@ function Sidebar({ p, collapsed, setCollapsed, forced }: { p: ShellProps; collap
   }, []);
 
   return (
-    <View ref={rootRef} accessibilityRole="navigation" accessibilityLabel="Navigation principale" testID="sidebar"
+    <View ref={rootRef} role="navigation" accessibilityLabel="Navigation principale" testID="sidebar"
       style={[{ width: w, backgroundColor: shell.sidebar, paddingVertical: spacing.lg, paddingHorizontal: spacing.md, gap: spacing.md, zIndex: zIndex.bar }, css({ transitionProperty: 'width', transitionDuration: reduce ? '0ms' : `${motion.panel}ms`, transitionTimingFunction: 'cubic-bezier(0.3,0,0,1)' })]}>
       <View style={{ minHeight: 44, justifyContent: 'center', alignItems: collapsed ? 'center' : 'flex-start', paddingHorizontal: collapsed ? 0 : spacing.xs }}>
         <BrandMark name={p.brand.name} tagline={p.brand.tagline} compact={collapsed} tone="dark" />
@@ -524,7 +524,7 @@ export function ResponsiveAppShell(p: ShellProps) {
         {bp === 'tablet' ? <Sidebar p={p} collapsed forced /> : null}
         <View style={{ flex: 1 }}>
           <TopBar p={p} bp={bp} onBurger={() => setDrawerOpen(true)} burgerRef={burgerRef} />
-          <View accessibilityRole="main" testID="main" style={{ flex: 1 }}>{p.children}</View>
+          <View role="main" testID="main" style={{ flex: 1 }}>{p.children}</View>
           {bp === 'phone' ? <MobileBottomBar p={p} /> : null}
         </View>
       </View>

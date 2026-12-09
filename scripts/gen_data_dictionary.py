@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import mongo_client, pg_superuser  # noqa: E402
 
 SCHEMAS = [("orders", "orders-service", "orders_owner / orders_svc"),

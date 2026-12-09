@@ -6,12 +6,12 @@ import { colors } from '@reloop/design-tokens';
 import { AuthProvider, configureAuth, useAuth } from '@reloop/auth';
 import { installTheme } from '@reloop/ui';
 import { FloatingReserveContext, ResponsiveAppShell } from '@reloop/ui';
-import { ApiProvider } from '../src/api';
-import { CartProvider, useCart } from '../src/cart/CartProvider';
-import { FavoritesProvider, useFavorites } from '../src/favorites';
-import { customerNav, routeInfo } from '../src/nav';
-import { config } from '../src/config';
-import { AssistantLauncher, ASSISTANT_RESERVE } from '../src/assistant/AssistantPanel';
+import { ApiProvider } from '../src/api/ApiProvider';
+import { CartProvider, useCart } from '../src/contexte/CartProvider';
+import { FavoritesProvider, useFavorites } from '../src/contexte/FavoritesProvider';
+import { customerNav, routeInfo } from '../src/components/navigation';
+import { config } from '../src/api/config';
+import { AssistantLauncher, ASSISTANT_RESERVE } from '../src/components/AssistantPanel';
 
 installTheme();   // thème clair / sombre : variables CSS + choix mémorisé, avant le premier rendu
 configureAuth({ issuer: config.issuer, clientIdWeb: config.clientIdWeb, clientIdMobile: config.clientIdMobile, scheme: config.scheme });

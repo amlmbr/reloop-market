@@ -1,0 +1,19 @@
+Airflow : exécutions du 2026-12-09 sur la pile réelle
+
+--- airflow dags list
+dag_id                      | fileloc                                   | owners  | is_paused
+reloop_event_contract_check | /opt/airflow/dags/event_contract_check.py | airflow | False    
+reloop_pipeline_monitor     | /opt/airflow/dags/pipeline_monitor.py     | airflow | False    
+
+--- reloop_pipeline_monitor (airflow dags test)
+{taskinstance.py:353} INFO - Marking task as SUCCESS. dag_id=reloop_pipeline_monitor, task_id=check_kafka, run_id=manual__2026-12-09T09:33:57.377048+00:00, execution_date=20261209T093357, start_date=, end_date=20261209T093358
+{taskinstance.py:353} INFO - Marking task as SUCCESS. dag_id=reloop_pipeline_monitor, task_id=check_spark, run_id=manual__2026-12-09T09:33:57.377048+00:00, execution_date=20261209T093357, start_date=, end_date=20261209T093358
+{taskinstance.py:353} INFO - Marking task as SUCCESS. dag_id=reloop_pipeline_monitor, task_id=verdict, run_id=manual__2026-12-09T09:33:57.377048+00:00, execution_date=20261209T093357, start_date=, end_date=20261209T093358
+{dagrun.py:905} INFO - DagRun Finished: dag_id=reloop_pipeline_monitor, execution_date=2026-12-09 09:33:57.377048+00:00, run_id=manual__2026-12-09T09:33:57.377048+00:00, run_start_date=2026-12-09 09:33:57.377048+00:00, run_end_dat
+
+--- reloop_event_contract_check (airflow dags test)
+airflow.exceptions.AirflowFailException: événements non conformes au contrat : reloop.orders.events : 5 message(s) non conforme(s) sur 198 — le message n'est pas un objet JSON, champ obligatoire absent : event_id, occurred_at n'est pas une date ISO 8601, schema_version invalide, payload n'est pas un objet
+airflow.exceptions.AirflowFailException: événements non conformes au contrat : reloop.orders.events : 5 message(s) non conforme(s) sur 198 — le message n'est pas un objet JSON, champ obligatoire absent : event_id, occurred_at n'est pas une date ISO 8601, schema_version invalide, payload n'est pas un objet
+
+--- tests unitaires des vérifications
+15 passed in 0.07s

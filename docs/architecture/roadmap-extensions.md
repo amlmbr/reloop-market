@@ -19,6 +19,6 @@
 
 | Besoin | Implémentation actuelle | Où |
 |---|---|---|
-| Outils métier appelables par l'assistant | registre interne de fonctions typées, arguments validés par schéma strict, exécutées avec le jeton de l'utilisateur | `Backend/innovations/assistant-service/app/services/tools.py` |
+| Outils métier appelables par l'assistant | registre interne de fonctions typées, arguments validés par schéma strict, exécutées avec le jeton de l'utilisateur | `Backend/services/assistant-service/app/services/tools.py` |
 | Routes d'interface renvoyées par le chat | catalogue de routes validé par rôle ; l'action est un enregistrement (`ui_actions`) accusé par le client | `app/services/ui_routes.py`, `GET /v1/assistant/ui-routes` |
 | Disponibilité du stock pour les réparations | REST | `repairs-service/app/clients/neighbours.py` |

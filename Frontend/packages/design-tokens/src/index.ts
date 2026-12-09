@@ -202,6 +202,7 @@ export const orderStatus: Record<string, { label: string; tone: StatusTone }> = 
   PAYMENT_FAILED: { label: 'Paiement refusé', tone: 'danger' },
   CANCELLED: { label: 'Annulée', tone: 'danger' },
   COMPENSATION_PENDING: { label: 'Annulation en cours', tone: 'warning' },
+  CANCELLING: { label: 'Annulation en cours (remboursement)', tone: 'warning' },
 };
 
 /** Statut de demande de réparation -> libellé + teinte (source unique pour les deux applications). */

@@ -22,7 +22,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 /**
- * Point d'entrée gRPC (contracts/proto/inventory/v1) : l'équivalent d'un contrôleur. Il valide la demande, appelle les MÊMES services métier
+ * Point d'entrée gRPC (Backend/contracts/proto/inventory/v1) : l'équivalent d'un contrôleur. Il valide la demande, appelle les MÊMES services métier
  * que le REST et traduit le résultat ; aucune règle de stock ni requête SQL ici. L'authentification est faite par {@link GrpcAuthInterceptor}.
  */
 @Component

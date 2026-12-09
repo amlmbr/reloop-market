@@ -1,8 +1,0 @@
-/** Configuration PUBLIQUE (variables EXPO_PUBLIC_*). Aucun secret : un client public OIDC n'a pas de secret (PKCE). */
-export const config = {
-  apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:18081',
-  issuer: process.env.EXPO_PUBLIC_OIDC_ISSUER ?? 'http://localhost:18080/realms/reloop',
-  clientIdWeb: process.env.EXPO_PUBLIC_OIDC_CLIENT_WEB ?? 'reloop-customer-web',
-  clientIdMobile: process.env.EXPO_PUBLIC_OIDC_CLIENT_MOBILE ?? 'reloop-customer-mobile',
-  scheme: 'reloopcustomer',
-};

@@ -39,3 +39,6 @@ corporate-ca*.pem
 
 # kubeconfig du cluster local (scripts/k8s.py) : contient des certificats d administration
 .kube/
+# Projets natifs générés par `expo prebuild` / `expo run:android` (reproductibles, jamais versionnés)
+Frontend/apps/*/android/
+Frontend/apps/*/ios/

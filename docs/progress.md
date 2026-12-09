@@ -383,3 +383,48 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Vérifié** ([preuve](evidence/tests-recommandation-achats-remises-20261208.txt)) : statique, unitaires, contrats et JUnit 13/13 ; intégration base 143/143, services 371 puis les 6 échecs corrigés et rejoués, réparations 74/74 ; navigateur boutique 95/95.
 - **Limites** : données simulées, modèle à peine meilleur qu'un comptage ; publication manuelle ; scénario « après achat » vérifié au navigateur avec une liste de suggestions simulée (prix et remise réels).
 - **Non rejoué** : navigateur back-office, intégration auth et assistant, données, Kubernetes (la variable `REPAIRS_ORDERS_URL` y est ajoutée mais pas essayée). **Restes** : 1 produit de test (`scripts/test_residue.py`). Commit fait ensuite à la demande, sur la branche `recommandation-remises-20261208`.
+
+## Produit ajouté après l'entraînement (2026-12-08)
+- **Demande** : un nouveau produit (par exemple un moteur aéronautique) doit être recommandé, et le modèle réentraîné.
+- **Réalisé** : vecteur estimé pour un produit nouveau (marqué « estimé ») ; `scripts/retrain_recommendations.py` (catalogue et commandes actuels).
+- **Vérifié** : unitaires réparations 99, contrats 55, `test_offers.py` 5/5 sur la pile (moteur d'essai créé puis purgé) ; réentraînement essayé sans mise en service (modèle 0,858, comptage 0,867 : jeu égal).
+- **Constaté pour le chatbot** : recherche documentaire par mots-clés (aucun embedding), `llama3.2` non fine-tuné. RAG sémantique et fine-tuning **non faits** : téléchargements à autoriser. Non commité.
+
+## Chatbot : RAG par embeddings et modèle fine-tuné (2026-12-09)
+- **Demande** : un vrai RAG et un modèle de langage réellement fine-tuné.
+- **Réalisé** : recherche `bge-m3` (repli mots-clés), `reloop-rag` (Qwen 1,5 B + LoRA, entraîné et converti sur Colab) pour les réponses documentaires, vérification avant affichage. Décision, mesures et limites : [ADR-027](adr/ADR-027-rag-et-fine-tuning.md) ; chiffres : [preuve](evidence/rag-finetuning-20261209.json).
+- **Vérifié** ([preuve](evidence/tests-rag-finetuning-20261209.txt)) : unitaires assistant 316 ; questions réelles posées à la pile (réponses sourcées, refus sans source) ; contrôles A10 5/5 ; **48 tests d'intégration du chatbot** ; navigateur (assistant client et remises) 7/7 ; statique, unitaires, contrats et JUnit 13/13 ; dossier régénéré (23 pages).
+- **Limites** : mesures automatiques sur données synthétiques ; le modèle récite beaucoup et refuse à tort environ une fois sur cinq (ADR-027). **Non rejoué** : le reste de l'intégration de l'assistant (rapports, réceptions, brouillons), navigateur back-office, données, Kubernetes. Reprise après une pause d'une nuit : le PC avait redémarré, Docker relancé à la main. **Restes** : 1 produit de test. **Non commité.**
+
+## Arborescence : un seul `Backend/` et un seul `Frontend/`, sans doublons (2026-12-09)
+- **Demande** : garder le principe `Backend/` (passerelle, données, services) et `Frontend/`, avec les noms de dossiers du cours à l'intérieur, les services innovants dans le même dossier `services/`, et sans redondance, sans casser l'application.
+- **Réalisé** : `Backend/{contracts, gateway, services, data, observability, infrastructure}` et `Frontend/{apps, packages}`. `Backend/services/` contient les 10 services (repairs et assistant compris) ; `Backend/data/` regroupe relais, Spark, Airflow, MinIO, générateur, catalogue et base de démonstration ; `docker-compose.yml` reste à la racine. Doublons retirés : module Spring `api-gateway` (et service Compose `api-gateway-spring`, runbook de retour arrière), lanceurs `start-backend`/`start-frontend`/`stop-backend` (remplacés par `scripts/up.py --backend` / `--frontend` / `--down`), dossier `innovations/`, trois README redondants. Le modèle appris de repairs est dans `app/resources/`.
+- **Correspondance des chemins** : tableau dans `docs/architecture/structure-des-dossiers.md`. Les entrées plus anciennes de ce fichier et `docs/evidence/` gardent les anciens chemins (état au moment de l'exécution).
+- **Sauvegarde avant l'opération** : archive zip hors dépôt ; l'historique Git conserve le code de l'ancienne passerelle Spring.
+
+## Frontend rangé comme le dépôt de référence (2026-12-09)
+- **Demande** : même forme que `amlmbr/GestionSurveillance` (`src/` : axiosapi, components, contexte, homeui, loginui, pages, services) pour la boutique et le back-office, adaptée à React Native multiplateforme.
+- **Réalisé** : dans `Frontend/apps/{customer,admin}`, `app/` ne garde que les routes Expo Router (une ligne chacune) ; `src/` est découpé en `api/` (configuration et client d'API), `components/`, `contexte/`, `homeui/`, `loginui/`, `pages/` et `services/` (requêtes et logique testée). 65 fichiers déplacés avec `git mv`, imports recalculés par script ; aucune ligne de comportement modifiée. Description dans `Frontend/README.md`.
+- **Vérifié** : types TypeScript des deux applications, tests JavaScript, export web (Metro) des deux applications ; navigateur : voir l'entrée suivante.
+
+## Campagne complète après le rangement (2026-12-09)
+- **Vérifié** ([preuve](evidence/tests-plateforme-complete-20261209.txt)) : statique, unitaires, JUnit, contrats 53 ; intégration db, services 388, réparations 74, assistant 116 ; données 39/39 ; navigateur 187/187 (deux fois) ; Kubernetes 15/15 sur un cluster à 3 nœuds ; Airflow (supervision verte, contrôle de contrat rouge comme prévu) ; Prometheus 15/15 cibles ; images de tous les Dockerfile.
+- **Nettoyage** : 7 commandes de test restantes (1302 à 1308) et 7 produits d'essai supprimés avec l'accord de l'utilisateur ; les 6 tests qui échouaient passent.
+- **Modèle** : deuxième entraînement installé (`reloop-rag`), la première version reste sous `reloop-rag-v1` ; résultats presque identiques, voir ADR-027.
+- **Non vérifié** : exécution sur Android, iOS et tablette réelle (paquets compilés seulement) ; paiement réel (le service est simulé).
+
+## Essai sur Android (2026-12-09)
+- **Réalisé** : boutique lancée dans l'émulateur Android (Expo Go 58.0.6) contre la pile réelle ; accueil, navigation, catalogue et page de connexion Keycloak vérifiés par captures. Un défaut natif que le web ne montrait pas a été trouvé et corrigé : des rôles d'accessibilité réservés au web (`main`, `navigation`, `group`, `listitem` en `accessibilityRole`) faisaient planter l'application Android ; ils passent par la propriété `role`.
+- **Vérifié** : typecheck, 46/46 tests Playwright des écrans concernés.
+- **Non vérifié** : connexion et commande sur Android, back-office sur Android, iOS (impossible sous Windows).
+
+## Application Android compilée et essayée (2026-12-09)
+- **Réalisé** : build debug d'Android (`expo run:android`) installé dans l'émulateur ; connexion Keycloak de bout en bout avec le compte de démonstration ; catalogue (47 références) et assistant (commandes livrées avec leur ticket) lus depuis la pile réelle. Preuve : `docs/evidence/tests-plateforme-complete-20261209.txt`.
+- **Contournements Windows (hors dépôt)** : chemins courts (copie sous `D:l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
+- **Non vérifié** : passage et annulation d'une commande sur Android, back-office sur Android, iOS (impossible sous Windows).
+
+## Photos, film et parcours complet sur Android (2026-12-09)
+- **Demande** : photos et film absents sur mobile ; vérifier le parcours multiplateforme (assistant authentifié, commande, suivi, back-office).
+- **Réalisé** : photos natives (`packages/ui/src/photo.tsx`, JPEG lus à `EXPO_PUBLIC_MEDIA_URL`) et film natif avec `expo-video` (`apps/customer/src/homeui/HomeVideo.tsx`).
+- **Vérifié** (voir `docs/evidence/tests-plateforme-complete-20261209.txt`) : sur Android, photos, film qui joue, commande payée avec ticket, assistant qui répond sur la commande de l'utilisateur connecté, passage en préparation par le back-office web visible sur le téléphone, annulation avec motif et remboursement simulé ; traces supprimées. Régression finale : statique, unitaires, contrats, navigateur 187/187.
+- **Non vérifié** : back-office sur Android, iOS, tablette réelle ; paiement réel (service simulé).

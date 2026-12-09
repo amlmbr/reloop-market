@@ -13,8 +13,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PY_SERVICES = [ROOT / "Backend" / "services" / s for s in ("catalog-service", "insights-service", "gateway-auth-service")] + [ROOT / "Backend" / "innovations" / s for s in ("repairs-service", "assistant-service")]
-JAVA_MODULES = ["orders-service", "stock-service", "payment-service", "api-gateway"]
+PY_SERVICES = [ROOT / "Backend" / "services" / s for s in ("catalog-service", "insights-service", "gateway-auth-service", "repairs-service", "assistant-service")]
+JAVA_MODULES = ["orders-service", "stock-service", "payment-service"]
 SQL = re.compile(r"\b(SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s+\w+\s+SET|DELETE\s+FROM)\b", re.I | re.S)
 
 
@@ -83,5 +83,5 @@ def test_java_package_follows_the_path_and_the_old_package_is_gone(module):
 
 def test_each_java_module_has_its_application_class_at_the_package_root():
     for module, app in (("orders-service", "orders/OrdersApplication"), ("stock-service", "stock/StockApplication"),
-                        ("payment-service", "payment/PaymentApplication"), ("api-gateway", "gateway/GatewayApplication")):
+                        ("payment-service", "payment/PaymentApplication")):
         assert (ROOT / "Backend" / "services" / module / "src" / "main" / "java" / "com" / "reloop" / f"{app}.java").exists(), app

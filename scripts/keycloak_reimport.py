@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import env  # noqa: E402
 
 BASE = f"http://127.0.0.1:{__import__('os').environ.get('KEYCLOAK_PORT', '18080')}"

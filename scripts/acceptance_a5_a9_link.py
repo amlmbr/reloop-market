@@ -6,7 +6,7 @@ Deux situations : « sans stock » (les deux pièces à acheter) et « pompe en 
 import json, sys, uuid
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Backend" / "innovations" / "assistant-service"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Backend" / "services" / "assistant-service"))
 from acceptance_lib import OUT, RUN, T, Evidence, certified_unit, create_repair, make_product, model, cleanup
 from app.services import proposals as P
 

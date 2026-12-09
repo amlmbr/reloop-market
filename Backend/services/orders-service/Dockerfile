@@ -1,8 +1,8 @@
-# Image de orders-service ; Java 21 (Temurin) pour la compilation et l'exécution. Contexte : Backend/services (POM parent et reloop-common).
-#   docker build -f Backend/services/orders-service/Dockerfile Backend/services
+# Image de orders-service ; Java 21 (Temurin) pour la compilation et l'exécution. Contexte : services (POM parent et reloop-common).
+#   docker build -f Backend/services/orders-service/Dockerfile services
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /w
-# Derrière un intermédiaire TLS (antivirus, proxy d'entreprise) : déposer le PEM de l'autorité racine dans Backend/services sous le nom
+# Derrière un intermédiaire TLS (antivirus, proxy d'entreprise) : déposer le PEM de l'autorité racine dans services sous le nom
 # `corporate-ca.pem` (jamais versionné : voir .gitignore). Sans ce fichier, les autorités par défaut de l'image sont utilisées.
 # pom.xml n'est là que pour que le COPY avec joker n'échoue pas quand le PEM est absent.
 COPY pom.xml corporate-ca*.pem /tmp/ca/
@@ -14,7 +14,6 @@ COPY mvnw pom.xml ./
 COPY .mvn .mvn
 # Maven lit le POM de tous les modules ; seules les sources nécessaires à CE service sont copiées.
 COPY reloop-common/pom.xml reloop-common/pom.xml
-COPY api-gateway/pom.xml api-gateway/pom.xml
 COPY orders-service/pom.xml orders-service/pom.xml
 COPY stock-service/pom.xml stock-service/pom.xml
 COPY payment-service/pom.xml payment-service/pom.xml

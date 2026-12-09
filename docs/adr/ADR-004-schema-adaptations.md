@@ -23,7 +23,7 @@ les adapte comme suit.
 
 ## Choix d'implémentation notables
 - **Une seule définition des tables** : les migrations Flyway vivent dans les services Java (`Backend/services/*/src/main/resources/db/migration`).
-  Le bootstrap (`Backend/database/postgres/bootstrap`) ne crée que bases, rôles, schémas, privilèges. À l'incrément 1, Compose exécute Flyway
+  Le bootstrap (`Backend/data/database/postgres/bootstrap`) ne crée que bases, rôles, schémas, privilèges. À l'incrément 1, Compose exécute Flyway
   (image officielle) sur ces mêmes fichiers ; les services Spring les réutiliseront tels quels.
 - **Privilèges** : `*_svc` reçoit `SELECT/INSERT/UPDATE` par défaut ; `DELETE` uniquement sur `idempotency_keys` et `outbox_events`
   (`02-post-migrate-grants.sql`). Aucun service n'utilise le superutilisateur.

@@ -21,6 +21,11 @@
 
 Un paiement **réussi** dont la réservation est perdue passe en `COMPENSATION_FAILED` sans libération automatique : remboursement manuel (cas rare, visible dans `/v1/diagnostics`).
 
+## Annulation d'une commande payée (ADR-028)
+`COMPLETED` -> `CANCELLING` -> `CANCELLED`, déclenchée par `POST /v1/orders/{id}/cancel` (motif obligatoire) tant que le livreur n'a pas pris le colis. Le statut de la commande passe
+d'abord atomiquement à `CANCELLING` (la logistique ne peut plus expédier), puis la saga rembourse le paiement simulé (`order-{id}-refund-1`), libère la réservation et publie
+`order.cancelled`. Rejouable ; deux demandes simultanées ne remboursent qu'une fois. Course avec la prise en charge : `COMPENSATION_FAILED` visible (« remboursé mais colis pris »).
+
 ## Garanties
 - **Pas de double réservation** : mise à jour du stock sous verrou de ligne (`SELECT … FOR UPDATE`, ordre de verrouillage stable) + `UPDATE` conditionnel + CHECK `reserved ≤ on_hand` en dernier recours.
   Testé : dernière pièce disputée par 2 requêtes → un seul succès ; 20 requêtes pour 5 pièces → 5 succès exactement.
@@ -43,7 +48,7 @@ Les étapes de la Saga s'exécutent avec le jeton **Client Credentials** du clie
 (en-tête informatif `X-On-Behalf-Of`, journal d'historique) mais **n'est jamais utilisé comme identité** par les services appelés, et le jeton technique n'est jamais substitué aux contrôles d'objet d'orders-service.
 
 ## Simulation (démonstration et tests uniquement)
-`X-Simulate-Payment: decline | unknown | slow-success` n'est honoré que si `RELOOP_SIMULATION_ENABLED=true` (activé dans `compose.yaml` de développement, **désactivé par défaut**). Le paiement reste intégralement simulé (`provider = SIMULATED`, aucune donnée de carte).
+`X-Simulate-Payment: decline | unknown | slow-success` n'est honoré que si `RELOOP_SIMULATION_ENABLED=true` (activé dans `docker-compose.yml` de développement, **désactivé par défaut**). Le paiement reste intégralement simulé (`provider = SIMULATED`, aucune donnée de carte).
 
 ## Limites connues
 - Publication Kafka de l'outbox, notifications et remboursements : non implémentés.

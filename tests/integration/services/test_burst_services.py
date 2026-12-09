@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 
 import httpx
-from conftest import INVENTORY, ORDERS, auth
+from conftest import INVENTORY, ORDERS, PAYMENT as PAYMENT_URL, auth
 from test_auth_service import BASE, CLIENT, REDIRECT, _code_from_login_page
 from test_orders_service import make_product, order  # noqa: F401  (fixture réutilisée)
 from test_stock_service import get, k, post, reserve, stock_of
@@ -34,6 +34,26 @@ def test_order_transitions_sent_at_once_move_the_order_and_the_stock_once(tokens
             assert cur.fetchone()[0] == 1, target
     after = stock_of(tokens["analyst"], pid)
     assert (after["quantity_on_hand"], after["quantity_reserved"]) == (3, 0), "consommé une seule fois"
+
+
+def test_cancellations_sent_at_once_refund_and_release_once(tokens, make_product, su):
+    from test_delivery import cancel, events, paid_order, payment_of, wait_cancelled
+
+    pid, oid = paid_order(tokens, make_product, quantity=2, stock=5)
+    answers, codes = burst(lambda: cancel(tokens["customer"], oid, "CHANGED_MIND"))
+    assert set(codes) <= {200, 409} and first_ok(answers).json()["status"] in ("CANCELLING", "CANCELLED"), codes
+    wait_cancelled(tokens, oid)
+    assert payment_of(tokens, oid)["status"] == "REFUNDED"
+    after = stock_of(tokens["analyst"], pid)
+    assert (after["quantity_on_hand"], after["quantity_reserved"]) == (5, 0), "stock rendu une seule fois"
+    assert events(su, "orders", "order.cancelled", oid) == 1 and events(su, "payments", "payment.refunded", payment_of(tokens, oid)["id"]) == 1
+
+    _, other = paid_order(tokens, make_product)
+    payment_id = payment_of(tokens, other)["id"]
+    headers = {**auth(tokens["service_account"]), "Idempotency-Key": "burst-refund-" + uuid.uuid4().hex}
+    answers, codes = burst(lambda: httpx.post(f"{PAYMENT_URL}/v1/payments/{payment_id}/refund", json={"reason": "ORDER_CANCELLED"}, headers=headers, timeout=60))
+    assert set(codes) <= {200, 409} and first_ok(answers).json()["status"] == "REFUNDED", codes
+    assert events(su, "payments", "payment.refunded", payment_id) == 1
 
 
 def test_a_stock_receipt_confirmation_and_consumption_sent_at_once_count_once(tokens, make_product):

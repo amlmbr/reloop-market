@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Signaler qu'une pièce certifiée répond à une demande en attente, sans réserver à la place de l'utilisateur. |
 | Service responsable | `repairs-service` (module de rapprochement + surveillance périodique). |
-| Fichiers et fonctions | `Backend/innovations/repairs-service/app/services/matching.py` (`match`, `best_unit`, `normalize`) · `Backend/innovations/repairs-service/app/services/repair_service.py` (`run_matching`, `rematch_waiting`) · `Backend/innovations/repairs-service/app/core/watcher.py` (`auto_match_loop`, toutes les 30 s) |
+| Fichiers et fonctions | `Backend/services/repairs-service/app/services/matching.py` (`match`, `best_unit`, `normalize`) · `Backend/services/repairs-service/app/services/repair_service.py` (`run_matching`, `rematch_waiting`) · `Backend/services/repairs-service/app/core/watcher.py` (`auto_match_loop`, toutes les 30 s) |
 | Contrat | `POST /v1/repairs/{id}/match` ; événement `repair.matched` ; proposition = barème public + motifs d'exclusion. |
 | Données | `repairs.repair_proposals` (rang, score, explication), `match_report` du dossier ; le stock reste la propriété d'inventory-service. |
 | Droits | Relance : propriétaire du dossier (`customer`), `sales`, `admin` ; `logistics` et `analyst` en lecture seule (`RepairService._decider`). |
@@ -19,7 +19,7 @@
 
 ## Réalisation (preuves et limites)
 
-- Code : `Backend/innovations/repairs-service/app/services/matching.py` (règles déterministes, barème visible, candidats écartés avec motif) et `app/watcher.py` (relance automatique des dossiers en attente).
+- Code : `Backend/services/repairs-service/app/services/matching.py` (règles déterministes, barème visible, candidats écartés avec motif) et `app/watcher.py` (relance automatique des dossiers en attente).
 - Vérifié : tests unitaires `tests/unit/test_matching_and_api.py`, `test_watcher.py` ; intégration `tests/integration/repairs`.
 - Limites : compatibilité par égalité de modèle normalisé ; aucune correspondance approchante inventée.
 

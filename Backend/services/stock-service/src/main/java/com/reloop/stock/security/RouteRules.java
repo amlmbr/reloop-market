@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 
-/** Droits par route (voir contracts/openapi : x-roles). Ordre : du plus spécifique au plus général. */
+/** Droits par route (voir Backend/contracts/openapi : x-roles). Ordre : du plus spécifique au plus général. */
 @Configuration
 class RouteRules {
     private static final String[] ADMIN_SA = {"admin", "service_account"};

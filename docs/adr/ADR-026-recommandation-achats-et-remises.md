@@ -7,11 +7,11 @@ Quand un client achète une pièce, la boutique doit en proposer une autre, lié
 pas seulement des règles. La démonstration ne compte que 70 commandes : beaucoup trop peu pour apprendre quoi que ce soit.
 
 ## Décision
-**Modèle** (`Backend/innovations/repairs-service/ml/`)
+**Modèle** (`Backend/services/repairs-service/ml/`)
 - Un vecteur par produit, appris par descente de gradient sur des paniers (skip-gram avec échantillonnage négatif, « item2vec »).
 - Entraîné sur **4 000 paniers SIMULÉS** (`simulate_baskets.py`, hypothèses écrites dans le fichier). Aucune donnée de client réel.
 - Découpage chronologique 70 / 15 / 15 : réglages choisis sur la validation, mesure sur des paniers jamais vus.
-- Fichier versionné `app/model/basket_model.json` (15 Ko), lu sans bibliothèque supplémentaire dans le service.
+- Fichier versionné `app/resources/basket_model.json` (15 Ko), lu sans bibliothèque supplémentaire dans le service.
 - Le modèle **classe** seulement. La compatibilité (même modèle d'équipement) et le stock sont vérifiés avant.
 
 **Mesure sur le jeu de test** (973 cas : un produit du panier est caché, revient-il dans les 5 premières propositions ?)
@@ -45,7 +45,15 @@ Ces chiffres mesurent la capacité à retrouver les habitudes du simulateur, pas
 - Données simulées : à réentraîner sur de vrais paniers (`train_basket_model.py --baskets fichier.json`) avant tout usage commercial.
 - Entraînement et publication des offres lancés à la main ; pas d'apprentissage continu, pas de test A/B, aucun effet sur les ventes mesuré.
 - Deux commandes envoyées exactement au même instant pourraient toutes deux profiter de la remise « après achat ».
-- Un produit inconnu du modèle (ajouté après l'entraînement) n'est ni proposé ni déclencheur de proposition.
+- Un produit ajouté après l'entraînement est **estimé** (voir ci-dessous) ; sans aucune pièce connue pour le même équipement, il n'est ni proposé ni déclencheur.
 
-Preuves : `Backend/innovations/repairs-service/tests/unit/test_basket_recommendations.py`, `OfferPricingTest.java`,
+## Produit ajouté après l'entraînement (complément du 2026-12-08)
+- Sans réentraîner : son vecteur est la moyenne des pièces connues de même catégorie partageant un équipement (à défaut, partageant un équipement).
+  La proposition est marquée « estimée » dans l'API et dans la boutique. C'est une approximation, non mesurée.
+- Réentraînement à la demande : `python scripts/retrain_recommendations.py` lit le catalogue publié et les commandes payées, les complète par des
+  paniers simulés sur ce catalogue, met le modèle en service et republie les remises. Il n'est pas déclenché automatiquement.
+- Essai du 2026-12-08 sans mise en service (47 produits, 35 paniers réels de démonstration + 4 000 simulés) : modèle 0,858 de produits retrouvés
+  dans les 5 premiers (NDCG@5 0,667), comptage 0,867 (0,657). Le comptage fait ici jeu égal.
+
+Preuves : `Backend/services/repairs-service/tests/unit/test_basket_recommendations.py`, `OfferPricingTest.java`,
 `tests/integration/services/test_offers.py` (pile réelle : devis, commande, paiement, après achat).

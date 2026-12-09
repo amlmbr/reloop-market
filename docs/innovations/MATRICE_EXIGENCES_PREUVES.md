@@ -66,3 +66,20 @@ Source des exigences : prompt `commun/PROMPT_SOURCE_01.md` et fiches A1–A10. �
 | L'assistant voit pièce principale et complémentaires, distingue stock / achats / brouillon | `get_repair`, `get_purchase_plan` (multi par défaut), `get_repair_procurement` | unitaires + 3 intégration avec le vrai Llama (données d'outils), parcours transversal | **vérifié** ; texte du modèle de 3 B non déterministe (mots-clés seulement) |
 | Vues filtrées : action structurée, filtres validés, droits avant, confirmation après | `app/intents.py`, `ui_routes`, `assistantActions.matchesLocation`, ack avec adresse constatée | 50 unitaires d'intentions (paramétrés), 8 intégration (5 explicites, ambigu, refusé, référence inconnue), 8 navigateur (URL, `aria-pressed`, requête API) | **vérifié** (Chromium/Windows) |
 
+## RAG et fine-tuning (A6, A10)
+
+| Exigence | Implémentation | Preuve | Statut |
+|---|---|---|---|
+| Recherche sémantique avec droits avant classement | `docs.py` (`retrieve`), `bge-m3` | `test_rag.py`, `ml/eval_rag.py` | **vérifié** (8 documents synthétiques) |
+| Modèle de langage fine-tuné, comparé à une référence | `ml/train_lora.py`, `reloop-rag` | `ml/evaluate_llm.py` ; ADR-027 | **exécuté et mesuré** sur données synthétiques ; mesures automatiques |
+| Réponse vérifiée avant affichage | `rag_answer.py` | `test_rag.py` | **vérifié** ; une phrase fausse sans nombre peut passer |
+
+## Livraison, annulation, assistant client et orchestration (2026-12-09)
+
+| Exigence | Implémentation | Preuve | Statut |
+|---|---|---|---|
+| Ticket de livraison émis au paiement, suivi daté | `orders-service` V3, `ShipmentTracking` | `ShipmentTrackingTest.java`, `test_delivery.py` | **vérifié** (transporteur simulé) |
+| Annulation avec motif avant la prise en charge ; remboursement simulé, stock rendu | saga `CANCELLING`, `payment-service` V2 | `test_delivery.py`, `test_burst_services.py`, `customer-delivery.spec.ts` | **vérifié** ; course à la milliseconde documentée |
+| Événements `order.cancelled`, `payment.refunded` | contrat, pipeline Spark | test de cohérence contrat/pipeline ; pipeline sur la pile (aucune mise en quarantaine) | **vérifié** ; remboursements non déduits des indicateurs de ventes |
+| Chatbot : stock d'une pièce, commandes livrées/en cours, ticket, annulation (page ouverte), recommandations | `customer_agent.py`, `customer_tools.py` | `test_customer_commerce.py` (20), `test_customer_commerce_live.py` (4) | **vérifié** ; réponses par règles, sans modèle |
+| Airflow : supervision de Kafka et Spark Streaming | `Backend/data/airflow` | 15 tests, exécutions sur la pile (`evidence/airflow-20261209.txt`) | **vérifié** en supervision ; **ne démarre pas** le streaming ; sans authentification |

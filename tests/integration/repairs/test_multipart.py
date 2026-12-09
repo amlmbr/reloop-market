@@ -1,5 +1,5 @@
 """Dossiers multi-pièces (A5) sur les services RÉELS : saisie des pièces complémentaires, contrainte en base, plan d'achats exact (`parts=multi`) via repairs-service et la passerelle.
-Les calculs (allocation exacte, stock partagé, offre expirée…) sont testés sans réseau dans Backend/innovations/repairs-service/tests/unit/test_multipart*.py."""
+Les calculs (allocation exacte, stock partagé, offre expirée…) sont testés sans réseau dans Backend/services/repairs-service/tests/unit/test_multipart*.py."""
 import httpx
 import pytest
 

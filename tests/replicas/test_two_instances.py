@@ -1,4 +1,4 @@
-"""Deux instances par service (`compose.replicas.yaml`, voir son en-tête). Sans le répartiteur, ces tests sont ignorés (et le disent).
+"""Deux instances par service (`docker-compose.replicas.yml`, voir son en-tête). Sans le répartiteur, ces tests sont ignorés (et le disent).
 
 Les envois simultanés eux-mêmes sont dans tests/integration/*/test_burst_*.py : lancés dans cette configuration, ils traversent le répartiteur.
 """
@@ -12,12 +12,12 @@ import httpx
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "Backend" / "database"))
+sys.path.insert(0, str(ROOT / "Backend" / "data" / "database"))
 from common import pg_superuser  # noqa: E402
 
 pytestmark = pytest.mark.integration   # même verrou d'exécution que les autres
 
-COMPOSE = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.replicas.yaml", "--profile", "core", "--profile", "data"]
+COMPOSE = ["docker", "compose", "-f", "docker-compose.yml", "-f", "docker-compose.replicas.yml", "--profile", "core", "--profile", "data"]
 SERVICES = {"orders-service": 8001, "stock-service": 8002, "payment-service": 8003, "catalog-service": 8004, "insights-service": 8005,
             "repairs-service": 8006, "assistant-service": 8007, "auth-service": 8008}
 
@@ -35,7 +35,7 @@ def containers(service: str) -> list[str]:
 @pytest.fixture(scope="module", autouse=True)
 def replicas():
     if not containers("replica-balancer"):
-        pytest.skip("configuration à deux instances non démarrée (voir compose.replicas.yaml)")
+        pytest.skip("configuration à deux instances non démarrée (voir docker-compose.replicas.yml)")
 
 
 def test_every_service_runs_twice_and_both_instances_serve():

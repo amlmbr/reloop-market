@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère un `.env.example` dans le dossier de chaque service, à partir de compose.yaml (valeurs réellement utilisées) et de la configuration
+"""Génère un `.env.example` dans le dossier de chaque service, à partir de docker-compose.yml (valeurs réellement utilisées) et de la configuration
 du code (variables facultatives et leur défaut). Aucun secret n'est écrit : les secrets restent dans le `.env` racine (scripts/setup.py).
 
     python scripts/gen_env_examples.py            # (re)génère
@@ -21,7 +21,7 @@ INTERPOLATION = re.compile(r"\$\{([A-Z0-9_]+)(?:(:?[-?])([^${}]*))?\}")
 
 def folders() -> dict[Path, tuple[str, dict[str, str]]]:
     """dossier du service -> (nom Compose, variables d'environnement)."""
-    compose = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
     out = {}
     for name, service in compose["services"].items():
         build = service.get("build")

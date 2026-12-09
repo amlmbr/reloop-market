@@ -1,6 +1,7 @@
 package com.reloop.orders.client;
 
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
@@ -22,6 +23,12 @@ public class PaymentClient {
         if (simulate != null) h.put("X-Simulate", simulate);
         return http.call("payment", false, HttpMethod.POST, http.props().paymentUrl() + "/v1/payments", h,
                 Map.of("order_id", orderId, "amount_cents", amountCents, "currency", currency, "business_retry", businessRetry));
+    }
+
+    /** Remboursement simulé, avec une clé déterministe : rejouable sans second remboursement. Un timeout laisse l'étape à reprendre (même clé). */
+    public DownstreamResponse refund(UUID paymentId, String idemKey, String reason) {
+        return http.call("payment", false, HttpMethod.POST, http.props().paymentUrl() + "/v1/payments/" + paymentId + "/refund", tokens.headers(null, idemKey),
+                Map.of("reason", reason));
     }
 
     public DownstreamResponse paymentByOrder(long orderId) {

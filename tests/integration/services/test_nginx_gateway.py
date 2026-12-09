@@ -71,7 +71,7 @@ def test_the_active_public_entry_is_nginx_open_source_without_the_commercial_jwt
     r = httpx.get(f"{GATEWAY}/actuator/health/readiness", timeout=10)
     assert r.status_code == 200 and r.headers["server"] == "nginx", "pas de numéro de version dans l'en-tête Server"
     ps = dk("ps", "--format", "{{.Names}}").stdout.split()
-    assert GW in ps and AUTHSVC in ps and not any("api-gateway-spring" in n for n in ps), "l'ancienne gateway Spring n'est pas active"
+    assert GW in ps and AUTHSVC in ps, "la gateway NGINX et son validateur tournent"
     # un seul point d'entrée public pour les API : seul NGINX publie le port 18081
     assert dk("port", GW).stdout.count("8080/tcp") == 1 and dk("port", AUTHSVC).stdout.strip() == "", "le validateur n'est joignable que dans le réseau Docker"
     # le conteneur n'est pas exécuté en root

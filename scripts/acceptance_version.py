@@ -37,7 +37,7 @@ for s in ("api-gateway", "orders-service", "stock-service", "payment-service", "
     imgs[s] = dict(zip(("id", "built"), sh("docker", "image", "inspect", tag, "--format", "{{.Id}} {{.Created}}").split(" ", 1)))
 py = {}
 for s in ("repairs-service", "assistant-service", "insights-service", "catalog-service"):
-    d = ROOT / "Backend" / ("innovations" if s in ("repairs-service", "assistant-service") else "services") / s / "app"
+    d = ROOT / "Backend" / "services" / s / "app"
     py[s] = {"source_tree": tree_hash(d), "container_tree": container_hash(s)}
     py[s]["identique"] = py[s]["source_tree"] == py[s]["container_tree"]
 java_latest = max((p.stat().st_mtime for p in (ROOT / "Backend" / "services").rglob("*") if p.is_file() and "src" in p.parts and p.suffix in {".java", ".sql", ".yml", ".properties"}), default=0)

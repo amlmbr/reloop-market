@@ -1,11 +1,15 @@
 package com.reloop.orders.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import com.reloop.common.config.CorrelationFilter;
+import com.reloop.common.event.OutboxWriter;
 import com.reloop.orders.client.DownstreamResponse;
 import com.reloop.orders.client.InventoryClient;
 import com.reloop.orders.client.PaymentClient;
@@ -13,6 +17,7 @@ import com.reloop.orders.entity.SagaInstance;
 import com.reloop.orders.exception.TransientFailure;
 import com.reloop.orders.repository.OrderRepository;
 import com.reloop.orders.repository.SagaRepository;
+import com.reloop.orders.repository.ShipmentRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -30,6 +35,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  *                    v                                  v  |
  *                  FAILED (CANCELLED)              COMPENSATING -> COMPENSATED (PAYMENT_FAILED / CANCELLED)
  *                                                   COMPENSATION_FAILED : échec visible et rejouable
+ *
+ * Annulation d'une commande PAYÉE, avant la prise en charge par le livreur (COMPLETED -> CANCELLING -> CANCELLED) :
+ *   remboursement du paiement simulé (clé « order-{id}-refund-1 »), puis libération du stock réservé, puis statut CANCELLED.
  */
 @Component
 public class OrderSagaService {
@@ -48,13 +56,18 @@ public class OrderSagaService {
     private final TransactionTemplate tx;
     private final InventoryClient inventory;
     private final PaymentClient payment;
+    private final ShipmentRepository shipments;
+    private final OutboxWriter outbox;
 
-    public OrderSagaService(SagaRepository sagas, OrderRepository orders, TransactionTemplate tx, InventoryClient inventory, PaymentClient payment) {
+    public OrderSagaService(SagaRepository sagas, OrderRepository orders, TransactionTemplate tx, InventoryClient inventory, PaymentClient payment,
+                            ShipmentRepository shipments, OutboxWriter outbox) {
         this.sagas = sagas;
         this.orders = orders;
         this.tx = tx;
         this.inventory = inventory;
         this.payment = payment;
+        this.shipments = shipments;
+        this.outbox = outbox;
     }
 
     /** Fait avancer la saga jusqu'à un état terminal ou bloqué (attente d'une reprise planifiée). Idempotent. */
@@ -70,6 +83,7 @@ public class OrderSagaService {
                     case "PAYMENT_PENDING" -> pay(s);
                     case "PAYMENT_UNKNOWN" -> reconcile(s);
                     case "COMPENSATING", "COMPENSATION_FAILED" -> compensate(s);
+                    case "CANCELLING" -> cancelling(s);
                     default -> Outcome.TERMINAL;
                 };
             } catch (StaleSagaException e) {
@@ -160,6 +174,7 @@ public class OrderSagaService {
             tx.executeWithoutResult(st -> {
                 persist(s, "COMPLETED", plus(s.steps(), "RESERVATION_CONFIRMED"), s.reservationId(), s.paymentId(), null, 0, null, 0);
                 ensureStatus(s.orderId(), "PAID", "PAYMENT_PENDING");
+                shipments.issue(s.orderId(), () -> TicketNumbers.next(Instant.now(), ThreadLocalRandom.current()));      // le ticket de livraison naît avec le paiement
             });
             return Outcome.TERMINAL;
         }
@@ -223,6 +238,57 @@ public class OrderSagaService {
                 persist(s, "COMPENSATED", plus(s.steps(), "STOCK_RELEASED"), s.reservationId(), s.paymentId(), null, 0, null, 0);
                 ensureStatus(s.orderId(), target, "COMPENSATION_PENDING");
             });
+            return Outcome.TERMINAL;
+        }
+        return block(s, "RETRY_RELEASE", "inventory a répondu HTTP " + r.status() + " " + r.str("code"));
+    }
+
+    /** Ouvre l'annulation d'une commande payée (dans la transaction de l'appelant) ; faux si la saga n'est pas terminée normalement. */
+    public boolean beginCancellation(long orderId) {
+        return sagas.startCancellation(orderId) == 1;
+    }
+
+    private Outcome cancelling(SagaInstance s) {
+        if (s.paymentId() == null || s.reservationId() == null) { // commande ancienne sans paiement ou réservation connus : intervention humaine, visible
+            persist(s, "COMPENSATION_FAILED", s.steps(), s.reservationId(), s.paymentId(), "ANNULATION_IMPOSSIBLE : paiement ou réservation introuvable", s.attempts() + 1, null, 0);
+            return Outcome.TERMINAL;
+        }
+        if (!s.steps().contains("PAYMENT_REFUNDED")) {
+            DownstreamResponse r;
+            try {
+                r = payment.refund(s.paymentId(), "order-" + s.orderId() + "-refund-1", "ORDER_CANCELLED");
+            } catch (TransientFailure e) {
+                return block(s, "RETRY_REFUND", e.getMessage());
+            }
+            if (r.status() == 200 || r.status() == 201) {
+                persist(s, "CANCELLING", plus(s.steps(), "PAYMENT_REFUNDED"), s.reservationId(), s.paymentId(), null, 0, "ADVANCE", 30);
+                return Outcome.CONTINUE;
+            }
+            return block(s, "RETRY_REFUND", "payment a répondu HTTP " + r.status() + " " + r.str("code"));
+        }
+        DownstreamResponse r;
+        try {
+            r = inventory.release(s.reservationId(), "ORDER_CANCELLED_BEFORE_PICKUP");
+        } catch (TransientFailure e) {
+            return block(s, "RETRY_RELEASE", e.getMessage());
+        }
+        if (r.status() == 200) {
+            tx.executeWithoutResult(st -> {
+                persist(s, "CANCELLED", plus(s.steps(), "STOCK_RELEASED"), s.reservationId(), s.paymentId(), null, 0, null, 0);
+                ensureStatus(s.orderId(), "CANCELLED", "CANCELLING");
+                shipments.completeCancel(s.orderId());
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("order_id", s.orderId());
+                payload.put("customer_id", s.customerId());
+                payload.put("total_cents", s.totalCents());
+                payload.put("currency", s.currency());
+                payload.put("reason_code", shipments.find(s.orderId()).map(x -> x.cancelReasonCode()).orElse("UNKNOWN"));
+                outbox.write("order.cancelled", "order", String.valueOf(s.orderId()), payload);
+            });
+            return Outcome.TERMINAL;
+        }
+        if (r.status() == 409) { // la réservation a déjà été consommée (colis pris au même instant) : remboursé mais stock à reprendre à la main, visible
+            persist(s, "COMPENSATION_FAILED", s.steps(), s.reservationId(), s.paymentId(), "REMBOURSE_MAIS_COLIS_PRIS (" + r.str("code") + ") : vérification manuelle", s.attempts() + 1, null, 0);
             return Outcome.TERMINAL;
         }
         return block(s, "RETRY_RELEASE", "inventory a répondu HTTP " + r.status() + " " + r.str("code"));

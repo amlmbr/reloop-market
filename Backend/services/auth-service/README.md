@@ -182,7 +182,7 @@ coller dans Postman (valable 15 min, à ne pas partager) :
 ## 8. Tester
 
 ```powershell
-.venv\Scripts\python.exe -m pytest Backend\services\auth-service\tests -q
+.venv\Scripts\python.exe -m pytest Backend/services\auth-service\tests -q
 ```
 ```powershell
 .venv\Scripts\python.exe -m pytest tests\integration\services\test_auth_service.py -q

@@ -14,7 +14,7 @@ from conftest import GATEWAY, ROOT, docker, make_product, place_order, wait_unti
 PROM = f"http://127.0.0.1:{os.environ.get('PROMETHEUS_PORT', '19090')}"
 GRAFANA = f"http://127.0.0.1:{os.environ.get('GRAFANA_PORT', '13000')}"
 AUTH = (os.environ.get("GRAFANA_ADMIN_USER", "grafana_admin"), os.environ["GRAFANA_ADMIN_PASSWORD"])
-DASHBOARDS = ROOT / "Backend" / "infrastructure" / "observability" / "grafana" / "dashboards"
+DASHBOARDS = ROOT / "Backend" / "observability" / "grafana" / "dashboards"
 
 
 def prom(query: str) -> list:

@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Décider quoi acheter sous un budget donné pour servir le plus de demandes en attente. |
 | Service responsable | `repairs-service`. |
-| Fichiers et fonctions | `Backend/innovations/repairs-service/app/services/purchase_plan.py` (`plan_purchases`, `plan_purchases_multipart`) · `Backend/innovations/repairs-service/app/services/multipart.py` (`allocate`, `evaluate`) · `Backend/innovations/repairs-service/app/routers/recommendations.py` (`GET /v1/repairs/recommendations/purchases`) · migration `V2__additional_parts.sql` |
+| Fichiers et fonctions | `Backend/services/repairs-service/app/services/purchase_plan.py` (`plan_purchases`, `plan_purchases_multipart`) · `Backend/services/repairs-service/app/services/multipart.py` (`allocate`, `evaluate`) · `Backend/services/repairs-service/app/routers/recommendations.py` (`GET /v1/repairs/recommendations/purchases`) · migration `V2__additional_parts.sql` |
 | Contrat | `GET /v1/repairs/recommendations/purchases?budget_cents=&cost_ratio=&parts=single|multi` (budget ≤ 20 000 000 centimes). **Mode par défaut de l'API : `parts=single`** ; la page « Approvisionnements » et le brouillon A9 utilisent `multi`. |
 | Données | `repairs.repair_requests` (dont `additional_categories`), catalogue, stock certifié ; coût estimé = prix catalogue × `cost_ratio` (hypothèse affichée, aucune offre fournisseur). |
 | Droits | `admin`, `sales`, `analyst`, `logistics` (jamais un client). |
@@ -19,7 +19,7 @@
 
 ## Réalisation (preuves et limites)
 
-- **Plan « une pièce par dossier »** : `Backend/innovations/repairs-service/app/services/purchase_plan.py` (`plan_purchases`, sac à dos exact) — `GET /v1/repairs/recommendations/purchases` (défaut `parts=single`) ; page « Approvisionnements ».
+- **Plan « une pièce par dossier »** : `Backend/services/repairs-service/app/services/purchase_plan.py` (`plan_purchases`, sac à dos exact) — `GET /v1/repairs/recommendations/purchases` (défaut `parts=single`) ; page « Approvisionnements ».
 - **Multi-pièces (branché le 2026-11-07)** :
   - *Données* : migration `V2__additional_parts.sql` — colonne `repair_requests.additional_categories` (≤ 3, sans doublon, jamais la catégorie principale, exige une catégorie principale ; contraintes **en base**).
   - *Saisie* : `POST /v1/repairs` accepte `additional_categories` (422 si incohérent) ; application client : puces « Autres pièces nécessaires » ; le détail du dossier les affiche (client et back-office).

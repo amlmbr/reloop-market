@@ -4,7 +4,7 @@
 // Clients : repairs-service (exemplaires certifiés ; mouvements de stock en streaming pour la prévision, app/clients/inventory_grpc.py) ; catalog-service (disponibilité du champ GraphQL
 //           `availability`, app/clients/stock_grpc.py, avec le jeton de l'appelant).
 // Le code généré (Java et Python) est produit à la construction à partir de CE fichier ; il n'est jamais écrit à la main ni versionné.
-// L'API REST /v1 reste le contrat des navigateurs et des intégrateurs (voir contracts/openapi).
+// L'API REST /v1 reste le contrat des navigateurs et des intégrateurs (voir Backend/contracts/openapi).
 //
 // Règles communes aux méthodes :
 //  - authentification : jeton Keycloak en métadonnée `authorization: Bearer …`, revalidé par stock-service (même décodeur que le REST) ;

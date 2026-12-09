@@ -61,6 +61,7 @@ public class PaymentService {
             }
             switch (e.status()) {
                 case "SUCCEEDED" -> throw new ApiException(409, "ALREADY_PAID", "cette commande est déjà payée");
+                case "REFUNDED" -> throw new ApiException(409, "ALREADY_REFUNDED", "ce paiement a déjà été remboursé");
                 case "PENDING", "UNKNOWN" -> throw new ApiException(409, "PAYMENT_IN_PROGRESS", "résultat du paiement non connu : consulter GET /v1/payments");
                 case "DECLINED" -> {
                     if (!retry) throw new ApiException(409, "PAYMENT_ALREADY_DECLINED", "paiement refusé : une nouvelle tentative doit être explicite (business_retry)");
@@ -83,6 +84,30 @@ public class PaymentService {
         String ref = outcome.equals("SUCCEEDED") ? "SIM-" + attemptId.toString().substring(0, 8).toUpperCase() : null;
         finish(paymentId, attemptId, in, attemptNo, outcome, ref, reason);
         return load(paymentId);
+    }
+
+    /**
+     * Remboursement SIMULÉ d'un paiement réussi (annulation avant la prise en charge du colis). Rejouable : un paiement déjà remboursé renvoie son état,
+     * sans second remboursement ; tout autre état que SUCCEEDED est refusé (409).
+     */
+    @Transactional
+    public PaymentResponse refund(UUID id, String reason) {
+        if (!repo.exists(id)) throw new ApiException(404, "NOT_FOUND", "paiement introuvable");
+        Payment row = repo.findByIdForUpdate(id);
+        if ("REFUNDED".equals(row.status())) return load(id);
+        if (!"SUCCEEDED".equals(row.status())) throw new ApiException(409, "NOT_REFUNDABLE", "seul un paiement réussi peut être remboursé (état : " + row.status() + ")");
+        String reference = "SIM-REFUND-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        if (repo.refund(id, reference, reason) != 1) throw new ApiException(409, "NOT_REFUNDABLE", "le paiement a changé d'état pendant le remboursement");
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("payment_id", id.toString());
+        payload.put("order_id", row.orderId());
+        payload.put("amount_cents", row.amountCents());
+        payload.put("currency", row.currency());
+        payload.put("provider", "SIMULATED");
+        payload.put("refund_reference", reference);
+        payload.put("reason", reason);
+        outbox.write("payment.refunded", "payment", id.toString(), payload);
+        return load(id);
     }
 
     /** Consultation du résultat. Un UNKNOWN est résolu par le fournisseur simulé (succès) : réponse perdue, pas refus. */

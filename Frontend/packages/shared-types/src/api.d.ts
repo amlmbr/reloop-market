@@ -242,6 +242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/payments/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remboursement SIMULÉ d'un paiement réussi (annulation d'une commande avant la prise en charge) ; aucun montant réel n'est rendu */
+        post: operations["refundPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -342,6 +359,27 @@ export interface paths {
         put?: never;
         /** Logistique : PAID -> PREPARING -> SHIPPED (consomme le stock) -> DELIVERED */
         post: operations["transitionOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/orders/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Annuler une commande payée avec un motif, tant que le livreur n'a pas pris le colis : paiement remboursé (simulé), stock rendu
+         * @description Le motif est obligatoire (`reason_code` ; « OTHER » exige `reason_text`). Un client n'annule que ses commandes (celle d'un autre est introuvable : 404).
+         *     Rejouer la demande ou l'envoyer deux fois à la fois ne rembourse et ne libère qu'une fois. Après la prise en charge par le livreur : 409.
+         */
+        post: operations["cancelOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1922,7 +1960,7 @@ export interface components {
          */
         Money: number;
         /** @enum {string} */
-        OrderStatus: "PENDING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAID" | "PREPARING" | "SHIPPED" | "DELIVERED" | "PAYMENT_FAILED" | "CANCELLED" | "COMPENSATION_PENDING";
+        OrderStatus: "PENDING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAID" | "PREPARING" | "SHIPPED" | "DELIVERED" | "PAYMENT_FAILED" | "CANCELLED" | "COMPENSATION_PENDING" | "CANCELLING";
         /** @enum {string} */
         ReservationStatus: "ACTIVE" | "CONFIRMED" | "CONSUMED" | "RELEASED" | "EXPIRED";
         CustomerInput: {
@@ -1985,12 +2023,14 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+            /** @description Ticket de livraison (LIV-AAAAMMJJ-XXXXXX), émis au paiement */
+            ticket_number?: string | null;
         };
         OrderDetail: components["schemas"]["Order"] & {
             items?: components["schemas"]["OrderLine"][];
             saga?: {
                 /** @enum {string} */
-                state?: "STARTED" | "STOCK_RESERVING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAYMENT_UNKNOWN" | "COMPLETED" | "COMPENSATING" | "COMPENSATED" | "COMPENSATION_FAILED" | "FAILED";
+                state?: "STARTED" | "STOCK_RESERVING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAYMENT_UNKNOWN" | "COMPLETED" | "COMPENSATING" | "COMPENSATED" | "COMPENSATION_FAILED" | "FAILED" | "CANCELLING" | "CANCELLED";
                 next_action?: string | null;
                 last_error?: string | null;
                 attempts?: number;
@@ -2005,6 +2045,40 @@ export interface components {
                 to_status?: string;
                 /** Format: date-time */
                 changed_at?: string;
+            }[];
+            shipment?: components["schemas"]["Shipment"] | null;
+        };
+        CancelInput: {
+            /** @enum {string} */
+            reason_code: "CHANGED_MIND" | "ORDERED_BY_MISTAKE" | "FOUND_BETTER_PRICE" | "DELIVERY_TOO_LONG" | "WRONG_PRODUCT" | "OTHER";
+            /** @description Obligatoire si le motif est OTHER */
+            reason_text?: string | null;
+        };
+        Shipment: {
+            ticket_number: string;
+            carrier: string;
+            /** @enum {string} */
+            status: "TICKET_ISSUED" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
+            /** @description Vrai tant que la commande est payée et que le livreur n'a pas pris le colis */
+            can_cancel: boolean;
+            /** Format: date-time */
+            issued_at?: string;
+            /** Format: date-time */
+            picked_up_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            /** Format: date-time */
+            cancel_requested_at?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            cancel_reason_code?: string | null;
+            cancel_reason_text?: string | null;
+            events: {
+                /** @enum {string} */
+                code: "TICKET_ISSUED" | "PREPARING" | "PICKED_UP" | "DELIVERED" | "CANCEL_REQUESTED" | "CANCELLED";
+                /** Format: date-time */
+                at: string;
+                detail?: string | null;
             }[];
         };
         OrderPage: {
@@ -2139,7 +2213,7 @@ export interface components {
             amount_cents: components["schemas"]["Money"];
             currency: string;
             /** @enum {string} */
-            status: "PENDING" | "SUCCEEDED" | "DECLINED" | "UNKNOWN";
+            status: "PENDING" | "SUCCEEDED" | "DECLINED" | "UNKNOWN" | "REFUNDED";
             /** @enum {string} */
             provider: "SIMULATED";
             provider_reference?: string | null;
@@ -2529,6 +2603,8 @@ export interface components {
                 price_cents: number;
                 score: number;
                 shared_equipment_models?: string[];
+                /** @description Produit ajouté après l'entraînement : classement estimé à partir de pièces semblables */
+                estimated?: boolean;
                 discount_percent?: number | null;
                 with_product_id?: number | null;
                 discounted_price_cents?: number | null;
@@ -3206,6 +3282,42 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    refundPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Même clé + même corps = même résultat ; même clé + corps différent = 409. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Paiement remboursé (rejeu : même réponse) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
     dashboardSummary: {
         parameters: {
             query?: never;
@@ -3357,6 +3469,37 @@ export interface operations {
             409: components["responses"]["Conflict"];
             422: components["responses"]["Invalid"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    cancelOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelInput"];
+            };
+        };
+        responses: {
+            /** @description Commande en cours d'annulation (CANCELLING) ou annulée (CANCELLED), avec son suivi de livraison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
         };
     };
     ordersDiagnostics: {

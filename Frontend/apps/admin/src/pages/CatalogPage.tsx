@@ -1,0 +1,374 @@
+/**
+ * Route « /catalog » : tableau de gestion des PRODUITS (références du catalogue MongoDB) — recherche par nom, référence et description, filtres (catégorie, secteur, statut,
+ * état de publication), tri et pagination exécutés par l'API GraphQL, disponibilité lue auprès de Stock, détail dépliable, formulaire de création et de modification
+ * (versions optimistes), archivage. Tableau sur bureau, cartes sur téléphone et tablette.
+ * Le tableau n'est qu'une REPRÉSENTATION : le catalogue possède la référence et ses caractéristiques, Stock possède les quantités, les exemplaires et les contrôles.
+ */
+import React, { useEffect, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { ScrollView, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, describeError } from '@reloop/api-client';
+import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, ProductPhoto, Text, TextField, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
+import { colors, sectorLabel, spacing } from '@reloop/design-tokens';
+import type { Availability, Category, Lifecycle, Product, ProductSort, ProductStatus, Sector } from '@reloop/shared-types';
+import { useApi } from '../api/ApiProvider';
+import { NoRight, PageHeader } from '../components/Shell';
+import { useAllowed } from '../services/queries';
+
+const CATEGORIES: { id: Category; label: string }[] = [
+  { id: 'PUMP', label: 'Pompes' }, { id: 'ELECTRONIC_BOARD', label: 'Cartes électroniques' }, { id: 'MOTOR', label: 'Moteurs' },
+  { id: 'SENSOR', label: 'Capteurs' }, { id: 'ACCESSORY', label: 'Accessoires' },
+];
+const SECTORS: { id: Sector; label: string }[] = (Object.keys(sectorLabel) as Sector[]).map((id) => ({ id, label: sectorLabel[id] }));
+const SORTS: { id: ProductSort; label: string }[] = [
+  { id: 'NAME_ASC', label: 'Nom A→Z' }, { id: 'SKU_ASC', label: 'Référence A→Z' }, { id: 'PRICE_ASC', label: 'Prix croissant' }, { id: 'PRICE_DESC', label: 'Prix décroissant' }, { id: 'UPDATED_DESC', label: 'Modifiés récemment' },
+];
+const CONDITIONS = [['REFURBISHED', 'Reconditionné'], ['REUSED_TESTED', 'Réemploi testé'], ['NEW_SURPLUS', 'Neuf (surplus)']] as const;
+const NOT_SET = 'Non renseigné';
+const TABLE_MIN_WIDTH = 1100;
+const categoryName = (c: Category) => CATEGORIES.find((x) => x.id === c)?.label ?? c;
+
+type FieldKind = 'int' | 'text' | 'list' | 'dims';
+interface FieldSpec { key: string; label: string; kind: FieldKind }
+/** Champs d'attributs par catégorie : calqués sur la validation du service catalogue (qui reste l'autorité). */
+const FIELDS: Record<Category, FieldSpec[]> = {
+  PUMP: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'flow_rate', label: 'Débit (L/h)', kind: 'int' }, { key: 'pressure', label: 'Pression (kPa)', kind: 'int' }, { key: 'dimensions', label: 'Dimensions L×l×h (mm), ex. 120x80x60', kind: 'dims' }],
+  ELECTRONIC_BOARD: [{ key: 'manufacturer_reference', label: 'Référence fabricant', kind: 'text' }, { key: 'connectors', label: 'Connecteurs (séparés par des virgules)', kind: 'list' }, { key: 'revision', label: 'Révision', kind: 'text' }],
+  MOTOR: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'power_w', label: 'Puissance (W)', kind: 'int' }, { key: 'rotation_speed_rpm', label: 'Vitesse (tr/min)', kind: 'int' }],
+  SENSOR: [{ key: 'measurement_type', label: 'Grandeur mesurée', kind: 'text' }, { key: 'range', label: 'Plage de mesure', kind: 'text' }, { key: 'power_supply', label: 'Alimentation', kind: 'text' }],
+  ACCESSORY: [{ key: 'accessory_type', label: "Type d'accessoire", kind: 'text' }],
+};
+
+function toForm(category: Category, attrs: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of FIELDS[category]) {
+    const v = attrs[f.key];
+    if (v === undefined || v === null) out[f.key] = '';
+    else if (f.kind === 'list') out[f.key] = (v as string[]).join(', ');
+    else if (f.kind === 'dims') { const d = v as Record<string, number>; out[f.key] = [d.length_mm, d.width_mm, d.height_mm].every((x) => x !== undefined) ? `${d.length_mm}x${d.width_mm}x${d.height_mm}` : ''; }
+    else out[f.key] = String(v);
+  }
+  return out;
+}
+
+/** Valeur d'un attribut pour le détail : lisible, avec son libellé ; un attribut absent porte un libellé clair. */
+function attributeText(spec: FieldSpec, v: unknown): string {
+  if (v === undefined || v === null || v === '') return NOT_SET;
+  if (spec.kind === 'list') return (v as string[]).join(', ');
+  if (spec.kind === 'dims') { const d = v as Record<string, number>; return `${d.length_mm ?? '?'} × ${d.width_mm ?? '?'} × ${d.height_mm ?? '?'} mm`; }
+  return String(v);
+}
+
+/** Retourne les attributs typés ou la liste des erreurs de saisie (le serveur revalide de toute façon). */
+function fromForm(category: Category, form: Record<string, string>): { attrs?: Record<string, unknown>; errors: string[] } {
+  const attrs: Record<string, unknown> = {};
+  const errors: string[] = [];
+  for (const f of FIELDS[category]) {
+    const raw = (form[f.key] ?? '').trim();
+    if (!raw) { errors.push(`${f.label} : obligatoire`); continue; }
+    if (f.kind === 'int') { const n = Number(raw); if (!Number.isInteger(n) || n <= 0) errors.push(`${f.label} : entier strictement positif attendu`); else attrs[f.key] = n; }
+    else if (f.kind === 'list') attrs[f.key] = raw.split(',').map((s) => s.trim()).filter(Boolean);
+    else if (f.kind === 'dims') {
+      const m = /^(\d+)\s*[x×]\s*(\d+)\s*[x×]\s*(\d+)$/i.exec(raw);
+      if (!m) errors.push(`${f.label} : format 120x80x60 attendu`); else attrs[f.key] = { length_mm: +m[1], width_mm: +m[2], height_mm: +m[3] };
+    } else attrs[f.key] = raw;
+  }
+  return { attrs, errors };
+}
+
+function Choice({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID?: string }) {
+  return <Button testID={testID} label={label} variant={selected ? 'primary' : 'secondary'} selected={selected} onPress={onPress} />;
+}
+
+function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone: (p: Product) => void; onCancel: () => void }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const [sku, setSku] = useState(product?.sku ?? '');
+  const [name, setName] = useState(product?.name ?? '');
+  const [category, setCategory] = useState<Category>(product?.category ?? 'PUMP');
+  const [description, setDescription] = useState(product?.description ?? '');
+  const [price, setPrice] = useState(product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '');
+  const [condition, setCondition] = useState<string | null>(product?.condition ?? null);
+  const [sector, setSector] = useState<Sector | null>(product?.sector ?? null);
+  const [family, setFamily] = useState(product?.equipmentFamily ?? '');
+  const [brand, setBrand] = useState(product?.brand ?? '');
+  const [mfr, setMfr] = useState(product?.manufacturerRef ?? '');
+  const [publish, setPublish] = useState(product?.lifecycle === 'PUBLISHED');
+  const [form, setForm] = useState<Record<string, string>>(product ? toForm(product.category, product.attributes) : {});
+  const [problems, setProblems] = useState<string[]>([]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const errs: string[] = [];
+      if (!product && !/^[A-Z0-9][A-Z0-9-]{2,63}$/.test(sku)) errs.push('Référence (SKU) : 3 à 64 caractères, majuscules, chiffres et tirets');
+      if (!name.trim()) errs.push('Nom : obligatoire');
+      const euros = Number(price.replace(',', '.'));
+      if (!price.trim() || !Number.isFinite(euros) || euros <= 0) errs.push('Prix : montant strictement positif attendu');
+      if (brand.length > 80) errs.push('Marque : 80 caractères au plus');
+      if (family.length > 120) errs.push("Famille d'équipement : 120 caractères au plus");
+      if (mfr.length > 80) errs.push('Référence fabricant : 80 caractères au plus');
+      const { attrs, errors } = fromForm(category, form);
+      errs.push(...errors);
+      if (errs.length) { setProblems(errs); throw new Error('VALIDATION_LOCALE'); }
+      setProblems([]);
+      const priceCents = Math.round(euros * 100);
+      const descriptors = { sector: sector ?? undefined, equipmentFamily: family.trim() || undefined, brand: brand.trim() || undefined, manufacturerRef: mfr.trim() || undefined };
+      if (product) {
+        return api.updateProduct(product.productId, { name: name.trim(), description, priceCents, condition, ...descriptors, attributes: attrs, publish, expectedVersion: product.version });
+      }
+      return api.createProduct({ sku, name: name.trim(), category, description, priceCents, condition, ...descriptors, attributes: attrs, publish });
+    },
+    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); onDone(p); },
+  });
+
+  const serverError = save.isError && (save.error as Error).message !== 'VALIDATION_LOCALE' ? save.error : null;
+  return (
+    <Card testID="product-form" style={{ gap: spacing.md }}>
+      <Text variant="heading" accessibilityRole="header">{product ? `Modifier ${product.sku}` : 'Nouveau produit'}</Text>
+      {product ? <Text variant="caption" muted>Version {product.version} : si quelqu'un d'autre modifie ce produit avant vous, l'enregistrement est refusé (conflit) plutôt que d'écraser ses changements. Votre saisie est conservée.</Text> : null}
+      {!product ? <TextField label="Référence (SKU)" value={sku} onChangeText={(v) => setSku(v.toUpperCase())} testID="f-sku" autoCapitalize="characters" /> : null}
+      <TextField label="Nom" value={name} onChangeText={setName} testID="f-name" />
+      {!product ? (
+        <View style={{ gap: spacing.xs }}>
+          <Text variant="small" muted>Catégorie</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {CATEGORIES.map((c) => <Choice key={c.id} testID={`f-cat-${c.id}`} label={c.label} selected={category === c.id} onPress={() => { setCategory(c.id); setForm({}); }} />)}
+          </View>
+        </View>
+      ) : <Badge label={categoryName(category)} tone="info" />}
+      <View style={{ gap: spacing.xs }}>
+        <Text variant="small" muted>Secteur</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Choice testID="f-sector-NONE" label={NOT_SET} selected={sector === null} onPress={() => setSector(null)} />
+          {SECTORS.map((s) => <Choice key={s.id} testID={`f-sector-${s.id}`} label={s.label} selected={sector === s.id} onPress={() => setSector(s.id)} />)}
+        </View>
+      </View>
+      <TextField label="Famille d'équipement (ex. véhicule léger, aviation légère)" value={family} onChangeText={setFamily} testID="f-family" />
+      <TextField label="Marque" value={brand} onChangeText={setBrand} testID="f-brand" />
+      <TextField label="Référence fabricant (si connue)" value={mfr} onChangeText={setMfr} testID="f-mfr" autoCapitalize="characters" />
+      <TextField label="Description" value={description} onChangeText={setDescription} testID="f-description" multiline />
+      <TextField label="Prix HT (€)" value={price} onChangeText={setPrice} testID="f-price" keyboardType="decimal-pad" />
+      <View style={{ gap: spacing.xs }}>
+        <Text variant="small" muted>État</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <Choice label="Non précisé" selected={condition === null} onPress={() => setCondition(null)} />
+          {CONDITIONS.map(([id, l]) => <Choice key={id} label={l} selected={condition === id} onPress={() => setCondition(id)} />)}
+        </View>
+      </View>
+      <Text variant="heading" accessibilityRole="header">Attributs — {categoryName(category)}</Text>
+      {FIELDS[category].map((f) => (
+        <TextField key={`${category}-${f.key}`} label={f.label} value={form[f.key] ?? ''} testID={`f-attr-${f.key}`}
+          keyboardType={f.kind === 'int' ? 'number-pad' : 'default'} onChangeText={(v) => setForm((c) => ({ ...c, [f.key]: v }))} />
+      ))}
+      <Text variant="caption" muted>Photographies : elles sont rattachées à la référence dans le catalogue (manifest et licences : docs/assets). Ce formulaire n'en téléverse pas ; sans photographie autorisée, « Photo indisponible » est affiché.</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
+        <Button testID="f-publish" label={publish ? 'Publié (visible des clients)' : 'Brouillon (invisible des clients)'} variant="secondary" selected={publish} onPress={() => setPublish((p) => !p)} />
+      </View>
+      {problems.length ? <Notice tone="danger" testID="form-problems">{problems.join(' · ')}</Notice> : null}
+      {serverError ? <Notice tone="danger" testID="form-error">{describeError(serverError)}</Notice> : null}
+      <View style={{ flexDirection: 'row', gap: spacing.md }}>
+        <Button testID="f-save" label={product ? 'Enregistrer' : 'Créer'} loading={save.isPending} onPress={() => save.mutate()} />
+        <Button label="Annuler" variant="ghost" onPress={onCancel} />
+      </View>
+    </Card>
+  );
+}
+
+// ---- disponibilité (Stock) ---------------------------------------------------------------------------------------------------
+function Stock({ a, loading, failed }: { a?: Availability; loading: boolean; failed: boolean }) {
+  if (failed) return <Badge label="Stock indisponible" tone="neutral" />;
+  if (loading || !a) return <Badge label="Stock…" tone="neutral" />;
+  if (a.status === 'OUT_OF_STOCK') return <Badge testID="stock-out" label="Rupture" tone="danger" />;
+  if (a.status === 'LOW') return <Badge testID="stock-low" label={`Faible : ${a.quantity_available}`} tone="warning" />;
+  return <Badge testID="stock-in" label={`En stock : ${a.quantity_available}`} tone="success" />;
+}
+
+const statusBadges = (p: Product) => (
+  <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+    <Badge label={p.lifecycle === 'PUBLISHED' ? 'Publié' : 'Brouillon'} tone={p.lifecycle === 'PUBLISHED' ? 'success' : 'neutral'} />
+    {p.status === 'INACTIVE' ? <Badge label="Archivé" tone="danger" /> : null}
+    {p.isSynthetic ? <Badge label="Démonstration" tone="info" /> : null}
+  </View>
+);
+
+/** Détail d'une référence : descripteurs, attributs propres à la catégorie, compatibilités avec leur source et leur état de validation, provenance des visuels. */
+function Detail({ p }: { p: Product }) {
+  const imgs = p.images;
+  return (
+    <View testID={`detail-panel-${p.sku}`} style={{ gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderColor: colors.border }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
+        <View style={{ flexGrow: 1, flexBasis: 260, gap: 2 }}>
+          <Text variant="small" style={{ fontWeight: '700' }}>Identité</Text>
+          <Text variant="small">Référence ReLoop : {p.sku} (n° {p.productId})</Text>
+          <Text variant="small">Référence fabricant : {p.manufacturerRef ?? NOT_SET}</Text>
+          <Text variant="small">Marque : {p.brand ?? NOT_SET}</Text>
+          <Text variant="small">Secteur : {p.sector ? sectorLabel[p.sector] : NOT_SET}</Text>
+          <Text variant="small">Famille d'équipement : {p.equipmentFamily ?? NOT_SET}</Text>
+          <Text variant="small">État : {CONDITIONS.find(([id]) => id === p.condition)?.[1] ?? NOT_SET}</Text>
+          <Text variant="small" muted>Créée {formatDateTime(p.createdAt)} · mise à jour {formatDateTime(p.updatedAt)} · version {p.version}</Text>
+        </View>
+        <View style={{ flexGrow: 1, flexBasis: 260, gap: 2 }}>
+          <Text variant="small" style={{ fontWeight: '700' }}>Attributs — {categoryName(p.category)}</Text>
+          {FIELDS[p.category].map((f) => <Text key={f.key} variant="small">{f.label.split(' (')[0].split(',')[0]} : {attributeText(f, p.attributes[f.key])}</Text>)}
+        </View>
+        <View style={{ flexGrow: 1, flexBasis: 260, gap: 2 }}>
+          <Text variant="small" style={{ fontWeight: '700' }}>Compatibilités</Text>
+          {p.compatibility.length === 0 ? <Text variant="small">Aucune compatibilité documentée.</Text> : p.compatibility.map((c) => (
+            <Text key={c.equipmentModel} variant="small">{c.equipmentModel} — {c.validated ? 'validée' : 'non validée'}{c.source ? ` (source : ${c.source})` : ' (source non renseignée)'}</Text>
+          ))}
+        </View>
+      </View>
+      <Text variant="caption" muted>
+        {imgs.length === 0 ? 'Aucune photographie enregistrée : « Photo indisponible » est affiché.' : imgs.map((i) => `${i.isPlaceholder ? 'Illustration' : i.representation === 'family' ? 'Photo illustrative de la famille (ne montre pas la pièce vendue)' : i.representation === 'model' ? 'Photo du modèle' : i.representation === 'instance' ? "Photo de l'exemplaire" : 'Photographie'} — ${i.credit ?? i.source ?? 'source non renseignée'}${i.license ? ` (licence : ${i.license})` : ''}`).join(' · ')}
+      </Text>
+    </View>
+  );
+}
+
+export default function CatalogPage() {
+  const api = useApi();
+  const qc = useQueryClient();
+  useBreakpoint();
+  const [avail, setAvail] = useState(0);   // largeur RÉELLEMENT disponible pour le contenu (barre latérale déduite) : le tableau exige ~1100 px, sinon des cartes
+  const canRead = useAllowed('catalog.read');
+  const canWrite = useAllowed('catalog.write');
+  const params = useLocalSearchParams<{ q?: string; category?: string }>();
+  const [search, setSearch] = useState(params.q ?? '');
+  useEffect(() => { if (params.q !== undefined) { setSearch(params.q); setPage(1); } }, [params.q]);
+  const CATS = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
+  const [category, setCategory] = useState<Category | undefined>(CATS.includes(params.category as never) ? (params.category as Category) : undefined);
+  useEffect(() => { if (params.category !== undefined) { setCategory(CATS.includes(params.category as never) ? (params.category as Category) : undefined); setPage(1); } }, [params.category]);
+  const [sector, setSector] = useState<Sector | undefined>();
+  const [status, setStatus] = useState<ProductStatus | undefined>();
+  const [lifecycle, setLifecycle] = useState<Lifecycle | undefined>();
+  const [sort, setSort] = useState<ProductSort>('NAME_ASC');
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<Product | 'new' | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const activeFilters = (category ? 1 : 0) + (sector ? 1 : 0) + (status ? 1 : 0) + (lifecycle ? 1 : 0) + (sort !== 'NAME_ASC' ? 1 : 0) + (search.trim() ? 1 : 0);
+  const reset = () => { setSearch(''); setCategory(undefined); setSector(undefined); setStatus(undefined); setLifecycle(undefined); setSort('NAME_ASC'); setPage(1); };
+  const change = <T,>(set: (v: T) => void) => (v: T) => { set(v); setPage(1); };
+
+  const q = useQuery({
+    queryKey: ['admin-products', search, category, sector, status, lifecycle, sort, page], enabled: canRead, placeholderData: (p) => p,
+    queryFn: () => api.products({ filter: { search: search.trim() || undefined, category, sector, status, lifecycle }, sort, page, pageSize: 10 }),
+  });
+  const ids = (q.data?.items ?? []).map((p) => p.productId);
+  const stock = useQuery({ queryKey: ['admin-availability', ids], enabled: canRead && ids.length > 0, queryFn: () => api.availability(ids), staleTime: 5_000, placeholderData: (p) => p });
+  const byId = new Map((stock.data ?? []).map((a) => [a.product_id, a]));
+  const archive = useMutation({
+    mutationFn: (p: Product) => api.archiveProduct(p.productId, p.version),
+    onSuccess: (p) => { setFlash(`${p.sku} archivé : il n'est plus proposé aux clients, son historique de commandes est conservé.`); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+  });
+  const remove = useMutation({
+    mutationFn: (p: Product) => api.deleteDraftProduct(p.productId),
+    onSuccess: () => { setFlash('Brouillon supprimé.'); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+  });
+  const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.pageSize)) : 1;
+  if (!canRead) return <View style={{ padding: spacing.lg }}><PageHeader title="Catalogue" /><NoRight what="Le catalogue est réservé au personnel autorisé." /></View>;
+
+  const table = avail >= TABLE_MIN_WIDTH;
+  const actions = (p: Product) => (
+    <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+      <Button testID={`detail-${p.sku}`} label={open === p.sku ? 'Masquer' : 'Détail'} variant="ghost" accessibilityLabel={`${open === p.sku ? 'Masquer' : 'Afficher'} le détail de ${p.sku}`} onPress={() => setOpen(open === p.sku ? null : p.sku)} />
+      {canWrite ? <Button testID={`edit-${p.sku}`} label="Modifier" variant="secondary" accessibilityLabel={`Modifier ${p.sku}`} onPress={() => { setFlash(null); setEditing(p); }} /> : null}
+      {canWrite && p.status === 'ACTIVE' ? <Button testID={`archive-${p.sku}`} label="Archiver" variant="secondary" accessibilityLabel={`Archiver ${p.sku}`} loading={archive.isPending && archive.variables?.productId === p.productId} onPress={() => archive.mutate(p)} /> : null}
+      {canWrite && p.lifecycle === 'DRAFT' ? <Button testID={`delete-${p.sku}`} label="Supprimer le brouillon" variant="ghost" accessibilityLabel={`Supprimer le brouillon ${p.sku}`} onPress={() => remove.mutate(p)} /> : null}
+    </View>
+  );
+  const stockCell = (p: Product) => <Stock a={byId.get(p.productId)} loading={stock.isLoading} failed={stock.isError && !stock.data} />;
+  const COL = { thumb: 64, sku: 150, name: 0, cat: 130, sector: 130, price: 90, stock: 120, status: 150 } as const;
+  const header = (label: string, w: number | 'flex') => <View role="columnheader" style={w === 'flex' ? { flex: 1, minWidth: 140 } : { width: w }}><Text variant="caption" muted>{label}</Text></View>;
+
+  return (
+    <ScrollView onLayout={(e) => setAvail(e.nativeEvent.layout.width - 2 * spacing.lg)} style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1280, width: '100%', alignSelf: 'center' }}>
+      <PageHeader title="Catalogue" subtitle={canWrite ? 'Tableau des produits : consultation et gestion des références (administrateur, gestionnaire catalogue).' : 'Lecture seule : votre rôle ne permet pas de modifier le catalogue.'}
+        right={canWrite ? <Button testID="new-product" label="Nouveau produit" onPress={() => { setFlash(null); setEditing('new'); }} /> : undefined} />
+      {flash ? <Notice tone="success" testID="catalog-flash">{flash}</Notice> : null}
+      {archive.isError || remove.isError ? <Notice tone="danger" testID="catalog-action-error">{describeError(archive.error ?? remove.error)}</Notice> : null}
+      {editing && canWrite ? <ProductForm product={editing === 'new' ? undefined : editing} onCancel={() => setEditing(null)}
+        onDone={(p) => { setEditing(null); setFlash(`${p.sku} enregistré (version ${p.version}).`); }} /> : null}
+
+      <TextField label="Rechercher (nom, référence, description)" value={search} onChangeText={change(setSearch)} testID="catalog-search" />
+      <CollapsibleFilters activeCount={activeFilters - (search.trim() ? 1 : 0)}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par catégorie">
+          <Choice testID="cat-all" label="Toutes catégories" selected={!category} onPress={() => change(setCategory)(undefined)} />
+          {CATEGORIES.map((c) => <Choice key={c.id} testID={`cat-${c.id}`} label={c.label} selected={category === c.id} onPress={() => change(setCategory)(c.id)} />)}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par secteur">
+          <Choice testID="sector-all" label="Tous secteurs" selected={!sector} onPress={() => change(setSector)(undefined)} />
+          {SECTORS.map((s) => <Choice key={s.id} testID={`sector-${s.id}`} label={s.label} selected={sector === s.id} onPress={() => change(setSector)(s.id)} />)}
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par statut">
+          <Choice testID="status-all" label="Tous statuts" selected={!status} onPress={() => change(setStatus)(undefined)} />
+          <Choice testID="status-ACTIVE" label="Actifs" selected={status === 'ACTIVE'} onPress={() => change(setStatus)('ACTIVE')} />
+          <Choice testID="status-INACTIVE" label="Archivés" selected={status === 'INACTIVE'} onPress={() => change(setStatus)('INACTIVE')} />
+          <Choice testID="life-all" label="Tous états" selected={!lifecycle} onPress={() => change(setLifecycle)(undefined)} />
+          <Choice testID="life-DRAFT" label="Brouillons" selected={lifecycle === 'DRAFT'} onPress={() => change(setLifecycle)('DRAFT')} />
+          <Choice testID="life-PUBLISHED" label="Publiés" selected={lifecycle === 'PUBLISHED'} onPress={() => change(setLifecycle)('PUBLISHED')} />
+        </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel="Trier">
+          <Text variant="small" muted>Trier :</Text>
+          {SORTS.map((s) => <Button key={s.id} testID={`csort-${s.id}`} label={s.label} variant={sort === s.id ? 'primary' : 'ghost'} selected={sort === s.id} onPress={() => change(setSort)(s.id)} />)}
+          <Button testID="catalog-reset" label={activeFilters > 0 ? `Réinitialiser (${activeFilters})` : 'Réinitialiser'} variant="secondary" disabled={activeFilters === 0} onPress={reset} />
+        </View>
+      </CollapsibleFilters>
+
+      {q.isLoading ? <LoadingList testID="catalog-loading" /> : q.isError ? <ErrorState testID="catalog-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
+        : q.data?.items.length === 0 ? <EmptyState testID="catalog-empty" title="Aucun produit" hint="Aucun produit ne correspond à ces filtres." action={activeFilters > 0 ? <Button testID="catalog-empty-reset" label="Réinitialiser les filtres" variant="secondary" onPress={reset} /> : undefined} /> : (
+        <View style={{ gap: spacing.sm }}>
+          <Text variant="small" muted testID="catalog-count" accessibilityLiveRegion="polite">{q.data?.total} produit{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
+          <Text variant="caption" muted testID="stock-context">{stock.isError && !stock.data ? 'Disponibilité : service Stock injoignable pour le moment.' : `Disponibilité lue auprès du service Stock${stock.dataUpdatedAt ? ` à ${new Date(stock.dataUpdatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''} (quantités disponibles = physiques − réservées).`}</Text>
+          {table ? (
+            <View role="table" accessibilityLabel="Tableau des produits" testID="products-table" style={{ gap: spacing.xs }}>
+              <View role="row" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md }}>
+                <View role="columnheader" style={{ width: COL.thumb }} />{header('Référence', COL.sku)}{header('Nom', 'flex')}{header('Catégorie', COL.cat)}{header('Secteur', COL.sector)}{header('Prix HT', COL.price)}{header('Disponibilité', COL.stock)}{header('Statut', COL.status)}
+              </View>
+              {q.data?.items.map((p) => (
+                <Card key={p.productId} testID={`prow-${p.sku}`} style={{ gap: spacing.sm, padding: spacing.md }}>
+                  <View role="row" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+                    <View role="cell" style={{ width: COL.thumb }}><ProductPhoto image={p.images.find((i) => !i.isPlaceholder) ?? null} name={p.name} variant="thumb" /></View>
+                    <View role="cell" style={{ width: COL.sku }}><Text variant="small" style={{ fontWeight: '700' }}>{p.sku}</Text><Text variant="caption" muted>{p.manufacturerRef ? `Fab. ${p.manufacturerRef}` : `n° ${p.productId}`}</Text></View>
+                    <View role="cell" style={{ flex: 1, minWidth: 140 }}><Text variant="small" numberOfLines={2}>{p.name}</Text><Text variant="caption" muted numberOfLines={1}>{p.brand ?? NOT_SET}</Text></View>
+                    <View role="cell" style={{ width: COL.cat }}><Text variant="small">{categoryName(p.category)}</Text></View>
+                    <View role="cell" style={{ width: COL.sector }}><Text variant="small">{p.sector ? sectorLabel[p.sector] : NOT_SET}</Text></View>
+                    <View role="cell" style={{ width: COL.price }}><Text variant="small" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(p.priceCents, p.currency)}</Text></View>
+                    <View role="cell" style={{ width: COL.stock }}>{stockCell(p)}</View>
+                    <View role="cell" style={{ width: COL.status }}>{statusBadges(p)}</View>
+                  </View>
+                  <View role="row"><View role="cell">{actions(p)}</View></View>
+                  {open === p.sku ? <View role="row"><View role="cell"><Detail p={p} /></View></View> : null}
+                </Card>
+              ))}
+            </View>
+          ) : q.data?.items.map((p) => (
+            <Card key={p.productId} testID={`prow-${p.sku}`} style={{ gap: spacing.xs }}>
+              <View style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center' }}>
+                <View style={{ width: 72 }}><ProductPhoto image={p.images.find((i) => !i.isPlaceholder) ?? null} name={p.name} variant="thumb" /></View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text variant="heading" numberOfLines={2}>{p.name}</Text>
+                  <Text variant="small" muted>{p.sku} · {categoryName(p.category)}</Text>
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap', alignItems: 'center' }}>
+                <Text variant="heading">{formatMoney(p.priceCents, p.currency)}</Text>
+                {stockCell(p)}
+              </View>
+              <Text variant="small" muted>{p.sector ? sectorLabel[p.sector] : NOT_SET} · {p.brand ?? NOT_SET} · mis à jour {formatDateTime(p.updatedAt)}</Text>
+              {statusBadges(p)}
+              {actions(p)}
+              {open === p.sku ? <Detail p={p} /> : null}
+            </Card>
+          ))}
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Button testID="cpage-prev" label="Précédent" variant="secondary" disabled={page <= 1} onPress={() => setPage((n) => n - 1)} />
+            <Text variant="small" muted>Page {page} / {pages}</Text>
+            <Button testID="cpage-next" label="Suivant" variant="secondary" disabled={page >= pages} onPress={() => setPage((n) => n + 1)} />
+          </View>
+        </View>
+      )}
+    </ScrollView>
+  );
+}

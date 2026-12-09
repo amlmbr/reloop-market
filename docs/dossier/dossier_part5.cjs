@@ -21,7 +21,7 @@ module.exports = () => [
   ], [2000, 5000, 2638]),
 
   h2('F.3 Idempotence avec envois simultanés et plusieurs instances'),
-  p("Les **44 POST** du contrat sont chacun reliés à un test de rejeu et à un test d'envois simultanés. Défaut trouvé et corrigé : un double clic sur « accepter » une proposition de réparation **rendait au stock l'exemplaire que le premier envoi venait de réserver**. Avec **deux instances de chaque service** derrière un répartiteur (`compose.replicas.yaml`), les mêmes tests passent, les deux copies servent, sans réponse 5xx (`docs/evidence/deux-instances-20261208.txt`). L'assistant, seul à garder des tâches en mémoire, a été corrigé : signe de vie en base, annulation vue d'une instance à l'autre. Un test d'envois simultanés ne prouve pas l'absence de course."),
+  p("Les **44 POST** du contrat sont chacun reliés à un test de rejeu et à un test d'envois simultanés. Défaut trouvé et corrigé : un double clic sur « accepter » une proposition de réparation **rendait au stock l'exemplaire que le premier envoi venait de réserver**. Avec **deux instances de chaque service** derrière un répartiteur (`docker-compose.replicas.yml`), les mêmes tests passent, les deux copies servent, sans réponse 5xx (`docs/evidence/deux-instances-20261208.txt`). L'assistant, seul à garder des tâches en mémoire, a été corrigé : signe de vie en base, annulation vue d'une instance à l'autre. Un test d'envois simultanés ne prouve pas l'absence de course."),
 
   h2('F.4 Kubernetes : registre de services (ADR-024)'),
   ...bullets([

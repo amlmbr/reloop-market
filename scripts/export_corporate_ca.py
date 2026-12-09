@@ -5,7 +5,7 @@ Pourquoi : les conteneurs ne font pas confiance à cette autorité, donc Maven, 
 « CERTIFICATE_VERIFY_FAILED ». Le PEM est copié à côté des Dockerfile concernés (jamais versionné : `corporate-ca*.pem` est dans .gitignore).
 
     python scripts/export_corporate_ca.py --match "Avast Web/Mail Shield Root"                 # écrit Backend/services/corporate-ca.pem
-    python scripts/export_corporate_ca.py --match "MonProxy" --out Backend/innovations/repairs-service/corporate-ca.pem
+    python scripts/export_corporate_ca.py --match "MonProxy" --out Backend/services/repairs-service/corporate-ca.pem
 
 Seuls les certificats dont le sujet contient --match sont exportés (jamais tout le magasin). Windows uniquement.
 """

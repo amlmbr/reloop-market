@@ -35,14 +35,14 @@ Vue d'ensemble du back-office : indicateurs, courbe, fraîcheur affichée. Dire 
 
 ### Scénario 2 — Une alerte apparaît en direct (1 min 30)
 ```bash
-python Backend/data-platform/event-generator/generate.py --scenario lowstock
+python Backend/data/event-generator/generate.py --scenario lowstock
 ```
 Résultat attendu : l'alerte `LOW_STOCK` apparaît dans la carte « Alertes » en quelques secondes. Remise en état : `--scenario restock --product <id>` (l'alerte s'éteint).
 
 ### Scénario 3 — Panne volontaire du streaming, reprise sans perte (2 min)
 ```bash
 docker kill reloop-market-spark-streaming-1
-python Backend/data-platform/event-generator/generate.py --scenario chaos --orders 40    # doublons, tardifs, invalides : imprime le décompte attendu
+python Backend/data/event-generator/generate.py --scenario chaos --orders 40    # doublons, tardifs, invalides : imprime le décompte attendu
 ```
 Résultat attendu : Spark redémarre seul et reprend à son checkpoint ; la carte « Pipeline » compte exactement les événements valides, les doublons écartés et la quarantaine annoncés par le générateur. Option : réconciliation `docker compose --profile core --profile data --profile batch run --rm spark-batch` (ligne RAPPORT). *Preuve : `tests/integration/data`.*
 
@@ -116,3 +116,10 @@ Derrière un proxy à interception TLS : `PIP_CERT` et `NODE_EXTRA_CA_CERTS` ver
 | Façade d'identité | `python scripts/auth_demo.py` (pile démarrée) |
 
 **À ne plus affirmer** : « gRPC absent », « aucun dépôt Git », « une seule instance testée ». **À ne toujours pas affirmer** : haute disponibilité, CI sur GitHub, Azure, mobile natif, anonymisation.
+
+### Option : Airflow (2 minutes)
+```bash
+python scripts/up.py --orchestration        # démarre Airflow (profil orchestration, environ 1,4 Go)
+```
+Ouvrir `http://127.0.0.1:18085` : `reloop_pipeline_monitor` (vert) et `reloop_event_contract_check` (rouge tant que des messages invalides des scénarios de panne sont dans le topic). Dire :
+Airflow supervise Kafka et Spark Streaming, il ne les démarre pas ; interface sans authentification, sur ce PC seulement.

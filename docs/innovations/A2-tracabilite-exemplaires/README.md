@@ -8,7 +8,7 @@
 |---|---|
 | Besoin métier | Relier une pièce vendue ou posée à un exemplaire contrôlé, avec son historique, et fiabiliser sa disponibilité. |
 | Service responsable | `inventory-service` (Java, schéma PostgreSQL `inventory`). |
-| Fichiers et fonctions | `Backend/services/inventory-service/src/main/java/com/reloop/inventory/` : `controllers/UnitController` · `services/UnitService` (`receive`, `qualityCheck`, `reserve`, `release`, `install`) · `repo/UnitRepository` · `mapper/UnitMapper` · migration `V2__units_traceability.sql` |
+| Fichiers et fonctions | `Backend/services/inventory-service/src/main/java/com/reloop/inventory/` : `controllers/UnitController` · `Backend/services/UnitService` (`receive`, `qualityCheck`, `reserve`, `release`, `install`) · `repo/UnitRepository` · `mapper/UnitMapper` · migration `V2__units_traceability.sql` |
 | Contrat | OpenAPI, routes `/v1/inventory/units*` ; événements `unit.received`, `unit.quality_checked`, `unit.reserved`, `unit.released`, `unit.installed`. |
 | Données | `inventory.units`, `quality_checks`, `unit_events` (historique append-only) ; la réservation d'un exemplaire est une réservation ordinaire (`repair_id`). |
 | Droits | Réception et contrôle : `admin`, `logistics` ; réservation et libération : `admin`, `service_account` ; installation : + `logistics` ; lecture : rôles de stock (`sec/RouteRules`). |

@@ -278,6 +278,24 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/payments/{id}/refund:
+    post:
+      tags: [payments]
+      operationId: refundPayment
+      x-implemented: true
+      summary: "Remboursement SIMULÉ d'un paiement réussi (annulation d'une commande avant la prise en charge) ; aucun montant réel n'est rendu"
+      x-roles: [admin, service_account]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [reason], properties: { reason: { type: string, pattern: '^[A-Z_]+$', maxLength: 60 } } } } } }
+      responses:
+        '200': { description: "Paiement remboursé (rejeu : même réponse)", content: { application/json: { schema: { $ref: '#/components/schemas/Payment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/dashboard/summary:
     get:
       x-implemented: true
@@ -352,6 +370,25 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
         '503': { $ref: '#/components/responses/Unavailable' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/orders/{id}/cancel:
+    post:
+      tags: [orders]
+      operationId: cancelOrder
+      x-implemented: true
+      summary: "Annuler une commande payée avec un motif, tant que le livreur n'a pas pris le colis : paiement remboursé (simulé), stock rendu"
+      description: |
+        Le motif est obligatoire (`reason_code` ; « OTHER » exige `reason_text`). Un client n'annule que ses commandes (celle d'un autre est introuvable : 404).
+        Rejouer la demande ou l'envoyer deux fois à la fois ne rembourse et ne libère qu'une fois. Après la prise en charge par le livreur : 409.
+      x-roles: [admin, sales, logistics, customer]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CancelInput' } } } }
+      responses:
+        '200': { description: "Commande en cours d'annulation (CANCELLING) ou annulée (CANCELLED), avec son suivi de livraison", content: { application/json: { schema: { $ref: '#/components/schemas/OrderDetail' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
   /v1/diagnostics:
@@ -1777,7 +1814,7 @@ components:
     Money: { type: integer, format: int64, minimum: 0, description: Montant en centimes }
     OrderStatus:
       type: string
-      enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, PAID, PREPARING, SHIPPED, DELIVERED, PAYMENT_FAILED, CANCELLED, COMPENSATION_PENDING]
+      enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, PAID, PREPARING, SHIPPED, DELIVERED, PAYMENT_FAILED, CANCELLED, COMPENSATION_PENDING, CANCELLING]
     ReservationStatus: { type: string, enum: [ACTIVE, CONFIRMED, CONSUMED, RELEASED, EXPIRED] }
     CustomerInput:
       type: object
@@ -1826,6 +1863,7 @@ components:
         currency: { type: string, examples: [EUR] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+        ticket_number: { type: [string, 'null'], description: "Ticket de livraison (LIV-AAAAMMJJ-XXXXXX), émis au paiement" }
     OrderDetail:
       allOf:
         - $ref: '#/components/schemas/Order'
@@ -1835,7 +1873,7 @@ components:
             saga:
               type: object
               properties:
-                state: { type: string, enum: [STARTED, STOCK_RESERVING, STOCK_RESERVED, PAYMENT_PENDING, PAYMENT_UNKNOWN, COMPLETED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED, FAILED] }
+                state: { type: string, enum: [STARTED, STOCK_RESERVING, STOCK_RESERVED, PAYMENT_PENDING, PAYMENT_UNKNOWN, COMPLETED, COMPENSATING, COMPENSATED, COMPENSATION_FAILED, FAILED, CANCELLING, CANCELLED] }
                 next_action: { type: [string, 'null'] }
                 last_error: { type: [string, 'null'] }
                 attempts: { type: integer }
@@ -1843,6 +1881,34 @@ components:
                 payment_id: { type: [string, 'null'], format: uuid }
                 steps: { type: array, items: { type: string } }
             history: { type: array, items: { type: object, properties: { from_status: { type: string }, to_status: { type: string }, changed_at: { type: string, format: date-time } } } }
+            shipment: { oneOf: [{ $ref: '#/components/schemas/Shipment' }, { type: 'null' }] }
+    CancelInput:
+      type: object
+      required: [reason_code]
+      properties:
+        reason_code: { type: string, enum: [CHANGED_MIND, ORDERED_BY_MISTAKE, FOUND_BETTER_PRICE, DELIVERY_TOO_LONG, WRONG_PRODUCT, OTHER] }
+        reason_text: { type: [string, 'null'], maxLength: 300, description: "Obligatoire si le motif est OTHER" }
+    Shipment:
+      type: object
+      required: [ticket_number, carrier, status, can_cancel, events]
+      properties:
+        ticket_number: { type: string, pattern: '^LIV-[0-9]{8}-[A-Z0-9]{6}$' }
+        carrier: { type: string }
+        status: { type: string, enum: [TICKET_ISSUED, PICKED_UP, DELIVERED, CANCELLED] }
+        can_cancel: { type: boolean, description: "Vrai tant que la commande est payée et que le livreur n'a pas pris le colis" }
+        issued_at: { type: string, format: date-time }
+        picked_up_at: { type: [string, 'null'], format: date-time }
+        delivered_at: { type: [string, 'null'], format: date-time }
+        cancel_requested_at: { type: [string, 'null'], format: date-time }
+        cancelled_at: { type: [string, 'null'], format: date-time }
+        cancel_reason_code: { type: [string, 'null'] }
+        cancel_reason_text: { type: [string, 'null'] }
+        events:
+          type: array
+          items:
+            type: object
+            required: [code, at]
+            properties: { code: { type: string, enum: [TICKET_ISSUED, PREPARING, PICKED_UP, DELIVERED, CANCEL_REQUESTED, CANCELLED] }, at: { type: string, format: date-time }, detail: { type: [string, 'null'] } }
     OrderPage:
       type: object
       required: [items, total, page, page_size]
@@ -1943,7 +2009,7 @@ components:
         order_id: { type: integer, format: int64 }
         amount_cents: { $ref: '#/components/schemas/Money' }
         currency: { type: string }
-        status: { type: string, enum: [PENDING, SUCCEEDED, DECLINED, UNKNOWN] }
+        status: { type: string, enum: [PENDING, SUCCEEDED, DECLINED, UNKNOWN, REFUNDED] }
         provider: { type: string, enum: [SIMULATED] }
         provider_reference: { type: [string, 'null'] }
         attempts: { type: array, items: { type: object, properties: { attempt_no: { type: integer }, status: { type: string }, is_business_retry: { type: boolean } } } }
@@ -2244,6 +2310,7 @@ components:
               price_cents: { type: integer }
               score: { type: number }
               shared_equipment_models: { type: array, items: { type: string } }
+              estimated: { type: boolean, description: "Produit ajouté après l'entraînement : classement estimé à partir de pièces semblables" }
               discount_percent: { type: [integer, 'null'] }
               with_product_id: { type: [integer, 'null'] }
               discounted_price_cents: { type: [integer, 'null'] }

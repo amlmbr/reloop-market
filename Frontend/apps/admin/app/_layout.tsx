@@ -4,9 +4,9 @@ import { Slot, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AuthProvider, configureAuth } from '@reloop/auth';
 import { installTheme } from '@reloop/ui';
-import { ApiProvider } from '../src/api';
-import { config } from '../src/config';
-import { Gate } from '../src/shell';
+import { ApiProvider } from '../src/api/ApiProvider';
+import { config } from '../src/api/config';
+import { Gate } from '../src/components/Shell';
 
 installTheme();   // thème clair / sombre : variables CSS + choix mémorisé, avant le premier rendu
 configureAuth({ issuer: config.issuer, clientIdWeb: config.clientIdWeb, clientIdMobile: config.clientIdWeb, scheme: config.scheme });

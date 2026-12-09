@@ -66,7 +66,7 @@ def main() -> int:
         # adaptations Windows documentées dans l'en-tête
         cmd = cmd.replace(".venv/bin/pip", ".venv/Scripts/pip").replace("python scripts/", ".venv/Scripts/python scripts/").replace("python -m venv .venv", f'"{sys.executable}" -m venv .venv')
         if "git diff --exit-code" in cmd:
-            types = work / "Frontend" / "packages" / "shared-types"
+            types = work / "ui" / "packages" / "shared-types"
             before = digest(types)
             cmd = cmd.split("&& git diff")[0]
             step = subprocess.run([bash, "-e", "-c", cmd], cwd=work, env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")

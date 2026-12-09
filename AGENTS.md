@@ -12,7 +12,7 @@ Conventions pour tout agent ou contributeur. `CLAUDE.md` reprend ce fichier.
 | insights-service (FastAPI) | schéma `analytics` (alimenté par les pipelines) | lire les tables des autres services |
 | Keycloak | identité, sessions, jetons | être doublé par une gestion de mots de passe maison |
 | auth-service (FastAPI) | façade `/v1/auth/*` devant Keycloak (PKCE, refresh, déconnexion, profil) | recevoir un mot de passe ; détenir un secret de client ; émettre ou signer un jeton |
-| api-gateway (NGINX Open Source, `Backend/gateway`) | routage `/v1/**`, limitation d'appels, CORS, corrélation, en-têtes d'identité forgés retirés | décider des rôles ou des droits sur un objet ; mettre `limit_req` dans la location d'`auth_request` ; reprendre automatiquement une écriture |
+| api-gateway (NGINX Open Source, `gateway`) | routage `/v1/**`, limitation d'appels, CORS, corrélation, en-têtes d'identité forgés retirés | décider des rôles ou des droits sur un objet ; mettre `limit_req` dans la location d'`auth_request` ; reprendre automatiquement une écriture |
 | gateway-auth-service (FastAPI) | validité du JWT (signature, exp, iss, aud) pour `auth_request` | autoriser une action ; accepter un jeton quand les clés JWKS sont injoignables |
 
 ## Règles de données (non négociables)
@@ -28,15 +28,15 @@ Conventions pour tout agent ou contributeur. `CLAUDE.md` reprend ce fichier.
 ## Commandes
 ```bash
 python scripts/setup.py && docker compose --profile core up -d      # bases + migrations
-.venv/Scripts/python Backend/database/seeds/seed.py                         # seeds (relançable)
+.venv/Scripts/python Backend/data/database/seeds/seed.py                         # seeds (relançable)
 .venv/Scripts/python -m pytest tests/integration/db tests/contract -q   # bases + contrats
-(cd Backend/services/catalog-service && ../../.venv/Scripts/python -m pytest -q)  # unitaires catalog-service
+(cd Backend/services/catalog-service && ../../../.venv/Scripts/python -m pytest -q)  # unitaires catalog-service
 .venv/Scripts/python -m pytest tests/integration/auth -q                  # Keycloak réel + catalog-service (~3 min)
 .venv/Scripts/python -m pytest tests/integration/services -q              # services Java réels : droits, Saga, concurrence, pannes (~5 min)
 .venv/Scripts/python -m pytest tests/integration/data -q                  # pipeline Kafka/Spark/Delta, insights, observabilité (~15 min ; profils core + data + observability)
-(cd Backend/services/insights-service && ../../.venv/Scripts/python -m pytest -q)  # unitaires insights-service
-(cd Backend/innovations/repairs-service && ../../.venv/Scripts/python -m pytest -q)   # unitaires repairs-service (barème de correspondance, droits)
-(cd Backend/innovations/assistant-service && ../../.venv/Scripts/python -m pytest tests/unit -q)   # unitaires assistant-service (sans réseau ni modèle)
+(cd Backend/services/insights-service && ../../../.venv/Scripts/python -m pytest -q)  # unitaires insights-service
+(cd Backend/services/repairs-service && ../../../.venv/Scripts/python -m pytest -q)   # unitaires repairs-service (barème de correspondance, droits)
+(cd Backend/services/assistant-service && ../../../.venv/Scripts/python -m pytest tests/unit -q)   # unitaires assistant-service (sans réseau ni modèle)
 (cd Backend/services/gateway-auth-service && ../../../.venv/Scripts/python -m pytest -q)   # unitaires du validateur JWT de la gateway
 (cd Backend/services/auth-service && ../../../.venv/Scripts/python -m pytest -q)   # unitaires de la façade de connexion
 .venv/Scripts/python scripts/auth_demo.py                              # parcours de connexion complet (n'affiche aucun jeton)

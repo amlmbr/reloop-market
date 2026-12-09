@@ -1,0 +1,192 @@
+{
+ "date": "2026-12-09",
+ "entrainement_colab": {
+  "base": "base-qwen",
+  "examples": 466,
+  "epochs": 4,
+  "learning_rate": 0.0002,
+  "lora_rank": 16,
+  "adapted_top_layers": 28,
+  "loss_per_epoch": [
+   0.2012,
+   0.0127,
+   0.0022,
+   0.001
+  ],
+  "minutes": 26.3,
+  "cooling_pause_minutes": 0.0,
+  "max_temp_c": null,
+  "gpu": "Tesla T4",
+  "peak_gpu_gb": 4.59,
+  "seed": 20261208
+ },
+ "recherche": [
+  "mesure (questions jamais utilisées pour régler) :",
+  "mots-clés (avant)                  bon en 1er  27.8%   dans les 3  45.8%   hors sujet qui obtient une source  33.3%   (72 questions, 12 hors sujet)",
+  "embeddings bge-m3                  bon en 1er  48.6%   dans les 3  72.2%   hors sujet qui obtient une source  25.0%   (72 questions, 12 hors sujet)"
+ ],
+ "resumes": {
+  "llama3.2:latest": {
+   "section_vue": {
+    "questions": 57,
+    "cite": 0.404,
+    "repond": 0.982,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.343
+   },
+   "section_jamais_vue": {
+    "questions": 15,
+    "cite": 0.4,
+    "repond": 0.867,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.433
+   },
+   "extrait_manquant": {
+    "questions": 24,
+    "refuse": 0.042
+   },
+   "hors_sujet": {
+    "questions": 12,
+    "refuse": 1.0
+   },
+   "secondes_par_reponse": 2.2
+  },
+  "reloop-rag:latest": {
+   "section_vue": {
+    "questions": 57,
+    "cite": 0.737,
+    "repond": 0.789,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.69
+   },
+   "section_jamais_vue": {
+    "questions": 15,
+    "cite": 0.867,
+    "repond": 0.867,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.473
+   },
+   "extrait_manquant": {
+    "questions": 24,
+    "refuse": 0.833
+   },
+   "hors_sujet": {
+    "questions": 12,
+    "refuse": 1.0
+   },
+   "secondes_par_reponse": 1.1
+  },
+  "colab:hf:base-qwen": {
+   "section_vue": {
+    "questions": 57,
+    "cite": 0.316,
+    "repond": 0.772,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.17
+   },
+   "section_jamais_vue": {
+    "questions": 15,
+    "cite": 0.467,
+    "repond": 1.0,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.22
+   },
+   "extrait_manquant": {
+    "questions": 24,
+    "refuse": 0.417
+   },
+   "hors_sujet": {
+    "questions": 12,
+    "refuse": 0.917
+   },
+   "secondes_par_reponse": 2.1
+  },
+  "colab:hf:base-qwen+adapter": {
+   "section_vue": {
+    "questions": 57,
+    "cite": 0.649,
+    "repond": 0.737,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.633
+   },
+   "section_jamais_vue": {
+    "questions": 15,
+    "cite": 0.733,
+    "repond": 0.733,
+    "sans_nombre_invente": 1.0,
+    "mots_attendus": 0.361
+   },
+   "extrait_manquant": {
+    "questions": 24,
+    "refuse": 0.875
+   },
+   "hors_sujet": {
+    "questions": 12,
+    "refuse": 1.0
+   },
+   "secondes_par_reponse": 3.8
+  }
+ },
+ "exemples_reloop_rag": [
+  {
+   "kind": "section_vue",
+   "question": "Je confirme mon achat : quelles étapes suivent ?",
+   "answer": "Votre panier contient des références et des quantités. Quand vous validez, le serveur relit les prix, réserve les pièces puis demande le paiement. Le paiement est simulé : aucun montant réel n'est prélevé.\n(Source : PUB-CMD-004, version 2)"
+  },
+  {
+   "kind": "section_vue",
+   "question": "J'ai cliqué deux fois sur confirmer, vais-je payer deux fois ?",
+   "answer": "Votre panier contient des références et des quantités. Quand vous validez, le serveur relit les prix, réserve les pièces puis demande le paiement. Le paiement est simulé : aucun montant réel n'est prélevé.\n(Source : PUB-CMD-004, version 2)"
+  },
+  {
+   "kind": "section_vue",
+   "question": "Sur quoi repose une compatibilité vérifiée ?",
+   "answer": "Une compatibilité « validée » a été vérifiée par ReLoop et indique la source et la date. « Documentée mais non validée » : annoncée sans vérification, elle ne vaut pas garantie. Sans information pour votre modèle, elle est manquante : ReLoop n'affirme rien.\n(Source : PUB-COM-003, version 1)"
+  },
+  {
+   "kind": "extrait_manquant",
+   "question": "Ce capteur est-il homologué même si ce n'est pas écrit ?",
+   "answer": "Je ne trouve pas cette information dans les documents auxquels vous avez accès."
+  },
+  {
+   "kind": "section_vue",
+   "question": "Faut-il ajouter des frais d'envoi au prix affiché ?",
+   "answer": "Le panier contient des références et des quantités. Quand vous validez, le serveur relit les prix, réserve les pièces puis demande le paiement. Le paiement est simulé : aucun montant réel n'est prélevé.\n(Source : PUB-CMD-004, version 2)"
+  },
+  {
+   "kind": "section_vue",
+   "question": "Puis-je laisser le budget vide ?",
+   "answer": "Je ne trouve pas cette information dans les documents auxquels vous avez accès."
+  },
+  {
+   "kind": "section_vue",
+   "question": "Un dossier terminé est-il encore actif ?",
+   "answer": "Un dossier terminé (clos) est : Soumis (enregistré), Pièces proposées (à examiner), Accepté (une pièce réservée), Terminé ou Annulé (clos).\n(Source : PUB-REP-002, version 1)"
+  },
+  {
+   "kind": "extrait_manquant",
+   "question": "J'ai créé le brouillon, je le valide moi-même ?",
+   "answer": "Je ne trouve pas cette information dans les documents auxquels vous avez accès."
+  },
+  {
+   "kind": "section_vue",
+   "question": "La pièce a raté le test, je peux quand même la proposer ?",
+   "answer": "Je ne trouve pas cette information dans les documents auxquels vous avez accès."
+  },
+  {
+   "kind": "section_jamais_vue",
+   "question": "Le disponible baisse-t-il à cause d'un rejet ?",
+   "answer": "Le stock disponible n'est compté qu'à la certification : un exemplaire rejeté n'a jamais fait augmenter le stock vendable.\n(Source : PROC-QC-001, version 2)"
+  },
+  {
+   "kind": "section_vue",
+   "question": "Quel grade après un contrôle conforme ?",
+   "answer": "Un contrôle conforme (PASS) attribue un grade A, B ou C. Seule la certification rend l'exemplaire disponible à la vente et l'ajoute au stock disponible.\n(Source : PROC-REC-002, version 1)"
+  },
+  {
+   "kind": "hors_sujet",
+   "question": "Quel est le meilleur club de football ?",
+   "answer": "Je ne trouve pas cette information dans les documents auxquels vous avez accès."
+  }
+ ]
+}
