@@ -129,3 +129,39 @@ def test_the_three_formats_agree_on_the_headline_figures():
     xlsx_net = next(row[1].value for row in openpyxl.load_workbook(io.BytesIO(X.build_xlsx(r)))["Résumé"].iter_rows(min_row=2) if row[0].value == "Encaissements nets")
     _p, text = pdf_text(X.build_pdf(r))
     assert int(csv_net) == xlsx_net == r["net_cash_cents"] and X.euros(r["net_cash_cents"]) in text
+
+
+# ---- relecture avant publication : un export défectueux ne produit jamais un faux succès ---------------------------------------------------------
+pytest.importorskip("pypdf", reason="pypdf relit le PDF avant publication")
+
+
+def test_verification_accepts_the_files_it_just_produced():
+    r = report()
+    X.verify(X.build_all(r), r)
+
+
+def test_a_corrupted_or_wrong_export_is_refused_before_publication():
+    r = report()
+    good = X.build_all(r)
+
+    def replaced(fmt, content):
+        name, mime, _old, _digest = good[fmt]
+        return {**good, fmt: (name, mime, content, hashlib.sha256(content).hexdigest())}
+
+    with pytest.raises(ValueError, match="PDF"):
+        X.verify(replaced("pdf", b"%PDF-1.4 pas un vrai pdf"), r)
+    with pytest.raises(ValueError, match="XLSX"):
+        X.verify(replaced("xlsx", b"PK pas un classeur"), r)
+    wrong = X.build_csv({**r, "gross_paid_cents": r["gross_paid_cents"] + 1})
+    with pytest.raises(ValueError, match="CSV"):
+        X.verify(replaced("csv", wrong), r)
+    stale = {**good, "csv": (good["csv"][0], good["csv"][1], good["csv"][2], "0" * 64)}
+    with pytest.raises(ValueError, match="empreinte"):
+        X.verify(stale, r)
+
+
+def test_a_report_for_another_amount_does_not_pass_verification():
+    r = report()
+    other = {**r, "gross_paid_cents": r["gross_paid_cents"] + 100, "net_cash_cents": r["net_cash_cents"] + 100}
+    with pytest.raises(ValueError):
+        X.verify(X.build_all(r), other)

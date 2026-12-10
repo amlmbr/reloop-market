@@ -172,4 +172,43 @@ class LowStockFunctionTest {
         List<AlertRecord> a = forKey(run(List.of(b, b, b), new FixedBaselines().with(25, 1, 4, 0)), "LOW_STOCK:25:1");
         assertEquals(1, a.size());
     }
+
+    // ---- événements désordonnés et tardifs : l'état final ne dépend pas de l'ordre d'arrivée -------------------------------------------------------------------------------
+
+    @Test
+    void theFinalStateDoesNotDependOnTheOrderOfArrival() throws Exception {
+        List<StockMovement> base = List.of(move("o1", 30, 1, 10, 0), move("o2", 30, 1, 0, 8), move("o3", 30, 1, 20, 0), move("o4", 30, 1, 0, 25));
+        int[][] orders = {{0, 1, 2, 3}, {3, 2, 1, 0}, {1, 3, 0, 2}, {2, 0, 3, 1}, {3, 0, 2, 1}, {1, 2, 3, 0}};
+        for (int[] order : orders) {
+            List<StockMovement> shuffled = new ArrayList<>();
+            for (int i : order) {
+                shuffled.add(base.get(i));
+            }
+            List<AlertRecord> a = forKey(run(shuffled), "LOW_STOCK:30:1");
+            AlertRecord last = a.get(a.size() - 1);
+            assertTrue(last.active, java.util.Arrays.toString(order));
+            assertEquals("CRITICAL", last.severity, java.util.Arrays.toString(order));
+            assertEquals("Référence 30, entrepôt 1 : -3 unité(s) disponible(s) (seuil d'alerte 5).", last.message, java.util.Arrays.toString(order));
+        }
+    }
+
+    @Test
+    void aLateEventWithAnOlderTimestampNeverMovesTheAlertTimeBackwards() throws Exception {
+        StockMovement recent = new StockMovement("late-1", 90_000, 31, 1, 2, 0);       // 2 disponibles à t = 90 s : ouverture
+        StockMovement older = new StockMovement("late-2", 10_000, 31, 1, 0, 1);         // événement ANCIEN arrivé après : 1 disponible
+        List<AlertRecord> a = forKey(run(List.of(recent, older)), "LOW_STOCK:31:1");
+        assertEquals(2, a.size());
+        assertEquals(90_000, a.get(1).raisedAtMillis, "l'heure de l'alerte reste celle du mouvement le plus récent");
+        assertEquals("Référence 31, entrepôt 1 : 1 unité(s) disponible(s) (seuil d'alerte 5).", a.get(1).message, "mais le niveau tient compte de l'événement tardif");
+    }
+
+    @Test
+    void aStaleDuplicateOfAnAlreadyCountedEventChangesNothing() throws Exception {
+        StockMovement first = new StockMovement("v-1", 5_000, 32, 1, 3, 0);
+        StockMovement staleCopy = new StockMovement("v-1", 1_000, 32, 1, 3, 0);        // même identifiant, horodatage plus ancien : version périmée
+        List<AlertRecord> a = forKey(run(List.of(first, staleCopy)), "LOW_STOCK:32:1");
+        assertEquals(1, a.size());
+        assertEquals("Référence 32, entrepôt 1 : 3 unité(s) disponible(s) (seuil d'alerte 5).", a.get(0).message);
+    }
 }
+

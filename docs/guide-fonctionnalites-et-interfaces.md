@@ -30,6 +30,12 @@ Réservé aux rôles internes (`admin`, `analyst`, `catalog_manager`, `logistics
 
 **Tableau de bord** : accès rapide aux modules selon le rôle. **Catalogue** : gestion des références (recherche, filtres, tri et pagination côté API GraphQL, création, modification avec versions optimistes, archivage, disponibilité lue chez Stock). **Commandes** : liste paginée, détail, historique et transitions de statut autorisées selon le rôle ; création pour un client. **Logistique** : entrepôts et taux de remplissage, stocks, réception, mouvements, exemplaires traçables (numéro, provenance, état). **Réceptions** : un document fournisseur est extrait, validé (raison précise de chaque attente) puis exécuté par une personne ; un document rejoué ne double jamais un stock. **Réparations** : demandes, propositions expliquées, décision pour le compte du client, clôture. **Approvisionnements** : plan d'achats sous budget et prévision de la demande ; brouillons d'achat préparés par l'assistant, **approuvables** par une personne (fournisseurs simulés). **Assistant interne** : agit avec les droits de l'utilisateur, affiche l'état réel de ses moteurs (Llama local vérifié ; Azure/Foundry jamais exécuté, donc « non configuré »). **Rapports** : journalier, hebdomadaire ou à la demande, chiffres calculés par le serveur, sections indisponibles signalées avec leur cause (jamais « 0 » trompeur), fichiers téléchargeables après relecture. **Supervision** : santé de chaque service, circuits, sagas ouvertes, état du pipeline de données, liens vers Grafana. **Paramètres** : session, rôles, déconnexion.
 
+**Alertes** (`/alerts`) : centre d'alertes (ADR-033). La **condition** (active ou résolue) est décidée par le moteur de la règle ; le **traitement** (acquitter, affecter, commenter, différer) est décidé par l'équipe et tracé. Les droits dépendent du rôle ET du type d'alerte (logistique : stock et entrepôts ; administration : tout, avec dérogation motivée ; analyse : lecture seule). Une alerte écartée alors que sa condition est active reste visible. Abonnements d'équipe aux e-mails (administration).
+
+**Livraisons** (`/deliveries`) et **Mes livraisons** (`/courier`, rôle livreur) : états de livraison, affectation suggérée, espace du livreur qui n'agit que sur SES missions (ADR-031).
+
+**Rapports** (`/reports`) : deux onglets. *Rapports de l'assistant* (à la demande, personnels) et *Chiffre d'affaires hebdomadaire* (ADR-035) : rapport officiel de la semaine civile Europe/Paris, calculé par un job Spark orchestré par Airflow, avec révisions numérotées, comparaison à la semaine précédente, qualité des données, pilotage, exports PDF/XLSX/CSV et relance d'une semaine terminée (administration). Les paiements étant simulés ou en mode test, l'écran le dit.
+
 ## 4. Services
 
 - **api-gateway (NGINX)** : point d'entrée unique ; valide l'identité via `gateway-auth-service`, limite le débit par utilisateur et par adresse, gère CORS et en-têtes, route vers les services. Un échec d'identité n'est jamais accepté par défaut.
@@ -40,12 +46,14 @@ Réservé aux rôles internes (`admin`, `analyst`, `catalog_manager`, `logistics
 - **catalog-service (Python, MongoDB)** : catalogue, API REST et GraphQL, photos et provenance.
 - **repairs-service (Python)** : demandes de réparation, rapprochement expliqué, recommandations, plan d'achats, prévision.
 - **assistant-service (Python, Ollama)** : assistant à outils, sources et droits, recherche documentaire, secours Llama local, brouillons d'achat.
-- **insights-service (Python)** : indicateurs et alertes temps réel, alimentés par la plateforme de données.
+- **insights-service (Python)** : indicateurs, incidents d'alerte et leur traitement, abonnements, rapports hebdomadaires du chiffre d'affaires, alimentés par la plateforme de données. **notification-worker** : vide la file des e-mails d'alerte (reprises bornées, états explicites) ; **Mailpit** : serveur SMTP de capture (rien ne quitte la plateforme).
 - **reloop-common (Java)** : erreurs normalisées, corrélation, sécurité JWT, idempotence, outbox.
 
 ## 5. Données et temps réel
 
 Le **outbox-relay** lit les journaux d'événements des services et les publie dans **Kafka** (au moins une fois, reprise après arrêt brutal). **Spark Structured Streaming** les traite en zones raw → staging (qualité, quarantaine) → curated (Delta sur **MinIO**) → agrégats dans PostgreSQL (`analytics`) ; **Spark batch** rapproche et corrige. Avec des écritures idempotentes, l'effet est « exactement une fois ». **Airflow** orchestre des contrôles (contrat d'événements, état du pipeline, vérifications ReLoop). Un **générateur d'événements** simule une charge pour démontrer panne et reprise. Les données personnelles sont pseudonymisées dans le pipeline.
+
+**Architecture Lambda** (ADR-034) : la couche *batch* (zone `curated`, historique complet) publie un **instantané** des niveaux de stock avec des offsets de coupure ; la couche *rapide* (Spark aujourd'hui propriétaire, **Flink** en mode « shadow » pour la règle de stock bas) repart exactement de ces offsets, parce que Kafka ne garde que 7 jours. Un seul moteur est propriétaire d'une règle ; la base route l'écriture vers `alerts` (propriétaire) ou `alerts_shadow`. Le profil Compose `flink` est optionnel.
 
 ## 6. Supervision et exploitation
 
@@ -53,4 +61,4 @@ Le **outbox-relay** lit les journaux d'événements des services et les publie d
 
 ## 7. Ce qui n'est pas vérifié
 
-Le vrai Stripe (clés de test du compte de l'utilisateur nécessaires), iOS (impossible sous Windows), le back-office sur Android (aucun client Keycloak mobile n'existe pour l'administration ; en créer un est une décision d'identité à valider), une vraie tablette physique, Azure/Foundry (jamais exécuté), A7 (extraction de documents) non développé.
+Le vrai Stripe (clés de test du compte de l'utilisateur nécessaires), iOS (impossible sous Windows), les écrans du back-office et l'espace livreur **sur Android natif** (un client Keycloak mobile existe, `reloop-admin-mobile`, mais ces écrans n'ont été vérifiés qu'en web et en émulation de taille), une vraie tablette physique, Azure/Foundry (jamais exécuté), A7 (extraction de documents) non développé, l'envoi d'e-mails par un **vrai** serveur SMTP (seul le serveur de capture est exercé), les règles de fenêtre (paiements, pic de commandes) sur Flink, la ventilation du chiffre d'affaires par catégorie (absente des événements) et tout indicateur de livraison côté pipeline (aucun événement de livraison publié).

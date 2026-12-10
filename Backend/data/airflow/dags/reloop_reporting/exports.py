@@ -259,3 +259,33 @@ def build_all(report: dict[str, Any]) -> dict[str, tuple[str, str, bytes, str]]:
         content = builder(report)
         out[fmt] = (f"{basename(report)}.{fmt}", mime, content, hashlib.sha256(content).hexdigest())
     return out
+
+
+def verify(files: dict[str, tuple[str, str, bytes, str]], report: dict[str, Any]) -> None:
+    """RELIT chaque export produit : un fichier illisible, vide ou sans les bons montants lève `ValueError` AVANT toute publication (donc aucun faux rapport « réussi », aucun e-mail de succès)."""
+    from pypdf import PdfReader
+    from openpyxl import load_workbook
+
+    name, _mime, pdf, digest = files["pdf"]
+    if not pdf.startswith(b"%PDF-") or hashlib.sha256(pdf).hexdigest() != digest:
+        raise ValueError(f"PDF {name} : contenu invalide ou empreinte différente")
+    try:
+        text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(pdf)).pages)
+    except Exception as e:  # noqa: BLE001 : un PDF illisible est un échec, quelle que soit l'erreur de la bibliothèque
+        raise ValueError(f"PDF {name} illisible : {type(e).__name__}") from e
+    for needle in (report["week_label"], euros(report["gross_paid_cents"]), euros(report["net_cash_cents"])):
+        if needle not in text:
+            raise ValueError(f"PDF {name} : « {needle} » introuvable après relecture")
+    try:
+        wb = load_workbook(io.BytesIO(files["xlsx"][2]), read_only=True)
+    except Exception as e:  # noqa: BLE001 : tout fichier illisible est un échec
+        raise ValueError(f"XLSX illisible : {type(e).__name__}") from e
+    if "Résumé" not in wb.sheetnames:
+        raise ValueError("XLSX sans feuille Résumé")
+    rows = list(csv.DictReader(io.StringIO(files["csv"][2].decode("utf-8"))))
+    gross = next((r["valeur"] for r in rows if r["cle"] == "gross_paid_cents"), None)
+    if gross != str(report["gross_paid_cents"]):
+        raise ValueError("CSV : CA brut différent du rapport")
+    for fmt, (_n, _m, content, d) in files.items():
+        if not content or hashlib.sha256(content).hexdigest() != d:
+            raise ValueError(f"{fmt} : fichier vide ou empreinte différente")

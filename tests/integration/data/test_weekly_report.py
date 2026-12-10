@@ -197,6 +197,21 @@ print('AUTUMN', nxt(2026, 10, 19).in_timezone('UTC').to_iso8601_string(), nxt(20
     assert "AUTUMN 2026-10-26T07:00:00Z Monday 08:00" in out, out        # lundi 26 octobre 08:00 CET = 07:00 UTC
 
 
+def test_a_failed_quality_or_export_step_can_never_be_followed_by_a_success_email():
+    """La notification dépend, de façon transitive, du calcul, des contrôles ET des exports relus : si l'un échoue, rien ne la déclenche (aucun faux rapport réussi, aucun e-mail de succès)."""
+    probe = """
+from airflow.models import DagBag
+d = DagBag('/opt/airflow/dags', include_examples=False).get_dag('reloop_weekly_revenue_report')
+up = sorted(d.get_task('send_notification').get_flat_relative_ids(upstream=True))
+print('UP', up)
+print('RULES', {t: d.get_task(t).trigger_rule.value for t in ('send_notification', 'make_exports', 'controls', 'close_request')})
+print('RETRIES', d.default_args.get('retries'))
+"""
+    out = airflow("python", "-c", probe).stdout
+    assert "UP ['compute', 'controls', 'make_exports', 'resolve_period']" in out, out
+    assert "'send_notification': 'all_success'" in out and "'close_request': 'all_done'" in out, out
+
+
 def test_the_dag_period_is_the_civil_week_not_the_airflow_interval():
     interval_end = datetime(2026, 12, 14, 8, 0, tzinfo=PARIS)
     p = dag_periods.last_completed_week(interval_end)

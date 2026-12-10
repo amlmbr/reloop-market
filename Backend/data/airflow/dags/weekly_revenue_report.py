@@ -138,24 +138,11 @@ def reloop_weekly_revenue_report():
 
 
 def _verify(files: dict, report: dict) -> None:
-    """Relit chaque export produit : un fichier illisible ou sans les bons montants fait échouer la tâche AVANT sa publication."""
-    import csv
-    import io
-
-    pdf_name, _m, pdf, _d = files["pdf"]
-    from pypdf import PdfReader
-    text = "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(pdf)).pages)
-    for needle in (report["week_label"], exports.euros(report["gross_paid_cents"]), exports.euros(report["net_cash_cents"])):
-        if needle not in text:
-            raise AirflowFailException(f"PDF {pdf_name} : « {needle} » introuvable après relecture")
-    from openpyxl import load_workbook
-    wb = load_workbook(io.BytesIO(files["xlsx"][2]), read_only=True)
-    if "Résumé" not in wb.sheetnames:
-        raise AirflowFailException("XLSX sans feuille Résumé")
-    rows = list(csv.DictReader(io.StringIO(files["csv"][2].decode("utf-8"))))
-    gross = next((r["valeur"] for r in rows if r["cle"] == "gross_paid_cents"), None)
-    if gross != str(report["gross_paid_cents"]):
-        raise AirflowFailException("CSV : CA brut différent du rapport")
+    """Relit chaque export (module `exports.verify`) : un échec fait échouer la tâche AVANT la publication des fichiers, donc aucune notification de succès ne peut suivre."""
+    try:
+        exports.verify(files, report)
+    except ValueError as e:
+        raise AirflowFailException(str(e)) from e
 
 
 reloop_weekly_revenue_report()
