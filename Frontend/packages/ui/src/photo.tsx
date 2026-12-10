@@ -1,11 +1,11 @@
 /**
- * Photographie de produit — version NATIVE (iOS / Android). Même règles que la version web (photo.web.tsx) : cadre à ratio réservé, image jamais déformée
+ * Photographie de produit — React Native PUR (iOS, Android et web via react-native-web, un seul code) : cadre à ratio réservé, image jamais déformée
  * (`contain`), libellé de représentation visible, état « Photo indisponible » explicite quand aucune photographie autorisée n'existe ou que le fichier ne charge pas.
  * Les fichiers sont ceux de l'application web (`/photos/<asset>-<largeur>.jpg`) : sur mobile ils sont lus à l'adresse EXPO_PUBLIC_MEDIA_URL
  * (par défaut la boutique web locale, http://localhost:8081 ; en production, le CDN ou le serveur statique des médias). Le JPEG est le seul format lu partout.
  */
 import React, { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, PixelRatio, Platform, View, useWindowDimensions } from 'react-native';
 import type { ProductImage } from '@reloop/shared-types';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import { Text } from './index';
@@ -14,10 +14,11 @@ import { assetIdOf, photoWidths, representationLabel, type PhotoVariant } from '
 declare const process: { env: Record<string, string | undefined> };   // Expo remplace `process.env.EXPO_PUBLIC_*` à la construction
 
 /** Adresse de base des médias (photographies, film) : variable PUBLIQUE, aucun secret. */
-export const MEDIA_URL = (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, '');
+export const MEDIA_URL = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, '');   // web : même origine que la boutique
 
 export function ProductPhoto({ image, name, variant = 'card', showBadge = true, testID }: { image?: ProductImage | null; name: string; variant?: PhotoVariant; eager?: boolean; showBadge?: boolean; testID?: string }) {
   const [failed, setFailed] = useState(false);
+  const { width: screen } = useWindowDimensions();
   const usable = image && !failed && !image.isPlaceholder ? image : null;
   const ratio = (variant === 'gallery' || variant === 'hero') && usable?.width && usable?.height ? usable.width / usable.height : 4 / 3;
   const radius = variant === 'thumb' ? radii.sm : variant === 'hero' ? radii.xl : radii.md;
@@ -31,7 +32,9 @@ export function ProductPhoto({ image, name, variant = 'card', showBadge = true, 
     );
   }
   const widths = photoWidths(usable.width);
-  const width = variant === 'thumb' ? widths[0] : widths[Math.min(1, widths.length - 1)];
+  // Plus petite variante qui couvre la largeur affichée (vignette : la plus petite ; carte : ~la moitié de l'écran ; galerie / ouverture : presque tout l'écran) à la densité de l'écran.
+  const need = (variant === 'thumb' ? 96 : variant === 'card' ? screen / 2 : Math.min(screen, 900)) * PixelRatio.get();
+  const width = widths.find((w) => w >= need) ?? widths[widths.length - 1];
   const label = representationLabel(usable);
   return (
     <View testID={testID ?? 'photo-frame'} style={frame}>

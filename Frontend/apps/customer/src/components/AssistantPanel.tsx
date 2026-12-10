@@ -4,7 +4,7 @@
  * d'interface que le CLIENT confirme d'un clic : l'assistant ne commande, ne paie et ne réserve rien.
  */
 import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AccessibleDialog, Badge, Button, Card, Notice, Text, TextField, useBreakpoint } from '@reloop/ui';
 import { usePathname } from 'expo-router';
@@ -91,11 +91,13 @@ export function AssistantLauncher() {
   const hideFloating = bp === 'phone' && path.startsWith('/product/');
   return (
     <>
-      {hideFloating ? null : <Pressable testID="assistant-launcher" accessibilityRole="button" accessibilityLabel="Ouvrir l'assistant ReLoop" onPress={() => assistantStore.open()}
-        style={({ pressed }) => ({ position: 'fixed' as 'absolute', right: spacing.lg, bottom: bp === 'phone' ? 88 : spacing.lg, zIndex: zIndex.bar + 1, minHeight: layout.touchTarget, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
-          paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.accent, opacity: pressed ? 0.9 : 1, ...shadows.raised })}>
-        <Ionicons name="chatbubble-ellipses-outline" size={22} color={colors.onAccent} />
-        <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Assistant</Text>
+      {hideFloating ? null : <Pressable testID="assistant-launcher" accessibilityRole="button" accessibilityLabel="Ouvrir l'assistant ReLoop" accessibilityHint="Pose une question sur vos commandes, vos réparations ou le catalogue" onPress={() => assistantStore.open()}
+        style={({ pressed }) => ({ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', right: spacing.lg, bottom: bp === 'phone' ? 88 : spacing.lg, zIndex: zIndex.bar + 1,
+          // Téléphone : pastille ronde avec la seule icône (ne masque pas le contenu) ; tablette et bureau : icône + libellé.
+          ...(bp === 'phone' ? { width: 56, height: 56, justifyContent: 'center' as const } : { minHeight: layout.touchTarget, paddingHorizontal: spacing.lg, gap: spacing.sm }),
+          flexDirection: 'row', alignItems: 'center', borderRadius: radii.pill, backgroundColor: colors.accent, opacity: pressed ? 0.9 : 1, ...shadows.raised })}>
+        <Ionicons name="chatbubble-ellipses" size={bp === 'phone' ? 26 : 22} color={colors.onAccent} />
+        {bp === 'phone' ? null : <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Assistant</Text>}
       </Pressable>}
       <AccessibleDialog visible={st.open} onClose={() => assistantStore.close()} title="Assistant ReLoop" testID="assistant-dialog"><Panel /></AccessibleDialog>
     </>

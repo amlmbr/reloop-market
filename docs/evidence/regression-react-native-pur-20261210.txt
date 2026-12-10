@@ -1,0 +1,14 @@
+Régression après « React Native pur », paiement Stripe (mode test) et bouton rond de l'assistant — 2026-12-09 / 10
+Pile réelle Docker (core + data + observability), paiement simulé.
+
+Intégration (un dossier à la fois, verrou d'exécution) :
+  tests/integration/services   394 réussis, 10 ignorés (test_stripe_flow : faux Stripe non lancé, fournisseur simulé)
+  tests/integration/repairs     74 réussis
+  tests/integration/assistant  116 réussis
+  tests/integration/auth        77 réussis (après redémarrage de la pile : un premier passage a échoué car Docker venait de redémarrer)
+  tests/integration/data        39 réussis (Kafka, Spark, reprise après panne)
+  tests/integration/db         143 réussis (après correction de test_payment_constraints : STRIPE est autorisé depuis V3, 'PAYPAL' est refusé ;
+                                et après suppression de la commande de test n° 113 de l'essai Android, demandée par l'utilisateur)
+Navigateur (Playwright, 187 tests) : 186 réussis, 1 échec corrigé (locator strict : le rendu web de l'image RN a deux éléments img), 2 ignorés (Stripe) ; rejoué : customer + assistant 32/32 et 5/5.
+Android (émulateur, application compilée) : dégradé, verre strié, trame, photos, film (affiche), assistant (bouton rond, lecture authentifiée des commandes du client), tablette (taille et densité émulées).
+Non vérifié : vrai Stripe, iOS, back-office sur Android (pas de client Keycloak mobile pour l'administration), airflow (non relancé ici), tablette physique.

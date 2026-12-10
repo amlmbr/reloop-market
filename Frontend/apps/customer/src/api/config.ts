@@ -1,4 +1,6 @@
 /** Configuration PUBLIQUE (variables EXPO_PUBLIC_*). Aucun secret : un client public OIDC n'a pas de secret (PKCE). */
+import { Platform } from 'react-native';
+
 export const config = {
   apiUrl: process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:18081',
   issuer: process.env.EXPO_PUBLIC_OIDC_ISSUER ?? 'http://localhost:18080/realms/reloop',
@@ -8,5 +10,5 @@ export const config = {
   /** Fournisseur de paiement de l'environnement (reflet de RELOOP_PAYMENT_PROVIDER) : décide des textes ; le serveur reste la seule vérité. 'simulated' (défaut) ou 'stripe'. */
   paymentProvider: (process.env.EXPO_PUBLIC_PAYMENT_PROVIDER ?? 'simulated') as 'simulated' | 'stripe',
   /** Adresse des médias (photographies, film) lus par les applications NATIVES ; le web les sert lui-même. Publique, sans secret. */
-  mediaUrl: (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, ''),
+  mediaUrl: Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, ''),
 };

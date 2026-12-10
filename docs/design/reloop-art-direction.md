@@ -8,12 +8,12 @@ Captures « avant » : `docs/evidence/design-20261123/avant/` (1440 et 390 px). 
 | Élément | Choix | Où |
 |---|---|---|
 | Base | ivoire (`bg`) + jade profond (`gradients.hero`) ; menthe en secondaire ; ambre/corail en accents thermiques | `packages/design-tokens/src/index.ts` |
-| Dégradé thermique | jade → menthe → ambre, **réservé à l'accueil** (bandeau, zone du film). Décor : jamais un indicateur de stock, de température ou d'alerte | `ThermalSurface` (`packages/ui/src/effects.web.tsx`) |
+| Dégradé thermique | jade → menthe → ambre, **réservé à l'accueil** (bandeau, zone du film). Décor : jamais un indicateur de stock, de température ou d'alerte | `ThermalSurface` (`packages/ui/src/effects.tsx (React Native pur)`) |
 | Verre strié | cadre du film : stries verticales, surface **quasi opaque** (90 % de `--rl-surface`) ; texte et commandes restent sur fond stable | `FlutedGlass` |
 | Reflets | « caustiques » **statiques**, localisés dans la zone thermique du bandeau, `aria-hidden`, jamais sur texte, prix, tableau ou formulaire | `Caustics` |
 | Trame technique | grille de plan industriel, uniquement derrière l'entrée par secteur ; aucun trait n'est une cote ni un dessin réel | `BlueprintGrid` |
-| Photographie | photographies réelles seulement (voir §3) ; cartes 4:3, galerie à ratio natif, film 16:9 ; `object-fit: contain` (ni rognage ni déformation) | `ProductPhoto` (`photo.web.tsx`) |
-| Typographie | deux familles au plus (pile système + Georgia pour les titres de proposition déjà existants) ; les `<span>`/`<summary>` bruts héritent maintenant de la pile système (défaut corrigé : ils s'affichaient en Times) | `photo.web.tsx`, `HomeVideo.web.tsx` |
+| Photographie | photographies réelles seulement (voir §3) ; cartes 4:3, galerie à ratio natif, film 16:9 ; `object-fit: contain` (ni rognage ni déformation) | `ProductPhoto` (`photo.tsx (React Native pur)`) |
+| Typographie | deux familles au plus (pile système + Georgia pour les titres de proposition déjà existants) ; les `<span>`/`<summary>` bruts héritent maintenant de la pile système (défaut corrigé : ils s'affichaient en Times) | `photo.tsx (React Native pur)`, `HomeVideo.web.tsx` |
 | Espacement | échelle 4/8 existante (`spacing`) | tokens |
 | Mouvement | aucun effet n'est animé (donc rien à supprimer en « réduire les animations ») ; la lecture du film ne démarre qu'au clic | — |
 

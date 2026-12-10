@@ -5,7 +5,7 @@
  *  2. Film de présentation (30 s) dans un cadre en verre strié, sur une seconde zone thermique ; lecture à l'initiative de l'utilisateur.
  *  3. Entrées par secteur sur une trame technique : automobile, aéronautique civile, industrie ; les nombres de références viennent du catalogue.
  *  4. Familles de pièces, dernières références, engagements, demandes de réparation.
- * Effets (verre, reflets, trame) : packages/ui/src/effects.web.tsx ; sur mobile natif ils deviennent des surfaces unies.
+ * Effets (verre, reflets, trame) : packages/ui/src/effects.tsx (React Native pur : dégradés `backgroundImage`, stries et traits en View ; même rendu sur Android, iOS et web).
  */
 import React, { useState } from 'react';
 import { TextInput, View, useWindowDimensions } from 'react-native';
@@ -86,7 +86,7 @@ export default function Home() {
           {user?.username ? <Text variant="small" style={{ color: ON_HERO }}>Connecté : {user.username}</Text> : null}
         </View>
         <ThermalSurface testID="hero-thermal" style={{ flex: wide ? 1 : undefined, padding: wide ? spacing.xl : spacing.lg, justifyContent: 'center', minHeight: wide ? 380 : undefined }}>
-          <Caustics />
+          <Caustics testID="hero-caustics" />
           <View testID="hero-art" style={{ gap: spacing.sm }}>
             <ProductPhoto image={HERO_PHOTO} name="Connecteur circulaire multibroches" variant="hero" eager testID="hero-photo" />
             <View style={{ backgroundColor: colors.mint, borderRadius: radii.md, padding: spacing.sm }}>
@@ -159,7 +159,7 @@ export default function Home() {
   );
 }
 
-/** Cadre en verre strié autour du film : surface quasi opaque, texte et commandes sur fond stable (voir effects.web.tsx). */
+/** Cadre en verre strié autour du film : surface quasi opaque, texte et commandes sur fond stable (voir effects.tsx). */
 function FlutedFrame({ children }: { children: React.ReactNode }) {
   const { width } = useWindowDimensions();
   return <FlutedGlassBox style={{ borderRadius: radii.xl, padding: width >= 900 ? spacing.xl : spacing.md }}>{children}</FlutedGlassBox>;

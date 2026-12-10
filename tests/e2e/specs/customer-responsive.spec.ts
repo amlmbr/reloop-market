@@ -231,7 +231,7 @@ test.describe('fiche produit', () => {
     const n = (await page.getByTestId('product-name').boundingBox())!;
     expect(n.x, 'les informations doivent être à droite de la galerie').toBeGreaterThan(g.x + g.width - 8);
     await expect(page.getByTestId('sticky-purchase')).toHaveCount(0);
-    await expect(page.getByTestId('gallery-photo').getByTestId('photo-unavailable')).toBeVisible();   // aucun substitut : ni illustration, ni photo d'une autre référence
+    await expect(page.getByTestId('gallery-photo')).toContainText('Photo indisponible');   // aucun substitut : ni illustration, ni photo d'une autre référence
     await expect(page.getByTestId('photo-none')).toContainText('Aucune photographie autorisée');
     await expect(page.getByTestId('gallery-zoom')).toHaveCount(0);
   });
@@ -245,10 +245,10 @@ test.describe('fiche produit', () => {
     const img = page.getByTestId('gallery-photo').getByRole('img').first();
     await expect(img).toBeVisible();
     // dimensions réservées et ratio conservé (jamais rogné ni déformé)
-    const m = await img.evaluate((e: HTMLImageElement) => ({ w: e.getAttribute('width'), h: e.getAttribute('height'), fit: getComputedStyle(e).objectFit, srcset: !!(e.parentElement?.querySelector('source')?.getAttribute('srcset')) }));
-    expect(Number(m.w) > 0 && Number(m.h) > 0, 'width/height présents (pas de décalage de mise en page)').toBe(true);
-    expect(m.fit).toBe('contain');
-    expect(m.srcset, 'variantes AVIF/WebP déclarées').toBe(true);
+    const m = await page.getByTestId('gallery-photo').evaluate((el) => { const i = el.querySelector('img')!; const bg = i.previousElementSibling as HTMLElement; const r = el.getBoundingClientRect(); return { ok: i.naturalWidth > 0, ratio: Math.abs(r.width / r.height - i.naturalWidth / i.naturalHeight), size: getComputedStyle(bg).backgroundSize }; });
+    expect(m.ok, 'fichier chargé').toBe(true);
+    expect(m.ratio, 'cadre au ratio du fichier (pas de décalage de mise en page)').toBeLessThan(0.05);
+    expect(m.size).toBe('contain');
     await expect(page.getByTestId('photo-credit')).toContainText('Photo illustrative');
     await expect(page.getByTestId('photo-credit')).toContainText('Crédit');
     await expect(page.getByTestId('photo-exact-unavailable')).toBeVisible();

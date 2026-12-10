@@ -1,6 +1,6 @@
 # Frontend : les applications dans le navigateur
 
-Deux applications **Expo / React Native Web** (le même code peut cibler le mobile natif, non exécuté à ce jour) et des paquets partagés.
+Deux applications **Expo / React Native** (iOS, Android et web par react-native-web, **un seul code**, aucun HTML ni CSS écrit à la main) et des paquets partagés. Seules exceptions : la connexion web (`packages/auth/src/oidc.web.ts`, redirection du navigateur) et quelques API du navigateur gardées par `Platform.OS === 'web'` (focus clavier, téléchargement d'un fichier).
 
 ## Contenu
 | Dossier | Rôle |

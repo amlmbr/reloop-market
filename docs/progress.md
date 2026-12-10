@@ -434,3 +434,14 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Réalisé** : `payment-service` (fournisseur `simulated` ou `stripe`, migration V3, client Stripe, session Checkout, relecture, remboursement, webhook signé), `orders-service` (`payment-session`, `payment-check`), contrat OpenAPI, application (« Payer maintenant », page de retour, lien profond), faux serveur local `scripts/stripe_stub.py`. Décision : `docs/adr/ADR-030-paiement-stripe-mode-test.md` ; mise en route : `docs/runbooks/paiement-stripe-test.md`.
 - **Vérifié** : JUnit (11 tests), intégration 10/10 contre le faux serveur, navigateur 2/2, Android : commande payée par la page de paiement dans Chrome puis retour dans l'application. Paiement simulé inchangé : payment 17/17 (avec livraison).
 - **Non vérifié** : le vrai Stripe (il faut les clés de test de l'utilisateur) ; iOS.
+
+## Front-office : React Native pur, sans fichier réservé au web (2026-12-09)
+- **Demande** : « tout ce qui est dans le frontend, c'est React Native, pas React JS ». Supprimés : `photo.web.tsx`, `effects.web.tsx`, `HomeVideo.web.tsx` (balises HTML, CSS injecté). Un seul code pour Android, iOS et web.
+- **Réalisé** : `ProductPhoto` (Image RN, variante JPEG choisie selon l'écran), effets (`backgroundImage` du cœur de RN pour le dégradé thermique ; stries, trame et reflets en `View`), film d'accueil (expo-video partout ; WebM de secours sur le web seulement). Aucun module natif ajouté (le client Android existant suffit).
+- **Vérifié** : typecheck, e2e web photos / film / fiche produit (voir les chiffres de la régression ci-dessous), Android (émulateur) : dégradé, verre strié, trame, photos, affiche et bouton de lecture de la page d'accueil.
+- **Perdu volontairement** (tableau des écarts) : variantes AVIF/WebP et chargement différé des photos (le web charge un JPEG), sous-titres incrustés du film (remplacés par la transcription affichée sous le film), flou d'arrière-plan du verre, trame fine de 24 px, repli automatique du navigateur en contraste forcé, fermeture du film par Échap.
+
+## Bouton rond de l'assistant et régression (2026-12-10)
+- Téléphone : l'assistant devient une pastille ronde avec icône (sur Android, `position: fixed` n'existe pas : l'ancien bouton s'étirait sur toute la largeur) ; tablette et bureau : icône + « Assistant ».
+- Régression complète sur la pile réelle : preuves dans `docs/evidence/regression-react-native-pur-20261210.txt` (services 394, repairs 74, assistant 116, auth 77, data 39, db 143, navigateur 186/187 puis corrigé).
+- Guide détaillé de toutes les fonctionnalités, services et interfaces : `docs/guide-fonctionnalites-et-interfaces.md`.

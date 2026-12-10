@@ -284,8 +284,8 @@ def test_payment_constraints(payments_owner):
     with pytest.raises(errors.CheckViolation):  # montant > 0
         q(payments_owner, "INSERT INTO payments (id, order_id, amount_cents) VALUES (gen_random_uuid(), 777001, 0)")
     payments_owner.rollback()
-    with pytest.raises(errors.CheckViolation):  # fournisseur simulé uniquement
-        q(payments_owner, "INSERT INTO payments (id, order_id, amount_cents, provider) VALUES (gen_random_uuid(), 777002, 10, 'STRIPE')")
+    with pytest.raises(errors.CheckViolation):  # fournisseur connu seulement (SIMULATED ou STRIPE depuis la migration V3)
+        q(payments_owner, "INSERT INTO payments (id, order_id, amount_cents, provider) VALUES (gen_random_uuid(), 777002, 10, 'PAYPAL')")
     payments_owner.rollback()
     with pytest.raises(errors.CheckViolation):  # SUCCEEDED exige une référence
         q(payments_owner, "INSERT INTO payments (id, order_id, amount_cents, status) VALUES (gen_random_uuid(), 777003, 10, 'SUCCEEDED')")

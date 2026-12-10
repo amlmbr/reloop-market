@@ -21,7 +21,7 @@ test.describe('accès et connexion', () => {
   test('accueil : photo réelle légendée, trois secteurs avec nombre réel de références, engagements de confiance', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('hero-art')).toBeVisible();
-    await expect(page.getByTestId('hero-photo').getByRole('img', { name: /Connecteur circulaire multibroches/ })).toBeVisible();
+    await expect(page.getByTestId('hero-photo').getByRole('img', { name: /Connecteur circulaire multibroches/ }).first()).toBeVisible();
     await expect(page.getByTestId('hero-caption')).toContainText("pas une référence du catalogue");   // photo de famille : jamais présentée comme la pièce vendue
     await expect(page.getByTestId('trust-strip')).toContainText('Rien sans votre accord');
     for (const s of ['AUTOMOTIVE', 'AERONAUTICS', 'INDUSTRIAL']) {

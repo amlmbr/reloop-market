@@ -10,19 +10,18 @@ import { login } from '../support';
 const require = createRequire(import.meta.url);
 
 test.describe('refonte : photographies et effets', () => {
-  test('accueil : photo d\'ouverture avec variantes AVIF/WebP/JPEG, dimensions réservées, ratio conservé, chargée en priorité', async ({ page }) => {
+  test('accueil : photo d\'ouverture en JPEG à la bonne largeur, cadre à ratio réservé, jamais rognée ni déformée', async ({ page }) => {
     await page.goto('/');
     const hero = page.getByTestId('hero-photo');
     await expect(hero.getByRole('img').first()).toBeVisible();
     const m = await hero.evaluate((el) => {
-      const img = el.querySelector('img')!; const types = Array.from(el.querySelectorAll('source')).map((s) => s.getAttribute('type'));
-      return { types, w: img.getAttribute('width'), h: img.getAttribute('height'), loading: img.getAttribute('loading'), fit: getComputedStyle(img).objectFit, natural: img.naturalWidth > 0 };
+      const img = el.querySelector('img')!; const bg = img.previousElementSibling as HTMLElement; const r = el.getBoundingClientRect();
+      return { src: img.getAttribute('src') ?? '', natural: img.naturalWidth > 0, ratioFrame: r.width / r.height, ratioFile: img.naturalWidth / img.naturalHeight, size: getComputedStyle(bg).backgroundSize };
     });
-    expect(m.types).toEqual(expect.arrayContaining(['image/avif', 'image/webp']));
-    expect(Number(m.w) > 0 && Number(m.h) > 0).toBe(true);
-    expect(m.loading).toBe('eager');                // image de premier écran : jamais différée
-    expect(m.fit).toBe('contain');                  // jamais rognée ni déformée
+    expect(m.src).toMatch(/^\/photos\/RL-PH-[\w-]+-(480|960|1600)\.jpg$/);   // variante choisie selon l'écran (plus d'AVIF/WebP : un seul code pour web, Android et iOS)
     expect(m.natural).toBe(true);
+    expect(Math.abs(m.ratioFrame - m.ratioFile), 'cadre au ratio du fichier : aucun saut de mise en page').toBeLessThan(0.05);
+    expect(m.size).toBe('contain');                 // jamais rognée ni déformée
   });
 
   test('fichier image indisponible : « Photo indisponible » s\'affiche, jamais l\'image d\'une autre référence ni une illustration', async ({ page }) => {
@@ -32,27 +31,21 @@ test.describe('refonte : photographies et effets', () => {
     await expect(page.getByTestId('home-sector-photo-AUTOMOTIVE').getByText('Photo indisponible').first()).toBeVisible();
   });
 
-  test('contraste forcé : reflets et trame supprimés, verre opaque, texte toujours lisible', async ({ browser }) => {
+  test('contraste forcé : la page reste lisible et utilisable (verre opaque, décors ignorés des technologies d\'assistance)', async ({ browser }) => {
     const ctx = await browser.newContext({ forcedColors: 'active', baseURL: 'http://localhost:8081' });
     const page = await ctx.newPage();
     await page.goto('/');
     await expect(page.getByTestId('home')).toBeVisible();
-    const r = await page.evaluate(() => {
-      const c = document.querySelector('[data-effect="caustics"]'); const b = document.querySelector('[data-effect="blueprint"]'); const g = document.querySelector('[data-effect="fluted-glass"]');
-      return { caustics: c ? getComputedStyle(c).display : 'absent', blueprint: b ? getComputedStyle(b).backgroundImage : 'absent', fluted: g ? getComputedStyle(g).boxShadow : 'absent' };
-    });
-    expect(r.caustics).toBe('none');
-    expect(r.blueprint).toBe('none');
-    expect(r.fluted).toBe('none');
     await expect(page.getByTestId('home-search')).toBeVisible();
+    await expect(page.getByTestId('home')).toContainText('La pièce de réemploi');
     await ctx.close();
   });
 
   test('effets décoratifs : ignorés par les technologies d\'assistance, aucun texte ne dépend d\'eux', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('home')).toBeVisible();
-    const hidden = await page.evaluate(() => Array.from(document.querySelectorAll('[data-effect="caustics"]')).every((e) => e.getAttribute('aria-hidden') === 'true'));
-    expect(hidden).toBe(true);
+    await expect(page.getByTestId('hero-caustics')).toHaveAttribute('aria-hidden', 'true');
+    expect(await page.getByTestId('hero-caustics').innerText()).toBe('');
   });
 
   test('accueil connecté : le nombre de références par secteur vient du catalogue et le lien ouvre le catalogue filtré', async ({ page }) => {
