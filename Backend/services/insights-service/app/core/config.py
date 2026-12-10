@@ -27,6 +27,21 @@ class Settings(BaseSettings):
     stale_after_seconds: int = 60
     max_range_days: int = 31
 
+    # Notifications (ADR-033). `capture` : tout part vers le serveur de capture SMTP (Mailpit), jamais vers une vraie adresse. `smtp` : transport réel, ACTIVÉ SEULEMENT
+    # avec un serveur et des destinataires effectivement fournis ; les adresses de démonstration (is_synthetic) n'y sont jamais envoyées.
+    notify_transport: str = "capture"
+    smtp_host: str = "mailpit"
+    smtp_port: int = 1025
+    smtp_user: str = ""
+    smtp_password: str = Field(default="", repr=False)
+    smtp_starttls: bool = False
+    smtp_from: str = "alertes@reloop.example"
+    smtp_timeout_seconds: float = 8.0
+    public_url: str = "http://localhost:8082"         # base des liens des e-mails (écran authentifié ; jamais de jeton dans l'adresse)
+    worker_interval_seconds: float = 5.0
+    max_attempts: int = 5
+    reminders_max: int = 2
+
 
 @lru_cache
 def get_settings() -> Settings:

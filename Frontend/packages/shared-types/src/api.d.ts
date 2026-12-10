@@ -2008,10 +2008,328 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/alert-incidents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Centre d'alertes : incidents (condition active/résolue ET traitement humain), filtres, compteurs
+         * @description Deux dimensions distinctes : `condition` (ACTIVE | RESOLVED, décidée par le moteur de la règle) et `handling` (UNACKNOWLEDGED | ACKNOWLEDGED | ASSIGNED | DEFERRED, décidée par l'équipe).
+         *     Chaque rôle ne voit que les types qui le concernent (logistique : stock et entrepôts ; administration et analyse : tous, l'analyse en lecture seule).
+         */
+        get: operations["listAlertIncidents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'un incident : historique (actions, commentaires, rappels) et notifications (équipe qui traite seulement) */
+        get: operations["getAlertIncident"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acquitter un incident (prise en compte ; ne répare rien)
+         * @description Le traitement humain change, la condition non. Rejouable.
+         */
+        post: operations["acknowledgeAlertIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Affecter à une personne et/ou une équipe
+         * @description Au moins une personne ou une équipe. Les droits dépendent du type d'alerte.
+         */
+        post: operations["assignAlertIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}/comment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commenter un incident (même résolu)
+         * @description Le commentaire est conservé dans l'historique avec son auteur.
+         */
+        post: operations["commentAlertIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}/defer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Différer le traitement (7 jours au plus, motif obligatoire)
+         * @description Suspend les rappels ; à l'échéance l'incident redevient non acquitté. La condition continue d'être suivie.
+         */
+        post: operations["deferAlertIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-incidents/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Écarter un incident (dérogation de l'administration, motif obligatoire)
+         * @description Si la condition est encore active, l'alerte reste visible comme « condition active » marquée écartée.
+         */
+        post: operations["dismissAlertIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Abonnements d'équipe aux e-mails d'alerte (administration) */
+        get: operations["listAlertSubscriptions"];
+        put?: never;
+        /**
+         * Abonner une adresse validée à une équipe, des types et une sévérité minimale
+         * @description Aucune adresse n'est inventée ni diffusée à tous : seules les adresses saisies ici reçoivent des e-mails. En développement tout part vers le serveur de capture.
+         */
+        post: operations["createAlertSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/alert-subscriptions/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Activer ou désactiver un abonnement */
+        put: operations["setAlertSubscriptionActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @enum {string} */
+        AlertType: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE";
+        AlertAssignInput: {
+            assignee?: string;
+            /** @enum {string} */
+            team?: "logistics" | "admin" | "catalog_manager" | "analyst" | "sales";
+        };
+        AlertCommentInput: {
+            text: string;
+        };
+        AlertDeferInput: {
+            /**
+             * Format: date-time
+             * @description Futur, avec fuseau, 7 jours au plus
+             */
+            until: string;
+            reason: string;
+        };
+        AlertDismissInput: {
+            reason: string;
+        };
+        AlertSubscriptionInput: {
+            /** @enum {string} */
+            team: "logistics" | "admin" | "catalog_manager" | "analyst" | "sales";
+            email: string;
+            /** @description Absent : tous les types */
+            alert_types?: components["schemas"]["AlertType"][];
+            /**
+             * @default WARNING
+             * @enum {string}
+             */
+            min_severity: "INFO" | "WARNING" | "CRITICAL";
+            /** @default true */
+            notify_resolution: boolean;
+            /** @description Rappel si l'incident n'est pas acquitté ; absent : jamais */
+            remind_after_min?: number;
+        };
+        AlertSubscription: {
+            /** Format: int64 */
+            id: number;
+            team: string;
+            email: string;
+            alert_types?: string[] | null;
+            min_severity: string;
+            notify_resolution: boolean;
+            remind_after_min?: number | null;
+            active: boolean;
+            /** @description Adresse de démonstration : jamais envoyée par un transport réel */
+            synthetic: boolean;
+            created_by?: string;
+            /** Format: date-time */
+            created_at?: string;
+        };
+        AlertIncident: {
+            /** Format: int64 */
+            id: number;
+            /** @description ALERT-<id>, citée dans les e-mails */
+            reference: string;
+            alert_key: string;
+            type: components["schemas"]["AlertType"];
+            /** @enum {string} */
+            severity: "INFO" | "WARNING" | "CRITICAL";
+            subject?: string | null;
+            message: string;
+            /**
+             * @description Moteur propriétaire de la règle (un seul par règle)
+             * @enum {string}
+             */
+            engine: "SPARK" | "FLINK";
+            /** Format: date-time */
+            event_time: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            last_occurrence_at?: string;
+            occurrences: number;
+            /**
+             * @description Décidée par le moteur ; ni acquitter ni écarter ne la change
+             * @enum {string}
+             */
+            condition: "ACTIVE" | "RESOLVED";
+            /** Format: date-time */
+            resolved_at?: string | null;
+            /** @enum {string} */
+            handling: "UNACKNOWLEDGED" | "ACKNOWLEDGED" | "ASSIGNED" | "DEFERRED";
+            assignee?: string | null;
+            team?: string | null;
+            /** Format: date-time */
+            deferred_until?: string | null;
+            dismissed?: {
+                by?: string;
+                reason?: string;
+                /** Format: date-time */
+                at?: string;
+                while_condition_active?: boolean;
+            } | null;
+            reminders_sent: number;
+            /** @description Objet concerné (stock, entrepôt, commandes) pour le lien de l'écran */
+            related?: Record<string, never> | null;
+            can_handle: boolean;
+            can_override: boolean;
+        };
+        AlertIncidentPage: {
+            items: components["schemas"]["AlertIncident"][];
+            /** Format: int64 */
+            total: number;
+            page: number;
+            page_size: number;
+            /** @description open, unacknowledged, acknowledged, assigned, deferred, resolved, dismissed_while_active, critical */
+            counters: {
+                [key: string]: number;
+            };
+        };
+        AlertIncidentDetail: components["schemas"]["AlertIncident"] & {
+            events: {
+                /** Format: int64 */
+                id: number;
+                kind: string;
+                actor: string;
+                actor_role: string;
+                comment?: string | null;
+                detail?: Record<string, never>;
+                /** Format: date-time */
+                occurred_at: string;
+            }[];
+            /** @description Historique des e-mails ; absent pour l'analyse (ni adresses ni état d'envoi) */
+            notifications?: {
+                id: number;
+                transition: string;
+                team: string;
+                recipient: string;
+                /** @enum {string} */
+                status: "PENDING" | "SENDING" | "SENT" | "FAILED" | "UNCERTAIN" | "SKIPPED";
+                attempts: number;
+                last_error?: string | null;
+                transport?: string | null;
+                /** Format: date-time */
+                created_at: string;
+                /** Format: date-time */
+                sent_at?: string | null;
+            }[] | null;
+        };
         AvailabilityInput: {
             available: boolean;
         };
@@ -7241,6 +7559,298 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listAlertIncidents: {
+        parameters: {
+            query?: {
+                state?: "open" | "resolved";
+                handling?: "UNACKNOWLEDGED" | "ACKNOWLEDGED" | "ASSIGNED" | "DEFERRED";
+                type?: components["schemas"]["AlertType"];
+                severity?: "INFO" | "WARNING" | "CRITICAL";
+                /** @description référence, objet, message, responsable */
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page d'incidents avec compteurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incident */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    acknowledgeAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Incident après l'action (rejouable : l'état déjà atteint est renvoyé) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    assignAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertAssignInput"];
+            };
+        };
+        responses: {
+            /** @description Incident après l'action (rejouable : l'état déjà atteint est renvoyé) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    commentAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertCommentInput"];
+            };
+        };
+        responses: {
+            /** @description Incident après l'action (rejouable : l'état déjà atteint est renvoyé) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    deferAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertDeferInput"];
+            };
+        };
+        responses: {
+            /** @description Incident après l'action (rejouable : l'état déjà atteint est renvoyé) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    dismissAlertIncident: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertDismissInput"];
+            };
+        };
+        responses: {
+            /** @description Incident après l'action (rejouable : l'état déjà atteint est renvoyé) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertIncidentDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listAlertSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abonnements */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSubscription"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAlertSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertSubscriptionInput"];
+            };
+        };
+        responses: {
+            /** @description Abonnement créé */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSubscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    setAlertSubscriptionActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    active: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Abonnement */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertSubscription"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

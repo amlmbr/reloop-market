@@ -457,3 +457,7 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 ## Réparations : besoin complété et couverture par pièce (2026-12-10)
 - Réalisé : migration repairs V3 et stock V4, correspondance et acceptation **par besoin**, quantité, urgence, échéance, documents (références), contrat OpenAPI, formulaire client (étape « Détails »), détail client (pièces, couverture, étapes), atelier (priorité, filtres, couverture). Décision : `docs/adr/ADR-032-besoin-de-reparation-et-couverture-par-piece.md`.
 - Vérifié : unitaires repairs-service 103, intégration `test_repair_needs.py` 7/7 et `test_units.py` ; non-régression repairs en cours (voir la preuve de régression finale). Non fait : responsable d'atelier, téléversement de fichiers, budget global du dossier.
+
+## Centre d'alertes et e-mails d'équipe (2026-12-10)
+- Réalisé : incidents d'alerte dérivés par la base (condition ≠ traitement), traitement humain tracé, droits par rôle et par type, dérogation visible, abonnements d'équipe, file de notifications (outbox) et worker, Mailpit (capture SMTP), écran Alertes du back-office, contrat OpenAPI. Décision : `docs/adr/ADR-033-centre-d-alertes-et-notifications.md`.
+- Non fait : job Flink, architecture Lambda, moteur de la règle de saturation, transport SMTP réel, escalade.

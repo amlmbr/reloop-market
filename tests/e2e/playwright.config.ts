@@ -20,7 +20,7 @@ export default defineConfig({
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure', video: 'off' },
   projects: [
     { name: 'customer', testMatch: ['customer.spec.ts', 'customer-repairs.spec.ts', 'customer-repairs-wizard.spec.ts', 'customer-shell.spec.ts', 'customer-home-video.spec.ts', 'customer-catalog-products.spec.ts', 'customer-assistant.spec.ts', 'customer-design-photos.spec.ts', 'customer-responsive.spec.ts', 'theme-customer.spec.ts', 'customer-offers.spec.ts', 'customer-delivery.spec.ts', 'customer-stripe.spec.ts'], use: { baseURL: 'http://localhost:8081' } },
-    { name: 'admin', testMatch: ['admin.spec.ts', 'admin-repairs.spec.ts', 'admin-responsive.spec.ts', 'admin-assistant.spec.ts', 'admin-assistant-navigation.spec.ts', 'admin-overview.spec.ts', 'admin-products.spec.ts', 'admin-reports.spec.ts', 'admin-receipts.spec.ts', 'admin-deliveries.spec.ts', 'theme-admin.spec.ts'], use: { baseURL: 'http://localhost:8082' } },
+    { name: 'admin', testMatch: ['admin.spec.ts', 'admin-repairs.spec.ts', 'admin-responsive.spec.ts', 'admin-assistant.spec.ts', 'admin-assistant-navigation.spec.ts', 'admin-overview.spec.ts', 'admin-products.spec.ts', 'admin-reports.spec.ts', 'admin-receipts.spec.ts', 'admin-deliveries.spec.ts', 'admin-alerts.spec.ts', 'theme-admin.spec.ts'], use: { baseURL: 'http://localhost:8082' } },
   ],
   webServer: [
     { command: 'npx serve -s ../../Frontend/apps/customer/dist -l 8081', url: 'http://localhost:8081', reuseExistingServer: true, timeout: 60_000 },

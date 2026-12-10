@@ -6,7 +6,8 @@ correspondent à la base réelle. Les dépôts (app/repositories) écrivent du S
 from typing import Optional
 import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, Index, Integer, PrimaryKeyConstraint, Text, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, UniqueConstraint, text
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 class Base(DeclarativeBase):
@@ -124,3 +125,107 @@ class StockLevels(Base):
     last_event_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
     available: Mapped[Optional[int]] = mapped_column(Integer, Computed('(on_hand - reserved)', persisted=True))
+
+
+class AlertIncidents(Base):
+    __tablename__ = 'alert_incidents'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='alert_incidents_pkey'),
+        Index('alert_incidents_one_open_idx', 'alert_key', postgresql_where='(resolved_at IS NULL)', unique=True),
+        Index('alert_incidents_opened_idx', 'opened_at'),
+        Index('alert_incidents_state_idx', 'handling_state', 'resolved_at'),
+        {'comment': 'Un incident par apparition d\'une condition d\'alerte : condition active/résolue (moteur) et traitement humain (équipe), jamais confondus.', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    alert_key: Mapped[str] = mapped_column(Text, nullable=False)
+    alert_type: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(Text, nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    engine: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'SPARK'::text"))
+    event_time: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    opened_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    last_occurrence_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    occurrences: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('1'))
+    handling_state: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'UNACKNOWLEDGED'::text"))
+    dismissed_while_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    reminders_sent: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'))
+    subject: Mapped[Optional[str]] = mapped_column(Text)
+    resolved_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    assignee: Mapped[Optional[str]] = mapped_column(Text)
+    team: Mapped[Optional[str]] = mapped_column(Text)
+    deferred_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    dismissed_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    dismissed_by: Mapped[Optional[str]] = mapped_column(Text)
+    dismissed_reason: Mapped[Optional[str]] = mapped_column(Text)
+    last_reminder_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class AlertEvents(Base):
+    __tablename__ = 'alert_events'
+    __table_args__ = (
+        ForeignKeyConstraint(['incident_id'], ['analytics.alert_incidents.id'], name='alert_events_incident_id_fkey'),
+        PrimaryKeyConstraint('id', name='alert_events_pkey'),
+        Index('alert_events_incident_idx', 'incident_id', 'occurred_at', 'id'),
+        {'comment': 'Historique ajout seulement : transitions de la condition, actions humaines, commentaires, rappels.', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    incident_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    actor: Mapped[str] = mapped_column(Text, nullable=False)
+    actor_role: Mapped[str] = mapped_column(Text, nullable=False)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    occurred_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    comment: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class AlertSubscriptions(Base):
+    __tablename__ = 'alert_subscriptions'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='alert_subscriptions_pkey'),
+        UniqueConstraint('team', 'email', name='alert_subscriptions_team_email_key'),
+        {'comment': 'Correspondance équipe -> adresse -> types et sévérité minimale ; seules des adresses validées et fournies, jamais « tous les utilisateurs ».', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    team: Mapped[str] = mapped_column(Text, nullable=False)
+    email: Mapped[str] = mapped_column(Text, nullable=False)
+    min_severity: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'WARNING'::text"))
+    notify_resolution: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    alert_types: Mapped[Optional[list[str]]] = mapped_column(ARRAY(Text()))
+    remind_after_min: Mapped[Optional[int]] = mapped_column(Integer)
+
+
+class NotificationOutbox(Base):
+    __tablename__ = 'notification_outbox'
+    __table_args__ = (
+        ForeignKeyConstraint(['incident_id'], ['analytics.alert_incidents.id'], name='notification_outbox_incident_id_fkey'),
+        ForeignKeyConstraint(['subscription_id'], ['analytics.alert_subscriptions.id'], name='notification_outbox_subscription_id_fkey'),
+        PrimaryKeyConstraint('id', name='notification_outbox_pkey'),
+        UniqueConstraint('notification_key', name='notification_outbox_notification_key_key'),
+        Index('notification_outbox_due_idx', 'next_attempt_at', postgresql_where="(status = ANY (ARRAY['PENDING'::text, 'UNCERTAIN'::text]))"),
+        {'comment': 'File durable des e-mails à émettre : écrite dans la transaction du moteur, vidée par le worker. SMTP seul ne garantit pas la réception : UNCERTAIN = acceptation incertaine (doublon possible, signalé).', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    notification_key: Mapped[str] = mapped_column(Text, nullable=False)
+    incident_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    subscription_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    transition: Mapped[str] = mapped_column(Text, nullable=False)
+    channel: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'EMAIL'::text"))
+    recipient: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'PENDING'::text"))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    next_attempt_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    last_error: Mapped[Optional[str]] = mapped_column(Text)
+    transport: Mapped[Optional[str]] = mapped_column(Text)
+    sending_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+

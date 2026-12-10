@@ -13,6 +13,7 @@ SPEC = yaml.safe_load((ROOT / "Backend" / "contracts" / "openapi" / "reloop-api.
 S, R, A = "tests/integration/services/", "tests/integration/repairs/", "tests/integration/assistant/"
 STOCK, REPAIRS, ASSISTANT = S + "test_replay_stock.py", R + "test_replay_repairs.py", A + "test_replay_assistant.py"
 ORDERS, AUTH = S + "test_orders_service.py", S + "test_auth_service.py"
+AL = "tests/integration/data/test_alert_center.py"
 
 COVERED = {
     "/v1/customers": (ORDERS, "test_customers_api"),
@@ -29,6 +30,8 @@ COVERED = {
     "/v1/deliveries/{id}/reassign": (S + "test_deliveries.py", "test_assignment_rules_capacity_availability_and_reassignment_are_traced"),
     "/v1/deliveries/{id}/unassign": (S + "test_deliveries.py", "test_the_server_refuses_transitions_out_of_order"),
     **{f"/v1/deliveries/{{id}}/{a}": (S + "test_deliveries.py", "test_failed_attempts_retry_then_return_and_no_early_restock") for a in ("incident", "return", "return/receive")},
+    **{f"/v1/alert-incidents/{{id}}/{a}": (AL, "test_every_human_action_can_be_replayed_without_a_second_effect") for a in ("acknowledge", "assign", "comment", "defer", "dismiss")},
+    "/v1/alert-subscriptions": (AL, "test_subscriptions_are_admin_only_validated_and_a_deactivated_one_receives_nothing"),
     "/v1/inventory": (STOCK, "test_receiving_stock_twice_with_the_same_key_adds_the_quantity_once"),
     "/v1/inventory/reservations": (STOCK, "test_reserving_twice_with_the_same_key_and_consuming_twice_touch_the_stock_once"),
     "/v1/inventory/reservations/{id}/confirm": (S + "test_stock_service.py", "test_confirm_then_consume_decrements_physical_stock"),
@@ -87,6 +90,8 @@ CONCURRENT = {
     "/v1/couriers": (BS, "test_the_same_courier_identity_created_at_once_makes_one_profile"),
     "/v1/deliveries/{id}/assign": (BS, "test_two_couriers_assigned_at_once_only_one_assignment_wins"),
     **{f"/v1/deliveries/{{id}}/{a}": (BS, "test_delivery_actions_sent_at_once_act_once") for a in ("ready", "reassign", "unassign", "pickup", "start", "confirm", "incident", "return", "return/receive")},
+    **{f"/v1/alert-incidents/{{id}}/{a}": (AL, "test_human_actions_sent_at_once_act_once") for a in ("acknowledge", "assign", "comment", "defer", "dismiss")},
+    "/v1/alert-subscriptions": (AL, "test_the_same_subscription_created_at_once_is_created_once"),
     "/v1/inventory": STOCKING,
     "/v1/inventory/reservations": (S + "test_stock_service.py", "test_same_idempotency_key_sent_concurrently_reserves_once"),
     "/v1/inventory/reservations/{id}/confirm": STOCKING,

@@ -975,6 +975,117 @@ Rôles : `payments_owner / payments_svc` (propriétaire pour les migrations / ex
 
 Rôles : `analytics_owner / analytics_writer (pipeline) / insights_svc (lecture seule)` (propriétaire pour les migrations / exécution limitée).
 
+### `analytics.alert_events` (table)
+
+Historique ajout seulement : transitions de la condition, actions humaines, commentaires, rappels.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `incident_id` | bigint | non |  |  |
+| `kind` | text | non |  |  |
+| `actor` | text | non |  |  |
+| `actor_role` | text | non |  |  |
+| `comment` | text | oui |  |  |
+| `detail` | jsonb | non | '{}'::jsonb |  |
+| `occurred_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_events_comment_check` | CHECK | `CHECK (((comment IS NULL) OR (length(comment) <= 500)))` |
+| `alert_events_kind_check` | CHECK | `CHECK ((kind = ANY (ARRAY['OPENED'::text, 'OCCURRENCE'::text, 'SEVERITY_CHANGED'::text, 'ACKNOWLEDGED'::text, 'ASSIGNED'::text, 'COMMENTED'::text, 'DEFERRED'::text, 'DISMISSED'::text, 'RESOLVED'::text, 'REMINDER'::text])))` |
+| `alert_events_incident_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (incident_id) REFERENCES analytics.alert_incidents(id)` |
+| `alert_events_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `alert_events_incident_idx` | `CREATE INDEX alert_events_incident_idx ON analytics.alert_events USING btree (incident_id, occurred_at, id)` |
+| `alert_events_pkey` | `CREATE UNIQUE INDEX alert_events_pkey ON analytics.alert_events USING btree (id)` |
+
+### `analytics.alert_incidents` (table)
+
+Un incident par apparition d'une condition d'alerte : condition active/résolue (moteur) et traitement humain (équipe), jamais confondus.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `alert_key` | text | non |  |  |
+| `alert_type` | text | non |  |  |
+| `severity` | text | non |  |  |
+| `subject` | text | oui |  |  |
+| `message` | text | non |  |  |
+| `engine` | text | non | 'SPARK'::text |  |
+| `event_time` | timestamp with time zone | non |  |  |
+| `opened_at` | timestamp with time zone | non | now() |  |
+| `last_occurrence_at` | timestamp with time zone | non | now() |  |
+| `occurrences` | integer | non | 1 |  |
+| `resolved_at` | timestamp with time zone | oui |  |  |
+| `handling_state` | text | non | 'UNACKNOWLEDGED'::text |  |
+| `assignee` | text | oui |  |  |
+| `team` | text | oui |  |  |
+| `deferred_until` | timestamp with time zone | oui |  |  |
+| `dismissed_at` | timestamp with time zone | oui |  |  |
+| `dismissed_by` | text | oui |  |  |
+| `dismissed_reason` | text | oui |  |  |
+| `dismissed_while_active` | boolean | non | false |  |
+| `reminders_sent` | integer | non | 0 |  |
+| `last_reminder_at` | timestamp with time zone | oui |  |  |
+| `version` | bigint | non | 0 |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_incidents_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_incidents_assigned_has_owner` | CHECK | `CHECK (((handling_state <> 'ASSIGNED'::text) OR ((assignee IS NOT NULL) OR (team IS NOT NULL))))` |
+| `alert_incidents_deferred_has_date` | CHECK | `CHECK (((handling_state <> 'DEFERRED'::text) OR (deferred_until IS NOT NULL)))` |
+| `alert_incidents_dismissal_complete` | CHECK | `CHECK ((((dismissed_at IS NULL) = (dismissed_by IS NULL)) AND ((dismissed_at IS NULL) = (dismissed_reason IS NULL))))` |
+| `alert_incidents_dismissed_reason_check` | CHECK | `CHECK (((dismissed_reason IS NULL) OR ((length(dismissed_reason) >= 1) AND (length(dismissed_reason) <= 300))))` |
+| `alert_incidents_engine_check` | CHECK | `CHECK ((engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
+| `alert_incidents_handling_state_check` | CHECK | `CHECK ((handling_state = ANY (ARRAY['UNACKNOWLEDGED'::text, 'ACKNOWLEDGED'::text, 'ASSIGNED'::text, 'DEFERRED'::text])))` |
+| `alert_incidents_occurrences_check` | CHECK | `CHECK ((occurrences >= 1))` |
+| `alert_incidents_reminders_sent_check` | CHECK | `CHECK ((reminders_sent >= 0))` |
+| `alert_incidents_severity_check` | CHECK | `CHECK ((severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
+| `alert_incidents_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `alert_incidents_one_open_idx` | `CREATE UNIQUE INDEX alert_incidents_one_open_idx ON analytics.alert_incidents USING btree (alert_key) WHERE (resolved_at IS NULL)` |
+| `alert_incidents_opened_idx` | `CREATE INDEX alert_incidents_opened_idx ON analytics.alert_incidents USING btree (opened_at DESC)` |
+| `alert_incidents_pkey` | `CREATE UNIQUE INDEX alert_incidents_pkey ON analytics.alert_incidents USING btree (id)` |
+| `alert_incidents_state_idx` | `CREATE INDEX alert_incidents_state_idx ON analytics.alert_incidents USING btree (handling_state, resolved_at)` |
+
+### `analytics.alert_subscriptions` (table)
+
+Correspondance équipe -> adresse -> types et sévérité minimale ; seules des adresses validées et fournies, jamais « tous les utilisateurs ».
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `team` | text | non |  |  |
+| `email` | text | non |  |  |
+| `alert_types` | text[] | oui |  |  |
+| `min_severity` | text | non | 'WARNING'::text |  |
+| `notify_resolution` | boolean | non | true |  |
+| `remind_after_min` | integer | oui |  |  |
+| `active` | boolean | non | true |  |
+| `is_synthetic` | boolean | non | false |  |
+| `created_by` | text | non |  |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_subscriptions_email_check` | CHECK | `CHECK (((email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$'::text) AND (length(email) <= 200)))` |
+| `alert_subscriptions_min_severity_check` | CHECK | `CHECK ((min_severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
+| `alert_subscriptions_remind_after_min_check` | CHECK | `CHECK (((remind_after_min IS NULL) OR ((remind_after_min >= 5) AND (remind_after_min <= 1440))))` |
+| `alert_subscriptions_team_check` | CHECK | `CHECK ((team = ANY (ARRAY['logistics'::text, 'admin'::text, 'catalog_manager'::text, 'analyst'::text, 'sales'::text])))` |
+| `alert_subscriptions_types_valid` | CHECK | `CHECK (((alert_types IS NULL) OR (alert_types <@ ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_subscriptions_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `alert_subscriptions_team_email_key` | UNIQUE | `UNIQUE (team, email)` |
+
+| Index | Définition |
+|---|---|
+| `alert_subscriptions_pkey` | `CREATE UNIQUE INDEX alert_subscriptions_pkey ON analytics.alert_subscriptions USING btree (id)` |
+| `alert_subscriptions_team_email_key` | `CREATE UNIQUE INDEX alert_subscriptions_team_email_key ON analytics.alert_subscriptions USING btree (team, email)` |
+
 ### `analytics.alerts` (table)
 
 Alertes calculées par le pipeline ; active=false quand la condition a disparu.
@@ -1021,6 +1132,45 @@ Prochain offset à ingérer par partition ; monotone (upsert GREATEST) donc idem
 | Index | Définition |
 |---|---|
 | `ingest_offsets_pkey` | `CREATE UNIQUE INDEX ingest_offsets_pkey ON analytics.ingest_offsets USING btree (topic, partition_id)` |
+
+### `analytics.notification_outbox` (table)
+
+File durable des e-mails à émettre : écrite dans la transaction du moteur, vidée par le worker. SMTP seul ne garantit pas la réception : UNCERTAIN = acceptation incertaine (doublon possible, signalé).
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `notification_key` | text | non |  |  |
+| `incident_id` | bigint | non |  |  |
+| `subscription_id` | bigint | non |  |  |
+| `transition` | text | non |  |  |
+| `channel` | text | non | 'EMAIL'::text |  |
+| `recipient` | text | non |  |  |
+| `status` | text | non | 'PENDING'::text |  |
+| `attempts` | integer | non | 0 |  |
+| `next_attempt_at` | timestamp with time zone | non | now() |  |
+| `last_error` | text | oui |  |  |
+| `transport` | text | oui |  |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+| `sending_since` | timestamp with time zone | oui |  |  |
+| `sent_at` | timestamp with time zone | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `notification_outbox_attempts_check` | CHECK | `CHECK ((attempts >= 0))` |
+| `notification_outbox_channel_check` | CHECK | `CHECK ((channel = 'EMAIL'::text))` |
+| `notification_outbox_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SENDING'::text, 'SENT'::text, 'FAILED'::text, 'UNCERTAIN'::text, 'SKIPPED'::text])))` |
+| `notification_outbox_transition_check` | CHECK | `CHECK ((transition = ANY (ARRAY['OPENED'::text, 'RESOLVED'::text, 'REMINDER'::text])))` |
+| `notification_outbox_incident_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (incident_id) REFERENCES analytics.alert_incidents(id)` |
+| `notification_outbox_subscription_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (subscription_id) REFERENCES analytics.alert_subscriptions(id)` |
+| `notification_outbox_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `notification_outbox_notification_key_key` | UNIQUE | `UNIQUE (notification_key)` |
+
+| Index | Définition |
+|---|---|
+| `notification_outbox_due_idx` | `CREATE INDEX notification_outbox_due_idx ON analytics.notification_outbox USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['PENDING'::text, 'UNCERTAIN'::text]))` |
+| `notification_outbox_notification_key_key` | `CREATE UNIQUE INDEX notification_outbox_notification_key_key ON analytics.notification_outbox USING btree (notification_key)` |
+| `notification_outbox_pkey` | `CREATE UNIQUE INDEX notification_outbox_pkey ON analytics.notification_outbox USING btree (id)` |
 
 ### `analytics.payments_by_minute` (table)
 
@@ -1111,6 +1261,12 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 | Index | Définition |
 |---|---|
 | `stock_levels_pkey` | `CREATE UNIQUE INDEX stock_levels_pkey ON analytics.stock_levels USING btree (product_id, warehouse_id)` |
+
+### Triggers
+
+| Table | Trigger | Définition |
+|---|---|---|
+| `alerts` | `alerts_lifecycle_trg` | `CREATE TRIGGER alerts_lifecycle_trg AFTER INSERT OR UPDATE OF active, severity, message ON analytics.alerts FOR EACH ROW EXECUTE FUNCTION analytics.alerts_lifecycle()` |
 
 ## Schéma PostgreSQL `repairs` — repairs-service
 

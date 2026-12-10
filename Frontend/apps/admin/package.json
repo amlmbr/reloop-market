@@ -8,7 +8,7 @@
     "web": "expo start --web --port 8082",
     "export:web": "expo export --platform web",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/services/analytics.test.ts src/services/assistantActions.test.ts src/services/overview.test.ts src/services/delivery.test.ts"
+    "test": "node --test src/services/analytics.test.ts src/services/assistantActions.test.ts src/services/overview.test.ts src/services/delivery.test.ts src/services/alerts.test.ts"
   },
   "dependencies": {
     "@expo/metro-runtime": "~58.0.16",

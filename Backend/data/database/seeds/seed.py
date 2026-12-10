@@ -237,12 +237,29 @@ def wait_ready(timeout_s: int = 90) -> None:
     raise SystemExit(f"bases non prêtes après {timeout_s}s (dernière erreur : {last}). Vérifiez `docker compose --profile core ps -a`.")
 
 
+def seed_alert_subscriptions(w: World) -> dict:
+    """Abonnements de DÉMONSTRATION aux e-mails d'alerte (ADR-033) : adresses fictives en `reloop.example`, marquées synthétiques ; elles ne reçoivent que dans le serveur de CAPTURE (jamais par un
+    transport réel). Ignorés si la migration des incidents n'est pas encore appliquée."""
+    rows = [("logistics", "logistique@reloop.example", ["LOW_STOCK", "WAREHOUSE_SATURATION"], "WARNING", 30), ("admin", "exploitation@reloop.example", None, "CRITICAL", 60)]
+    n = 0
+    with pg_connect("analytics_owner") as conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('alert_subscriptions') IS NOT NULL")
+        if not cur.fetchone()[0]:
+            return {"subscriptions": 0, "skipped": "migration absente"}
+        for team, email, types, sev, remind in rows:
+            cur.execute("""INSERT INTO alert_subscriptions (team, email, alert_types, min_severity, remind_after_min, is_synthetic, created_by)
+                           VALUES (%s, %s, %s, %s, %s, TRUE, 'seed') ON CONFLICT (team, email) DO NOTHING""", (team, email, types, sev, remind))
+            n += cur.rowcount
+        conn.commit()
+    return {"subscriptions": n}
+
+
 def main() -> int:
     wait_ready()
     w = build_world()
     print("jeu de données SYNTHÉTIQUE (graine déterministe) :",
           f"{len(w.products)} produits, {len(w.customers)} clients, {len(w.orders)} commandes, {len(w.movements)} mouvements")
-    for name, fn in (("mongo", seed_mongo), ("orders", seed_orders), ("inventory", seed_inventory), ("payments", seed_payments)):
+    for name, fn in (("mongo", seed_mongo), ("orders", seed_orders), ("inventory", seed_inventory), ("payments", seed_payments), ("alerts", seed_alert_subscriptions)):
         print(f"[{name}]", fn(w))
     return 0
 

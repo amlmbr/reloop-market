@@ -5,6 +5,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from . import AppError
+
 
 def problem(request: Request, status: int, code: str, title: str, detail: str | None = None, headers: dict | None = None) -> JSONResponse:
     body = {"status": status, "code": code, "title": title, "correlation_id": getattr(request.state, "correlation_id", None)}
@@ -14,6 +16,10 @@ def problem(request: Request, status: int, code: str, title: str, detail: str | 
 
 
 def register_exception_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AppError)
+    async def app_exc(request: Request, exc: AppError):
+        return problem(request, exc.status, exc.code, exc.message)
+
     @app.exception_handler(HTTPException)
     async def http_exc(request: Request, exc: HTTPException):
         codes = {401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND", 422: "VALIDATION_ERROR"}

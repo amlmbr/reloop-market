@@ -729,6 +729,42 @@ Connection: close
     ports:
       - "127.0.0.1:${INSIGHTS_PORT:-8005}:8005"
 
+  # Notifications d'alerte (ADR-033) : serveur de CAPTURE SMTP (Mailpit : aucun message ne quitte la plateforme) et worker d'envoi (même image qu'insights-service).
+  # Transport réel : INSIGHTS_NOTIFY_TRANSPORT=smtp + INSIGHTS_SMTP_HOST/PORT/USER/PASSWORD fournis par l'utilisateur ; les adresses de démonstration n'y sont jamais envoyées.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    profiles: [data, notifications, demo]
+    environment:
+      MP_MAX_MESSAGES: "500"
+    ports:
+      - "127.0.0.1:${MAILPIT_UI_PORT:-18025}:8025"      # interface et API de lecture des messages capturés (développement seulement)
+    mem_limit: 128m
+
+  notification-worker:
+    build: ./Backend/services/insights-service
+    image: reloop-insights-service:dev
+    command: ["python", "-m", "app.worker"]
+    profiles: [data, notifications, demo]
+    depends_on:
+      db-grants: { condition: service_completed_successfully }
+      mailpit: { condition: service_started }
+    environment:
+      INSIGHTS_PG_HOST: postgres
+      INSIGHTS_PG_PORT: "5432"
+      INSIGHTS_PG_PASSWORD: ${PG_INSIGHTS_SVC_PASSWORD:?}
+      INSIGHTS_NOTIFY_TRANSPORT: ${INSIGHTS_NOTIFY_TRANSPORT:-capture}
+      INSIGHTS_SMTP_HOST: ${INSIGHTS_SMTP_HOST:-mailpit}
+      INSIGHTS_SMTP_PORT: ${INSIGHTS_SMTP_PORT:-1025}
+      INSIGHTS_SMTP_USER: ${INSIGHTS_SMTP_USER:-}
+      INSIGHTS_SMTP_PASSWORD: ${INSIGHTS_SMTP_PASSWORD:-}
+      INSIGHTS_SMTP_STARTTLS: ${INSIGHTS_SMTP_STARTTLS:-false}
+      INSIGHTS_SMTP_FROM: ${INSIGHTS_SMTP_FROM:-alertes@reloop.example}
+      INSIGHTS_PUBLIC_URL: ${INSIGHTS_PUBLIC_URL:-http://localhost:8082}
+    healthcheck:
+      disable: true                         # le worker n'écoute aucun port : son état se lit dans la file (notification_outbox) et ses journaux
+    restart: unless-stopped
+    mem_limit: 192m
+
   # ---------------------------------------------------------------------------------------------------------------
   # Observabilité (profil `observability`) : Prometheus (métriques), Grafana (tableaux de bord + alertes), OpenTelemetry + Tempo (traces).
   # Démarrage : docker compose --profile core --profile data --profile observability up -d   (OTEL_ENABLED=true dans .env pour les traces)

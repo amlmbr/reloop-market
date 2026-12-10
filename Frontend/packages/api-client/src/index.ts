@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -264,6 +264,15 @@ export function createApiClient(opts: ClientOptions) {
     deliveryAction: (id: number, action: 'ready' | 'assign' | 'reassign' | 'unassign' | 'return' | 'return/receive' | 'pickup' | 'start' | 'confirm' | 'incident', body?: Record<string, unknown>, idempotencyKey?: string) =>
       request<DeliveryDetail>('POST', `/v1/deliveries/${id}/${action}`, body ?? {}, idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
     couriers: () => request<Courier[]>('GET', '/v1/couriers'),
+    // ---- centre d'alertes (ADR-033) : condition (moteur) et traitement (équipe) distincts ; chaque action est rejouable ----------------------------------------------------
+    alertIncidents: (f: { state?: 'open' | 'resolved'; handling?: string; type?: string; severity?: string; q?: string; page?: number; pageSize?: number } = {}) =>
+      request<AlertIncidentPage>('GET', `/v1/alert-incidents${qs({ state: f.state, handling: f.handling, type: f.type, severity: f.severity, q: f.q, page: f.page, page_size: f.pageSize })}`),
+    alertIncident: (id: number) => request<AlertIncidentDetail>('GET', `/v1/alert-incidents/${id}`),
+    alertAction: (id: number, action: 'acknowledge' | 'assign' | 'comment' | 'defer' | 'dismiss', body?: Record<string, unknown>, idempotencyKey?: string) =>
+      request<AlertIncidentDetail>('POST', `/v1/alert-incidents/${id}/${action}`, body ?? {}, idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    alertSubscriptions: () => request<AlertSubscription[]>('GET', '/v1/alert-subscriptions'),
+    createAlertSubscription: (body: AlertSubscriptionInput) => request<AlertSubscription>('POST', '/v1/alert-subscriptions', body),
+    setAlertSubscriptionActive: (id: number, active: boolean) => request<AlertSubscription>('PUT', `/v1/alert-subscriptions/${id}/active`, { active }),
     myCourier: () => request<Courier>('GET', '/v1/couriers/me'),
     setMyAvailability: (available: boolean) => request<Courier>('PUT', '/v1/couriers/me/availability', { available }),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),

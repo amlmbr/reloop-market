@@ -5,7 +5,7 @@ import { router, usePathname } from 'expo-router';
 import { useAuth } from '@reloop/auth';
 import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, type NavItem } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
-import { isCourier, isInternal, roleLabel } from '../contexte/permissions';
+import { can, isCourier, isInternal, roleLabel } from '../contexte/permissions';
 import { useLiveAlerts } from '../services/queries';
 
 /**
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { id: 'catalog', group: 'Opérations', href: '/catalog', label: 'Catalogue', icon: 'pricetags-outline', testID: 'nav-catalog', bottom: true },
   { id: 'logistics', group: 'Opérations', href: '/logistics', label: 'Logistique', shortLabel: 'Stock', icon: 'cube-outline', testID: 'nav-logistics', bottom: true },
   { id: 'observability', group: 'Opérations', href: '/observability', label: 'Observabilité', shortLabel: 'Santé', icon: 'pulse-outline', testID: 'nav-observability', bottom: true },
+  { id: 'alerts', group: 'Opérations', href: '/alerts', label: 'Alertes', icon: 'notifications-outline', testID: 'nav-alerts', secondary: true },
   { id: 'deliveries', group: 'Opérations', href: '/deliveries', label: 'Livraisons', icon: 'bicycle-outline', testID: 'nav-deliveries', secondary: true },
   { id: 'repairs', group: 'Pilotage', href: '/repairs', label: 'Réparations', icon: 'construct-outline', testID: 'nav-repairs', secondary: true },
   { id: 'procurement', group: 'Pilotage', href: '/procurement', label: 'Approvisionnements', icon: 'cart-outline', testID: 'nav-procurement', secondary: true },
@@ -33,7 +34,7 @@ export const COURIER_NAV: NavItem[] = [
 ];
 
 const TITLE: [RegExp, string][] = [
-  [/^\/deliveries/, 'Livraisons'], [/^\/courier/, 'Mes livraisons'],
+  [/^\/alerts/, 'Alertes'], [/^\/deliveries/, 'Livraisons'], [/^\/courier/, 'Mes livraisons'],
   [/^\/$/, "Vue d'ensemble"], [/^\/orders/, 'Commandes'], [/^\/catalog/, 'Catalogue'], [/^\/logistics/, 'Logistique'], [/^\/observability/, 'Observabilité'],
   [/^\/repairs/, 'Réparations'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
 ];
@@ -58,7 +59,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       onSignOut={() => void signOut()}
       signOutTestID="signout" userTestID="session-user"
       search={{ placeholder: 'Rechercher une référence', testID: 'topbar-search', onSubmit: (q) => router.navigate((q ? { pathname: '/catalog', params: { q } } : '/catalog') as never) }}
-      alerts={{ count, testID: 'topbar-alerts', label: live.isError ? 'Alertes en direct indisponibles' : count > 0 ? `${count} alerte${count > 1 ? 's' : ''} active${count > 1 ? 's' : ''}` : 'Aucune alerte active', onPress: () => router.navigate('/') }}
+      alerts={{ count, testID: 'topbar-alerts', label: live.isError ? 'Alertes en direct indisponibles' : count > 0 ? `${count} alerte${count > 1 ? 's' : ''} active${count > 1 ? 's' : ''}` : 'Aucune alerte active', onPress: () => router.navigate((can(user?.roles, 'alerts.read') ? '/alerts' : '/') as never) }}
     >
       {children}
     </ResponsiveAppShell>

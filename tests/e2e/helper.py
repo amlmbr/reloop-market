@@ -10,6 +10,8 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py prepare <order_id>         -> la logistique passe la commande en préparation (la livraison peut alors être déclarée prête)
   helper.py delivery-steps <order_id> <étapes>  -> joue des étapes de livraison par l'API : ready, assign, pickup, start, incident, retry, confirm (séparées par des virgules)
   helper.py delivery-id <order_id>     -> identifiant de la livraison d'une commande
+  helper.py alert-raise [sévérité] [type]  -> le moteur d'une règle constate une condition (même SQL que le pipeline) ; imprime {key, incident}
+  helper.py alert-resolve <clé>        -> le moteur constate que la condition a disparu
   helper.py customer                   -> crée un client commercial d'essai (non synthétique, purgé par cleanup)
   helper.py orders-since <heures>      -> nombre de commandes créées sur la période (lecture directe du service)
   helper.py order-created <id>         -> created_at (ISO UTC) d'une commande ; helper.py orders-window <from> <to> -> nombre de commandes dans [from, to[ (API)
@@ -122,6 +124,24 @@ def main():
             r.raise_for_status()
             last = r.json()["delivery"]["status"]
         print(json.dumps({"delivery": did, "status": last}))
+    elif cmd == "alert-raise":
+        from common import pg_connect
+        severity = sys.argv[2] if len(sys.argv) > 2 else "WARNING"
+        kind = sys.argv[3] if len(sys.argv) > 3 else "LOW_STOCK"
+        n = 99_000_000 + uuid.uuid4().int % 900_000
+        key, subject = (f"LOW_STOCK:{n}:3", f"{n}/3") if kind == "LOW_STOCK" else (f"{kind}:TST-{uuid.uuid4().hex[:8]}", None)
+        with pg_connect("analytics_writer") as c:
+            c.execute("INSERT INTO alerts (alert_key, alert_type, severity, subject, message, raised_at, last_seen_at, active) VALUES (%s, %s, %s, %s, %s, now(), now(), TRUE)",
+                      (key, kind, severity, subject, f"Alerte de test de bout en bout ({key})"))
+        with pg_superuser() as c:
+            c.autocommit = True
+            iid = c.execute("SELECT id FROM analytics.alert_incidents WHERE alert_key = %s", (key,)).fetchone()[0]
+        print(json.dumps({"key": key, "incident": iid}))
+    elif cmd == "alert-resolve":
+        from common import pg_connect
+        with pg_connect("analytics_writer") as c:
+            c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (sys.argv[2],))
+        print(json.dumps({"key": sys.argv[2], "resolved": True}))
     elif cmd == "orders-count":
         with pg_superuser() as c:
             c.autocommit = True
@@ -239,6 +259,15 @@ def main():
             raise SystemExit("aucune remise affichable : lancer `python scripts/publish_offers.py`")
     elif cmd == "cleanup":
         purge_test_data()
+        with pg_superuser() as c:          # alertes de test (clés LOW_STOCK:99… et *:TST-…), leurs incidents, historiques, notifications
+            c.autocommit = True
+            where = "alert_key LIKE 'LOW_STOCK:99%%' OR alert_key LIKE '%%:TST-%%'"
+            c.execute(f"DELETE FROM analytics.notification_outbox WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE {where})")
+            c.execute(f"DELETE FROM analytics.alert_events WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE {where})")
+            c.execute(f"DELETE FROM analytics.alert_incidents WHERE {where}")
+            c.execute(f"DELETE FROM analytics.alerts WHERE {where}")
+            c.execute("DELETE FROM analytics.notification_outbox WHERE subscription_id IN (SELECT id FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example')")
+            c.execute("DELETE FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example'")
         print(json.dumps({"cleaned": True}))
     else:
         raise SystemExit(__doc__)
