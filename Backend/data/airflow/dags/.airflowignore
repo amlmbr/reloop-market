@@ -1,0 +1,2 @@
+# Modules de support du rapport hebdomadaire : importés par les DAGs, jamais des DAGs eux-mêmes (le job Spark est lancé par spark-submit)
+reloop_reporting/

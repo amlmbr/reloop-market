@@ -1,2 +1,7 @@
-# Ajouts à l'image Airflow officielle (jsonschema, requests et pendulum y sont déjà).
 confluent-kafka==2.16.1
+# Rapport hebdomadaire du chiffre d'affaires (ADR-035) : calcul Spark batch (mêmes versions que l'image Spark du pipeline : Spark 4.0.x, Delta 4.0.x) et exports relus.
+pyspark==4.0.1
+delta-spark==4.0.1
+reportlab==4.2.5
+openpyxl==3.1.5
+pypdf==5.1.0

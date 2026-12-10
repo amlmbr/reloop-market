@@ -12,6 +12,7 @@ import { colors, spacing } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
 import { useAllowed } from '../services/queries';
+import WeeklyRevenuePanel from '../components/WeeklyRevenuePanel';
 
 const KINDS: { id: ReportRequest['kind']; label: string; hint: string }[] = [
   { id: 'daily', label: 'Journalier', hint: 'La veille, jour civil complet (Europe/Paris)' },
@@ -184,7 +185,7 @@ function Automations({ canRun, onDone }: { canRun: boolean; onDone: () => void }
   );
 }
 
-export default function ReportsPage() {
+function AssistantReports({ tabs }: { tabs?: React.ReactNode }) {
   const allowed = useAllowed('reports.use');
   const canSeeAuto = useAllowed('automations.read');
   const canRunAuto = useAllowed('automations.run');
@@ -206,6 +207,7 @@ export default function ReportsPage() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
       <PageHeader title="Rapports" subtitle="Chiffres calculés par le serveur avec vos droits. Un rapport n'est visible que par son auteur et n'est envoyé à personne." />
+      {tabs}
 
       <Card testID="report-form" style={{ gap: spacing.md }}>
         <Text variant="heading">Générer un rapport</Text>
@@ -246,4 +248,26 @@ export default function ReportsPage() {
       </Card>
     </ScrollView>
   );
+}
+
+/** Deux familles de rapports : ceux de l'assistant (à la demande, personnels) et le rapport OFFICIEL hebdomadaire du chiffre d'affaires (pipeline, partagé). L'onglet de l'assistant reste celui par défaut. */
+export default function ReportsPage() {
+  const canRevenue = useAllowed('revenue.read');
+  const [tab, setTab] = useState<'assistant' | 'weekly'>('assistant');
+  const tabs = canRevenue ? (
+    <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }} accessibilityRole="tablist">
+      <Button testID="report-tab-assistant" label="Rapports de l'assistant" variant={tab === 'assistant' ? 'primary' : 'secondary'} selected={tab === 'assistant'} onPress={() => setTab('assistant')} />
+      <Button testID="report-tab-weekly" label="Chiffre d'affaires hebdomadaire" variant={tab === 'weekly' ? 'primary' : 'secondary'} selected={tab === 'weekly'} onPress={() => setTab('weekly')} />
+    </View>
+  ) : null;
+  if (canRevenue && tab === 'weekly') {
+    return (
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
+        <PageHeader title="Rapports" subtitle="Rapport officiel du chiffre d'affaires, calculé par le pipeline de données." />
+        {tabs}
+        <WeeklyRevenuePanel />
+      </ScrollView>
+    );
+  }
+  return <AssistantReports tabs={tabs} />;
 }

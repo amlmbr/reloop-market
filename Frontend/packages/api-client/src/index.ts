@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -273,6 +273,18 @@ export function createApiClient(opts: ClientOptions) {
     alertSubscriptions: () => request<AlertSubscription[]>('GET', '/v1/alert-subscriptions'),
     createAlertSubscription: (body: AlertSubscriptionInput) => request<AlertSubscription>('POST', '/v1/alert-subscriptions', body),
     setAlertSubscriptionActive: (id: number, active: boolean) => request<AlertSubscription>('PUT', `/v1/alert-subscriptions/${id}/active`, { active }),
+    // ---- rapport hebdomadaire du chiffre d'affaires (ADR-035) : semaine civile Europe/Paris, révisions numérotées ; la relance enregistre une demande traitée par le pipeline ----
+    weeklyReports: (f: { currentOnly?: boolean; page?: number; pageSize?: number } = {}) =>
+      request<WeeklyRevenueReportPage>('GET', `/v1/reports/weekly-revenue${qs({ current_only: f.currentOnly === false ? 'false' : undefined, page: f.page, page_size: f.pageSize })}`),
+    weeklyReport: (id: number) => request<WeeklyRevenueReportDetail>('GET', `/v1/reports/weekly-revenue/${id}`),
+    weeklyReportRequests: (limit = 20) => request<{ items: WeeklyRevenueReportRequest[] }>('GET', `/v1/reports/weekly-revenue/requests${qs({ limit })}`),
+    requestWeeklyReport: (weekStart: string) => request<WeeklyRevenueReportRequest>('POST', '/v1/reports/weekly-revenue/requests', { week_start: weekStart }),
+    /** Export d'une révision (le jeton part dans l'en-tête, donc pas de simple lien) ; l'empreinte SHA-256 annoncée par le serveur est renvoyée. */
+    downloadWeeklyReport: async (id: number, format: 'pdf' | 'csv' | 'xlsx') => {
+      const res = await raw('GET', `/v1/reports/weekly-revenue/${id}/files/${format}`, undefined, { Accept: '*/*' }, false);
+      if (!res.ok) throw toApiError(res, safeJson(await res.text()));
+      return { blob: await res.blob(), sha256: res.headers.get('x-content-sha256') ?? '' };
+    },
     myCourier: () => request<Courier>('GET', '/v1/couriers/me'),
     setMyAvailability: (available: boolean) => request<Courier>('PUT', '/v1/couriers/me/availability', { available }),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),

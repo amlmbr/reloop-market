@@ -14,7 +14,7 @@ export type Action =
   | 'warehouses.read' | 'stock.read' | 'stock.receive' | 'movements.read' | 'reservations.read'
   | 'diagnostics.read' | 'insights.read'
   | 'assistant.use' | 'reports.use' | 'automations.read' | 'automations.run' | 'receipts.read' | 'receipts.write' | 'receipts.policy' | 'proposals.read' | 'proposals.prepare' | 'proposals.approve'
-  | 'deliveries.read' | 'deliveries.write' | 'couriers.admin' | 'courier.work' | 'alerts.read' | 'alerts.subscriptions'
+  | 'deliveries.read' | 'deliveries.write' | 'couriers.admin' | 'courier.work' | 'alerts.read' | 'alerts.subscriptions' | 'revenue.read' | 'revenue.run'
   | 'units.read' | 'units.write' | 'repairs.read' | 'repairs.decide' | 'repairs.complete' | 'recommendations.read';
 
 const RULES: Record<Action, string[]> = {
@@ -53,6 +53,8 @@ const RULES: Record<Action, string[]> = {
   'courier.work': ['courier'],
   'alerts.read': ['admin', 'logistics', 'analyst'],        // le traitement dépend du type : l'API renvoie `can_handle` pour chaque incident
   'alerts.subscriptions': ['admin'],
+  'revenue.read': ['admin', 'analyst'],      // rapport hebdomadaire du chiffre d'affaires : lecture et téléchargement
+  'revenue.run': ['admin'],                  // relance d'une semaine terminée
 };
 
 export const can = (roles: string[] | undefined, action: Action) => !!roles?.some((r) => RULES[action].includes(r));

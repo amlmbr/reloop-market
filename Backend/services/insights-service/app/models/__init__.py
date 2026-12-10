@@ -6,7 +6,7 @@ correspondent à la base réelle. Les dépôts (app/repositories) écrivent du S
 from typing import Optional
 import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, SmallInteger, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, LargeBinary, PrimaryKeyConstraint, SmallInteger, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -324,4 +324,96 @@ class StockSnapshot(Base):
     on_hand: Mapped[int] = mapped_column(BigInteger, nullable=False)
     reserved: Mapped[int] = mapped_column(BigInteger, nullable=False)
     last_event_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+
+
+class WeeklyRevenueReports(Base):
+    __tablename__ = 'weekly_revenue_reports'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='weekly_revenue_reports_pkey'),
+        UniqueConstraint('week_start', 'revision', name='weekly_revenue_reports_week_start_revision_key'),
+        {'comment': 'Rapport hebdomadaire du chiffre d\'affaires : semaine civile Europe/Paris, révisions numérotées, lié à la version de curated lue (ADR-035).', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    week_start: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    week_label: Mapped[str] = mapped_column(Text, nullable=False)
+    tz: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'Europe/Paris'::text"))
+    period_start: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    period_end: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    currency: Mapped[str] = mapped_column(Text, nullable=False)
+    gross_paid_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    refunds_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    net_cash_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    sales_cents: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    paid_orders: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_orders: Mapped[int] = mapped_column(Integer, nullable=False)
+    declined_attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    detail: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    fingerprint: Mapped[str] = mapped_column(Text, nullable=False)
+    calc_version: Mapped[str] = mapped_column(Text, nullable=False)
+    curated_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    run_id: Mapped[str] = mapped_column(Text, nullable=False)
+    trigger_kind: Mapped[str] = mapped_column(Text, nullable=False)
+    computed_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    last_checked_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    last_run_id: Mapped[str] = mapped_column(Text, nullable=False)
+    avg_basket_cents: Mapped[Optional[int]] = mapped_column(BigInteger)
+    data_fresh_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    requested_by: Mapped[Optional[str]] = mapped_column(Text)
+    supersedes_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    change_summary: Mapped[Optional[dict]] = mapped_column(JSONB)
+
+
+class WeeklyReportFiles(Base):
+    __tablename__ = 'weekly_report_files'
+    __table_args__ = (
+        PrimaryKeyConstraint('report_id', 'format', name='weekly_report_files_pkey'),
+        {'comment': 'Exports (PDF, CSV, XLSX) d\'une révision de rapport ; empreinte SHA-256 enregistrée.', 'schema': 'analytics'}
+    )
+
+    report_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    format: Mapped[str] = mapped_column(Text, primary_key=True)
+    filename: Mapped[str] = mapped_column(Text, nullable=False)
+    content_type: Mapped[str] = mapped_column(Text, nullable=False)
+    content: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+
+
+class WeeklyReportRequests(Base):
+    __tablename__ = 'weekly_report_requests'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='weekly_report_requests_pkey'),
+        {'comment': 'Demandes de relance autorisées, relevées par un DAG Airflow ; une seule demande en cours par semaine.', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    week_start: Mapped[datetime.date] = mapped_column(Date, nullable=False)
+    requested_by: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'PENDING'::text"))
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    dag_run_id: Mapped[Optional[str]] = mapped_column(Text)
+    report_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+    outcome: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class WeeklyReportNotifications(Base):
+    __tablename__ = 'weekly_report_notifications'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='weekly_report_notifications_pkey'),
+        UniqueConstraint('report_id', 'recipient', name='weekly_report_notifications_report_id_recipient_key'),
+        {'comment': 'Une notification au plus par révision et par destinataire.', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    report_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    recipient: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    detail: Mapped[Optional[str]] = mapped_column(Text)
+    sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 

@@ -18,7 +18,9 @@ from .core.middleware import CorrelationMetricsMiddleware
 from .exceptions.handlers import register_exception_handlers
 from .repositories.alert_repository import AlertRepository
 from .repositories.analytics_repository import Repository
+from .repositories.report_repository import ReportRepository
 from .routers.alerts import build_alerts_router
+from .routers.reports import build_reports_router
 from .routers.dashboard import build_dashboard_router
 from .routers.health import build_health_router
 from .security import TokenValidator
@@ -43,6 +45,7 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
                                        min_size=1, max_size=4, open=False)
             work_pool.open(wait=False)
             app.state.alerts = AlertRepository(work_pool)
+            app.state.reports = ReportRepository(work_pool)      # rapports hebdomadaires : lecture + enregistrement des demandes de relance
         else:
             app.state.repo = repo
         pipeline_registry.register(PipelineCollector(app.state.repo))
@@ -59,6 +62,7 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
     register_exception_handlers(app)
     app.include_router(build_dashboard_router(make_require(validator)))
     app.include_router(build_alerts_router(make_require(validator)))
+    app.include_router(build_reports_router(make_require(validator)))
     app.include_router(build_health_router(pipeline_registry))
     return app
 

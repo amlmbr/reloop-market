@@ -18,6 +18,7 @@ security:
   - oidc: []
 tags:
   - { name: assistant }
+  - { name: reports }
   - { name: auth }
   - { name: customers }
   - { name: orders }
@@ -2032,6 +2033,82 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /v1/reports/weekly-revenue:
+    get:
+      tags: [reports]
+      operationId: listWeeklyRevenueReports
+      x-implemented: true
+      summary: "Historique des rapports hebdomadaires du chiffre d'affaires (une ligne par révision)"
+      description: |
+        Semaine civile Europe/Paris (lundi 00:00 inclus, lundi suivant 00:00 exclu). `current_only=true` (défaut) ne renvoie que la révision courante de chaque semaine.
+        Montants en centimes, tels qu'enregistrés dans les événements ; paiements simulés ou en mode test (aucun encaissement réel).
+      x-roles: [admin, analyst]
+      parameters:
+        - { name: current_only, in: query, schema: { type: boolean, default: true } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/PageSize' }
+      responses:
+        '200': { description: "Page de rapports", content: { application/json: { schema: { $ref: '#/components/schemas/WeeklyRevenueReportPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/reports/weekly-revenue/requests:
+    get:
+      tags: [reports]
+      operationId: listWeeklyRevenueReportRequests
+      x-implemented: true
+      summary: "Demandes de relance récentes et leur état"
+      x-roles: [admin, analyst]
+      parameters: [{ name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }]
+      responses:
+        '200': { description: "Demandes", content: { application/json: { schema: { type: object, required: [items], properties: { items: { type: array, items: { $ref: '#/components/schemas/WeeklyRevenueReportRequest' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [reports]
+      operationId: requestWeeklyRevenueReport
+      x-implemented: true
+      summary: "Relancer le rapport d'une semaine TERMINÉE (administration)"
+      description: |
+        Enregistre une demande que le pipeline traite (DAG Airflow). Une semaine non terminée est refusée (422). Une seule demande en cours par semaine : une seconde demande renvoie la première
+        (200, `already_in_flight`). Si les chiffres sont identiques à la révision publiée, aucune révision n'est créée et aucun e-mail n'est renvoyé ; s'ils diffèrent, une révision numérotée est créée.
+      x-roles: [admin]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [week_start], properties: { week_start: { type: string, format: date, description: "N'importe quel jour de la semaine visée (rattaché à son lundi)" } } } } } }
+      responses:
+        '202': { description: "Demande enregistrée", content: { application/json: { schema: { $ref: '#/components/schemas/WeeklyRevenueReportRequest' } } } }
+        '200': { description: "Une demande est déjà en cours pour cette semaine", content: { application/json: { schema: { $ref: '#/components/schemas/WeeklyRevenueReportRequest' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/reports/weekly-revenue/{id}:
+    get:
+      tags: [reports]
+      operationId: getWeeklyRevenueReport
+      x-implemented: true
+      summary: "Rapport complet : chiffres, comparaison, qualité, pilotage, révisions"
+      description: "Les notifications (adresses, états d'envoi) ne sont visibles que de l'administration."
+      x-roles: [admin, analyst]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Rapport", content: { application/json: { schema: { $ref: '#/components/schemas/WeeklyRevenueReportDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/reports/weekly-revenue/{id}/files/{format}:
+    get:
+      tags: [reports]
+      operationId: downloadWeeklyRevenueReportFile
+      x-implemented: true
+      summary: "Télécharger un export (PDF, CSV ou XLSX) ; l'empreinte SHA-256 est dans l'en-tête X-Content-SHA256"
+      x-roles: [admin, analyst]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+        - { name: format, in: path, required: true, schema: { type: string, enum: [pdf, csv, xlsx] } }
+      responses:
+        '200': { description: "Fichier", content: { application/pdf: { schema: { type: string, format: binary } }, text/csv: { schema: { type: string, format: binary } }, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: { schema: { type: string, format: binary } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
 components:
   securitySchemes:
     oidc:
@@ -2101,6 +2178,70 @@ components:
         min_severity: { type: string, enum: [INFO, WARNING, CRITICAL], default: WARNING }
         notify_resolution: { type: boolean, default: true }
         remind_after_min: { type: integer, minimum: 5, maximum: 1440, description: "Rappel si l'incident n'est pas acquitté ; absent : jamais" }
+    WeeklyRevenueReport:
+      type: object
+      required: [id, week_start, week_label, revision, status, currency, gross_paid_cents, refunds_cents, net_cash_cents, sales_cents, paid_orders, created_orders, declined_attempts, computed_at, formats]
+      properties:
+        id: { type: integer, format: int64 }
+        week_start: { type: string, format: date, description: "Lundi de la semaine, date locale Europe/Paris" }
+        week_label: { type: string, example: "2026-W50" }
+        revision: { type: integer, minimum: 1 }
+        status: { type: string, enum: [CURRENT, SUPERSEDED] }
+        currency: { type: string }
+        gross_paid_cents: { type: integer, format: int64 }
+        refunds_cents: { type: integer, format: int64 }
+        net_cash_cents: { type: integer, format: int64, description: "Brut moins remboursements" }
+        sales_cents: { type: integer, format: int64, description: "Commandes créées dans la semaine et payées à la date du calcul" }
+        paid_orders: { type: integer }
+        created_orders: { type: integer }
+        avg_basket_cents: { type: [integer, 'null'], format: int64, description: "Absent (null) quand aucune commande n'est payée" }
+        declined_attempts: { type: integer }
+        computed_at: { type: string, format: date-time }
+        last_checked_at: { type: string, format: date-time }
+        trigger: { type: string, enum: [SCHEDULED, MANUAL] }
+        requested_by: { type: [string, 'null'] }
+        supersedes_id: { type: [integer, 'null'], format: int64 }
+        run_id: { type: string }
+        calc_version: { type: string }
+        curated_version: { type: integer, format: int64 }
+        data_fresh_until: { type: [string, 'null'], format: date-time }
+        period_start: { type: string, format: date-time }
+        period_end: { type: string, format: date-time }
+        tz: { type: string }
+        formats: { type: array, items: { type: string, enum: [pdf, csv, xlsx] } }
+    WeeklyRevenueReportPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/WeeklyRevenueReport' } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+    WeeklyRevenueReportDetail:
+      allOf:
+        - { $ref: '#/components/schemas/WeeklyRevenueReport' }
+        - type: object
+          required: [detail, revisions]
+          properties:
+            detail: { type: object, additionalProperties: true, description: "Jours, moyens de paiement, comparaison, qualité, pilotage, conventions et limites" }
+            change_summary: { type: [object, 'null'], additionalProperties: true }
+            fingerprint: { type: string }
+            revisions: { type: array, items: { type: object, required: [id, revision, status], properties: { id: { type: integer, format: int64 }, revision: { type: integer }, status: { type: string }, computed_at: { type: string, format: date-time } } } }
+            notifications: { type: array, description: "Administration seulement", items: { type: object, additionalProperties: true } }
+    WeeklyRevenueReportRequest:
+      type: object
+      required: [id, week_start, requested_by, status]
+      properties:
+        id: { type: integer, format: int64 }
+        week_start: { type: string, format: date }
+        requested_by: { type: string }
+        requested_at: { type: string, format: date-time }
+        status: { type: string, enum: [PENDING, RUNNING, DONE, FAILED] }
+        dag_run_id: { type: [string, 'null'] }
+        report_id: { type: [integer, 'null'], format: int64 }
+        outcome: { type: [string, 'null'], description: "CREATED, REVISED, UNCHANGED ou cause de l'échec" }
+        updated_at: { type: string, format: date-time }
+        already_in_flight: { type: boolean }
     AlertSubscription:
       type: object
       required: [id, team, email, min_severity, notify_resolution, active, synthetic]

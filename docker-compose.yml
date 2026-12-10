@@ -932,7 +932,9 @@ Connection: close
       retries: 20
 
   airflow-init:
-    build: ./Backend/data/airflow
+    build:
+      context: ./Backend/data/airflow
+      additional_contexts: { services: ./Backend/services }
     image: reloop-airflow:2.10.5
     profiles: [orchestration]
     depends_on:
@@ -947,8 +949,20 @@ Connection: close
     depends_on:
       airflow-init: { condition: service_completed_successfully }
     restart: unless-stopped
-    mem_limit: 1200m
-    environment: *airflow-env
+    mem_limit: 3200m                       # le rapport hebdomadaire lance un vrai job Spark (local[2], 1 Go de mémoire pilote) dans l'ordonnanceur (LocalExecutor)
+    environment:
+      <<: *airflow-env
+      # Rapport hebdomadaire du chiffre d'affaires (ADR-035) : lecture de `curated` (MinIO, compte du pipeline) et publication dans PostgreSQL (rôle du pipeline).
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
+      S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      PG_HOST: postgres
+      PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
+      # Notification : AUCUN destinataire par défaut (adresses fournies par l'exploitant, jamais inventées) ; transport « capture » = serveur Mailpit, rien ne quitte la plateforme.
+      REPORT_RECIPIENTS: ${REPORT_RECIPIENTS:-}
+      REPORT_NOTIFY_TRANSPORT: ${REPORT_NOTIFY_TRANSPORT:-capture}
+      REPORT_CAPTURE_HOST: mailpit
+      REPORT_PUBLIC_URL: ${REPORT_PUBLIC_URL:-http://localhost:8082}
     volumes: *airflow-volumes
     command: ["scheduler"]
 

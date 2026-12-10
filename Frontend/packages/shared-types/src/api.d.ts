@@ -2184,6 +2184,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/weekly-revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historique des rapports hebdomadaires du chiffre d'affaires (une ligne par révision)
+         * @description Semaine civile Europe/Paris (lundi 00:00 inclus, lundi suivant 00:00 exclu). `current_only=true` (défaut) ne renvoie que la révision courante de chaque semaine.
+         *     Montants en centimes, tels qu'enregistrés dans les événements ; paiements simulés ou en mode test (aucun encaissement réel).
+         */
+        get: operations["listWeeklyRevenueReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/weekly-revenue/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demandes de relance récentes et leur état */
+        get: operations["listWeeklyRevenueReportRequests"];
+        put?: never;
+        /**
+         * Relancer le rapport d'une semaine TERMINÉE (administration)
+         * @description Enregistre une demande que le pipeline traite (DAG Airflow). Une semaine non terminée est refusée (422). Une seule demande en cours par semaine : une seconde demande renvoie la première
+         *     (200, `already_in_flight`). Si les chiffres sont identiques à la révision publiée, aucune révision n'est créée et aucun e-mail n'est renvoyé ; s'ils diffèrent, une révision numérotée est créée.
+         */
+        post: operations["requestWeeklyRevenueReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/weekly-revenue/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rapport complet : chiffres, comparaison, qualité, pilotage, révisions
+         * @description Les notifications (adresses, états d'envoi) ne sont visibles que de l'administration.
+         */
+        get: operations["getWeeklyRevenueReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/weekly-revenue/{id}/files/{format}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Télécharger un export (PDF, CSV ou XLSX) ; l'empreinte SHA-256 est dans l'en-tête X-Content-SHA256 */
+        get: operations["downloadWeeklyRevenueReportFile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2224,6 +2304,111 @@ export interface components {
             notify_resolution: boolean;
             /** @description Rappel si l'incident n'est pas acquitté ; absent : jamais */
             remind_after_min?: number;
+        };
+        WeeklyRevenueReport: {
+            /** Format: int64 */
+            id: number;
+            /**
+             * Format: date
+             * @description Lundi de la semaine, date locale Europe/Paris
+             */
+            week_start: string;
+            /** @example 2026-W50 */
+            week_label: string;
+            revision: number;
+            /** @enum {string} */
+            status: "CURRENT" | "SUPERSEDED";
+            currency: string;
+            /** Format: int64 */
+            gross_paid_cents: number;
+            /** Format: int64 */
+            refunds_cents: number;
+            /**
+             * Format: int64
+             * @description Brut moins remboursements
+             */
+            net_cash_cents: number;
+            /**
+             * Format: int64
+             * @description Commandes créées dans la semaine et payées à la date du calcul
+             */
+            sales_cents: number;
+            paid_orders: number;
+            created_orders: number;
+            /**
+             * Format: int64
+             * @description Absent (null) quand aucune commande n'est payée
+             */
+            avg_basket_cents?: number | null;
+            declined_attempts: number;
+            /** Format: date-time */
+            computed_at: string;
+            /** Format: date-time */
+            last_checked_at?: string;
+            /** @enum {string} */
+            trigger?: "SCHEDULED" | "MANUAL";
+            requested_by?: string | null;
+            /** Format: int64 */
+            supersedes_id?: number | null;
+            run_id?: string;
+            calc_version?: string;
+            /** Format: int64 */
+            curated_version?: number;
+            /** Format: date-time */
+            data_fresh_until?: string | null;
+            /** Format: date-time */
+            period_start?: string;
+            /** Format: date-time */
+            period_end?: string;
+            tz?: string;
+            formats: ("pdf" | "csv" | "xlsx")[];
+        };
+        WeeklyRevenueReportPage: {
+            items: components["schemas"]["WeeklyRevenueReport"][];
+            total: number;
+            page: number;
+            page_size: number;
+        };
+        WeeklyRevenueReportDetail: components["schemas"]["WeeklyRevenueReport"] & {
+            /** @description Jours, moyens de paiement, comparaison, qualité, pilotage, conventions et limites */
+            detail: {
+                [key: string]: unknown;
+            };
+            change_summary?: {
+                [key: string]: unknown;
+            } | null;
+            fingerprint?: string;
+            revisions: {
+                /** Format: int64 */
+                id: number;
+                revision: number;
+                status: string;
+                /** Format: date-time */
+                computed_at?: string;
+            }[];
+            /** @description Administration seulement */
+            notifications?: {
+                [key: string]: unknown;
+            }[];
+        };
+        WeeklyRevenueReportRequest: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            week_start: string;
+            requested_by: string;
+            /** Format: date-time */
+            requested_at?: string;
+            /** @enum {string} */
+            status: "PENDING" | "RUNNING" | "DONE" | "FAILED";
+            dag_run_id?: string | null;
+            /** Format: int64 */
+            report_id?: number | null;
+            /** @description CREATED, REVISED, UNCHANGED ou cause de l'échec */
+            outcome?: string | null;
+            /** Format: date-time */
+            updated_at?: string;
+            already_in_flight?: boolean;
         };
         AlertSubscription: {
             /** Format: int64 */
@@ -7851,6 +8036,154 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listWeeklyRevenueReports: {
+        parameters: {
+            query?: {
+                current_only?: boolean;
+                page?: components["parameters"]["Page"];
+                page_size?: components["parameters"]["PageSize"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de rapports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyRevenueReportPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listWeeklyRevenueReportRequests: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Demandes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["WeeklyRevenueReportRequest"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    requestWeeklyRevenueReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description N'importe quel jour de la semaine visée (rattaché à son lundi)
+                     */
+                    week_start: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Une demande est déjà en cours pour cette semaine */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyRevenueReportRequest"];
+                };
+            };
+            /** @description Demande enregistrée */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyRevenueReportRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getWeeklyRevenueReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rapport */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WeeklyRevenueReportDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    downloadWeeklyRevenueReportFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                format: "pdf" | "csv" | "xlsx";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fichier */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "text/csv": string;
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
         };
     };
 }

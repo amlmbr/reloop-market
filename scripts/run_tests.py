@@ -51,6 +51,7 @@ LEVELS: dict[str, list[tuple[str, list[str], Path]]] = {
         ("gateway-auth-service (validateur JWT de la gateway NGINX)", [PY, "-m", "pytest", "-q"], ROOT / "Backend" / "services" / "gateway-auth-service"),
         ("repairs-service (+ recommandations A4/A5/A8)", [PY, "-m", "pytest", "-q"], ROOT / "Backend" / "services" / "repairs-service"),
         ("pipeline de données : pseudonymisation (sans Spark)", [PY, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], ROOT / "Backend" / "data" / "streaming"),
+        ("Airflow : contrôles du pipeline et rapport hebdomadaire (périodes, définitions, exports relus)", [PY, "-m", "pytest", "tests", "-q", "-p", "no:cacheprovider"], ROOT / "Backend" / "data" / "airflow"),
         ("assistant-service (A6/A9, sans modèle ni réseau)", [PY, "-m", "pytest", "tests/unit", "-q"], ROOT / "Backend" / "services" / "assistant-service"),
         ("JavaScript (tokens, client API, back-office, formulaire client)", [NPM, "test", "-w", "@reloop/design-tokens", "-w", "@reloop/api-client", "-w", "@reloop/admin", "-w", "@reloop/customer"], ROOT),
     ],

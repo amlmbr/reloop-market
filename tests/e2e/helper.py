@@ -142,6 +142,12 @@ def main():
         with pg_connect("analytics_writer") as c:
             c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (sys.argv[2],))
         print(json.dumps({"key": sys.argv[2], "resolved": True}))
+    elif cmd == "weekly-report-latest":      # le rapport COURANT le plus récent, tel que stocké : référence de comparaison de l'écran
+        with pg_superuser() as c:
+            c.autocommit = True
+            r = c.execute("SELECT id, week_label, revision, gross_paid_cents, net_cash_cents, refunds_cents FROM analytics.weekly_revenue_reports WHERE status = 'CURRENT' "
+                          "ORDER BY week_start DESC, revision DESC LIMIT 1").fetchone()
+        print(json.dumps({"id": r[0], "week_label": r[1], "revision": r[2], "gross": r[3], "net": r[4], "refunds": r[5]}))
     elif cmd == "orders-count":
         with pg_superuser() as c:
             c.autocommit = True

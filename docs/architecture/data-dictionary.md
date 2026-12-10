@@ -1397,6 +1397,138 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 |---|---|
 | `stock_snapshot_meta_pkey` | `CREATE UNIQUE INDEX stock_snapshot_meta_pkey ON analytics.stock_snapshot_meta USING btree (id)` |
 
+### `analytics.weekly_report_files` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `report_id` | bigint | non |  |  |
+| `format` | text | non |  |  |
+| `filename` | text | non |  |  |
+| `content_type` | text | non |  |  |
+| `content` | bytea | non |  |  |
+| `sha256` | text | non |  |  |
+| `size_bytes` | integer | non |  |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `weekly_report_files_format_check` | CHECK | `CHECK ((format = ANY (ARRAY['pdf'::text, 'csv'::text, 'xlsx'::text])))` |
+| `weekly_report_files_size_bytes_check` | CHECK | `CHECK ((size_bytes > 0))` |
+| `weekly_report_files_report_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (report_id) REFERENCES analytics.weekly_revenue_reports(id) ON DELETE CASCADE` |
+| `weekly_report_files_pkey` | PRIMARY KEY | `PRIMARY KEY (report_id, format)` |
+
+| Index | Définition |
+|---|---|
+| `weekly_report_files_pkey` | `CREATE UNIQUE INDEX weekly_report_files_pkey ON analytics.weekly_report_files USING btree (report_id, format)` |
+
+### `analytics.weekly_report_notifications` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `report_id` | bigint | non |  |  |
+| `recipient` | text | non |  |  |
+| `kind` | text | non |  |  |
+| `status` | text | non |  |  |
+| `detail` | text | oui |  |  |
+| `sent_at` | timestamp with time zone | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `weekly_report_notifications_kind_check` | CHECK | `CHECK ((kind = ANY (ARRAY['NEW'::text, 'REVISION'::text])))` |
+| `weekly_report_notifications_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['SENT'::text, 'FAILED'::text, 'NOT_CONFIGURED'::text, 'SKIPPED'::text])))` |
+| `weekly_report_notifications_report_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (report_id) REFERENCES analytics.weekly_revenue_reports(id) ON DELETE CASCADE` |
+| `weekly_report_notifications_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `weekly_report_notifications_report_id_recipient_key` | UNIQUE | `UNIQUE (report_id, recipient)` |
+
+| Index | Définition |
+|---|---|
+| `weekly_report_notifications_pkey` | `CREATE UNIQUE INDEX weekly_report_notifications_pkey ON analytics.weekly_report_notifications USING btree (id)` |
+| `weekly_report_notifications_report_id_recipient_key` | `CREATE UNIQUE INDEX weekly_report_notifications_report_id_recipient_key ON analytics.weekly_report_notifications USING btree (report_id, recipient)` |
+
+### `analytics.weekly_report_requests` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `week_start` | date | non |  |  |
+| `requested_by` | text | non |  |  |
+| `requested_at` | timestamp with time zone | non | now() |  |
+| `status` | text | non | 'PENDING'::text |  |
+| `dag_run_id` | text | oui |  |  |
+| `report_id` | bigint | oui |  |  |
+| `outcome` | text | oui |  |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `weekly_report_requests_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text, 'DONE'::text, 'FAILED'::text])))` |
+| `weekly_report_requests_report_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (report_id) REFERENCES analytics.weekly_revenue_reports(id)` |
+| `weekly_report_requests_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `weekly_report_requests_in_flight` | `CREATE UNIQUE INDEX weekly_report_requests_in_flight ON analytics.weekly_report_requests USING btree (week_start) WHERE (status = ANY (ARRAY['PENDING'::text, 'RUNNING'::text]))` |
+| `weekly_report_requests_pkey` | `CREATE UNIQUE INDEX weekly_report_requests_pkey ON analytics.weekly_report_requests USING btree (id)` |
+
+### `analytics.weekly_revenue_reports` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `week_start` | date | non |  |  |
+| `week_label` | text | non |  |  |
+| `tz` | text | non | 'Europe/Paris'::text |  |
+| `period_start` | timestamp with time zone | non |  |  |
+| `period_end` | timestamp with time zone | non |  |  |
+| `revision` | integer | non |  |  |
+| `status` | text | non |  |  |
+| `currency` | text | non |  |  |
+| `gross_paid_cents` | bigint | non |  |  |
+| `refunds_cents` | bigint | non |  |  |
+| `net_cash_cents` | bigint | non |  |  |
+| `sales_cents` | bigint | non |  |  |
+| `paid_orders` | integer | non |  |  |
+| `created_orders` | integer | non |  |  |
+| `avg_basket_cents` | bigint | oui |  |  |
+| `declined_attempts` | integer | non |  |  |
+| `detail` | jsonb | non |  |  |
+| `fingerprint` | text | non |  |  |
+| `calc_version` | text | non |  |  |
+| `curated_version` | bigint | non |  |  |
+| `data_fresh_until` | timestamp with time zone | oui |  |  |
+| `run_id` | text | non |  |  |
+| `trigger_kind` | text | non |  |  |
+| `requested_by` | text | oui |  |  |
+| `supersedes_id` | bigint | oui |  |  |
+| `change_summary` | jsonb | oui |  |  |
+| `computed_at` | timestamp with time zone | non | now() |  |
+| `last_checked_at` | timestamp with time zone | non | now() |  |
+| `last_run_id` | text | non |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `weekly_revenue_reports_check` | CHECK | `CHECK ((net_cash_cents = (gross_paid_cents - refunds_cents)))` |
+| `weekly_revenue_reports_created_orders_check` | CHECK | `CHECK ((created_orders >= 0))` |
+| `weekly_revenue_reports_declined_attempts_check` | CHECK | `CHECK ((declined_attempts >= 0))` |
+| `weekly_revenue_reports_gross_paid_cents_check` | CHECK | `CHECK ((gross_paid_cents >= 0))` |
+| `weekly_revenue_reports_paid_orders_check` | CHECK | `CHECK ((paid_orders >= 0))` |
+| `weekly_revenue_reports_refunds_cents_check` | CHECK | `CHECK ((refunds_cents >= 0))` |
+| `weekly_revenue_reports_revision_check` | CHECK | `CHECK ((revision >= 1))` |
+| `weekly_revenue_reports_sales_cents_check` | CHECK | `CHECK ((sales_cents >= 0))` |
+| `weekly_revenue_reports_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['CURRENT'::text, 'SUPERSEDED'::text])))` |
+| `weekly_revenue_reports_trigger_kind_check` | CHECK | `CHECK ((trigger_kind = ANY (ARRAY['SCHEDULED'::text, 'MANUAL'::text])))` |
+| `weekly_revenue_reports_supersedes_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (supersedes_id) REFERENCES analytics.weekly_revenue_reports(id)` |
+| `weekly_revenue_reports_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `weekly_revenue_reports_week_start_revision_key` | UNIQUE | `UNIQUE (week_start, revision)` |
+
+| Index | Définition |
+|---|---|
+| `weekly_revenue_one_current` | `CREATE UNIQUE INDEX weekly_revenue_one_current ON analytics.weekly_revenue_reports USING btree (week_start) WHERE (status = 'CURRENT'::text)` |
+| `weekly_revenue_recent` | `CREATE INDEX weekly_revenue_recent ON analytics.weekly_revenue_reports USING btree (week_start DESC, revision DESC)` |
+| `weekly_revenue_reports_pkey` | `CREATE UNIQUE INDEX weekly_revenue_reports_pkey ON analytics.weekly_revenue_reports USING btree (id)` |
+| `weekly_revenue_reports_week_start_revision_key` | `CREATE UNIQUE INDEX weekly_revenue_reports_week_start_revision_key ON analytics.weekly_revenue_reports USING btree (week_start, revision)` |
+
 ### Triggers
 
 | Table | Trigger | Définition |
