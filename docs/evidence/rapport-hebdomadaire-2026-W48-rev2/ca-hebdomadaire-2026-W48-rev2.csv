@@ -1,0 +1,79 @@
+section,cle,indicateur,valeur,unite
+identite,Semaine,Semaine,2026-W48 (lundi 2026-11-23),texte
+identite,Fuseau,Fuseau,Europe/Paris,texte
+identite,Période,Période,du 23/11/2026 00:00 inclus au 30/11/2026 00:00 exclu (heure de Paris),texte
+identite,Révision,Révision,2,texte
+identite,Calculé le,Calculé le,10/12/2026 19:49,texte
+identite,Données ingérées jusqu'au,Données ingérées jusqu'au,10/12/2026 19:20,texte
+identite,Version de calcul,Version de calcul,weekly-revenue/1,texte
+identite,Version de curated lue,Version de curated lue,2318,texte
+identite,Exécution,Exécution,manual__2026-12-10T18:49:03+00:00,texte
+identite,Devise,Devise,EUR,texte
+synthese,gross_paid_cents,CA payé brut,2380864,cents
+synthese,refunds_cents,Remboursements,0,cents
+synthese,net_cash_cents,Encaissements nets,2380864,cents
+synthese,sales_cents,Ventes de la semaine (commandes créées et payées),1946194,cents
+synthese,paid_orders,Commandes payées,320,count
+synthese,created_orders,Commandes créées,408,count
+synthese,avg_basket_cents,Panier moyen,7440,cents
+synthese,declined_attempts,Tentatives refusées (exclues),41,count
+jour,2026-11-23,gross_cents,855888,cents
+jour,2026-11-23,refund_cents,0,cents
+jour,2026-11-23,net_cash_cents,855888,cents
+jour,2026-11-23,paid_orders,121,count
+jour,2026-11-24,gross_cents,1101932,cents
+jour,2026-11-24,refund_cents,0,cents
+jour,2026-11-24,net_cash_cents,1101932,cents
+jour,2026-11-24,paid_orders,148,count
+jour,2026-11-25,gross_cents,423044,cents
+jour,2026-11-25,refund_cents,0,cents
+jour,2026-11-25,net_cash_cents,423044,cents
+jour,2026-11-25,paid_orders,67,count
+jour,2026-11-26,gross_cents,0,cents
+jour,2026-11-26,refund_cents,0,cents
+jour,2026-11-26,net_cash_cents,0,cents
+jour,2026-11-26,paid_orders,0,count
+jour,2026-11-27,gross_cents,0,cents
+jour,2026-11-27,refund_cents,0,cents
+jour,2026-11-27,net_cash_cents,0,cents
+jour,2026-11-27,paid_orders,0,count
+jour,2026-11-28,gross_cents,0,cents
+jour,2026-11-28,refund_cents,0,cents
+jour,2026-11-28,net_cash_cents,0,cents
+jour,2026-11-28,paid_orders,0,count
+jour,2026-11-29,gross_cents,0,cents
+jour,2026-11-29,refund_cents,0,cents
+jour,2026-11-29,net_cash_cents,0,cents
+jour,2026-11-29,paid_orders,0,count
+moyen_de_paiement,SIMULATED,gross_cents,2380864,cents
+moyen_de_paiement,SIMULATED,gross_count,360,count
+moyen_de_paiement,SIMULATED,refund_cents,0,cents
+moyen_de_paiement,SIMULATED,refund_count,0,count
+comparaison,gross_paid_cents,semaine precedente,2216666,cents
+comparaison,gross_paid_cents,ecart,164198,cents
+comparaison,gross_paid_cents,ecart en pourcentage,7.41,percent
+comparaison,refunds_cents,semaine precedente,0,cents
+comparaison,refunds_cents,ecart,0,cents
+comparaison,refunds_cents,ecart en pourcentage,,non defini
+comparaison,net_cash_cents,semaine precedente,2216666,cents
+comparaison,net_cash_cents,ecart,164198,cents
+comparaison,net_cash_cents,ecart en pourcentage,7.41,percent
+comparaison,sales_cents,semaine precedente,1771996,cents
+comparaison,sales_cents,ecart,174198,cents
+comparaison,sales_cents,ecart en pourcentage,9.83,percent
+comparaison,paid_orders,semaine precedente,286,count
+comparaison,paid_orders,ecart,34,count
+comparaison,paid_orders,ecart en pourcentage,11.89,percent
+qualite,doublons paiements ecartes,doublons paiements ecartes,0,count
+qualite,doublons remboursements ecartes,doublons remboursements ecartes,0,count
+qualite,evenements tardifs,evenements tardifs,0,count
+qualite,evenements en quarantaine,evenements en quarantaine,318,count
+qualite,evenements synthetiques exclus,evenements synthetiques exclus,847,count
+anomalie,ORPHAN_PAYMENTS,48 paiements confirmés sans événement de création de commande,48,count
+pilotage_reparations,requested,requested,543,count
+pilotage_reparations,accepted,accepted,61,count
+pilotage_reparations,completed,completed,15,count
+pilotage_reparations,cancelled,cancelled,28,count
+pilotage_stock,references_sous_le_seuil_cette_semaine,references passees sous le seuil pendant la semaine,948,count
+pilotage_stock,actives_au_calcul,alertes de stock bas actives au moment du calcul,4943,count
+pilotage_livraisons,disponible,aucun événement de livraison publié sur Kafka : indicateur indisponible,non,texte

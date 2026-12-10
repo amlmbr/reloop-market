@@ -3,7 +3,7 @@
 
     python scripts/measure_5v.py volume|velocity|variety|veracity|value|all [--runs 15] [--burst 10000] [--json docs/evidence/5v-mesures-AAAAMMJJ.json]
 
-Règles : lecture seule sur les bases (sauf les enregistrements de test que la vélocité crée puis supprime, tous marqués synthétiques) ; la charge synthétique est BORNÉE (--burst) et
+Règles : lecture seule sur les bases (sauf les références de test que la vélocité crée puis remet en ordre par réapprovisionnement : aucune ligne dérivée n'est supprimée) ; la charge synthétique est BORNÉE (--burst) et
 présentée comme telle : un petit jeu n'est jamais présenté comme « plusieurs millions d'événements traités ». Les percentiles sont calculés sur un nombre d'exécutions annoncé :
 avec peu d'exécutions, p99 n'est que le maximum observé. Le dossier `.env` n'est lu que pour les identifiants MinIO du pipeline (jamais affichés).
 """
@@ -154,13 +154,17 @@ def one_alert_run(token: str) -> dict:
     return {"key": key, "incident": incident_id, **{k: round(v, 3) for k, v in stamps.items()}}
 
 
-def cleanup_keys(keys: list[str]) -> None:
-    with pg_superuser() as c:
-        c.execute("SET search_path = analytics")
-        for t, col in (("notification_outbox", "incident_id IN (SELECT id FROM alert_incidents WHERE alert_key = ANY(%s))"), ("alert_events", "incident_id IN (SELECT id FROM alert_incidents WHERE alert_key = ANY(%s))"),
-                       ("alert_incidents", "alert_key = ANY(%s)"), ("alerts", "alert_key = ANY(%s)"), ("alerts_shadow", "alert_key = ANY(%s)")):
-            c.execute(f"DELETE FROM {t} WHERE {col}", (keys,))
-        c.commit()
+def resolve_test_alerts(results: list[dict]) -> None:
+    """Remet les références de test en ordre PAR LES ÉVÉNEMENTS (réapprovisionnement) : les alertes se résolvent dans les deux moteurs et les incidents gardent leur historique.
+    On ne supprime JAMAIS les lignes dérivées (alertes, incidents) : leurs événements restent dans Kafka, et un état effacé n'est plus celui que recalculerait un moteur."""
+    for r in results:
+        generate("--scenario", "restock", "--product", r["key"].split(":")[1])
+    keys = [r["key"] for r in results]
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        if not q("SELECT 1 FROM analytics.alerts WHERE alert_key = ANY(%s) AND active", (keys,)) and not q("SELECT 1 FROM analytics.alerts_shadow WHERE alert_key = ANY(%s) AND active", (keys,)):
+            return
+        time.sleep(1)
 
 
 def burst_load(n: int) -> dict:
@@ -252,7 +256,7 @@ def velocity(runs: int, burst: int) -> dict:
         r = one_alert_run(token)
         results.append(r)
         print(f"  exécution {i + 1}/{runs} : {r}", flush=True)
-    cleanup_keys([r["key"] for r in results])
+    resolve_test_alerts(results)
     out: dict = {"alert_cycle_runs": results}
     for stage, label in (("flink", "événement -> alerte vue par Flink (shadow)"), ("spark", "événement -> alerte écrite par Spark (propriétaire)"), ("api", "événement -> incident visible par l'API"),
                          ("email", "événement -> e-mail dans le serveur de capture")):

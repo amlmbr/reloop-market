@@ -197,20 +197,18 @@ def build_pdf(r: dict[str, Any]) -> bytes:
     else:
         story.append(Paragraph(comp["reason"], styles["BodyText"]))
 
-    daily_block: list[Any] = [Paragraph("Encaissements nets par jour, en euros (heure de Paris)", h2)]
-    chart = Drawing(170 * mm, 50 * mm)
+    chart = Drawing(170 * mm, 44 * mm)
     bars = VerticalBarChart()
-    bars.x, bars.y, bars.width, bars.height = 20 * mm, 8 * mm, 140 * mm, 38 * mm
+    bars.x, bars.y, bars.width, bars.height = 20 * mm, 8 * mm, 140 * mm, 32 * mm
     bars.data = [[x["net_cash_cents"] / 100 for x in d["daily"]]]
     bars.categoryAxis.categoryNames = [x["day"][5:] for x in d["daily"]]
     bars.categoryAxis.labels.fontSize = 7
     bars.valueAxis.labels.fontSize = 7
     bars.bars[0].fillColor = colors.HexColor("#1F6F5C")
     chart.add(bars)
-    daily_block.append(chart)
-    daily_block.append(table([["Jour", "CA brut", "Remboursements", "Net", "Commandes"]] + [[x["day"], euros(x["gross_cents"]), euros(x["refund_cents"]), euros(x["net_cash_cents"]), str(x["paid_orders"])]
-                                                                                           for x in d["daily"]], [30 * mm, 38 * mm, 40 * mm, 38 * mm, 24 * mm]))
-    story.append(KeepTogether(daily_block))          # le graphique et son tableau ne sont jamais séparés par un saut de page
+    story.append(KeepTogether([Paragraph("Encaissements nets par jour, en euros (heure de Paris)", h2), chart]))        # un titre n'est jamais séparé de son graphique
+    story.append(KeepTogether([table([["Jour", "CA brut", "Remboursements", "Net", "Commandes"]] + [[x["day"], euros(x["gross_cents"]), euros(x["refund_cents"]), euros(x["net_cash_cents"]), str(x["paid_orders"])]
+                                                                                                  for x in d["daily"]], [30 * mm, 38 * mm, 40 * mm, 38 * mm, 24 * mm])]))   # ni le tableau coupé en deux : s'il ne tient pas, il passe entier à la page suivante
 
     story.append(Paragraph("Moyens de paiement", h2))
     story.append(table([["Moyen", "CA brut", "Paiements", "Remboursements"]] + [[p["provider"], euros(p["gross_cents"]), str(p["gross_count"]), euros(p["refund_cents"])] for p in d["providers"]]

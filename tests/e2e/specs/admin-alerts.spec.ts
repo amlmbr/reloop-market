@@ -9,6 +9,8 @@ import { helper, loginAdminOk } from '../support.ts';
 const raise = (severity = 'WARNING', type = 'LOW_STOCK') => helper('alert-raise', severity, type) as { key: string; incident: number };
 
 async function openIncident(page: Page, incident: number) {
+  // On attend l'un OU l'autre : `isVisible()` seul répond tout de suite, avant la fin de l'affichage, et cherchait à tort le bouton de filtres sur un grand écran.
+  await expect(page.getByTestId('alert-search').or(page.getByTestId('filters-toggle'))).toBeVisible();
   if (!(await page.getByTestId('alert-search').isVisible())) await page.getByTestId('filters-toggle').click();   // téléphone : filtres repliés
   await page.getByTestId('alert-search').fill(`ALERT-${incident}`);
   await page.getByTestId(`alert-row-${incident}`).click();
