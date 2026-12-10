@@ -9,6 +9,38 @@ Conventions : dates `TIMESTAMPTZ` stockées en UTC (affichage Europe/Paris par l
 
 Rôles : `orders_owner / orders_svc` (propriétaire pour les migrations / exécution limitée).
 
+### `orders.couriers` (table)
+
+Livreurs : profil métier (zones, capacité, disponibilité) lié à une identité Keycloak ; un livreur ne voit et ne modifie que ses missions.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `identity_issuer` | text | oui |  |  |
+| `identity_subject` | text | oui |  |  |
+| `display_name` | text | non |  |  |
+| `phone` | text | oui |  |  |
+| `zones` | text[] | non | '{}'::text[] |  |
+| `capacity` | integer | non | 5 |  |
+| `active` | boolean | non | true |  |
+| `available` | boolean | non | false |  |
+| `is_synthetic` | boolean | non | false |  |
+| `version` | bigint | non | 0 |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `couriers_capacity_check` | CHECK | `CHECK (((capacity >= 1) AND (capacity <= 50)))` |
+| `couriers_display_name_check` | CHECK | `CHECK ((length(btrim(display_name)) > 0))` |
+| `couriers_identity_pair` | CHECK | `CHECK (((identity_issuer IS NULL) = (identity_subject IS NULL)))` |
+| `couriers_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `couriers_identity_uq` | `CREATE UNIQUE INDEX couriers_identity_uq ON orders.couriers USING btree (identity_issuer, identity_subject) WHERE (identity_subject IS NOT NULL)` |
+| `couriers_pkey` | `CREATE UNIQUE INDEX couriers_pkey ON orders.couriers USING btree (id)` |
+
 ### `orders.cross_sell_offers` (table)
 
 Remises « acheté avec » publiées. Une publication désactive les précédentes (aucune suppression).
@@ -72,6 +104,32 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `customers_auth_key` | `CREATE UNIQUE INDEX customers_auth_key ON orders.customers USING btree (auth_issuer, auth_subject)` |
 | `customers_email_key` | `CREATE UNIQUE INDEX customers_email_key ON orders.customers USING btree (email)` |
 | `customers_pkey` | `CREATE UNIQUE INDEX customers_pkey ON orders.customers USING btree (id)` |
+
+### `orders.delivery_incidents` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `shipment_id` | bigint | non |  |  |
+| `courier_id` | bigint | oui |  |  |
+| `kind` | text | non |  |  |
+| `note` | text | oui |  |  |
+| `reported_by` | text | non |  |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `delivery_incidents_kind_check` | CHECK | `CHECK ((kind = ANY (ARRAY['CUSTOMER_ABSENT'::text, 'ADDRESS_ISSUE'::text, 'DAMAGED_PARCEL'::text, 'REFUSED'::text, 'OTHER'::text])))` |
+| `delivery_incidents_note_check` | CHECK | `CHECK (((note IS NULL) OR (length(note) <= 500)))` |
+| `delivery_incidents_other_needs_note` | CHECK | `CHECK (((kind <> 'OTHER'::text) OR (length(btrim(COALESCE(note, ''::text))) > 0)))` |
+| `delivery_incidents_courier_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (courier_id) REFERENCES orders.couriers(id)` |
+| `delivery_incidents_shipment_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (shipment_id) REFERENCES orders.shipments(id)` |
+| `delivery_incidents_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `delivery_incidents_pkey` | `CREATE UNIQUE INDEX delivery_incidents_pkey ON orders.delivery_incidents USING btree (id)` |
+| `delivery_incidents_shipment_idx` | `CREATE INDEX delivery_incidents_shipment_idx ON orders.delivery_incidents USING btree (shipment_id, created_at)` |
 
 ### `orders.idempotency_keys` (table)
 
@@ -144,7 +202,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `order_status_history_to_valid` | CHECK | `CHECK ((to_status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text])))` |
+| `order_status_history_to_valid` | CHECK | `CHECK ((to_status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text, 'RETURNED'::text])))` |
 | `order_status_history_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id)` |
 | `order_status_history_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 
@@ -185,7 +243,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | Contrainte | Type | Définition |
 |---|---|---|
 | `orders_currency_check` | CHECK | `CHECK (((currency)::text = upper((currency)::text)))` |
-| `orders_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text])))` |
+| `orders_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'STOCK_RESERVED'::text, 'PAYMENT_PENDING'::text, 'PAID'::text, 'PREPARING'::text, 'SHIPPED'::text, 'DELIVERED'::text, 'PAYMENT_FAILED'::text, 'CANCELLED'::text, 'COMPENSATION_PENDING'::text, 'CANCELLING'::text, 'RETURNED'::text])))` |
 | `orders_total_cents_check` | CHECK | `CHECK ((total_cents >= 0))` |
 | `orders_customer_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (customer_id) REFERENCES orders.customers(id)` |
 | `orders_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
@@ -256,6 +314,60 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `saga_instances_pkey` | `CREATE UNIQUE INDEX saga_instances_pkey ON orders.saga_instances USING btree (id)` |
 | `saga_next_action_idx` | `CREATE INDEX saga_next_action_idx ON orders.saga_instances USING btree (next_action_at) WHERE (next_action IS NOT NULL)` |
 
+### `orders.shipment_events` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `shipment_id` | bigint | non |  |  |
+| `event_type` | text | non |  |  |
+| `from_status` | text | oui |  |  |
+| `to_status` | text | non |  |  |
+| `actor` | text | non |  |  |
+| `actor_role` | text | non |  |  |
+| `courier_id` | bigint | oui |  |  |
+| `reason` | text | oui |  |  |
+| `idem_key` | text | oui |  |  |
+| `details` | jsonb | non | '{}'::jsonb |  |
+| `correlation_id` | text | oui |  |  |
+| `occurred_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `shipment_events_event_type_check` | CHECK | `CHECK ((event_type = ANY (ARRAY['READY'::text, 'ASSIGNED'::text, 'REASSIGNED'::text, 'UNASSIGNED'::text, 'PICKED_UP'::text, 'IN_DELIVERY'::text, 'DELIVERED'::text, 'FAILED_ATTEMPT'::text, 'RETRY'::text, 'RETURN_STARTED'::text, 'RETURNED'::text, 'CANCELLED'::text])))` |
+| `shipment_events_reason_check` | CHECK | `CHECK (((reason IS NULL) OR (length(reason) <= 300)))` |
+| `shipment_events_courier_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (courier_id) REFERENCES orders.couriers(id)` |
+| `shipment_events_shipment_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (shipment_id) REFERENCES orders.shipments(id)` |
+| `shipment_events_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `shipment_events_idem_uq` | `CREATE UNIQUE INDEX shipment_events_idem_uq ON orders.shipment_events USING btree (shipment_id, idem_key) WHERE (idem_key IS NOT NULL)` |
+| `shipment_events_pkey` | `CREATE UNIQUE INDEX shipment_events_pkey ON orders.shipment_events USING btree (id)` |
+| `shipment_events_shipment_idx` | `CREATE INDEX shipment_events_shipment_idx ON orders.shipment_events USING btree (shipment_id, occurred_at, id)` |
+
+### `orders.shipment_lines` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `shipment_id` | bigint | non |  |  |
+| `order_item_id` | bigint | non |  |  |
+| `quantity` | integer | non |  |  |
+| `delivered_quantity` | integer | non | 0 |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `shipment_lines_delivered_quantity_check` | CHECK | `CHECK ((delivered_quantity >= 0))` |
+| `shipment_lines_not_over` | CHECK | `CHECK ((delivered_quantity <= quantity))` |
+| `shipment_lines_quantity_check` | CHECK | `CHECK ((quantity > 0))` |
+| `shipment_lines_order_item_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_item_id) REFERENCES orders.order_items(id)` |
+| `shipment_lines_shipment_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (shipment_id) REFERENCES orders.shipments(id)` |
+| `shipment_lines_pkey` | PRIMARY KEY | `PRIMARY KEY (shipment_id, order_item_id)` |
+
+| Index | Définition |
+|---|---|
+| `shipment_lines_pkey` | `CREATE UNIQUE INDEX shipment_lines_pkey ON orders.shipment_lines USING btree (shipment_id, order_item_id)` |
+
 ### `orders.shipments` (table)
 
 Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, livraison, annulation avec motif.
@@ -275,16 +387,36 @@ Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, 
 | `cancel_requested_by` | text | oui |  |  |
 | `cancel_requested_at` | timestamp with time zone | oui |  |  |
 | `cancelled_at` | timestamp with time zone | oui |  |  |
+| `courier_id` | bigint | oui |  |  |
+| `ready_at` | timestamp with time zone | oui |  |  |
+| `assigned_at` | timestamp with time zone | oui |  |  |
+| `in_delivery_at` | timestamp with time zone | oui |  |  |
+| `attempts` | integer | non | 0 |  |
+| `version` | bigint | non | 0 |  |
+| `delivered_to` | text | oui |  |  |
+| `proof_note` | text | oui |  |  |
+| `return_started_at` | timestamp with time zone | oui |  |  |
+| `returned_at` | timestamp with time zone | oui |  |  |
+| `return_qc` | text | oui |  |  |
+| `return_note` | text | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
+| `shipments_attempts_check` | CHECK | `CHECK (((attempts >= 0) AND (attempts <= 3)))` |
 | `shipments_cancel_reason_code_check` | CHECK | `CHECK ((cancel_reason_code = ANY (ARRAY['CHANGED_MIND'::text, 'ORDERED_BY_MISTAKE'::text, 'FOUND_BETTER_PRICE'::text, 'DELIVERY_TOO_LONG'::text, 'WRONG_PRODUCT'::text, 'OTHER'::text])))` |
 | `shipments_cancel_reason_text_check` | CHECK | `CHECK (((cancel_reason_text IS NULL) OR (length(cancel_reason_text) <= 300)))` |
 | `shipments_cancel_request_complete` | CHECK | `CHECK (((cancel_reason_code IS NULL) = (cancel_requested_at IS NULL)))` |
 | `shipments_cancelled_has_reason` | CHECK | `CHECK (((status <> 'CANCELLED'::text) OR ((cancel_reason_code IS NOT NULL) AND (cancelled_at IS NOT NULL))))` |
+| `shipments_courier_required` | CHECK | `CHECK (((status <> ALL (ARRAY['ASSIGNED'::text, 'IN_DELIVERY'::text])) OR (courier_id IS NOT NULL)))` |
+| `shipments_delivered_to_check` | CHECK | `CHECK (((delivered_to IS NULL) OR (length(delivered_to) <= 120)))` |
 | `shipments_other_needs_text` | CHECK | `CHECK (((cancel_reason_code IS DISTINCT FROM 'OTHER'::text) OR (length(btrim(COALESCE(cancel_reason_text, ''::text))) > 0)))` |
-| `shipments_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['TICKET_ISSUED'::text, 'PICKED_UP'::text, 'DELIVERED'::text, 'CANCELLED'::text])))` |
+| `shipments_proof_note_check` | CHECK | `CHECK (((proof_note IS NULL) OR (length(proof_note) <= 300)))` |
+| `shipments_return_note_check` | CHECK | `CHECK (((return_note IS NULL) OR (length(return_note) <= 300)))` |
+| `shipments_return_qc_check` | CHECK | `CHECK ((return_qc = ANY (ARRAY['OK'::text, 'DAMAGED'::text])))` |
+| `shipments_returned_has_qc` | CHECK | `CHECK (((status <> 'RETURNED'::text) OR ((return_qc IS NOT NULL) AND (returned_at IS NOT NULL))))` |
+| `shipments_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['TICKET_ISSUED'::text, 'READY'::text, 'ASSIGNED'::text, 'PICKED_UP'::text, 'IN_DELIVERY'::text, 'DELIVERED'::text, 'FAILED_ATTEMPT'::text, 'RETURNING'::text, 'RETURNED'::text, 'CANCELLED'::text])))` |
 | `shipments_ticket_number_check` | CHECK | `CHECK ((ticket_number ~ '^LIV-[0-9]{8}-[A-Z0-9]{6}$'::text))` |
+| `shipments_courier_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (courier_id) REFERENCES orders.couriers(id)` |
 | `shipments_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id)` |
 | `shipments_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `shipments_order_id_key` | UNIQUE | `UNIQUE (order_id)` |
@@ -292,8 +424,10 @@ Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, 
 
 | Index | Définition |
 |---|---|
+| `shipments_courier_idx` | `CREATE INDEX shipments_courier_idx ON orders.shipments USING btree (courier_id, status) WHERE (courier_id IS NOT NULL)` |
 | `shipments_order_id_key` | `CREATE UNIQUE INDEX shipments_order_id_key ON orders.shipments USING btree (order_id)` |
 | `shipments_pkey` | `CREATE UNIQUE INDEX shipments_pkey ON orders.shipments USING btree (id)` |
+| `shipments_status_idx` | `CREATE INDEX shipments_status_idx ON orders.shipments USING btree (status)` |
 | `shipments_ticket_number_key` | `CREATE UNIQUE INDEX shipments_ticket_number_key ON orders.shipments USING btree (ticket_number)` |
 
 ### Triggers
@@ -471,8 +605,8 @@ Rôles : `inventory_owner / inventory_svc` (propriétaire pour les migrations / 
 |---|---|
 | `reservations_active_expiry_idx` | `CREATE INDEX reservations_active_expiry_idx ON inventory.reservations USING btree (expires_at) WHERE (status = 'ACTIVE'::text)` |
 | `reservations_idempotency_ref_key` | `CREATE UNIQUE INDEX reservations_idempotency_ref_key ON inventory.reservations USING btree (idempotency_ref)` |
+| `reservations_live_by_repair_idx` | `CREATE INDEX reservations_live_by_repair_idx ON inventory.reservations USING btree (repair_id) WHERE ((repair_id IS NOT NULL) AND (status = ANY (ARRAY['ACTIVE'::text, 'CONFIRMED'::text])))` |
 | `reservations_one_live_per_order_idx` | `CREATE UNIQUE INDEX reservations_one_live_per_order_idx ON inventory.reservations USING btree (order_id) WHERE (status = ANY (ARRAY['ACTIVE'::text, 'CONFIRMED'::text]))` |
-| `reservations_one_live_per_repair_idx` | `CREATE UNIQUE INDEX reservations_one_live_per_repair_idx ON inventory.reservations USING btree (repair_id) WHERE ((repair_id IS NOT NULL) AND (status = ANY (ARRAY['ACTIVE'::text, 'CONFIRMED'::text])))` |
 | `reservations_order_idx` | `CREATE INDEX reservations_order_idx ON inventory.reservations USING btree (order_id)` |
 | `reservations_pkey` | `CREATE UNIQUE INDEX reservations_pkey ON inventory.reservations USING btree (id)` |
 
@@ -1075,6 +1209,8 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `reservation_id` | uuid | oui |  |  |
 | `created_at` | timestamp with time zone | non | now() |  |
 | `decided_at` | timestamp with time zone | oui |  |  |
+| `need_category` | text | oui |  |  |
+| `unit_ids` | uuid[] | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
@@ -1082,6 +1218,7 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `proposal_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['PROPOSED'::text, 'ACCEPTED'::text, 'REJECTED'::text, 'UNAVAILABLE'::text, 'SUPERSEDED'::text])))` |
 | `repair_proposals_grade_check` | CHECK | `CHECK ((grade = ANY (ARRAY['A'::text, 'B'::text, 'C'::text])))` |
 | `repair_proposals_match_type_check` | CHECK | `CHECK ((match_type = ANY (ARRAY['EXACT'::text, 'DOCUMENTED'::text])))` |
+| `repair_proposals_need_category_check` | CHECK | `CHECK (((need_category IS NULL) OR (need_category = ANY (ARRAY['PUMP'::text, 'ELECTRONIC_BOARD'::text, 'MOTOR'::text, 'SENSOR'::text, 'ACCESSORY'::text]))))` |
 | `repair_proposals_price_cents_check` | CHECK | `CHECK ((price_cents >= 0))` |
 | `repair_proposals_rank_check` | CHECK | `CHECK ((rank >= 1))` |
 | `repair_proposals_score_check` | CHECK | `CHECK (((score >= 0) AND (score <= 100)))` |
@@ -1090,7 +1227,7 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 
 | Index | Définition |
 |---|---|
-| `repair_proposals_one_accepted_idx` | `CREATE UNIQUE INDEX repair_proposals_one_accepted_idx ON repairs.repair_proposals USING btree (request_id) WHERE (status = 'ACCEPTED'::text)` |
+| `repair_proposals_one_accepted_per_need_idx` | `CREATE UNIQUE INDEX repair_proposals_one_accepted_per_need_idx ON repairs.repair_proposals USING btree (request_id, COALESCE(need_category, '*'::text)) WHERE (status = 'ACCEPTED'::text)` |
 | `repair_proposals_pkey` | `CREATE UNIQUE INDEX repair_proposals_pkey ON repairs.repair_proposals USING btree (id)` |
 | `repair_proposals_request_idx` | `CREATE INDEX repair_proposals_request_idx ON repairs.repair_proposals USING btree (request_id, rank)` |
 
@@ -1116,6 +1253,10 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `created_at` | timestamp with time zone | non | now() |  |
 | `updated_at` | timestamp with time zone | non | now() |  |
 | `additional_categories` | text[] | non | '{}'::text[] |  |
+| `quantity` | integer | non | 1 |  |
+| `urgency` | text | non | 'NORMAL'::text |  |
+| `due_date` | date | oui |  |  |
+| `documents` | jsonb | non | '[]'::jsonb |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
@@ -1125,9 +1266,12 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `repair_requests_budget_cents_check` | CHECK | `CHECK (((budget_cents IS NULL) OR (budget_cents > 0)))` |
 | `repair_requests_category_check` | CHECK | `CHECK (((category IS NULL) OR (category = ANY (ARRAY['PUMP'::text, 'ELECTRONIC_BOARD'::text, 'MOTOR'::text, 'SENSOR'::text, 'ACCESSORY'::text]))))` |
 | `repair_requests_created_by_check` | CHECK | `CHECK ((length(btrim(created_by)) > 0))` |
+| `repair_requests_documents_check` | CHECK | `CHECK (((jsonb_typeof(documents) = 'array'::text) AND (jsonb_array_length(documents) <= 5)))` |
 | `repair_requests_equipment_model_check` | CHECK | `CHECK (((length(btrim(equipment_model)) >= 1) AND (length(btrim(equipment_model)) <= 120)))` |
 | `repair_requests_equipment_serial_check` | CHECK | `CHECK (((equipment_serial IS NULL) OR (length(equipment_serial) <= 80)))` |
+| `repair_requests_quantity_check` | CHECK | `CHECK (((quantity >= 1) AND (quantity <= 20)))` |
 | `repair_requests_symptom_check` | CHECK | `CHECK (((length(btrim(symptom)) >= 1) AND (length(btrim(symptom)) <= 2000)))` |
+| `repair_requests_urgency_check` | CHECK | `CHECK ((urgency = ANY (ARRAY['LOW'::text, 'NORMAL'::text, 'HIGH'::text, 'CRITICAL'::text])))` |
 | `repair_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['SUBMITTED'::text, 'MATCHED'::text, 'NO_MATCH'::text, 'ACCEPTED'::text, 'COMPLETED'::text, 'CANCELLED'::text])))` |
 | `repair_requests_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 
@@ -1135,6 +1279,7 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 |---|---|
 | `repair_requests_owner_idx` | `CREATE INDEX repair_requests_owner_idx ON repairs.repair_requests USING btree (created_by, created_at DESC)` |
 | `repair_requests_pkey` | `CREATE UNIQUE INDEX repair_requests_pkey ON repairs.repair_requests USING btree (id)` |
+| `repair_requests_priority_idx` | `CREATE INDEX repair_requests_priority_idx ON repairs.repair_requests USING btree (urgency, due_date, created_at)` |
 | `repair_requests_status_idx` | `CREATE INDEX repair_requests_status_idx ON repairs.repair_requests USING btree (status, created_at DESC)` |
 
 ### Triggers

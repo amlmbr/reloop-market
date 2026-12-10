@@ -38,3 +38,25 @@ test('une fois le colis pris par le livreur, l\'annulation n\'est plus proposée
   await expect(page.getByTestId('cancel-closed')).toBeVisible();
   await expect(page.getByTestId('cancel-order')).toHaveCount(0);
 });
+
+test('le client suit l\'affectation, la tentative échouée (type d\'incident) et la livraison, sans jamais voir le livreur ; plus d\'annulation après la prise en charge', async ({ page }) => {
+  const { id } = order();
+  helper('prepare', id);
+  helper('delivery-steps', id, 'ready,assign');
+  await login(page);
+  await clickTab(page, 'tab-orders');
+  await page.getByTestId(`order-${id}`).click();
+  await expect(page.getByTestId('order-tracking')).toContainText('Colis prêt à partir');
+  await expect(page.getByTestId('order-tracking')).toContainText('Un livreur est affecté à votre colis');
+  await expect(page.getByTestId('cancel-order')).toBeVisible();                                         // affectée mais pas encore prise en charge : annulation encore possible
+  helper('delivery-steps', id, 'pickup,start,incident');
+  await page.reload();
+  await expect(page.getByTestId('order-tracking')).toContainText('Tentative de livraison échouée — destinataire absent', { timeout: 30_000 });
+  await expect(page.getByTestId('cancel-closed')).toBeVisible();
+  await expect(page.getByTestId('order-shipment')).not.toContainText('Camille');                       // aucune information privée du livreur
+  await expect(page.getByTestId('order-shipment')).not.toContainText('personne sur place');            // la note du livreur reste interne
+  helper('delivery-steps', id, 'retry,confirm');
+  await page.reload();
+  await expect(page.getByTestId('order-tracking')).toContainText('Livré', { timeout: 30_000 });
+  await expect(page.getByTestId('order-tracking')).toContainText('Livraison en cours');
+});

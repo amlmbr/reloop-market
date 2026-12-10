@@ -32,6 +32,8 @@ def tokens():
         "sales": kc.login("reloop-admin-web", "sales.demo", pw),
         "customer": kc.login("reloop-customer-web", "customer.a", pw),
         "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+        "courier": kc.login("reloop-admin-web", "courier.a", pw),
+        "courier_b": kc.login("reloop-admin-web", "courier.b", pw),
     }
     out = {k: v.access_token for k, v in t.items()}
     out["service_account"] = kc.service_token()["access_token"]
@@ -88,7 +90,12 @@ def purge_test_data(residue_pattern=None, since_epoch=False):
         orders += [r[0] for r in q(c, "SELECT id FROM orders WHERE NOT is_synthetic AND id >= 900000000 AND created_at >= %s", (since,))]
         orders = sorted(set(orders))
         q(c, "DELETE FROM cross_sell_offers WHERE trigger_product_id = ANY(%s) OR offered_product_id = ANY(%s)", (ids, ids))
+        sids = [r[0] for r in q(c, "SELECT id FROM shipments WHERE order_id = ANY(%s)", (orders,))]
+        q(c, "DELETE FROM delivery_incidents WHERE shipment_id = ANY(%s)", (sids,))
+        q(c, "DELETE FROM shipment_events WHERE shipment_id = ANY(%s)", (sids,))
+        q(c, "DELETE FROM shipment_lines WHERE shipment_id = ANY(%s)", (sids,))
         q(c, "DELETE FROM shipments WHERE order_id = ANY(%s)", (orders,))
+        q(c, "DELETE FROM couriers WHERE display_name LIKE 'TST-COURIER-%%' AND NOT is_synthetic AND id NOT IN (SELECT courier_id FROM shipments WHERE courier_id IS NOT NULL)")
         q(c, "DELETE FROM order_status_history WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM saga_instances WHERE order_id = ANY(%s)", (orders,))
         q(c, "DELETE FROM order_items WHERE order_id = ANY(%s)", (orders,))

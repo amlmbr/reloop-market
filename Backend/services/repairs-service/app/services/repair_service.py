@@ -13,7 +13,7 @@ import hashlib
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from ..clients.neighbours import Neighbours
@@ -21,7 +21,7 @@ from ..core.config import Settings
 from ..exceptions import Conflict, NotFound, Refused, Upstream
 from ..repositories.repair_repository import RepairRepository
 from ..security.viewer import CAN_COMPLETE, Viewer
-from .matching import match
+from .matching import match_needs
 from .visibility import load_visible
 
 log = logging.getLogger("reloop.repairs")
@@ -29,7 +29,17 @@ OPEN_STATES = ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED")
 
 
 def iso(v: Any) -> Any:
-    return v.isoformat() if isinstance(v, datetime) else v
+    return v.isoformat() if isinstance(v, (datetime, date)) else v
+
+
+def needs_of(row: dict) -> list[str | None]:
+    """Les BESOINS d'un dossier : la catégorie principale puis les catégories complémentaires (tous obligatoires). Sans catégorie : un besoin unique non précisé."""
+    cat = row.get("category")
+    return [cat, *list(row.get("additional_categories") or [])] if cat else [None]
+
+
+def unit_ids_of(p: dict) -> list[str]:
+    return [str(u) for u in (p.get("unit_ids") or [p["unit_id"]])]
 
 
 def body_hash(body: dict) -> str:
@@ -54,8 +64,8 @@ def same_round(current: dict, stored: list[dict], status: str, report: dict, pro
     live = sorted((row for row in stored if row["status"] != "SUPERSEDED"), key=lambda row: row["rank"])
     if current["status"] != status or current["match_report"] != report or any(row["status"] != "PROPOSED" for row in live):
         return False
-    return ([(str(r["unit_id"]), r["price_cents"], r["grade"], r["match_type"]) for r in live]
-            == [(str(p.unit_id), p.price_cents, p.grade, p.match_type) for p in proposals])
+    return ([(unit_ids_of(r), r["price_cents"], r["grade"], r["match_type"], r.get("need_category")) for r in live]
+            == [(list(getattr(p, "unit_ids", None) or [str(p.unit_id)]), p.price_cents, p.grade, p.match_type, getattr(p, "need_category", None)) for p in proposals])
 
 
 class RepairService:
@@ -70,14 +80,16 @@ class RepairService:
     def _proposal(self, p: dict, v: Viewer) -> dict:
         out = {"id": str(p["id"]), "rank": p["rank"], "product_id": p["product_id"], "product_sku": p["product_sku"], "product_name": p["product_name"],
                "unit_serial": p["unit_serial"], "grade": p["grade"], "price_cents": p["price_cents"], "match_type": p["match_type"], "score": p["score"],
-               "explanation": p["explanation"], "status": p["status"], "decided_at": iso(p["decided_at"])}
+               "explanation": p["explanation"], "status": p["status"], "decided_at": iso(p["decided_at"]), "need_category": p.get("need_category"), "quantity": len(unit_ids_of(p))}
         if v.is_staff:  # aucune donnée d'entrepôt ni identifiant interne pour un client
             out.update({"unit_id": str(p["unit_id"]), "warehouse_id": p["warehouse_id"], "reservation_id": str(p["reservation_id"]) if p["reservation_id"] else None})
         return out
 
     def _view(self, c, row: dict, v: Viewer, full: bool = True) -> dict:
         out = {"id": str(row["id"]), "status": row["status"], "equipment_model": row["equipment_model"], "equipment_serial": row["equipment_serial"],
-               "category": row["category"], "additional_categories": list(row.get("additional_categories") or []), "symptom": row["symptom"], "budget_cents": row["budget_cents"], "requester": row["requester_label"],
+               "category": row["category"], "additional_categories": list(row.get("additional_categories") or []), "symptom": row["symptom"], "budget_cents": row["budget_cents"],
+               "quantity": row["quantity"], "urgency": row["urgency"], "due_date": iso(row["due_date"]), "documents": row["documents"] or [],
+               "overdue": bool(row["due_date"] and row["due_date"] < date.today() and row["status"] in ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED")), "requester": row["requester_label"],
                "match_error": row["match_error"], "matched_at": iso(row["matched_at"]), "created_at": iso(row["created_at"]), "updated_at": iso(row["updated_at"]),
                "completed_at": iso(row["completed_at"]), "cancelled_at": iso(row["cancelled_at"])}
         out["_links"] = repair_links(str(row["id"]), row["status"])
@@ -87,7 +99,19 @@ class RepairService:
             out["proposals"] = [self._proposal(p, v) for p in current]
             out["excluded"] = (row["match_report"] or {}).get("excluded", [])
             out["considered_products"] = (row["match_report"] or {}).get("considered_products")
-            out["accepted_proposal_id"] = next((str(p["id"]) for p in props if p["status"] == "ACCEPTED"), None)
+            accepted = [p for p in props if p["status"] == "ACCEPTED"]
+            out["accepted_proposal_id"] = str(accepted[0]["id"]) if accepted else None
+            out["accepted_proposal_ids"] = [str(p["id"]) for p in accepted]
+            # Couverture PAR BESOIN : proposition -> réservation (proposition acceptée) -> consommation (installation à la clôture). Un dossier n'est « couvert » que si TOUS ses besoins le sont.
+            needs = []
+            for need in needs_of(row):
+                acc = next((p for p in accepted if (p.get("need_category") or None) == need), None)
+                opened = [p for p in current if p["status"] == "PROPOSED" and (p.get("need_category") or None) == need]
+                stage = "INSTALLED" if acc and row["status"] == "COMPLETED" else "RESERVED" if acc else "PROPOSED" if opened else "NONE"
+                needs.append({"category": need, "covered": acc is not None, "stage": stage, "accepted_proposal_id": str(acc["id"]) if acc else None, "open_proposals": len(opened)})
+            out["needs"] = needs
+            done = sum(1 for n in needs if n["covered"])
+            out["coverage"] = {"required": len(needs), "covered": done, "complete": done == len(needs), "missing": [n["category"] for n in needs if not n["covered"]]}
             hist = self.repo.events_of(c, row["id"])
             out["history"] = [{"event_type": h["event_type"], "from_status": h["from_status"], "to_status": h["to_status"],
                                "actor": h["actor"] if v.is_staff else ("vous" if h["actor"] == v.username else "équipe ReLoop"), "detail": h["detail"] if v.is_staff else {},
@@ -118,11 +142,14 @@ class RepairService:
 
     # ---- correspondance ----------------------------------------------------------------------------------------
     def run_matching(self, rid: uuid.UUID, v: Viewer, cid: str, system: bool = False) -> None:
-        """Recalcule les propositions. Si catalogue/inventaire sont injoignables, la demande reste en l'état avec un message : on peut relancer."""
+        """Recalcule les propositions de CHAQUE besoin encore non couvert (pièce principale et complémentaires). Si catalogue/inventaire sont injoignables, la demande reste en l'état
+        avec un message : on peut relancer. Un besoin déjà couvert (proposition acceptée, exemplaires réservés) n'est jamais recalculé ni défait."""
         with self.repo.connection() as c:
             row = self._load(c, rid, v)
+            covered = {a["need_category"] or None for a in self.repo.accepted_proposals(c, rid)}
         if row["status"] not in ("SUBMITTED", "MATCHED", "NO_MATCH"):
             raise Conflict("INVALID_STATE", f"la correspondance ne peut pas être relancée : demande « {row['status']} »")
+        needs = [n for n in needs_of(row) if n not in covered]
         try:
             products = self.n.products()
             wanted = {p["productId"] for p in products if p["status"] == "ACTIVE" and p["lifecycle"] == "PUBLISHED"
@@ -132,25 +159,26 @@ class RepairService:
             with self.repo.connection() as c:
                 self.repo.set_match_error(c, rid, f"Recherche impossible pour le moment ({e}). Réessayez dans un instant.")
             return
-        proposals, excluded, considered = match(row["equipment_model"], row["category"], row["budget_cents"], products, units)
+        proposals, excluded, considered = match_needs(row["equipment_model"], needs, row["budget_cents"], products, units, row["quantity"])
         actor = "système" if system else v.username
         with self.repo.connection() as c, c.transaction():
             cur = self._load(c, rid, v, lock=True)
             if cur["status"] not in ("SUBMITTED", "MATCHED", "NO_MATCH"):
                 raise Conflict("INVALID_STATE", f"la demande a changé entre-temps (« {cur['status']} »)")
-            status = "MATCHED" if proposals else "NO_MATCH"
+            status = "MATCHED" if (proposals or covered) else "NO_MATCH"
             report = {"considered_products": considered, "wanted_model": row["equipment_model"],
-                      "excluded": [{"product_id": e.product_id, "product_sku": e.product_sku, "product_name": e.product_name, "reasons": e.reasons} for e in excluded]}
-            if same_round(cur, self.repo.proposals_of(c, rid), status, report, proposals):
+                      "excluded": [{"product_id": e.product_id, "product_sku": e.product_sku, "product_name": e.product_name, "reasons": e.reasons,
+                                    **({"need_category": e.need_category} if e.need_category else {})} for e in excluded]}
+            if same_round(cur, [p for p in self.repo.proposals_of(c, rid) if p["status"] != "ACCEPTED"], status, report, proposals):
                 if cur["match_error"]:
                     self.repo.set_match_error(c, rid, None)
                 return          # rien n'a changé : ni nouveau tour, ni ligne d'historique, ni événement
-            # une nouvelle recherche ouvre un nouveau tour : tout l'ancien (ouvert, refusé ou devenu indisponible) est remplacé ; l'historique garde la trace
+            # une nouvelle recherche ouvre un nouveau tour : l'ancien (ouvert, refusé ou devenu indisponible) est remplacé ; l'historique garde la trace
             self.repo.supersede_for_new_round(c, rid)
             for i, p in enumerate(proposals, 1):
                 self.repo.insert_proposal(c, rid, i, p)
             self.repo.set_matched(c, rid, status, report)
-            self.repo.history(c, rid, "MATCHED", cur["status"], status, actor, {"proposals": len(proposals), "excluded": len(excluded), "considered_products": considered})
+            self.repo.history(c, rid, "MATCHED", cur["status"], status, actor, {"proposals": len(proposals), "excluded": len(excluded), "considered_products": considered, "needs": needs})
             self.repo.outbox(c, "repair.matched", rid, {"status": status, "proposals": len(proposals), "excluded": len(excluded)}, cid)
 
     SYSTEM = Viewer("system", "système", frozenset({"admin"}))   # acteur technique de la surveillance : jamais exposé par l'API
@@ -169,7 +197,7 @@ class RepairService:
         units = self.n.certified_units(wanted)
         changed = 0
         for r in rows:
-            proposals, _, _ = match(r["equipment_model"], r["category"], r["budget_cents"], products, units)
+            proposals, _, _ = match_needs(r["equipment_model"], needs_of(r), r["budget_cents"], products, units, r["quantity"])
             if not proposals:
                 continue
             try:
@@ -183,41 +211,52 @@ class RepairService:
     def detail(self, rid: uuid.UUID, v: Viewer) -> dict:
         with self.repo.connection() as c:
             row = self._load(c, rid, v)
-        if row["status"] == "ACCEPTED":
+        if row["status"] in ("ACCEPTED", "MATCHED"):
             self._reconcile(rid, v)
         with self.repo.connection() as c:
             return self._view(c, self._load(c, rid, v), v)
 
-    def list(self, v: Viewer, status: str | None, page: int, page_size: int) -> dict:
+    def list(self, v: Viewer, status: str | None, page: int, page_size: int, urgency: str | None = None, overdue: bool = False, sort: str | None = None) -> dict:
         where, params = ["1=1"], []
         if not v.is_staff:
             where.append("created_by = %s"); params.append(v.sub)
         if status:
             where.append("status = %s"); params.append(status)
+        if urgency:
+            where.append("urgency = %s"); params.append(urgency)
+        if overdue:
+            where.append("due_date < current_date AND status IN ('SUBMITTED','MATCHED','NO_MATCH','ACCEPTED')")
         with self.repo.connection() as c:
             total = self.repo.count_requests(c, ' AND '.join(where), params)
-            rows = self.repo.page_requests(c, ' AND '.join(where), params, page_size, (page - 1) * page_size)
+            rows = self.repo.page_requests(c, ' AND '.join(where), params, page_size, (page - 1) * page_size, priority=sort == "priority")
             return {"items": [self._view(c, r, v, full=False) for r in rows], "total": total, "page": page, "page_size": page_size}
 
     def _reconcile(self, rid: uuid.UUID, v: Viewer) -> None:
-        """Une demande ACCEPTED dont l'exemplaire a été rendu au stock (expiration, libération manuelle) redevient MATCHED : jamais d'acceptation fantôme."""
+        """Une proposition acceptée dont un exemplaire a été rendu au stock (expiration, libération manuelle) redevient indisponible ; une demande ACCEPTED repasse alors MATCHED :
+        jamais d'acceptation fantôme, et jamais de couverture déclarée sur un exemplaire qui n'est plus réservé."""
         with self.repo.connection() as c:
-            p = self.repo.accepted_proposal(c, rid)
-        if not p:
-            return
-        try:
-            unit = self.n.unit(str(p["unit_id"]))
-        except Upstream:
-            return  # inventaire injoignable : on ne modifie rien sur une information absente
-        if unit and unit["status"] in ("RESERVED", "INSTALLED"):
+            accepted = self.repo.accepted_proposals(c, rid)
+        lost = []
+        for p in accepted:
+            for uid in unit_ids_of(p):
+                try:
+                    unit = self.n.unit(uid)
+                except Upstream:
+                    return  # inventaire injoignable : on ne modifie rien sur une information absente
+                if not (unit and unit["status"] in ("RESERVED", "INSTALLED")):
+                    lost.append((p, unit["status"] if unit else "inconnu"))
+                    break
+        if not lost:
             return
         with self.repo.connection() as c, c.transaction():
             cur = self.repo.request_status_for_update(c, rid)
-            if cur["status"] != "ACCEPTED":
+            if cur["status"] not in ("ACCEPTED", "MATCHED"):
                 return
-            self.repo.mark_unavailable(c, p["id"])
-            self.repo.set_status(c, rid, "MATCHED")
-            self.repo.history(c, rid, "RESERVATION_LOST", "ACCEPTED", "MATCHED", "système", {"unit_status": unit["status"] if unit else "inconnu"})
+            for p, unit_status in lost:
+                self.repo.mark_unavailable(c, p["id"])
+                self.repo.history(c, rid, "RESERVATION_LOST", cur["status"], "MATCHED", "système", {"unit_status": unit_status, "need_category": p["need_category"]})
+            if cur["status"] == "ACCEPTED":
+                self.repo.set_status(c, rid, "MATCHED")
             self.repo.outbox(c, "repair.matched", rid, {"status": "MATCHED", "reason": "RESERVATION_LOST"})
 
     # ---- décisions utilisateur -----------------------------------------------------------------------------------
@@ -226,11 +265,11 @@ class RepairService:
             raise PermissionError()  # logistics / analyst : lecture seule sur les décisions client
 
     def _already_accepted(self, c, rid: uuid.UUID, pid: uuid.UUID) -> bool:
-        """La même décision est déjà enregistrée (double clic, renvoi) : on la rejoue, et surtout on ne rend pas son exemplaire."""
-        acc = self.repo.accepted_proposal(c, rid)
-        return acc is not None and acc["id"] == pid
+        """La même décision est déjà enregistrée (double clic, renvoi) : on la rejoue, et surtout on ne rend pas ses exemplaires."""
+        return any(a["id"] == pid for a in self.repo.accepted_proposals(c, rid))
 
     def accept(self, rid: uuid.UUID, pid: uuid.UUID, v: Viewer, idem_key: str, cid: str) -> dict:
+        """Accepte UNE proposition = couvre UN besoin (réserve tous ses exemplaires : quantité). La demande passe ACCEPTED quand TOUS les besoins sont couverts ; avant, elle reste MATCHED."""
         self._decider(v)
         with self.repo.connection() as c:
             row = self._load(c, rid, v)
@@ -245,35 +284,53 @@ class RepairService:
             raise Conflict("INVALID_STATE", f"acceptation impossible : demande « {row['status']} »")
         if prop["status"] != "PROPOSED":
             raise Conflict("PROPOSAL_NOT_OPEN", f"cette proposition n'est plus ouverte (« {prop['status']} »)")
-        try:  # 1. réservation de l'exemplaire (idempotente : même clé + même exemplaire + même réparation = même résultat)
-            unit = self.n.reserve_unit(str(prop["unit_id"]), str(rid), f"accept-{pid}")
+        units = unit_ids_of(prop)
+        reservations: list[str] = []
+        done: list[str] = []
+        try:  # 1. réservation de CHAQUE exemplaire (idempotente : même clé + même exemplaire + même réparation = même résultat)
+            for i, uid in enumerate(units):
+                unit = self.n.reserve_unit(uid, str(rid), f"accept-{pid}" if i == 0 else f"accept-{pid}-{i}")
+                reservations.append(unit["reservation_id"])
+                done.append(uid)
         except Refused as e:
             if e.status == 409:
                 with self.repo.connection() as c:
                     if self._already_accepted(c, rid, pid):
                         return self.detail(rid, v)
+                for uid in done:                      # une réservation partielle est défaite : on ne garde jamais « 2 exemplaires sur 3 »
+                    try:
+                        self.n.release_unit(uid, "PARTIAL_ACCEPTANCE")
+                    except (Upstream, Refused):
+                        log.error("exemplaire à libérer manuellement", extra={"unit_id": uid, "repair_id": str(rid)})
                 with self.repo.connection() as c, c.transaction():
                     self.repo.mark_unavailable_if_proposed(c, pid)
-                    self.repo.history(c, rid, "PROPOSAL_UNAVAILABLE", row["status"], row["status"], v.username, {"proposal_id": str(pid), "code": e.code})
+                    self.repo.history(c, rid, "PROPOSAL_UNAVAILABLE", row["status"], row["status"], v.username, {"proposal_id": str(pid), "code": e.code, "need_category": prop["need_category"]})
                 raise Conflict("PROPOSAL_UNAVAILABLE", "cet exemplaire vient d'être attribué à quelqu'un d'autre ou n'est plus disponible : relancez la recherche pour obtenir de nouvelles propositions") from e
             raise
-        # 2. décision enregistrée (si une autre décision a gagné entre-temps, on rend l'exemplaire)
+        # 2. décision enregistrée (si une autre décision a gagné entre-temps, on rend les exemplaires)
         try:
             with self.repo.connection() as c, c.transaction():
                 cur = self._load(c, rid, v, lock=True)
                 if not self._already_accepted(c, rid, pid):
                     if cur["status"] != "MATCHED":
                         raise Conflict("INVALID_STATE", f"la demande a changé entre-temps (« {cur['status']} »)")
-                    self.repo.accept_proposal(c, pid, unit["reservation_id"])
-                    self.repo.supersede_other_proposals(c, rid, pid)
-                    self.repo.set_status(c, rid, "ACCEPTED")
-                    self.repo.history(c, rid, "ACCEPTED", "MATCHED", "ACCEPTED", v.username, {"proposal_id": str(pid), "unit_serial": prop["unit_serial"], "on_behalf": row["created_by"] != v.sub})
-                    self.repo.outbox(c, "repair.accepted", rid, {"proposal_id": str(pid), "product_id": prop["product_id"], "unit_id": str(prop["unit_id"]), "grade": prop["grade"]}, cid)
+                    self.repo.accept_proposal(c, pid, reservations[0])
+                    self.repo.supersede_other_proposals(c, rid, pid, prop["need_category"])
+                    covered = {a["need_category"] or None for a in self.repo.accepted_proposals(c, rid)}
+                    complete = all(n in covered for n in needs_of(cur))
+                    if complete:
+                        self.repo.set_status(c, rid, "ACCEPTED")
+                    self.repo.history(c, rid, "ACCEPTED" if complete else "NEED_COVERED", "MATCHED", "ACCEPTED" if complete else "MATCHED", v.username,
+                                      {"proposal_id": str(pid), "unit_serial": prop["unit_serial"], "need_category": prop["need_category"], "units": len(units), "complete": complete,
+                                       "on_behalf": row["created_by"] != v.sub})
+                    self.repo.outbox(c, "repair.accepted", rid, {"proposal_id": str(pid), "product_id": prop["product_id"], "unit_id": str(prop["unit_id"]), "grade": prop["grade"],
+                                                                 "need_category": prop["need_category"], "complete": complete}, cid)
         except Conflict:
-            try:
-                self.n.release_unit(str(prop["unit_id"]), "ACCEPTANCE_LOST_RACE")
-            except (Upstream, Refused):
-                log.error("exemplaire à libérer manuellement", extra={"unit_id": str(prop["unit_id"]), "repair_id": str(rid)})
+            for uid in units:
+                try:
+                    self.n.release_unit(uid, "ACCEPTANCE_LOST_RACE")
+                except (Upstream, Refused):
+                    log.error("exemplaire à libérer manuellement", extra={"unit_id": uid, "repair_id": str(rid)})
             raise
         return self.detail(rid, v)
 
@@ -294,17 +351,18 @@ class RepairService:
         self._decider(v)
         with self.repo.connection() as c:
             row = self._load(c, rid, v)
-            acc = self.repo.accepted_proposal(c, rid)
+            accepted = self.repo.accepted_proposals(c, rid)
         if row["status"] == "CANCELLED":
             return self.detail(rid, v)
         if row["status"] not in OPEN_STATES:
             raise Conflict("INVALID_STATE", f"annulation impossible : demande « {row['status']} »")
-        if acc:  # on rend l'exemplaire D'ABORD : si l'inventaire est injoignable, la demande n'est pas annulée (nouvelle tentative possible)
-            try:
-                self.n.release_unit(str(acc["unit_id"]), "REPAIR_CANCELLED")
-            except Refused as e:
-                if e.status != 409:
-                    raise
+        for acc in accepted:  # on rend les exemplaires D'ABORD : si l'inventaire est injoignable, la demande n'est pas annulée (nouvelle tentative possible)
+            for uid in unit_ids_of(acc):
+                try:
+                    self.n.release_unit(uid, "REPAIR_CANCELLED")
+                except Refused as e:
+                    if e.status != 409:
+                        raise
         with self.repo.connection() as c, c.transaction():
             cur = self._load(c, rid, v, lock=True)
             if cur["status"] == "CANCELLED":    # double envoi simultané : l'autre requête a déjà tout écrit
@@ -318,18 +376,23 @@ class RepairService:
         return self.detail(rid, v)
 
     def complete(self, rid: uuid.UUID, v: Viewer, installed_on: str | None, cid: str) -> dict:
+        """Clôture = consommation réelle : TOUS les exemplaires réservés (un par besoin, quantité comprise) sont installés sur l'équipement. Exige que tous les besoins soient couverts."""
         if not (v.roles & CAN_COMPLETE):
             raise PermissionError()
         with self.repo.connection() as c:
             row = self._load(c, rid, v)
-            acc = self.repo.accepted_proposal(c, rid)
+            accepted = self.repo.accepted_proposals(c, rid)
         if row["status"] == "COMPLETED":
             return self.detail(rid, v)
-        if row["status"] != "ACCEPTED" or not acc:
+        if row["status"] != "ACCEPTED" or not accepted:
             raise Conflict("INVALID_STATE", f"clôture impossible : demande « {row['status']} »")
         target = (installed_on or f"{row['equipment_model']}" + (f" n° {row['equipment_serial']}" if row["equipment_serial"] else "")).strip()
+        installed = []
         try:
-            self.n.install_unit(str(acc["unit_id"]), str(rid), target)  # la pièce sort du stock : l'exemplaire est INSTALLED sur cet équipement
+            for acc in accepted:
+                for uid in unit_ids_of(acc):
+                    self.n.install_unit(uid, str(rid), target)  # la pièce sort du stock : l'exemplaire est INSTALLED sur cet équipement
+                    installed.append(uid)
         except Refused as e:
             raise Conflict("INSTALLATION_REFUSED", f"l'inventaire refuse l'installation : {e.message}") from e
         with self.repo.connection() as c, c.transaction():
@@ -339,8 +402,8 @@ class RepairService:
             if cur["status"] != "ACCEPTED":
                 raise Conflict("INVALID_STATE", f"la demande a changé entre-temps (« {cur['status']} »)")
             self.repo.set_completed(c, rid)
-            self.repo.history(c, rid, "COMPLETED", cur["status"], "COMPLETED", v.username, {"installed_on": target, "unit_serial": acc["unit_serial"]})
-            self.repo.outbox(c, "repair.completed", rid, {"product_id": acc["product_id"], "unit_id": str(acc["unit_id"])}, cid)
+            self.repo.history(c, rid, "COMPLETED", cur["status"], "COMPLETED", v.username, {"installed_on": target, "unit_serial": accepted[0]["unit_serial"], "units_installed": len(installed)})
+            self.repo.outbox(c, "repair.completed", rid, {"product_id": accepted[0]["product_id"], "unit_id": str(accepted[0]["unit_id"]), "units": installed}, cid)
         return self.detail(rid, v)
 
     # ---- modèles d'équipement connus (issus du catalogue : rien d'inventé) -------------------------------------------

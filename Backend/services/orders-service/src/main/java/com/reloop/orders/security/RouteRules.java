@@ -25,4 +25,21 @@ class RouteRules {
     @Bean @Order(7) RouteRule readOffers() { return new RouteRule(HttpMethod.GET, "/v1/offers", ORDER_READERS); }
     @Bean @Order(7) RouteRule publishOffers() { return new RouteRule(HttpMethod.PUT, "/v1/offers", "admin"); }
     @Bean @Order(7) RouteRule diagnostics() { return new RouteRule(HttpMethod.GET, "/v1/diagnostics", "admin"); }
+    @Bean @Order(8) RouteRule deliveriesRead() { return new RouteRule(HttpMethod.GET, "/v1/deliveries/**", "admin", "logistics", "analyst", "courier"); }
+    @Bean @Order(8) RouteRule deliveriesList() { return new RouteRule(HttpMethod.GET, "/v1/deliveries", "admin", "logistics", "analyst", "courier"); }
+    @Bean @Order(8) RouteRule deliveryReady() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/ready", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveryAssign() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/assign", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveryReassign() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/reassign", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveryUnassign() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/unassign", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveryReturn() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/return", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveriesReturnReceive() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/return/receive", "admin", "logistics"); }
+    @Bean @Order(8) RouteRule deliveryPickup() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/pickup", "courier"); }
+    @Bean @Order(8) RouteRule deliveryStart() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/start", "courier"); }
+    @Bean @Order(8) RouteRule deliveryConfirm() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/confirm", "courier"); }
+    @Bean @Order(8) RouteRule deliveryIncident() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/incident", "courier"); }
+    @Bean @Order(9) RouteRule couriersRead() { return new RouteRule(HttpMethod.GET, "/v1/couriers", "admin", "logistics", "analyst"); }
+    @Bean @Order(9) RouteRule couriersMe() { return new RouteRule(HttpMethod.GET, "/v1/couriers/me", "courier"); }
+    @Bean @Order(9) RouteRule couriersAvailability() { return new RouteRule(HttpMethod.PUT, "/v1/couriers/me/availability", "courier"); }
+    @Bean @Order(9) RouteRule couriersAdmin() { return new RouteRule(HttpMethod.POST, "/v1/couriers", "admin"); }
+    @Bean @Order(9) RouteRule couriersActive() { return new RouteRule(HttpMethod.PUT, "/v1/couriers/*/active", "admin"); }
 }

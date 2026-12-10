@@ -124,3 +124,77 @@ def test_a_code_a_refresh_token_and_a_logout_sent_at_once_are_used_once():
     _, codes = burst(lambda: httpx.post(f"{BASE}/logout", json=out, timeout=30))
     assert codes == [204] * 6, codes
     assert httpx.post(f"{BASE}/refresh", json=out, timeout=30).status_code == 400
+
+
+# ---- livraison (ADR-031) : chaque action envoyée au même instant n'a qu'un seul effet ----------------------------------------------------------------
+def _delivery_events(su, did, event_type):
+    with su.cursor() as cur:
+        cur.execute("SELECT count(*) FROM orders.shipment_events WHERE shipment_id = %s AND event_type = %s", (did, event_type))
+        return cur.fetchone()[0]
+
+
+def test_the_same_courier_identity_created_at_once_makes_one_profile(tokens):
+    body = {"display_name": "TST-COURIER-" + uuid.uuid4().hex[:8], "zones": ["75"], "capacity": 2, "identity_subject": "burst-" + uuid.uuid4().hex}
+    answers, codes = burst(lambda: httpx.post(f"{ORDERS}/v1/couriers", json=body, headers=auth(tokens["admin"]), timeout=30))
+    assert codes.count(200) == 1 and set(codes) <= {200, 409}, codes
+
+
+def test_two_couriers_assigned_at_once_only_one_assignment_wins(tokens, make_product, su):
+    from test_deliveries import act, ready_delivery
+
+    _, _, did = ready_delivery(tokens, make_product)
+    counter = iter(range(1000))
+
+    def attempt():
+        return act(tokens, "logistics", did, "assign", {"courier_id": 1 if next(counter) % 2 == 0 else 2, "reason": "course"})
+
+    answers, codes = burst(attempt)
+    assert codes.count(200) >= 1 and set(codes) <= {200, 409}, codes
+    assert _delivery_events(su, did, "ASSIGNED") == 1, "une seule affectation enregistrée, jamais deux livreurs pour la même livraison"
+    with su.cursor() as cur:
+        cur.execute("SELECT count(*) FROM orders.shipments WHERE id = %s AND status = 'ASSIGNED' AND courier_id IS NOT NULL", (did,))
+        assert cur.fetchone()[0] == 1
+
+
+def test_delivery_actions_sent_at_once_act_once(tokens, make_product, su):
+    from test_deliveries import act, assigned_delivery, ready_delivery
+    from test_delivery import paid_order, transition
+
+    # ready
+    pid, oid = paid_order(tokens, make_product)
+    transition(tokens, oid, "PREPARING")
+    from test_deliveries import delivery_id
+    did = delivery_id(tokens, oid)
+    answers, codes = burst(lambda: act(tokens, "logistics", did, "ready"))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "READY") == 1, codes
+    # assign, reassign, unassign
+    answers, codes = burst(lambda: act(tokens, "logistics", did, "assign", {"courier_id": 1, "reason": "course"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "ASSIGNED") == 1, codes
+    answers, codes = burst(lambda: act(tokens, "logistics", did, "reassign", {"courier_id": 2, "reason": "course"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "REASSIGNED") == 1, codes
+    answers, codes = burst(lambda: act(tokens, "logistics", did, "unassign", {"reason": "course"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "UNASSIGNED") == 1, codes
+    assert act(tokens, "logistics", did, "assign", {"courier_id": 1, "reason": "reprise"}).status_code == 200
+    # pickup : le stock n'est consommé qu'une fois
+    answers, codes = burst(lambda: act(tokens, "courier", did, "pickup"))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "PICKED_UP") == 1, codes
+    after = stock_of(tokens["analyst"], pid)
+    assert (after["quantity_on_hand"], after["quantity_reserved"]) == (3, 0), "consommé une seule fois"
+    # start, incident, retry, confirm
+    answers, codes = burst(lambda: act(tokens, "courier", did, "start"))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "IN_DELIVERY") == 1, codes
+    answers, codes = burst(lambda: act(tokens, "courier", did, "incident", {"kind": "CUSTOMER_ABSENT"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "FAILED_ATTEMPT") == 1, codes
+    with su.cursor() as cur:
+        cur.execute("SELECT attempts FROM orders.shipments WHERE id = %s", (did,))
+        assert cur.fetchone()[0] == 1, "une seule tentative comptée"
+    assert act(tokens, "courier", did, "start").status_code == 200
+    answers, codes = burst(lambda: act(tokens, "courier", did, "confirm", {"received_by": "Accueil"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did, "DELIVERED") == 1, codes
+    # retour : une autre livraison menée jusqu'au retour
+    _, oid2, did2 = assigned_delivery(tokens, make_product)
+    assert act(tokens, "courier", did2, "pickup").status_code == 200
+    answers, codes = burst(lambda: act(tokens, "logistics", did2, "return", {"reason": "client injoignable"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did2, "RETURN_STARTED") == 1, codes
+    answers, codes = burst(lambda: act(tokens, "logistics", did2, "return/receive", {"qc": "OK"}))
+    assert set(codes) <= {200, 409} and _delivery_events(su, did2, "RETURNED") == 1, codes

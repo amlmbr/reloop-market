@@ -43,7 +43,7 @@ def route_of(path: str) -> str:
 TARGET = dict(_map(ROUTES, "reloop_target"))
 PORTS = {"catalog": 8004, "orders": 8001, "inventory": 8002, "payment": 8003, "insights": 8005, "repairs": 8006, "assistant": 8007, "auth": 8008}
 EXPECTED = [  # (début du chemin, route) : la table de l'ancienne gateway Spring, reprise ligne à ligne
-    ("/v1/auth", "auth"), ("/v1/catalog", "catalog"), ("/v1/orders", "orders"), ("/v1/offers", "orders"), ("/v1/customers", "orders"), ("/v1/diagnostics", "orders"),
+    ("/v1/auth", "auth"), ("/v1/catalog", "catalog"), ("/v1/orders", "orders"), ("/v1/offers", "orders"), ("/v1/customers", "orders"), ("/v1/deliveries", "orders"), ("/v1/couriers", "orders"), ("/v1/diagnostics", "orders"),
     ("/v1/warehouses", "inventory"), ("/v1/inventory", "inventory"), ("/v1/availability", "inventory"), ("/v1/payments", "payment"),
     ("/v1/dashboard", "insights"), ("/v1/alerts", "insights"), ("/v1/repairs", "repairs"), ("/v1/recommendations", "repairs"), ("/v1/assistant", "assistant"), ("/v1/customer-assistant", "assistant"),
 ]

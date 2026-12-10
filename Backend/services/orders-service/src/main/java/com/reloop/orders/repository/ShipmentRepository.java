@@ -39,28 +39,44 @@ public class ShipmentRepository {
                             INSERT INTO shipments (order_id, ticket_number)
                             SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM shipments WHERE order_id = ?)
                             ON CONFLICT (ticket_number) DO NOTHING""").params(orderId, tickets.get(), orderId).update();
-            if (inserted == 1 || find(orderId).isPresent()) return;
+            if (inserted == 1) {
+                jdbc.sql("""
+                        INSERT INTO shipment_lines (shipment_id, order_item_id, quantity)
+                        SELECT s.id, i.id, i.quantity FROM shipments s JOIN order_items i ON i.order_id = s.order_id WHERE s.order_id = ?
+                        ON CONFLICT DO NOTHING""").param(orderId).update();
+                return;
+            }
+            if (find(orderId).isPresent()) return;
         }
         throw new IllegalStateException("commande " + orderId + " : aucun numéro de ticket libre après 8 tirages");
     }
 
     public int markPickedUp(long orderId) {
-        return jdbc.sql("UPDATE shipments SET status = 'PICKED_UP', picked_up_at = now() WHERE order_id = ? AND status = 'TICKET_ISSUED'").param(orderId).update();
+        return jdbc.sql("UPDATE shipments SET status = 'PICKED_UP', picked_up_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED')").param(orderId).update();
     }
 
     public int markDelivered(long orderId) {
-        return jdbc.sql("UPDATE shipments SET status = 'DELIVERED', delivered_at = now() WHERE order_id = ? AND status = 'PICKED_UP'").param(orderId).update();
+        return jdbc.sql("UPDATE shipments SET status = 'DELIVERED', delivered_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('PICKED_UP','IN_DELIVERY')").param(orderId).update();
     }
 
     /** Enregistre la demande d'annulation et son motif (une seule fois, et seulement avant la prise en charge). */
     public int requestCancel(long orderId, String code, String text, String actor) {
         return jdbc.sql("""
                 UPDATE shipments SET cancel_reason_code = ?, cancel_reason_text = ?, cancel_requested_by = ?, cancel_requested_at = now()
-                WHERE order_id = ? AND status = 'TICKET_ISSUED' AND cancel_requested_at IS NULL""").params(code, text, actor, orderId).update();
+                WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED') AND cancel_requested_at IS NULL""").params(code, text, actor, orderId).update();
     }
 
     public int completeCancel(long orderId) {
-        return jdbc.sql("UPDATE shipments SET status = 'CANCELLED', cancelled_at = now() WHERE order_id = ? AND status = 'TICKET_ISSUED' AND cancel_requested_at IS NOT NULL")
+        int n = jdbc.sql("UPDATE shipments SET status = 'CANCELLED', cancelled_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED') AND cancel_requested_at IS NOT NULL")
                 .param(orderId).update();
+        if (n == 1) recordEvent(orderId, "CANCELLED", null, "CANCELLED", "system", "system", null, null);
+        return n;
+    }
+
+    /** Événement de livraison pour le chemin historique (expédition directe par la logistique) et l'annulation, sans passer par le service de livraison. */
+    public void recordEvent(long orderId, String type, String from, String to, String actor, String role, Long courierId, String reason) {
+        jdbc.sql("""
+                INSERT INTO shipment_events (shipment_id, event_type, from_status, to_status, actor, actor_role, courier_id, reason)
+                SELECT s.id, ?, ?, ?, ?, ?, ?, ? FROM shipments s WHERE s.order_id = ?""").params(type, from, to, actor, role, courierId, reason, orderId).update();
     }
 }

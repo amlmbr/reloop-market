@@ -445,3 +445,15 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - Téléphone : l'assistant devient une pastille ronde avec icône (sur Android, `position: fixed` n'existe pas : l'ancien bouton s'étirait sur toute la largeur) ; tablette et bureau : icône + « Assistant ».
 - Régression complète sur la pile réelle : preuves dans `docs/evidence/regression-react-native-pur-20261210.txt` (services 394, repairs 74, assistant 116, auth 77, data 39, db 143, navigateur 186/187 puis corrigé).
 - Guide détaillé de toutes les fonctionnalités, services et interfaces : `docs/guide-fonctionnalites-et-interfaces.md`.
+
+## Livraison, livreurs et affectation — backend (2026-12-10)
+- Réalisé et vérifié : migration orders V4, machine à états, livreurs (rôle `courier`, profil rapproché de l'identité), affectation concurrente sûre, tentatives / incidents / retours, quantités, rejeu par clé, proposition expliquée, API `/v1/deliveries` et `/v1/couriers`, contrat OpenAPI, tests (JUnit 10, intégration 11 + 3 simultanés, contrats 53). Décision : `docs/adr/ADR-031-livraison-livreurs-et-affectation.md`. Inventaire : `docs/inventaire-etat-initial-20261210.md`.
+- Non fait à ce stade : interfaces (Livraisons du back-office, suivi client enrichi, espace livreur), événements Kafka de livraison, remise en stock d'un retour.
+
+## Livraison : interfaces (2026-12-10)
+- Réalisé et vérifié : rubrique **Livraisons** du back-office (compteurs réels par état, recherche et filtres par l'API, liste, détail avec historique, sélection du livreur, proposition expliquée, affectation / réaffectation / retrait avec motif, retours), **espace livreur** (téléphone : mes missions, disponibilité, prise en charge, début, confirmation, incident avec nouvelle tentative, historique), suivi **client** enrichi (prête, affectée sans identité du livreur, en livraison, tentative échouée avec son type, retour). React Native pur. Droits : `docs/architecture/matrice-roles-et-actions.md`.
+- Tests : e2e navigateur `admin-deliveries.spec.ts` (2) et `customer-delivery.spec.ts` (3, dont le suivi client), tests unitaires des règles d'affichage (37 au total côté back-office). Android natif de l'espace livreur : **non exécuté** (client `reloop-admin-mobile` préparé dans le realm, aucun build de l'application d'administration).
+
+## Réparations : besoin complété et couverture par pièce (2026-12-10)
+- Réalisé : migration repairs V3 et stock V4, correspondance et acceptation **par besoin**, quantité, urgence, échéance, documents (références), contrat OpenAPI, formulaire client (étape « Détails »), détail client (pièces, couverture, étapes), atelier (priorité, filtres, couverture). Décision : `docs/adr/ADR-032-besoin-de-reparation-et-couverture-par-piece.md`.
+- Vérifié : unitaires repairs-service 103, intégration `test_repair_needs.py` 7/7 et `test_units.py` ; non-régression repairs en cours (voir la preuve de régression finale). Non fait : responsable d'atelier, téléversement de fichiers, budget global du dossier.

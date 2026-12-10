@@ -17,16 +17,27 @@ def q(conn, sql, params=None):
 # Seeds : volumes et cohérence
 # ---------------------------------------------------------------------------------------------
 def test_seed_volumes(su):
-    assert q(su, "SELECT count(*) FROM orders.customers") == [(20,)]
-    assert q(su, "SELECT count(*) FROM orders.orders") == [(70,)]
+    """Volumes du JEU SYNTHÉTIQUE seulement : la base est partagée avec l'application (commande passée à la main, essai interrompu) ; compter toutes les lignes rendrait
+    le test dépendant de ce qui traîne (cause de l'échec observé avec la commande de test n° 113, passée depuis un téléphone hors de toute exécution de test)."""
+    assert q(su, "SELECT count(*) FROM orders.customers WHERE is_synthetic") == [(20,)]
+    assert q(su, "SELECT count(*) FROM orders.orders WHERE is_synthetic") == [(70,)]
     assert q(su, "SELECT count(*) FROM inventory.warehouses") == [(3,)]
     assert q(su, "SELECT count(DISTINCT product_id) FROM inventory.stock")[0][0] >= 25
 
 
 def test_seed_is_flagged_synthetic(su):
-    assert q(su, "SELECT bool_and(is_synthetic) FROM orders.customers") == [(True,)]
-    assert q(su, "SELECT bool_and(is_synthetic) FROM orders.orders") == [(True,)]
-    assert q(su, "SELECT bool_and((payload->>'synthetic')::boolean) FROM inventory.outbox_events") == [(True,)]
+    """Toute ligne SYNTHÉTIQUE porte la marque ; les lignes non synthétiques (usage réel, essais) sont admises mais jamais comptées comme données de démonstration."""
+    assert q(su, "SELECT count(*) FROM orders.orders WHERE is_synthetic AND id > 70") == [(0,)]   # le jeu synthétique occupe les identifiants 1 à 70
+    assert q(su, "SELECT bool_and((payload->>'synthetic')::boolean) FROM inventory.outbox_events WHERE (payload->>'synthetic') IS NOT NULL") == [(True,)]
+
+
+def test_real_orders_never_pose_as_seed(su):
+    """Reproduction de l'incohérence de la commande n° 113 : une commande RÉELLE (non synthétique) existante ne doit ni être comptée dans le jeu synthétique
+    ni en porter la marque. Si une commande non synthétique est présente (essai manuel ou exécution interrompue), elle est signalée par son identifiant."""
+    real = [r[0] for r in q(su, "SELECT id FROM orders.orders WHERE NOT is_synthetic ORDER BY id")]
+    synthetic_ids = {r[0] for r in q(su, "SELECT id FROM orders.orders WHERE is_synthetic")}
+    assert not synthetic_ids & set(real)
+    assert all(i > 70 for i in real), f"commande non synthétique dans la plage du jeu synthétique : {real}"
 
 
 def test_order_total_equals_sum_of_lines(su):

@@ -7,6 +7,9 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py order <customer|customer_b> <product_id> <qty>  -> crée une commande pour ce client, imprime {id,status}
   helper.py orders-count <product_id>  -> nombre de commandes contenant ce produit
   helper.py ship <order_id>            -> la logistique passe la commande en préparation puis expédiée (le livreur prend le colis)
+  helper.py prepare <order_id>         -> la logistique passe la commande en préparation (la livraison peut alors être déclarée prête)
+  helper.py delivery-steps <order_id> <étapes>  -> joue des étapes de livraison par l'API : ready, assign, pickup, start, incident, retry, confirm (séparées par des virgules)
+  helper.py delivery-id <order_id>     -> identifiant de la livraison d'une commande
   helper.py customer                   -> crée un client commercial d'essai (non synthétique, purgé par cleanup)
   helper.py orders-since <heures>      -> nombre de commandes créées sur la période (lecture directe du service)
   helper.py order-created <id>         -> created_at (ISO UTC) d'une commande ; helper.py orders-window <from> <to> -> nombre de commandes dans [from, to[ (API)
@@ -14,7 +17,8 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py generate <scénario> [args] -> publie des événements synthétiques dans Kafka (générateur de la plateforme de données)
   helper.py repairs-setup              -> crée un modèle d'équipement, 3 pièces compatibles et leurs exemplaires certifiés (RL-TST-<exécution>-E2E-*)
   helper.py unit-status <unit_id>      -> état de l'exemplaire côté inventaire
-  helper.py repair-create <customer|customer_b> <modèle>  -> crée une demande de réparation (API) et imprime {id, status}
+  helper.py repair-create <customer|customer_b> <modèle> [urgence]  -> crée une demande de réparation (API) et imprime {id, status}
+  helper.py repair-overdue <id>        -> fait passer l'échéance de la demande dans le passé (simule le temps qui passe)
   helper.py unit-reserve <unit_id>     -> un autre acteur réserve l'exemplaire (compte de service)
   helper.py repair-status <id>         -> statut de la demande (lu par le personnel)
   helper.py offers-setup               -> 3 produits d'essai et 2 remises entre eux (les offres de démonstration ne sont pas touchées)
@@ -94,6 +98,30 @@ def main():
             r = httpx.post(f"{ORDERS}/v1/orders/{int(sys.argv[2])}/transitions", json={"to": target}, headers=auth(lg), timeout=60)
             r.raise_for_status()
         print(json.dumps({"id": int(sys.argv[2]), "status": r.json()["status"]}))
+    elif cmd == "prepare":
+        lg = kc.login("reloop-admin-web", "logistics.demo", pw).access_token
+        r = httpx.post(f"{ORDERS}/v1/orders/{int(sys.argv[2])}/transitions", json={"to": "PREPARING"}, headers=auth(lg), timeout=60)
+        r.raise_for_status()
+        print(json.dumps({"id": int(sys.argv[2]), "status": r.json()["status"]}))
+    elif cmd == "delivery-id":
+        lg = kc.login("reloop-admin-web", "logistics.demo", pw).access_token
+        items = httpx.get(f"{ORDERS}/v1/deliveries", params={"q": sys.argv[2]}, headers=auth(lg), timeout=30).json()["items"]
+        print(json.dumps({"id": next(d["id"] for d in items if d["order_id"] == int(sys.argv[2]))}))
+    elif cmd == "delivery-steps":
+        oid = int(sys.argv[2])
+        lg = kc.login("reloop-admin-web", "logistics.demo", pw).access_token
+        co = kc.login("reloop-admin-web", "courier.a", pw).access_token
+        items = httpx.get(f"{ORDERS}/v1/deliveries", params={"q": str(oid)}, headers=auth(lg), timeout=30).json()["items"]
+        did = next(d["id"] for d in items if d["order_id"] == oid)
+        last = None
+        for step in sys.argv[3].split(","):
+            tok, action, body = {"ready": (lg, "ready", {}), "assign": (lg, "assign", {"courier_id": 1, "reason": "essai de bout en bout"}), "pickup": (co, "pickup", {}),
+                                 "start": (co, "start", {}), "retry": (co, "start", {}), "incident": (co, "incident", {"kind": "CUSTOMER_ABSENT", "note": "personne sur place"}),
+                                 "confirm": (co, "confirm", {"received_by": "Accueil"})}[step]
+            r = httpx.post(f"{ORDERS}/v1/deliveries/{did}/{action}", json=body, headers=auth(tok), timeout=60)
+            r.raise_for_status()
+            last = r.json()["delivery"]["status"]
+        print(json.dumps({"delivery": did, "status": last}))
     elif cmd == "orders-count":
         with pg_superuser() as c:
             c.autocommit = True
@@ -164,10 +192,16 @@ def main():
     elif cmd == "repair-create":
         who, model = sys.argv[2], sys.argv[3]
         tok = kc.login("reloop-customer-web", "customer.a" if who == "customer" else "customer.b", pw).access_token
-        r = httpx.post("http://127.0.0.1:8006/v1/repairs", json={"equipment_model": model, "symptom": "Fuite constatée (test)"},
+        extra = {"urgency": sys.argv[4]} if len(sys.argv) > 4 else {}
+        r = httpx.post("http://127.0.0.1:8006/v1/repairs", json={"equipment_model": model, "symptom": "Fuite constatée (test)", **extra},
                        headers={**auth(tok), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=60)
         r.raise_for_status()
         print(json.dumps({"id": r.json()["id"], "status": r.json()["status"]}))
+    elif cmd == "repair-overdue":
+        with pg_superuser() as c:
+            c.autocommit = True
+            c.execute("UPDATE repairs.repair_requests SET due_date = current_date - 3 WHERE id = %s", (sys.argv[2],))
+        print(json.dumps({"id": sys.argv[2], "overdue": True}))
     elif cmd == "repair-status":
         tok = kc.login("reloop-admin-web", "admin.demo", pw).access_token
         r = httpx.get(f"http://127.0.0.1:8006/v1/repairs/{sys.argv[2]}", headers=auth(tok), timeout=30)

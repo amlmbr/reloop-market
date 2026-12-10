@@ -27,7 +27,7 @@ def test_security_scheme_and_roles_are_declared_everywhere():
     assert SPEC["components"]["securitySchemes"]["oidc"]["type"] == "openIdConnect"
     assert SPEC["security"] == [{"oidc": []}]
     assert [(p, m) for p, m, o in OPS if not o.get("x-roles") and not o.get("x-public")] == []
-    assert all(set(o["x-roles"]) <= {"admin", "catalog_manager", "analyst", "logistics", "sales", "customer", "service_account"} for _, _, o in OPS if not o.get("x-public"))
+    assert all(set(o["x-roles"]) <= {"admin", "catalog_manager", "analyst", "logistics", "sales", "customer", "service_account", "courier"} for _, _, o in OPS if not o.get("x-public"))
 
 
 def test_mutating_money_operations_require_idempotency_key():

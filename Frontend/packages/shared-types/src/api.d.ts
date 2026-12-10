@@ -1687,10 +1687,493 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Livraisons : liste filtrée, compteurs réels par état (le livreur ne voit que ses missions) */
+        get: operations["listDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Détail d'une livraison : lignes, historique, incidents, preuve (une livraison d'un autre livreur est introuvable) */
+        get: operations["getDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Proposition d'affectation expliquée (zone, disponibilité, capacité, charge) ; elle n'affecte rien */
+        get: operations["suggestCourier"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Livraison prête à partir (la commande doit être en préparation)
+         * @description TICKET_ISSUED -> READY. Rejouable.
+         */
+        post: operations["markDeliveryReady"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Affecter un livreur (une seule affectation concurrente gagne)
+         * @description READY -> ASSIGNED. Capacité et profil actif : règles dures ; hors zone ou hors disponibilité déclarée : motif obligatoire, conservé dans l'historique.
+         *     Une seconde affectation concurrente reçoit 409 ALREADY_ASSIGNED.
+         */
+        post: operations["assignCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/reassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Réaffecter une livraison (motif obligatoire, tracé)
+         * @description ASSIGNED -> ASSIGNED avec un autre livreur.
+         */
+        post: operations["reassignCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/unassign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Retirer l'affectation (motif obligatoire)
+         * @description ASSIGNED -> READY.
+         */
+        post: operations["unassignCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Lancer le retour d'un colis (après échec ou refus ; motif obligatoire)
+         * @description PICKED_UP | FAILED_ATTEMPT -> RETURNING.
+         */
+        post: operations["startDeliveryReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/return/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Réceptionner le colis retourné et le contrôler (aucune remise en stock automatique)
+         * @description RETURNING -> RETURNED ; la commande passe à RETURNED ; qc OK ou DAMAGED.
+         */
+        post: operations["receiveDeliveryReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/pickup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Le livreur prend le colis (consomme le stock réservé, annulation impossible ensuite)
+         * @description ASSIGNED -> PICKED_UP, par le livreur affecté seulement.
+         */
+        post: operations["pickupDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Début de livraison ou nouvelle tentative (3 tentatives au plus)
+         * @description PICKED_UP | FAILED_ATTEMPT -> IN_DELIVERY.
+         */
+        post: operations["startDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirmer la livraison (jamais plus que la quantité commandée)
+         * @description IN_DELIVERY -> DELIVERED ; la commande passe à DELIVERED. Livraison partielle refusée.
+         */
+        post: operations["confirmDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/incident": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signaler un incident : la tentative échoue
+         * @description IN_DELIVERY -> FAILED_ATTEMPT (type : client absent, adresse, colis abîmé, refus, autre).
+         */
+        post: operations["reportDeliveryIncident"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/couriers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Livreurs : profil, zones, capacité, disponibilité déclarée et charge */
+        get: operations["listCouriers"];
+        put?: never;
+        /** Créer un profil livreur (administration) ; l'identité Keycloak est rapprochée par son sujet, unique */
+        post: operations["createCourier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/couriers/{id}/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Activer ou désactiver un profil livreur (administration) */
+        put: operations["setCourierActive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/couriers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mon profil livreur (le rapprochement avec l'identité du jeton est vérifié côté serveur) */
+        get: operations["getMyCourierProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/couriers/me/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Déclarer ma disponibilité */
+        put: operations["setMyAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AvailabilityInput: {
+            available: boolean;
+        };
+        ReasonInput: {
+            reason?: string;
+        };
+        AssignInput: {
+            /** Format: int64 */
+            courier_id: number;
+            /** @description Obligatoire pour une réaffectation, ou une affectation hors zone / hors disponibilité déclarée */
+            reason?: string;
+        };
+        ReceiveReturnInput: {
+            /** @enum {string} */
+            qc: "OK" | "DAMAGED";
+            note?: string;
+        };
+        IncidentInput: {
+            /** @enum {string} */
+            kind: "CUSTOMER_ABSENT" | "ADDRESS_ISSUE" | "DAMAGED_PARCEL" | "REFUSED" | "OTHER";
+            /** @description Obligatoire pour OTHER */
+            note?: string;
+        };
+        ConfirmDeliveryInput: {
+            received_by?: string;
+            note?: string;
+            lines?: {
+                /** Format: int64 */
+                order_item_id: number;
+                delivered_quantity: number;
+            }[];
+        };
+        CourierInput: {
+            display_name: string;
+            phone?: string;
+            /** @description Départements desservis (2 premiers chiffres du code postal) */
+            zones: string[];
+            capacity?: number;
+            /** @description Sujet (sub) Keycloak du livreur ; unique */
+            identity_subject?: string;
+        };
+        Courier: {
+            /** Format: int64 */
+            id: number;
+            display_name: string;
+            phone?: string | null;
+            zones: string[];
+            capacity: number;
+            active: boolean;
+            /** @description Disponibilité déclarée par le livreur */
+            available: boolean;
+            /** @description Missions actives (affectée, prise en charge, en livraison, tentative échouée) */
+            load: number;
+            identity_linked: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        Delivery: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            order_id: number;
+            ticket_number: string;
+            status: components["schemas"]["DeliveryStatus"];
+            order_status: string;
+            /** Format: int64 */
+            courier_id?: number | null;
+            courier_name?: string | null;
+            customer_name: string;
+            city?: string | null;
+            postal_code?: string | null;
+            /** @description 2 premiers chiffres du code postal */
+            zone?: string | null;
+            total_quantity: number;
+            attempts: number;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            ready_at?: string | null;
+            /** Format: date-time */
+            assigned_at?: string | null;
+            /** Format: date-time */
+            picked_up_at?: string | null;
+            /** Format: date-time */
+            in_delivery_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            /** Format: int64 */
+            version: number;
+        };
+        /** @enum {string} */
+        DeliveryStatus: "TICKET_ISSUED" | "READY" | "ASSIGNED" | "PICKED_UP" | "IN_DELIVERY" | "DELIVERED" | "FAILED_ATTEMPT" | "RETURNING" | "RETURNED" | "CANCELLED";
+        DeliveryPage: {
+            items: components["schemas"]["Delivery"][];
+            /** Format: int64 */
+            total: number;
+            page: number;
+            page_size: number;
+            /** @description Compteurs réels par état, sur l'ensemble des livraisons */
+            counters: {
+                [key: string]: number;
+            };
+        };
+        DeliveryDetail: {
+            delivery: components["schemas"]["Delivery"];
+            address_line?: string | null;
+            can_cancel: boolean;
+            delivered_to?: string | null;
+            proof_note?: string | null;
+            /** @enum {string|null} */
+            return_qc?: "OK" | "DAMAGED" | null;
+            return_note?: string | null;
+            lines: {
+                /** Format: int64 */
+                order_item_id: number;
+                product_sku: string;
+                product_name: string;
+                quantity: number;
+                delivered_quantity: number;
+            }[];
+            events: {
+                /** Format: int64 */
+                id: number;
+                type: string;
+                from_status?: string | null;
+                to_status: string;
+                actor: string;
+                actor_role: string;
+                /** Format: int64 */
+                courier_id?: number | null;
+                reason?: string | null;
+                /** Format: date-time */
+                occurred_at: string;
+            }[];
+            incidents: {
+                /** Format: int64 */
+                id: number;
+                kind: string;
+                note?: string | null;
+                reported_by: string;
+                /** Format: date-time */
+                created_at: string;
+            }[];
+        };
+        CourierSuggestion: {
+            best?: components["schemas"]["RankedCourier"] | null;
+            ranking: components["schemas"]["RankedCourier"][];
+            /** @description Livreurs écartés avec la raison */
+            excluded: string[];
+            zone?: string | null;
+            note: string;
+        };
+        RankedCourier: {
+            /** Format: int64 */
+            courier_id: number;
+            name: string;
+            load: number;
+            capacity: number;
+            reasons: string[];
+        };
         AuthConfig: {
             issuer: string;
             authorization_endpoint: string;
@@ -2023,7 +2506,7 @@ export interface components {
          */
         Money: number;
         /** @enum {string} */
-        OrderStatus: "PENDING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAID" | "PREPARING" | "SHIPPED" | "DELIVERED" | "PAYMENT_FAILED" | "CANCELLED" | "COMPENSATION_PENDING" | "CANCELLING";
+        OrderStatus: "PENDING" | "STOCK_RESERVED" | "PAYMENT_PENDING" | "PAID" | "PREPARING" | "SHIPPED" | "DELIVERED" | "PAYMENT_FAILED" | "CANCELLED" | "COMPENSATION_PENDING" | "CANCELLING" | "RETURNED";
         /** @enum {string} */
         ReservationStatus: "ACTIVE" | "CONFIRMED" | "CONSUMED" | "RELEASED" | "EXPIRED";
         CustomerInput: {
@@ -2135,8 +2618,7 @@ export interface components {
         Shipment: {
             ticket_number: string;
             carrier: string;
-            /** @enum {string} */
-            status: "TICKET_ISSUED" | "PICKED_UP" | "DELIVERED" | "CANCELLED";
+            status: components["schemas"]["DeliveryStatus"];
             /** @description Vrai tant que la commande est payée et que le livreur n'a pas pris le colis */
             can_cancel: boolean;
             /** Format: date-time */
@@ -2153,7 +2635,7 @@ export interface components {
             cancel_reason_text?: string | null;
             events: {
                 /** @enum {string} */
-                code: "TICKET_ISSUED" | "PREPARING" | "PICKED_UP" | "DELIVERED" | "CANCEL_REQUESTED" | "CANCELLED";
+                code: "TICKET_ISSUED" | "READY" | "ASSIGNED" | "PREPARING" | "PICKED_UP" | "IN_DELIVERY" | "FAILED_ATTEMPT" | "DELIVERED" | "RETURN_STARTED" | "RETURNED" | "CANCEL_REQUESTED" | "CANCELLED";
                 /** Format: date-time */
                 at: string;
                 detail?: string | null;
@@ -2474,6 +2956,51 @@ export interface components {
             additional_categories?: ("PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY")[];
             symptom: string;
             budget_cents?: number;
+            /**
+             * @description Quantité de CHAQUE pièce requise : une proposition réserve autant d'exemplaires certifiés ; sinon la pièce n'est pas proposée (raison donnée)
+             * @default 1
+             */
+            quantity: number;
+            urgency?: components["schemas"]["RepairUrgency"];
+            /**
+             * Format: date
+             * @description Échéance souhaitée ; jamais dans le passé à la création
+             */
+            due_date?: string | null;
+            /** @description Références de documents (nom, type, lien https) : aucun fichier n'est téléversé ni lu */
+            documents?: components["schemas"]["RepairDocument"][];
+        };
+        /**
+         * @default NORMAL
+         * @enum {string}
+         */
+        RepairUrgency: "LOW" | "NORMAL" | "HIGH" | "CRITICAL";
+        RepairDocument: {
+            name: string;
+            /**
+             * @default OTHER
+             * @enum {string}
+             */
+            kind: "PHOTO" | "MANUAL" | "QUOTE" | "OTHER";
+            /** @description Lien https facultatif */
+            url?: string | null;
+        };
+        /** @description Un BESOIN du dossier (pièce principale ou complémentaire). Étapes : NONE (aucune proposition), PROPOSED (proposée, rien de réservé), RESERVED (proposition acceptée : exemplaires réservés), INSTALLED (consommation réelle à la clôture). */
+        RepairNeed: {
+            category?: string | null;
+            covered: boolean;
+            /** @enum {string} */
+            stage: "NONE" | "PROPOSED" | "RESERVED" | "INSTALLED";
+            /** Format: uuid */
+            accepted_proposal_id?: string | null;
+            open_proposals: number;
+        };
+        /** @description Un dossier n'est entièrement couvert que lorsque TOUS ses besoins le sont (alors seulement il passe à ACCEPTED et peut être clôturé). */
+        RepairCoverage: {
+            required: number;
+            covered: number;
+            complete: boolean;
+            missing: (string | null)[];
         };
         /** @enum {string} */
         RepairStatus: "SUBMITTED" | "MATCHED" | "NO_MATCH" | "ACCEPTED" | "COMPLETED" | "CANCELLED";
@@ -2497,6 +3024,10 @@ export interface components {
             product_sku?: string;
             product_name: string;
             unit_serial: string;
+            /** @description Le besoin (catégorie de pièce) que cette proposition couvre */
+            need_category?: string | null;
+            /** @description Nombre d'exemplaires réservés si la proposition est acceptée */
+            quantity?: number;
             /** @enum {string} */
             grade: "A" | "B" | "C";
             /** Format: int64 */
@@ -2527,6 +3058,16 @@ export interface components {
             additional_categories?: string[];
             symptom: string;
             budget_cents?: number | null;
+            quantity?: number;
+            urgency?: components["schemas"]["RepairUrgency"];
+            /** Format: date */
+            due_date?: string | null;
+            /** @description Échéance dépassée et dossier encore ouvert */
+            overdue?: boolean;
+            documents?: components["schemas"]["RepairDocument"][];
+            needs?: components["schemas"]["RepairNeed"][];
+            coverage?: components["schemas"]["RepairCoverage"];
+            accepted_proposal_ids?: string[];
             requester?: string;
             /** @description Renseigné si catalogue ou inventaire étaient injoignables ; relancer /match */
             match_error?: string | null;
@@ -2549,6 +3090,7 @@ export interface components {
                 product_sku?: string;
                 product_name?: string;
                 reasons?: string[];
+                need_category?: string;
             }[];
             history?: {
                 event_type?: string;
@@ -2782,6 +3324,8 @@ export interface components {
         };
     };
     parameters: {
+        /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+        OptionalIdempotencyKey: string;
         Page: number;
         PageSize: number;
         /** @description Même clé + même corps = même résultat ; même clé + corps différent = 409. */
@@ -4210,6 +4754,11 @@ export interface operations {
                 status?: "SUBMITTED" | "MATCHED" | "NO_MATCH" | "ACCEPTED" | "COMPLETED" | "CANCELLED";
                 page?: number;
                 page_size?: number;
+                urgency?: components["schemas"]["RepairUrgency"];
+                /** @description échéance dépassée, dossier encore ouvert */
+                overdue?: boolean;
+                /** @description priority : urgence décroissante, puis échéance la plus proche */
+                sort?: "created" | "priority";
             };
             header?: never;
             path?: never;
@@ -6154,6 +6703,544 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    listDeliveries: {
+        parameters: {
+            query?: {
+                /** @description états séparés par des virgules */
+                state?: string;
+                courier_id?: number;
+                unassigned?: boolean;
+                /** @description ticket, client, ville ou numéro de commande */
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de livraisons avec compteurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Détail */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    suggestCourier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meilleur livreur, classement et livreurs écartés avec la raison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourierSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    markDeliveryReady: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    assignCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    reassignCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    unassignCourier: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    startDeliveryReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    receiveDeliveryReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveReturnInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    pickupDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    startDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    confirmDelivery: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ConfirmDeliveryInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    reportDeliveryIncident: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé). */
+                "Idempotency-Key"?: components["parameters"]["OptionalIdempotencyKey"];
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncidentInput"];
+            };
+        };
+        responses: {
+            /** @description Livraison après l'action (état courant, rejouable sans double effet) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    listCouriers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Livreurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Courier"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createCourier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CourierInput"];
+            };
+        };
+        responses: {
+            /** @description Profil créé */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Courier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    setCourierActive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description Profil */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Courier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMyCourierProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Profil */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Courier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMyAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvailabilityInput"];
+            };
+        };
+        responses: {
+            /** @description Profil */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Courier"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
 }

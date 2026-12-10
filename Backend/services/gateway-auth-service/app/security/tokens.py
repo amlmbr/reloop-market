@@ -13,7 +13,7 @@ import jwt
 from ..exceptions import AuthError, ValidatorUnavailable
 from .jwks import JwksCache
 
-KNOWN_ROLES = frozenset({"admin", "catalog_manager", "analyst", "logistics", "sales", "service_account", "customer"})
+KNOWN_ROLES = frozenset({"admin", "catalog_manager", "analyst", "logistics", "sales", "service_account", "customer", "courier"})
 
 
 @dataclass(frozen=True)

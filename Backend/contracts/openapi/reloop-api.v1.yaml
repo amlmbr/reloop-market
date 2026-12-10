@@ -21,6 +21,7 @@ tags:
   - { name: auth }
   - { name: customers }
   - { name: orders }
+  - { name: deliveries }
   - { name: inventory }
   - { name: payments }
   - { name: dashboard }
@@ -721,7 +722,7 @@ paths:
       summary: "Demandes de réparation (un client ne voit que les siennes)"
       x-implemented: true
       x-roles: [customer, sales, admin, logistics, analyst]
-      parameters: [{ name: status, in: query, schema: { type: string, enum: [SUBMITTED, MATCHED, NO_MATCH, ACCEPTED, COMPLETED, CANCELLED] } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }]
+      parameters: [{ name: status, in: query, schema: { type: string, enum: [SUBMITTED, MATCHED, NO_MATCH, ACCEPTED, COMPLETED, CANCELLED] } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }, { name: urgency, in: query, schema: { $ref: '#/components/schemas/RepairUrgency' } }, { name: overdue, in: query, schema: { type: boolean }, description: "échéance dépassée, dossier encore ouvert" }, { name: sort, in: query, schema: { type: string, enum: [created, priority] }, description: "priority : urgence décroissante, puis échéance la plus proche" }]
       responses:
         '200': { description: "Page de demandes", content: { application/json: { schema: { $ref: '#/components/schemas/RepairPage' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -1580,6 +1581,291 @@ paths:
       responses:
         '200': { description: "Rôles de la plateforme, avec ceux du jeton", content: { application/json: { schema: { $ref: '#/components/schemas/RoleList' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/deliveries:
+    get:
+      tags: [deliveries]
+      operationId: listDeliveries
+      x-implemented: true
+      summary: "Livraisons : liste filtrée, compteurs réels par état (le livreur ne voit que ses missions)"
+      x-roles: [admin, logistics, analyst, courier]
+      parameters:
+        - { name: state, in: query, schema: { type: string }, description: "états séparés par des virgules" }
+        - { name: courier_id, in: query, schema: { type: integer, format: int64 } }
+        - { name: unassigned, in: query, schema: { type: boolean } }
+        - { name: q, in: query, schema: { type: string }, description: "ticket, client, ville ou numéro de commande" }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        '200': { description: "Page de livraisons avec compteurs", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}:
+    get:
+      tags: [deliveries]
+      operationId: getDelivery
+      x-implemented: true
+      summary: "Détail d'une livraison : lignes, historique, incidents, preuve (une livraison d'un autre livreur est introuvable)"
+      x-roles: [admin, logistics, analyst, courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Détail", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/deliveries/{id}/suggestion:
+    get:
+      tags: [deliveries]
+      operationId: suggestCourier
+      x-implemented: true
+      summary: "Proposition d'affectation expliquée (zone, disponibilité, capacité, charge) ; elle n'affecte rien"
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Meilleur livreur, classement et livreurs écartés avec la raison", content: { application/json: { schema: { $ref: '#/components/schemas/CourierSuggestion' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/deliveries/{id}/ready:
+    post:
+      tags: [deliveries]
+      operationId: markDeliveryReady
+      x-implemented: true
+      summary: "Livraison prête à partir (la commande doit être en préparation)"
+      description: |
+        TICKET_ISSUED -> READY. Rejouable.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/assign:
+    post:
+      tags: [deliveries]
+      operationId: assignCourier
+      x-implemented: true
+      summary: "Affecter un livreur (une seule affectation concurrente gagne)"
+      description: |
+        READY -> ASSIGNED. Capacité et profil actif : règles dures ; hors zone ou hors disponibilité déclarée : motif obligatoire, conservé dans l'historique.
+        Une seconde affectation concurrente reçoit 409 ALREADY_ASSIGNED.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AssignInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/reassign:
+    post:
+      tags: [deliveries]
+      operationId: reassignCourier
+      x-implemented: true
+      summary: "Réaffecter une livraison (motif obligatoire, tracé)"
+      description: |
+        ASSIGNED -> ASSIGNED avec un autre livreur.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AssignInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/unassign:
+    post:
+      tags: [deliveries]
+      operationId: unassignCourier
+      x-implemented: true
+      summary: "Retirer l'affectation (motif obligatoire)"
+      description: |
+        ASSIGNED -> READY.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/return:
+    post:
+      tags: [deliveries]
+      operationId: startDeliveryReturn
+      x-implemented: true
+      summary: "Lancer le retour d'un colis (après échec ou refus ; motif obligatoire)"
+      description: |
+        PICKED_UP | FAILED_ATTEMPT -> RETURNING.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReasonInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/return/receive:
+    post:
+      tags: [deliveries]
+      operationId: receiveDeliveryReturn
+      x-implemented: true
+      summary: "Réceptionner le colis retourné et le contrôler (aucune remise en stock automatique)"
+      description: |
+        RETURNING -> RETURNED ; la commande passe à RETURNED ; qc OK ou DAMAGED.
+      x-roles: [admin, logistics]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ReceiveReturnInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/pickup:
+    post:
+      tags: [deliveries]
+      operationId: pickupDelivery
+      x-implemented: true
+      summary: "Le livreur prend le colis (consomme le stock réservé, annulation impossible ensuite)"
+      description: |
+        ASSIGNED -> PICKED_UP, par le livreur affecté seulement.
+      x-roles: [courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/start:
+    post:
+      tags: [deliveries]
+      operationId: startDelivery
+      x-implemented: true
+      summary: "Début de livraison ou nouvelle tentative (3 tentatives au plus)"
+      description: |
+        PICKED_UP | FAILED_ATTEMPT -> IN_DELIVERY.
+      x-roles: [courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/confirm:
+    post:
+      tags: [deliveries]
+      operationId: confirmDelivery
+      x-implemented: true
+      summary: "Confirmer la livraison (jamais plus que la quantité commandée)"
+      description: |
+        IN_DELIVERY -> DELIVERED ; la commande passe à DELIVERED. Livraison partielle refusée.
+      x-roles: [courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/ConfirmDeliveryInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/deliveries/{id}/incident:
+    post:
+      tags: [deliveries]
+      operationId: reportDeliveryIncident
+      x-implemented: true
+      summary: "Signaler un incident : la tentative échoue"
+      description: |
+        IN_DELIVERY -> FAILED_ATTEMPT (type : client absent, adresse, colis abîmé, refus, autre).
+      x-roles: [courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }, { $ref: '#/components/parameters/OptionalIdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/IncidentInput' } } } }
+      responses:
+        '200': { description: "Livraison après l'action (état courant, rejouable sans double effet)", content: { application/json: { schema: { $ref: '#/components/schemas/DeliveryDetail' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/couriers:
+    get:
+      tags: [deliveries]
+      operationId: listCouriers
+      x-implemented: true
+      summary: "Livreurs : profil, zones, capacité, disponibilité déclarée et charge"
+      x-roles: [admin, logistics, analyst]
+      responses:
+        '200': { description: "Livreurs", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Courier' } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [deliveries]
+      operationId: createCourier
+      x-implemented: true
+      summary: "Créer un profil livreur (administration) ; l'identité Keycloak est rapprochée par son sujet, unique"
+      x-roles: [admin]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CourierInput' } } } }
+      responses:
+        '200': { description: "Profil créé", content: { application/json: { schema: { $ref: '#/components/schemas/Courier' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/couriers/{id}/active:
+    put:
+      tags: [deliveries]
+      operationId: setCourierActive
+      x-implemented: true
+      summary: "Activer ou désactiver un profil livreur (administration)"
+      x-roles: [admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityInput' } } } }
+      responses:
+        '200': { description: "Profil", content: { application/json: { schema: { $ref: '#/components/schemas/Courier' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/couriers/me:
+    get:
+      tags: [deliveries]
+      operationId: getMyCourierProfile
+      x-implemented: true
+      summary: "Mon profil livreur (le rapprochement avec l'identité du jeton est vérifié côté serveur)"
+      x-roles: [courier]
+      responses:
+        '200': { description: "Profil", content: { application/json: { schema: { $ref: '#/components/schemas/Courier' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/couriers/me/availability:
+    put:
+      tags: [deliveries]
+      operationId: setMyAvailability
+      x-implemented: true
+      summary: "Déclarer ma disponibilité"
+      x-roles: [courier]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilityInput' } } } }
+      responses:
+        '200': { description: "Profil", content: { application/json: { schema: { $ref: '#/components/schemas/Courier' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
 components:
   securitySchemes:
     oidc:
@@ -1587,6 +1873,12 @@ components:
       openIdConnectUrl: http://localhost:18080/realms/reloop/.well-known/openid-configuration
       description: Access token Keycloak (Authorization Code + PKCE ou Client Credentials), audience `reloop-api`. Jamais l'ID token.
   parameters:
+    OptionalIdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, minLength: 8, maxLength: 128 }
+      description: "Facultative : une action de livraison rejouée avec la même clé ne produit aucun second effet (l'état déjà atteint est renvoyé)."
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
     PageSize: { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
     IdempotencyKey:
@@ -1613,6 +1905,158 @@ components:
       description: "Date d'arrêt prévue (RFC 8594), ajoutée avec Deprecation."
       schema: { type: string }
   schemas:
+    AvailabilityInput:
+      type: object
+      required: [available]
+      properties: { available: { type: boolean } }
+    ReasonInput:
+      type: object
+      properties: { reason: { type: string, maxLength: 300 } }
+    AssignInput:
+      type: object
+      required: [courier_id]
+      properties:
+        courier_id: { type: integer, format: int64 }
+        reason: { type: string, maxLength: 300, description: "Obligatoire pour une réaffectation, ou une affectation hors zone / hors disponibilité déclarée" }
+    ReceiveReturnInput:
+      type: object
+      required: [qc]
+      properties:
+        qc: { type: string, enum: [OK, DAMAGED] }
+        note: { type: string, maxLength: 300 }
+    IncidentInput:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [CUSTOMER_ABSENT, ADDRESS_ISSUE, DAMAGED_PARCEL, REFUSED, OTHER] }
+        note: { type: string, maxLength: 500, description: "Obligatoire pour OTHER" }
+    ConfirmDeliveryInput:
+      type: object
+      properties:
+        received_by: { type: string, maxLength: 120 }
+        note: { type: string, maxLength: 300 }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [order_item_id, delivered_quantity]
+            properties: { order_item_id: { type: integer, format: int64 }, delivered_quantity: { type: integer, minimum: 0 } }
+    CourierInput:
+      type: object
+      required: [display_name, zones]
+      properties:
+        display_name: { type: string, maxLength: 120 }
+        phone: { type: string, maxLength: 40 }
+        zones: { type: array, minItems: 1, maxItems: 20, items: { type: string, pattern: '^([0-9]{2}|2[AB])$' }, description: "Départements desservis (2 premiers chiffres du code postal)" }
+        capacity: { type: integer, minimum: 1, maximum: 50 }
+        identity_subject: { type: string, description: "Sujet (sub) Keycloak du livreur ; unique" }
+    Courier:
+      type: object
+      required: [id, display_name, zones, capacity, active, available, load, identity_linked]
+      properties:
+        id: { type: integer, format: int64 }
+        display_name: { type: string }
+        phone: { type: [string, 'null'] }
+        zones: { type: array, items: { type: string } }
+        capacity: { type: integer }
+        active: { type: boolean }
+        available: { type: boolean, description: "Disponibilité déclarée par le livreur" }
+        load: { type: integer, description: "Missions actives (affectée, prise en charge, en livraison, tentative échouée)" }
+        identity_linked: { type: boolean }
+        version: { type: integer, format: int64 }
+        updated_at: { type: string, format: date-time }
+    Delivery:
+      type: object
+      required: [id, order_id, ticket_number, status, order_status, customer_name, total_quantity, attempts, issued_at, version]
+      properties:
+        id: { type: integer, format: int64 }
+        order_id: { type: integer, format: int64 }
+        ticket_number: { type: string }
+        status: { $ref: '#/components/schemas/DeliveryStatus' }
+        order_status: { type: string }
+        courier_id: { type: [integer, 'null'], format: int64 }
+        courier_name: { type: [string, 'null'] }
+        customer_name: { type: string }
+        city: { type: [string, 'null'] }
+        postal_code: { type: [string, 'null'] }
+        zone: { type: [string, 'null'], description: "2 premiers chiffres du code postal" }
+        total_quantity: { type: integer }
+        attempts: { type: integer, minimum: 0, maximum: 3 }
+        issued_at: { type: string, format: date-time }
+        ready_at: { type: [string, 'null'], format: date-time }
+        assigned_at: { type: [string, 'null'], format: date-time }
+        picked_up_at: { type: [string, 'null'], format: date-time }
+        in_delivery_at: { type: [string, 'null'], format: date-time }
+        delivered_at: { type: [string, 'null'], format: date-time }
+        version: { type: integer, format: int64 }
+    DeliveryStatus:
+      type: string
+      enum: [TICKET_ISSUED, READY, ASSIGNED, PICKED_UP, IN_DELIVERY, DELIVERED, FAILED_ATTEMPT, RETURNING, RETURNED, CANCELLED]
+    DeliveryPage:
+      type: object
+      required: [items, total, page, page_size, counters]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Delivery' } }
+        total: { type: integer, format: int64 }
+        page: { type: integer }
+        page_size: { type: integer }
+        counters: { type: object, additionalProperties: { type: integer, format: int64 }, description: "Compteurs réels par état, sur l'ensemble des livraisons" }
+    DeliveryDetail:
+      type: object
+      required: [delivery, can_cancel, lines, events, incidents]
+      properties:
+        delivery: { $ref: '#/components/schemas/Delivery' }
+        address_line: { type: [string, 'null'] }
+        can_cancel: { type: boolean }
+        delivered_to: { type: [string, 'null'] }
+        proof_note: { type: [string, 'null'] }
+        return_qc: { type: [string, 'null'], enum: [OK, DAMAGED, null] }
+        return_note: { type: [string, 'null'] }
+        lines:
+          type: array
+          items:
+            type: object
+            required: [order_item_id, product_sku, product_name, quantity, delivered_quantity]
+            properties: { order_item_id: { type: integer, format: int64 }, product_sku: { type: string }, product_name: { type: string }, quantity: { type: integer }, delivered_quantity: { type: integer } }
+        events:
+          type: array
+          items:
+            type: object
+            required: [id, type, to_status, actor, actor_role, occurred_at]
+            properties:
+              id: { type: integer, format: int64 }
+              type: { type: string }
+              from_status: { type: [string, 'null'] }
+              to_status: { type: string }
+              actor: { type: string }
+              actor_role: { type: string }
+              courier_id: { type: [integer, 'null'], format: int64 }
+              reason: { type: [string, 'null'] }
+              occurred_at: { type: string, format: date-time }
+        incidents:
+          type: array
+          items:
+            type: object
+            required: [id, kind, reported_by, created_at]
+            properties: { id: { type: integer, format: int64 }, kind: { type: string }, note: { type: [string, 'null'] }, reported_by: { type: string }, created_at: { type: string, format: date-time } }
+    CourierSuggestion:
+      type: object
+      required: [ranking, excluded, note]
+      properties:
+        best: { oneOf: [{ $ref: '#/components/schemas/RankedCourier' }, { type: 'null' }] }
+        ranking: { type: array, items: { $ref: '#/components/schemas/RankedCourier' } }
+        excluded: { type: array, items: { type: string }, description: "Livreurs écartés avec la raison" }
+        zone: { type: [string, 'null'] }
+        note: { type: string }
+    RankedCourier:
+      type: object
+      required: [courier_id, name, load, capacity, reasons]
+      properties:
+        courier_id: { type: integer, format: int64 }
+        name: { type: string }
+        load: { type: integer }
+        capacity: { type: integer }
+        reasons: { type: array, items: { type: string } }
     AuthConfig:
       type: object
       required: [issuer, authorization_endpoint, jwks_uri, audience, code_challenge_method, scope, clients]
@@ -1867,7 +2311,7 @@ components:
     Money: { type: integer, format: int64, minimum: 0, description: Montant en centimes }
     OrderStatus:
       type: string
-      enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, PAID, PREPARING, SHIPPED, DELIVERED, PAYMENT_FAILED, CANCELLED, COMPENSATION_PENDING, CANCELLING]
+      enum: [PENDING, STOCK_RESERVED, PAYMENT_PENDING, PAID, PREPARING, SHIPPED, DELIVERED, PAYMENT_FAILED, CANCELLED, COMPENSATION_PENDING, CANCELLING, RETURNED]
     ReservationStatus: { type: string, enum: [ACTIVE, CONFIRMED, CONSUMED, RELEASED, EXPIRED] }
     CustomerInput:
       type: object
@@ -1959,7 +2403,7 @@ components:
       properties:
         ticket_number: { type: string, pattern: '^LIV-[0-9]{8}-[A-Z0-9]{6}$' }
         carrier: { type: string }
-        status: { type: string, enum: [TICKET_ISSUED, PICKED_UP, DELIVERED, CANCELLED] }
+        status: { $ref: '#/components/schemas/DeliveryStatus' }
         can_cancel: { type: boolean, description: "Vrai tant que la commande est payée et que le livreur n'a pas pris le colis" }
         issued_at: { type: string, format: date-time }
         picked_up_at: { type: [string, 'null'], format: date-time }
@@ -1973,7 +2417,7 @@ components:
           items:
             type: object
             required: [code, at]
-            properties: { code: { type: string, enum: [TICKET_ISSUED, PREPARING, PICKED_UP, DELIVERED, CANCEL_REQUESTED, CANCELLED] }, at: { type: string, format: date-time }, detail: { type: [string, 'null'] } }
+            properties: { code: { type: string, enum: [TICKET_ISSUED, READY, ASSIGNED, PREPARING, PICKED_UP, IN_DELIVERY, FAILED_ATTEMPT, DELIVERED, RETURN_STARTED, RETURNED, CANCEL_REQUESTED, CANCELLED] }, at: { type: string, format: date-time }, detail: { type: [string, 'null'] } }
     OrderPage:
       type: object
       required: [items, total, page, page_size]
@@ -2216,6 +2660,37 @@ components:
         additional_categories: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }, description: "Pieces complementaires (A5 multi-pieces) : exigent une categorie principale, differentes d'elle ; n'alimentent que le plan d'achats" }
         symptom: { type: string, minLength: 1, maxLength: 2000 }
         budget_cents: { type: integer, minimum: 1 }
+        quantity: { type: integer, minimum: 1, maximum: 20, default: 1, description: "Quantité de CHAQUE pièce requise : une proposition réserve autant d'exemplaires certifiés ; sinon la pièce n'est pas proposée (raison donnée)" }
+        urgency: { $ref: '#/components/schemas/RepairUrgency' }
+        due_date: { type: [string, 'null'], format: date, description: "Échéance souhaitée ; jamais dans le passé à la création" }
+        documents: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/RepairDocument' }, description: "Références de documents (nom, type, lien https) : aucun fichier n'est téléversé ni lu" }
+    RepairUrgency: { type: string, enum: [LOW, NORMAL, HIGH, CRITICAL], default: NORMAL }
+    RepairDocument:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        kind: { type: string, enum: [PHOTO, MANUAL, QUOTE, OTHER], default: OTHER }
+        url: { type: [string, 'null'], maxLength: 500, pattern: '^https://', description: "Lien https facultatif" }
+    RepairNeed:
+      type: object
+      required: [covered, stage, open_proposals]
+      description: "Un BESOIN du dossier (pièce principale ou complémentaire). Étapes : NONE (aucune proposition), PROPOSED (proposée, rien de réservé), RESERVED (proposition acceptée : exemplaires réservés), INSTALLED (consommation réelle à la clôture)."
+      properties:
+        category: { type: [string, 'null'] }
+        covered: { type: boolean }
+        stage: { type: string, enum: [NONE, PROPOSED, RESERVED, INSTALLED] }
+        accepted_proposal_id: { type: [string, 'null'], format: uuid }
+        open_proposals: { type: integer }
+    RepairCoverage:
+      type: object
+      required: [required, covered, complete, missing]
+      description: "Un dossier n'est entièrement couvert que lorsque TOUS ses besoins le sont (alors seulement il passe à ACCEPTED et peut être clôturé)."
+      properties:
+        required: { type: integer }
+        covered: { type: integer }
+        complete: { type: boolean }
+        missing: { type: array, items: { type: [string, 'null'] } }
     RepairStatus: { type: string, enum: [SUBMITTED, MATCHED, NO_MATCH, ACCEPTED, COMPLETED, CANCELLED] }
     Explanation:
       type: object
@@ -2237,6 +2712,8 @@ components:
         product_sku: { type: string }
         product_name: { type: string }
         unit_serial: { type: string }
+        need_category: { type: [string, 'null'], description: "Le besoin (catégorie de pièce) que cette proposition couvre" }
+        quantity: { type: integer, minimum: 1, description: "Nombre d'exemplaires réservés si la proposition est acceptée" }
         grade: { type: string, enum: [A, B, C] }
         price_cents: { type: integer, format: int64 }
         match_type: { type: string, enum: [EXACT, DOCUMENTED] }
@@ -2260,6 +2737,14 @@ components:
         additional_categories: { type: array, items: { type: string } }
         symptom: { type: string }
         budget_cents: { type: [integer, 'null'] }
+        quantity: { type: integer }
+        urgency: { $ref: '#/components/schemas/RepairUrgency' }
+        due_date: { type: [string, 'null'], format: date }
+        overdue: { type: boolean, description: "Échéance dépassée et dossier encore ouvert" }
+        documents: { type: array, items: { $ref: '#/components/schemas/RepairDocument' } }
+        needs: { type: array, items: { $ref: '#/components/schemas/RepairNeed' } }
+        coverage: { $ref: '#/components/schemas/RepairCoverage' }
+        accepted_proposal_ids: { type: array, items: { type: string, format: uuid } }
         requester: { type: string }
         match_error: { type: [string, 'null'], description: Renseigné si catalogue ou inventaire étaient injoignables ; relancer /match }
         matched_at: { type: [string, 'null'], format: date-time }
@@ -2270,7 +2755,7 @@ components:
         accepted_proposal_id: { type: [string, 'null'], format: uuid }
         considered_products: { type: [integer, 'null'] }
         proposals: { type: array, items: { $ref: '#/components/schemas/Proposal' } }
-        excluded: { type: array, items: { type: object, properties: { product_id: { type: integer }, product_sku: { type: string }, product_name: { type: string }, reasons: { type: array, items: { type: string } } } } }
+        excluded: { type: array, items: { type: object, properties: { product_id: { type: integer }, product_sku: { type: string }, product_name: { type: string }, reasons: { type: array, items: { type: string } }, need_category: { type: string } } } }
         history: { type: array, items: { type: object, properties: { event_type: { type: string }, from_status: { type: [string, 'null'] }, to_status: { type: string }, actor: { type: string }, occurred_at: { type: string, format: date-time } } } }
     RepairPage:
       type: object

@@ -15,11 +15,16 @@ public final class ShipmentTracking {
 
     /** Annulation possible : commande payée (PAID) ou en préparation, colis pas encore pris par le livreur, aucune annulation déjà demandée. */
     public static boolean canCancel(String orderStatus, Shipment s) {
-        return ("PAID".equals(orderStatus) || "PREPARING".equals(orderStatus)) && "TICKET_ISSUED".equals(s.status()) && s.cancelRequestedAt() == null;
+        return ("PAID".equals(orderStatus) || "PREPARING".equals(orderStatus)) && DeliveryStateMachine.cancellable(s.status()) && s.cancelRequestedAt() == null;
     }
 
     public static ShipmentResponse view(String orderStatus, Shipment s, List<OrderHistoryResponse> history) {
-        List<TrackingEvent> events = new ArrayList<>();
+        return view(orderStatus, s, history, List.of());
+    }
+
+    /** `extra` : étapes de livraison vues par le client (prête, affectée sans nom de livreur, en livraison, tentative échouée avec son type, retour). */
+    public static ShipmentResponse view(String orderStatus, Shipment s, List<OrderHistoryResponse> history, List<TrackingEvent> extra) {
+        List<TrackingEvent> events = new ArrayList<>(extra);
         events.add(new TrackingEvent("TICKET_ISSUED", s.issuedAt(), s.ticketNumber()));
         history.stream().filter(h -> "PREPARING".equals(h.toStatus())).findFirst().ifPresent(h -> events.add(new TrackingEvent("PREPARING", h.changedAt(), null)));
         if (s.pickedUpAt() != null) events.add(new TrackingEvent("PICKED_UP", s.pickedUpAt(), s.carrier()));

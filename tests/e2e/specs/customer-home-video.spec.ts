@@ -56,6 +56,34 @@ test.describe('Accueil : film de présentation', () => {
     await expect(page.locator('video')).toBeVisible();
   });
 
+  test('sous-titres français synchronisés sur le film et désactivables ; Échap ferme le film et rend le focus au bouton de lecture', async ({ page }) => {
+    const vtt = fs.readFileSync(path.join(here, '..', '..', '..', 'Frontend', 'apps', 'customer', 'public', 'media', 'reloop-market-accueil.fr.vtt'), 'utf8');
+    const blocks = vtt.split(/\r?\n\r?\n/).filter((b) => b.includes('-->'));
+    const sec = (s: string) => { const [h, m, r] = s.trim().split(':'); return Number(h) * 3600 + Number(m) * 60 + Number(r); };
+    const cue = (i: number) => { const lines = blocks[i].split(/\r?\n/); const k = lines.findIndex((l) => l.includes('-->')); return { start: sec(lines[k].split('-->')[0]), text: lines.slice(k + 1).join(' ').trim() }; };
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+    await page.getByTestId('video-play').click();
+    const video = page.locator('video');
+    await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime), { timeout: 20_000 }).toBeGreaterThan(0.3);
+    await expect(page.getByTestId('video-caption')).toContainText('Une réparation en attente');            // la première ligne s'affiche dès le début
+    // la ligne suit le temps : on se place au milieu d'une autre ligne du fichier réel
+    const later = cue(3);
+    await video.evaluate((v: HTMLVideoElement, t: number) => { v.currentTime = t; }, later.start + 0.4);
+    await expect(page.getByTestId('video-caption')).toContainText(later.text.slice(0, 20), { timeout: 10_000 });
+    await expect(page.getByTestId('video-caption')).toHaveAttribute('data-testid', 'video-caption');
+    // désactivables
+    await page.getByTestId('video-captions-toggle').click();
+    await expect(page.getByTestId('video-captions-toggle')).toContainText('désactivés');
+    await expect(page.getByTestId('video-caption')).toHaveCount(0);
+    await page.getByTestId('video-captions-toggle').click();
+    await expect(page.getByTestId('video-captions-toggle')).toContainText('activés');
+    // Échap ferme le lecteur ; le focus revient au bouton de lecture
+    await page.keyboard.press('Escape');
+    await expect(page.locator('video')).toHaveCount(0);
+    await expect(page.getByTestId('video-play')).toBeFocused();
+  });
+
   test('source de secours : MP4 indisponible, le même film est lu en WebM (VP9/Opus) avec la voix', async ({ page }) => {
     await page.route(/reloop-market-accueil\.mp4/, (route) => route.abort());
     await page.goto('/');

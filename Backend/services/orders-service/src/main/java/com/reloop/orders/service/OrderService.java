@@ -37,6 +37,7 @@ import com.reloop.orders.dto.ShipmentResponse;
 import com.reloop.orders.exception.TransientFailure;
 import com.reloop.orders.mapper.OrderMapper;
 import com.reloop.orders.repository.OfferRepository;
+import com.reloop.orders.repository.DeliveryRepository;
 import com.reloop.orders.repository.ShipmentRepository;
 import com.reloop.orders.repository.OrderRepository;
 import com.reloop.orders.repository.SagaRepository;
@@ -68,11 +69,12 @@ public class OrderService {
     private final boolean simulation;
     private final OfferRepository offers;
     private final ShipmentRepository shipments;
+    private final DeliveryRepository deliveries;
     private final PaymentClient payments;
 
     public OrderService(OrderRepository orders, SagaRepository sagas, TransactionTemplate tx, IdempotencyService idem,
                         OutboxWriter outbox, OrderSagaService saga, CatalogueClient catalogue, InventoryClient inventory, JsonMapper mapper,
-                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers, ShipmentRepository shipments, PaymentClient payments) {
+                        @Value("${reloop.simulation.enabled:false}") boolean simulation, OfferRepository offers, ShipmentRepository shipments, PaymentClient payments, DeliveryRepository deliveries) {
         this.orders = orders;
         this.sagas = sagas;
         this.tx = tx;
@@ -85,6 +87,7 @@ public class OrderService {
         this.simulation = simulation;
         this.offers = offers;
         this.shipments = shipments;
+        this.deliveries = deliveries;
         this.payments = payments;
     }
 
@@ -225,7 +228,7 @@ public class OrderService {
         List<OrderLineResponse> items = orders.items(id);
         List<OrderHistoryResponse> history = orders.history(id);
         SagaResponse sv = orders.sagaView(id).orElse(null);
-        ShipmentResponse shipment = shipments.find(id).map(s -> ShipmentTracking.view(o.status(), s, history)).orElse(null);
+        ShipmentResponse shipment = shipments.find(id).map(s -> ShipmentTracking.view(o.status(), s, history, deliveries.customerEvents(id))).orElse(null);
         return OrderMapper.toDetail(o, items, history, sv, shipment);
     }
 
@@ -282,7 +285,7 @@ public class OrderService {
         var shipment = shipments.find(id).orElseThrow(() -> new ApiException(409, "NOT_CANCELLABLE", "aucun envoi pour cette commande : elle n'a pas été payée"));
         if (!ShipmentTracking.canCancel(o.status(), shipment)) {
             String why = switch (shipment.status()) {
-                case "PICKED_UP" -> "le livreur a déjà pris le colis : l'annulation n'est plus possible";
+                case "PICKED_UP", "IN_DELIVERY", "FAILED_ATTEMPT", "RETURNING", "RETURNED" -> "le livreur a déjà pris le colis : l'annulation n'est plus possible";
                 case "DELIVERED" -> "la commande est déjà livrée";
                 default -> "annulation impossible dans l'état " + o.status();
             };
@@ -324,11 +327,23 @@ public class OrderService {
 
     // ---- logistique : PAID -> PREPARING -> SHIPPED -> DELIVERED ----------------------------------------------------
     public OrderResponse transition(long id, String to, Jwt jwt) {
+        if (!to.equals("PREPARING") && !to.equals("SHIPPED") && !to.equals("DELIVERED")) {
+            throw new ApiException(422, "VALIDATION_ERROR", "transition manuelle autorisée vers PREPARING, SHIPPED ou DELIVERED");
+        }
+        return advance(id, to, jwt.getSubject(), null);
+    }
+
+    /**
+     * Fait avancer la commande (PREPARING, SHIPPED, DELIVERED ou RETURNED) : expédition = consommation du stock réservé, une seule fois. `inTx` : traitement local exécuté dans la MÊME
+     * transaction que le changement de statut (événements et preuves de livraison) ; il n'est pas rejoué si la commande est déjà dans l'état visé.
+     */
+    public OrderResponse advance(long id, String to, String actor, Runnable inTx) {
         String from = switch (to) {
             case "PREPARING" -> "PAID";
             case "SHIPPED" -> "PREPARING";
             case "DELIVERED" -> "SHIPPED";
-            default -> throw new ApiException(422, "VALIDATION_ERROR", "transition manuelle autorisée vers PREPARING, SHIPPED ou DELIVERED");
+            case "RETURNED" -> "SHIPPED";
+            default -> throw new ApiException(422, "VALIDATION_ERROR", "transition vers " + to + " non prise en charge");
         };
         OrderResponse o = order(id);
         if (o.status().equals(to)) return o; // rejeu idempotent
@@ -346,9 +361,16 @@ public class OrderService {
         tx.executeWithoutResult(st -> {
             int n = orders.updateStatus(id, to, from);
             if (n == 1) {
-                orders.insertHistory(id, from, to, jwt.getSubject(), MDC.get(CorrelationFilter.MDC_KEY));
-                if (to.equals("SHIPPED")) shipments.markPickedUp(id);        // le livreur a pris le colis : l'annulation n'est plus possible
-                if (to.equals("DELIVERED")) shipments.markDelivered(id);
+                orders.insertHistory(id, from, to, actor, MDC.get(CorrelationFilter.MDC_KEY));
+                if (inTx != null) {
+                    if (to.equals("SHIPPED")) shipments.markPickedUp(id);
+                    if (to.equals("DELIVERED")) shipments.markDelivered(id);
+                    inTx.run();
+                } else {
+                    // chemin historique : la logistique expédie ou livre directement (sans livreur affecté) ; l'événement est tout de même tracé
+                    if (to.equals("SHIPPED") && shipments.markPickedUp(id) == 1) shipments.recordEvent(id, "PICKED_UP", null, "PICKED_UP", actor, "logistics", null, "expédition directe");
+                    if (to.equals("DELIVERED") && shipments.markDelivered(id) == 1) shipments.recordEvent(id, "DELIVERED", null, "DELIVERED", actor, "logistics", null, "livraison confirmée par la logistique");
+                }
             }
         });
         return order(id);

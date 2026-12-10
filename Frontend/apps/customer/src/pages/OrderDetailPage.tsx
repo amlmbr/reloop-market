@@ -25,12 +25,16 @@ const MESSAGES: Record<string, { tone: StatusTone; text: string }> = {
   PENDING: { tone: 'warning', text: "Votre commande est en cours de traitement. Cette page se met à jour automatiquement." },
   STOCK_RESERVED: { tone: 'info', text: 'Le stock est réservé, le paiement va démarrer.' },
   COMPENSATION_PENDING: { tone: 'warning', text: "Annulation en cours : le stock réservé est en train d'être rendu." },
+  RETURNED: { tone: 'warning', text: "Le colis n'a pas pu vous être livré et est revenu à l'entrepôt. Le service client traite la suite : aucun remboursement n'est déclenché automatiquement." },
 };
 
 const EVENT_LABEL: Record<string, string> = {
   TICKET_ISSUED: 'Ticket de livraison émis', PREPARING: 'Commande en préparation', PICKED_UP: 'Colis pris en charge par le livreur', DELIVERED: 'Livré',
+  READY: 'Colis prêt à partir', ASSIGNED: 'Un livreur est affecté à votre colis', IN_DELIVERY: 'Livraison en cours', FAILED_ATTEMPT: 'Tentative de livraison échouée',
+  RETURN_STARTED: 'Retour du colis en cours', RETURNED: 'Colis revenu à l\'entrepôt',
   CANCEL_REQUESTED: 'Annulation demandée', CANCELLED: `Commande annulée, paiement remboursé${SIM}, pièces remises en stock`,
 };
+const INCIDENT: Record<string, string> = { CUSTOMER_ABSENT: 'destinataire absent', ADDRESS_ISSUE: "problème d'adresse", DAMAGED_PARCEL: 'colis abîmé', REFUSED: 'colis refusé', OTHER: 'autre incident' };
 const REASONS: [string, string][] = [
   ['CHANGED_MIND', "J'ai changé d'avis"], ['ORDERED_BY_MISTAKE', "Commande passée par erreur"], ['WRONG_PRODUCT', 'Ce n\'est pas la bonne pièce'],
   ['FOUND_BETTER_PRICE', 'J\'ai trouvé moins cher ailleurs'], ['DELIVERY_TOO_LONG', 'Le délai de livraison est trop long'], ['OTHER', 'Autre motif'],
@@ -166,7 +170,7 @@ export default function OrderPage() {
             <View testID="order-tracking" accessibilityRole="list" style={{ gap: spacing.xs }}>
               {shipment.events.map((e, i) => (
                 <View key={i} role="listitem" style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
-                  <Text style={{ flexShrink: 1 }}>{EVENT_LABEL[e.code] ?? e.code}{e.code === 'CANCEL_REQUESTED' || (e.code === 'CANCELLED' && shipment.cancel_reason_text) ? ` — ${e.code === 'CANCELLED' ? shipment.cancel_reason_text : reasonLabel(e.detail)}` : ''}</Text>
+                  <Text style={{ flexShrink: 1 }}>{EVENT_LABEL[e.code] ?? e.code}{e.code === 'FAILED_ATTEMPT' && e.detail ? ` — ${INCIDENT[e.detail] ?? 'incident'}` : ''}{e.code === 'CANCEL_REQUESTED' || (e.code === 'CANCELLED' && shipment.cancel_reason_text) ? ` — ${e.code === 'CANCELLED' ? shipment.cancel_reason_text : reasonLabel(e.detail)}` : ''}</Text>
                   <Text variant="small" muted>{formatDateTime(e.at)}</Text>
                 </View>
               ))}
@@ -176,7 +180,7 @@ export default function OrderPage() {
                 <Button testID="cancel-order" label="Annuler cette commande" variant="secondary" onPress={() => setCancelOpen(true)} />
                 <Text variant="caption" muted>Possible tant que le livreur n'a pas pris le colis.</Text>
               </View>
-            ) : shipment.status === 'PICKED_UP' || shipment.status === 'DELIVERED' ? (
+            ) : ['PICKED_UP', 'IN_DELIVERY', 'DELIVERED', 'FAILED_ATTEMPT', 'RETURNING', 'RETURNED'].includes(shipment.status) ? (
               <Text variant="caption" muted testID="cancel-closed">Le livreur a pris le colis : l'annulation n'est plus possible.</Text>
             ) : null}
           </Card>

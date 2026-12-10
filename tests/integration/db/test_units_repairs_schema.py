@@ -100,14 +100,19 @@ def test_a_reservation_belongs_to_an_order_or_a_repair_never_both_nor_neither():
     assert _try("inventory_owner", sql, (uuid.uuid4(), 987654321, None, "ref-" + uuid.uuid4().hex)) is None
 
 
-def test_one_live_reservation_per_repair():
+def test_a_repair_may_hold_several_live_reservations_but_an_order_only_one():
+    """ADR-032 : une réparation réserve un exemplaire PAR besoin (et par unité de quantité) : plusieurs réservations vivantes sont permises. L'exclusivité est celle de l'exemplaire
+    (verrou et statut côté service). Une commande, elle, n'a toujours qu'une réservation vivante (autre index, testé plus haut)."""
     repair_id = uuid.uuid4()
     sql = "INSERT INTO inventory.reservations (id, order_id, repair_id, idempotency_ref, status, expires_at) VALUES (%s, NULL, %s, %s, 'ACTIVE', now() + interval '1 hour')"
     with pg_connect("inventory_owner") as c:
         try:
             c.execute(sql, (uuid.uuid4(), repair_id, "r1-" + uuid.uuid4().hex))
-            with pytest.raises(psycopg.errors.UniqueViolation):
-                c.execute(sql, (uuid.uuid4(), repair_id, "r2-" + uuid.uuid4().hex))
+            c.execute(sql, (uuid.uuid4(), repair_id, "r2-" + uuid.uuid4().hex))
+            assert c.execute("SELECT count(*) FROM inventory.reservations WHERE repair_id = %s AND status = 'ACTIVE'", (repair_id,)).fetchone()[0] == 2
+            with pytest.raises(psycopg.errors.UniqueViolation):          # la même référence d'idempotence ne crée jamais une seconde réservation
+                c.execute(sql, (uuid.uuid4(), repair_id, "r1-dup"))
+                c.execute(sql, (uuid.uuid4(), repair_id, "r1-dup"))
         finally:
             c.rollback()
 

@@ -11,7 +11,7 @@
 import type {
   Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
+  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
@@ -256,6 +256,16 @@ export function createApiClient(opts: ClientOptions) {
     createPaymentSession: (id: number, platform: 'web' | 'native') => request<PaymentSession>('POST', `/v1/orders/${id}/payment-session`, { platform }),
     /** Retour de la page de paiement : relit le paiement chez le fournisseur et fait avancer la commande tout de suite. */
     checkOrderPayment: (id: number) => request<OrderDetail>('POST', `/v1/orders/${id}/payment-check`),
+    // ---- livraison (ADR-031) : la logistique affecte, le livreur n'agit que sur SES missions ; chaque action est rejouable (clé facultative) -----------------------------------
+    deliveries: (f: { state?: string; courierId?: number; unassigned?: boolean; q?: string; page?: number; pageSize?: number } = {}) =>
+      request<DeliveryPage>('GET', `/v1/deliveries${qs({ state: f.state, courier_id: f.courierId, unassigned: f.unassigned ? 'true' : undefined, q: f.q, page: f.page, page_size: f.pageSize })}`),
+    delivery: (id: number) => request<DeliveryDetail>('GET', `/v1/deliveries/${id}`),
+    deliverySuggestion: (id: number) => request<CourierSuggestion>('GET', `/v1/deliveries/${id}/suggestion`),
+    deliveryAction: (id: number, action: 'ready' | 'assign' | 'reassign' | 'unassign' | 'return' | 'return/receive' | 'pickup' | 'start' | 'confirm' | 'incident', body?: Record<string, unknown>, idempotencyKey?: string) =>
+      request<DeliveryDetail>('POST', `/v1/deliveries/${id}/${action}`, body ?? {}, idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+    couriers: () => request<Courier[]>('GET', '/v1/couriers'),
+    myCourier: () => request<Courier>('GET', '/v1/couriers/me'),
+    setMyAvailability: (available: boolean) => request<Courier>('PUT', '/v1/couriers/me/availability', { available }),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),
     customers: (p: { q?: string; page?: number; pageSize?: number }) =>
       request<CustomerPage>('GET', `/v1/customers${qs({ q: p.q, page: p.page, page_size: p.pageSize })}`),
@@ -283,7 +293,8 @@ export function createApiClient(opts: ClientOptions) {
     /** `parts: 'multi'` : dossiers à plusieurs pièces (A5) — un dossier n'est compté que si toutes ses pièces sont couvertes. */
     purchasePlan: (budgetCents: number, costRatio?: number, parts?: 'single' | 'multi') => request<PurchasePlan>('GET', `/v1/repairs/recommendations/purchases${qs({ budget_cents: budgetCents, cost_ratio: costRatio, parts })}`),
     demandForecast: (weeks?: number) => request<DemandForecast>('GET', `/v1/repairs/recommendations/forecast${qs({ weeks })}`),
-    repairs: (p: { status?: string; page?: number; pageSize?: number }) => request<RepairPage>('GET', `/v1/repairs${qs({ status: p.status, page: p.page, page_size: p.pageSize })}`),
+    repairs: (p: { status?: string; page?: number; pageSize?: number; urgency?: string; overdue?: boolean; sort?: 'created' | 'priority' }) =>
+      request<RepairPage>('GET', `/v1/repairs${qs({ status: p.status, page: p.page, page_size: p.pageSize, urgency: p.urgency, overdue: p.overdue ? 'true' : undefined, sort: p.sort })}`),
     repair: (id: string) => request<RepairRequest>('GET', `/v1/repairs/${id}`),
     /** La clé d'idempotence est OBLIGATOIRE : rejouer la MÊME clé ne crée jamais de seconde demande. */
     createRepair: (body: RepairInput, idempotencyKey: string) => request<RepairRequest>('POST', '/v1/repairs', body, { 'Idempotency-Key': idempotencyKey }),

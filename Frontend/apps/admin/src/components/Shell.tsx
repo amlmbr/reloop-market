@@ -5,7 +5,7 @@ import { router, usePathname } from 'expo-router';
 import { useAuth } from '@reloop/auth';
 import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, type NavItem } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
-import { isInternal, roleLabel } from '../contexte/permissions';
+import { isCourier, isInternal, roleLabel } from '../contexte/permissions';
 import { useLiveAlerts } from '../services/queries';
 
 /**
@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { id: 'catalog', group: 'Opérations', href: '/catalog', label: 'Catalogue', icon: 'pricetags-outline', testID: 'nav-catalog', bottom: true },
   { id: 'logistics', group: 'Opérations', href: '/logistics', label: 'Logistique', shortLabel: 'Stock', icon: 'cube-outline', testID: 'nav-logistics', bottom: true },
   { id: 'observability', group: 'Opérations', href: '/observability', label: 'Observabilité', shortLabel: 'Santé', icon: 'pulse-outline', testID: 'nav-observability', bottom: true },
+  { id: 'deliveries', group: 'Opérations', href: '/deliveries', label: 'Livraisons', icon: 'bicycle-outline', testID: 'nav-deliveries', secondary: true },
   { id: 'repairs', group: 'Pilotage', href: '/repairs', label: 'Réparations', icon: 'construct-outline', testID: 'nav-repairs', secondary: true },
   { id: 'procurement', group: 'Pilotage', href: '/procurement', label: 'Approvisionnements', icon: 'cart-outline', testID: 'nav-procurement', secondary: true },
   { id: 'receipts', group: 'Pilotage', href: '/receipts', label: 'Réceptions', icon: 'download-outline', testID: 'nav-receipts', secondary: true },
@@ -26,7 +27,13 @@ export const NAV: NavItem[] = [
   { id: 'settings', group: 'Pilotage', href: '/settings', label: 'Réglages', icon: 'settings-outline', testID: 'nav-settings', secondary: true },
 ];
 
+/** Le livreur n'a qu'un écran : ses missions (téléphone : barre inférieure à un seul onglet). */
+export const COURIER_NAV: NavItem[] = [
+  { id: 'courier', group: 'Livraison', href: '/courier', label: 'Mes livraisons', shortLabel: 'Missions', icon: 'bicycle-outline', testID: 'nav-courier', bottom: true },
+];
+
 const TITLE: [RegExp, string][] = [
+  [/^\/deliveries/, 'Livraisons'], [/^\/courier/, 'Mes livraisons'],
   [/^\/$/, "Vue d'ensemble"], [/^\/orders/, 'Commandes'], [/^\/catalog/, 'Catalogue'], [/^\/logistics/, 'Logistique'], [/^\/observability/, 'Observabilité'],
   [/^\/repairs/, 'Réparations'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
 ];
@@ -38,10 +45,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const live = useLiveAlerts();
   const count = live.data?.items.length ?? 0;
   const roles = user?.roles.map((r) => roleLabel[r] ?? r).join(', ') || 'Aucun rôle';
+  const courierOnly = isCourier(user?.roles) && !isInternal(user?.roles);
+  React.useEffect(() => { if (courierOnly && !path.startsWith('/courier')) router.replace('/courier' as never); }, [courierOnly, path]);   // le livreur n'a pas d'autre écran
   return (
     <ResponsiveAppShell
       brand={{ name: 'ReLoop Market', tagline: 'Espace atelier' }}
-      items={NAV}
+      items={courierOnly ? COURIER_NAV : NAV}
       pathname={path}
       title={TITLE.find(([re]) => re.test(path))?.[1] ?? 'Back-office'}
       onNavigate={(href) => router.navigate(href as never)}
@@ -67,10 +76,10 @@ export function Gate({ children }: { children: React.ReactNode }) {
         error={error ?? null} onSignIn={() => void signIn()} />
     );
   }
-  if (!isInternal(user?.roles)) {
+  if (!isInternal(user?.roles) && !isCourier(user?.roles)) {
     return (
       <Screen>
-        <EmptyState testID="forbidden-gate" title="Accès refusé" hint="Votre compte n'a aucun rôle du back-office (administrateur, catalogue, analyste, logistique, commercial)."
+        <EmptyState testID="forbidden-gate" title="Accès refusé" hint="Votre compte n'a aucun rôle du back-office (administrateur, catalogue, analyste, logistique, commercial, livreur)."
           action={<Button label="Se déconnecter" variant="secondary" onPress={() => void signOut()} />} />
       </Screen>
     );

@@ -10,6 +10,33 @@ const go = async (page: import('@playwright/test').Page, id: string, title: stri
 };
 
 test.describe('Réparations et exemplaires (back-office)', () => {
+
+  test('atelier : tri par priorité, filtre d\'urgence, échéance dépassée, couverture lisible', async ({ page }) => {
+    const s = setup();
+    const low = helper('repair-create', 'customer', s.model, 'LOW') as { id: string };
+    const crit = helper('repair-create', 'customer', s.model, 'CRITICAL') as { id: string };
+    const late = helper('repair-create', 'customer', s.model, 'NORMAL') as { id: string };
+    helper('repair-overdue', late.id);
+    await loginAdminOk(page, 'logistics.demo');
+    await go(page, 'repairs', 'Réparations');
+    await expect(page.getByTestId(`rrow-${crit.id}`)).toBeVisible();                                      // tri par défaut : les plus récentes d'abord
+    await page.getByTestId('rsort-priority').click();
+    await expect(page.getByTestId(`rrow-${crit.id}`)).toBeVisible();                                      // par priorité : les critiques passent devant
+    const ids = await page.locator('[data-testid^="rrow-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(5)));
+    expect(ids.indexOf(crit.id), 'la demande critique figure en tête de page').toBeGreaterThanOrEqual(0);
+    expect(ids.indexOf(low.id) === -1 || ids.indexOf(crit.id) < ids.indexOf(low.id), 'critique avant basse').toBe(true);
+    await expect(page.getByTestId(`rurgency-badge-${crit.id}`)).toHaveText('Critique');
+    await page.getByTestId('rurgency-CRITICAL').click();
+    await expect(page.getByTestId(`rrow-${crit.id}`)).toBeVisible();
+    await expect(page.getByTestId(`rrow-${low.id}`)).toHaveCount(0);
+    await page.getByTestId('rurgency-all').click();
+    await page.getByTestId('rfilter-overdue').click();
+    await expect(page.getByTestId(`rrow-${late.id}`)).toContainText('Échéance dépassée');
+    await expect(page.getByTestId(`rrow-${crit.id}`)).toHaveCount(0);
+    await page.getByTestId(`rrow-${late.id}`).click();
+    await expect(page.getByTestId('detail-due')).toContainText('dépassée');
+    await expect(page.getByTestId('detail-planning')).toContainText('Urgence Normale');
+  });
   test('le commercial décide pour le client, la logistique clôture : la pièce est tracée jusqu\'à l\'équipement', async ({ page, browser }) => {
     const s = setup();
     const r = helper('repair-create', 'customer', s.model) as { id: string; status: string };

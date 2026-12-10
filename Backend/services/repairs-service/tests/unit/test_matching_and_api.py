@@ -99,7 +99,7 @@ class FakeService:
     def equipment_models(self):
         return [{"model": MODEL, "products": 1, "validated": 1}]
 
-    def list(self, v, status, page, page_size):
+    def list(self, v, status, page, page_size, urgency=None, overdue=False, sort=None):
         self.calls.append(("list", v.sub, v.is_staff))
         return {"items": [], "total": 0, "page": page, "page_size": page_size}
 
@@ -211,3 +211,50 @@ def test_recommendation_parameters_are_validated(client):
     multi = client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 5000, "parts": "multi"}, headers=h)
     assert multi.status_code == 200 and client.fake_recommendations.last_multipart is True
     assert client.get("/v1/repairs/recommendations/purchases", params={"budget_cents": 5000, "parts": "all"}, headers=h).status_code == 422
+
+
+# ---- besoins par catégorie, quantité (ADR-032) ------------------------------------------------------------------------------------------------
+from app.services.matching import match_needs  # noqa: E402
+from app.services.repair_service import needs_of  # noqa: E402
+
+
+def _prod(pid, cat, price=1000):
+    return {"productId": pid, "sku": f"SKU{pid}", "name": f"Pièce {pid}", "category": cat, "priceCents": price, "status": "ACTIVE", "lifecycle": "PUBLISHED",
+            "compatibility": [{"equipmentModel": "Machine X", "validated": True, "source": "fiche"}]}
+
+
+def _units(pid, n, grade="A"):
+    return [{"id": f"{pid}-{i}", "serial_number": f"S{pid}{i}", "status": "IN_STOCK", "grade": grade, "warehouse_id": 1, "certified_at": f"2026-01-0{i + 1}"} for i in range(n)]
+
+
+def test_needs_are_the_main_category_then_the_additional_ones():
+    assert needs_of({"category": "PUMP", "additional_categories": ["MOTOR", "SENSOR"]}) == ["PUMP", "MOTOR", "SENSOR"]
+    assert needs_of({"category": None, "additional_categories": []}) == [None]
+
+
+def test_every_need_gets_its_own_proposals_and_none_is_forgotten():
+    products = [_prod(1, "PUMP"), _prod(2, "MOTOR"), _prod(3, "SENSOR")]
+    units = {1: _units(1, 1), 2: _units(2, 1)}                                     # aucun exemplaire de capteur
+    proposals, excluded, _ = match_needs("Machine X", ["PUMP", "MOTOR", "SENSOR"], None, products, units)
+    assert [(p.need_category, p.product_id) for p in proposals] == [("PUMP", 1), ("MOTOR", 2)]
+    assert any(e.need_category == "SENSOR" and "aucun exemplaire" in e.reasons[0] for e in excluded), "le besoin sans exemplaire est expliqué, pas oublié"
+
+
+def test_a_quantity_needs_that_many_certified_units_and_reserves_them_all():
+    products = [_prod(1, "PUMP")]
+    ok, _, _ = match_needs("Machine X", ["PUMP"], None, products, {1: _units(1, 3)}, quantity=3)
+    assert len(ok) == 1 and ok[0].unit_ids == ["1-0", "1-1", "1-2"] and ok[0].explanation["quantity"] == 3
+    short, excluded, _ = match_needs("Machine X", ["PUMP"], None, products, {1: _units(1, 2)}, quantity=3)
+    assert short == [] and "2 exemplaire(s)" in excluded[0].reasons[0] and "3" in excluded[0].reasons[0]
+
+
+def test_the_best_units_are_chosen_first_grade_then_certification_date():
+    units = _units(1, 2, "B") + [{"id": "1-A", "serial_number": "SA", "status": "IN_STOCK", "grade": "A", "warehouse_id": 1, "certified_at": "2026-05-01"}]
+    ok, _, _ = match_needs("Machine X", ["PUMP"], None, [_prod(1, "PUMP")], {1: units}, quantity=2)
+    assert ok[0].unit_ids[0] == "1-A", "le grade A d'abord"
+
+
+def test_the_watcher_actor_exists_so_the_automatic_matching_can_run():
+    """Régression : une réécriture avait supprimé l'acteur technique et la correspondance automatique échouait en silence à chaque tour."""
+    from app.services.repair_service import RepairService
+    assert RepairService.SYSTEM.username == "système" and "admin" in RepairService.SYSTEM.roles

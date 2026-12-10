@@ -10,16 +10,25 @@ export const MAX_EXTRA = 3;
 export const MAX_BUDGET_EUROS = 1_000_000;   // le serveur refuse au-delà de 100 000 000 centimes
 export const MAX_SYMPTOM = 2000;
 export const MAX_SERIAL = 80;
+export const MAX_QUANTITY = 20;
+export const MAX_DOCS = 5;
+export const URGENCIES = ['LOW', 'NORMAL', 'HIGH', 'CRITICAL'] as const;
+export type Urgency = (typeof URGENCIES)[number];
+export const URGENCY_LABEL: Record<Urgency, string> = { LOW: 'Peut attendre', NORMAL: 'Normale', HIGH: 'Haute', CRITICAL: 'Critique : machine à l’arrêt' };
+export const DOC_KINDS = ['PHOTO', 'MANUAL', 'QUOTE', 'OTHER'] as const;
+export type DocKind = (typeof DOC_KINDS)[number];
+export const DOC_KIND_LABEL: Record<DocKind, string> = { PHOTO: 'Photo', MANUAL: 'Notice', QUOTE: 'Devis', OTHER: 'Autre' };
+export interface DocRef { name: string; kind: DocKind; url: string }
 
 export type Step = 1 | 2 | 3;
-export type Field = 'model' | 'serial' | 'category' | 'extra' | 'symptom' | 'budget';
+export type Field = 'model' | 'serial' | 'category' | 'extra' | 'symptom' | 'budget' | 'quantity' | 'dueDate' | 'documents';
 export const STEPS: { step: Step; label: string }[] = [{ step: 1, label: 'Équipement' }, { step: 2, label: 'Pièces' }, { step: 3, label: 'Détails' }];
-export const FIELD_STEP: Record<Field, Step> = { model: 1, serial: 1, category: 2, extra: 2, symptom: 3, budget: 3 };
+export const FIELD_STEP: Record<Field, Step> = { model: 1, serial: 1, category: 2, extra: 2, symptom: 3, budget: 3, quantity: 3, dueDate: 3, documents: 3 };
 
-export interface Draft { model: string | null; serial: string; category: Category | null; extra: Category[]; symptom: string; budget: string }
+export interface Draft { model: string | null; serial: string; category: Category | null; extra: Category[]; symptom: string; budget: string; quantity: string; urgency: Urgency; dueDate: string; docs: DocRef[] }
 export interface Problem { step: Step; field: Field; message: string }
 
-export const emptyDraft = (model: string | null = null): Draft => ({ model, serial: '', category: null, extra: [], symptom: '', budget: '' });
+export const emptyDraft = (model: string | null = null): Draft => ({ model, serial: '', category: null, extra: [], symptom: '', budget: '', quantity: '1', urgency: 'NORMAL', dueDate: '', docs: [] });
 
 /** Choix de la pièce principale. « Peu importe » (null) n'est permis que sans complémentaires : il les efface. Une complémentaire devenue principale est retirée de la liste. */
 export function selectMain(d: Draft, c: Category | null): Pick<Draft, 'category' | 'extra'> {
@@ -47,6 +56,30 @@ export function parseBudget(text: string): { ok: true; cents: number | null } | 
   return { ok: true, cents: Math.round(euros * 100) };
 }
 
+/** Quantité de chaque pièce : entier de 1 à 20 (le champ vide vaut 1). */
+export function parseQuantity(text: string): { ok: true; value: number } | { ok: false } {
+  const t = text.trim();
+  if (!t) return { ok: true, value: 1 };
+  if (!/^\d+$/.test(t)) return { ok: false };
+  const n = Number(t);
+  return n >= 1 && n <= MAX_QUANTITY ? { ok: true, value: n } : { ok: false };
+}
+
+/** Échéance AAAA-MM-JJ : date réelle du calendrier, aujourd'hui ou plus tard (le serveur refuse le passé). `today` injectable pour les tests. */
+export function parseDueDate(text: string, today: Date = new Date()): { ok: true; iso: string | null } | { ok: false; reason: 'format' | 'past' } {
+  const t = text.trim();
+  if (!t) return { ok: true, iso: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
+  if (!m) return { ok: false, reason: 'format' };
+  const d = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  if (d.getUTCFullYear() !== Number(m[1]) || d.getUTCMonth() !== Number(m[2]) - 1 || d.getUTCDate() !== Number(m[3])) return { ok: false, reason: 'format' };
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return d.getTime() < start ? { ok: false, reason: 'past' } : { ok: true, iso: t };
+}
+
+/** Une référence de document : nom obligatoire, lien facultatif mais en https. */
+export const docProblem = (d: DocRef): string | null => (!d.name.trim() ? 'Le nom du document est obligatoire.' : d.url.trim() && !/^https:\/\//i.test(d.url.trim()) ? 'Le lien doit commencer par https://' : null);
+
 /** Problèmes de la saisie jusqu'à l'étape `upTo` (incluse) ; chacun dit quelle étape et quel champ corriger. */
 export function validate(d: Draft, upTo: Step = 3): Problem[] {
   const out: Problem[] = [];
@@ -61,6 +94,12 @@ export function validate(d: Draft, upTo: Step = 3): Problem[] {
     if (!d.symptom.trim()) out.push({ step: 3, field: 'symptom', message: 'Décrivez la panne.' });
     else if (d.symptom.trim().length > MAX_SYMPTOM) out.push({ step: 3, field: 'symptom', message: `Description trop longue (${MAX_SYMPTOM} caractères au maximum).` });
     if (!parseBudget(d.budget).ok) out.push({ step: 3, field: 'budget', message: `Budget : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString('fr-FR')} € au maximum).` });
+    if (!parseQuantity(d.quantity).ok) out.push({ step: 3, field: 'quantity', message: `Quantité : un nombre entier de 1 à ${MAX_QUANTITY}.` });
+    const due = parseDueDate(d.dueDate);
+    if (!due.ok) out.push({ step: 3, field: 'dueDate', message: due.reason === 'past' ? 'L’échéance ne peut pas être dans le passé.' : 'Échéance : une date au format AAAA-MM-JJ (ex. 2026-12-31).' });
+    if (d.docs.length > MAX_DOCS) out.push({ step: 3, field: 'documents', message: `${MAX_DOCS} documents au maximum.` });
+    const bad = d.docs.map(docProblem).find(Boolean);
+    if (bad) out.push({ step: 3, field: 'documents', message: bad });
   }
   return out;
 }
@@ -68,6 +107,8 @@ export function validate(d: Draft, upTo: Step = 3): Problem[] {
 /** Corps de POST /v1/repairs ; n'envoie `additional_categories` que s'il y a une principale ET des complémentaires. */
 export function buildPayload(d: Draft) {
   const b = parseBudget(d.budget);
+  const q = parseQuantity(d.quantity);
+  const due = parseDueDate(d.dueDate);
   return {
     equipment_model: d.model as string,
     equipment_serial: d.serial.trim() || undefined,
@@ -75,6 +116,10 @@ export function buildPayload(d: Draft) {
     additional_categories: d.category && d.extra.length ? d.extra.filter((c) => c !== d.category) : undefined,
     symptom: d.symptom.trim(),
     budget_cents: b.ok && b.cents ? b.cents : undefined,
+    quantity: q.ok ? q.value : 1,
+    urgency: d.urgency,
+    due_date: due.ok && due.iso ? due.iso : undefined,
+    documents: d.docs.length ? d.docs.map((x) => ({ name: x.name.trim(), kind: x.kind, url: x.url.trim() || undefined })) : undefined,
   };
 }
 
@@ -92,6 +137,9 @@ export function fieldFromServerError(status: number, code: string, message: stri
   if (m.includes('equipment_serial')) return at('serial');
   if (m.includes('symptom')) return at('symptom');
   if (m.includes('budget')) return at('budget');
+  if (m.includes('quantity')) return at('quantity');
+  if (m.includes('due_date') || m.includes('échéance')) return at('dueDate');
+  if (m.includes('documents')) return at('documents');
   return null;
 }
 
@@ -102,6 +150,9 @@ function friendly(field: Field, raw: string): string {
     case 'model': return 'Choisissez le modèle de votre équipement.';
     case 'serial': return 'Numéro de série refusé (80 caractères au maximum).';
     case 'symptom': return 'La description de la panne est refusée : elle doit être renseignée (2 000 caractères au maximum).';
+    case 'quantity': return `Quantité refusée : un nombre entier de 1 à ${MAX_QUANTITY}.`;
+    case 'dueDate': return 'Échéance refusée : une date d’aujourd’hui ou à venir (AAAA-MM-JJ).';
+    case 'documents': return `Documents refusés : ${MAX_DOCS} au plus, un nom chacun, un lien en https.`;
     case 'budget': return `Budget refusé : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString('fr-FR')} € au maximum).`;
   }
 }

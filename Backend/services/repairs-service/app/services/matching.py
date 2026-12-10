@@ -43,6 +43,8 @@ class Proposal:
     match_type: str          # EXACT (compatibilité validée) | DOCUMENTED (non validée)
     score: int
     explanation: dict[str, Any] = field(default_factory=dict)
+    need_category: str | None = None     # le besoin (catégorie de pièce) que cette proposition couvre ; None : catégorie non précisée
+    unit_ids: list[str] = field(default_factory=list)   # tous les exemplaires réservés par cette proposition (quantité) ; le premier est `unit_id`
 
 
 @dataclass
@@ -51,6 +53,7 @@ class Excluded:
     product_sku: str
     product_name: str
     reasons: list[str]
+    need_category: str | None = None
 
 
 def best_unit(units: list[dict]) -> dict | None:
@@ -59,8 +62,14 @@ def best_unit(units: list[dict]) -> dict | None:
     return min(certified, key=lambda u: (-GRADE_POINTS[u["grade"]], u.get("certified_at") or "", u["serial_number"])) if certified else None
 
 
-def match(equipment_model: str, category: str | None, budget_cents: int | None, products: list[dict], units_by_product: dict[int, list[dict]]) -> tuple[list[Proposal], list[Excluded], int]:
-    """Retourne (propositions classées, candidats écartés, nombre de produits examinés)."""
+def best_units(units: list[dict], n: int) -> list[dict]:
+    """Les `n` meilleurs exemplaires certifiés en stock (même ordre que best_unit) ; moins de `n` si le stock certifié ne suffit pas."""
+    certified = [u for u in units if u.get("status") == "IN_STOCK" and u.get("grade") in GRADE_POINTS]
+    return sorted(certified, key=lambda u: (-GRADE_POINTS[u["grade"]], u.get("certified_at") or "", u["serial_number"]))[:n]
+
+
+def match(equipment_model: str, category: str | None, budget_cents: int | None, products: list[dict], units_by_product: dict[int, list[dict]], quantity: int = 1) -> tuple[list[Proposal], list[Excluded], int]:
+    """Retourne (propositions classées, candidats écartés, nombre de produits examinés) pour UN besoin (une catégorie). `quantity` : exemplaires nécessaires de cette pièce."""
     wanted = normalize(equipment_model)
     proposals: list[Proposal] = []
     excluded: list[Excluded] = []
@@ -75,13 +84,16 @@ def match(equipment_model: str, category: str | None, budget_cents: int | None, 
         reasons: list[str] = []
         if category and p["category"] != category:
             reasons.append(f"catégorie demandée : {CATEGORY_LABELS.get(category, category)} ; cette pièce est de catégorie {CATEGORY_LABELS.get(p['category'], p['category'])}")
-        unit = best_unit(units_by_product.get(p["productId"], []))
+        chosen = best_units(units_by_product.get(p["productId"], []), quantity)
+        unit = chosen[0] if chosen else None
         if unit is None:
             reasons.append("aucun exemplaire contrôlé et disponible (la référence peut exister sans exemplaire certifié)")
+        elif len(chosen) < quantity:
+            reasons.append(f"quantité demandée : {quantity} ; seulement {len(chosen)} exemplaire(s) contrôlé(s) et disponible(s)")
         if budget_cents is not None and p["priceCents"] > budget_cents:
             reasons.append(f"prix {euros(p['priceCents'])} supérieur au budget {euros(budget_cents)}")
         if reasons:
-            excluded.append(Excluded(p["productId"], p["sku"], p["name"], reasons))
+            excluded.append(Excluded(p["productId"], p["sku"], p["name"], reasons, category))
             continue
 
         validated = bool(compat.get("validated"))
@@ -99,10 +111,27 @@ def match(equipment_model: str, category: str | None, budget_cents: int | None, 
                          "label": f"Exemplaire n° {serial} : contrôle qualité réussi, grade {grade}"})
         score = min(100, sum(c["points"] for c in criteria))
         warnings = [] if validated else ["Compatibilité non validée : à vérifier auprès d'un technicien avant installation."]
-        summary = (f"{p['name']} ({p['sku']}) — {'compatibilité validée' if validated else 'compatibilité documentée, non validée'}, "
+        qty_text = f" × {quantity}" if quantity > 1 else ""
+        summary = (f"{p['name']} ({p['sku']}){qty_text} — {'compatibilité validée' if validated else 'compatibilité documentée, non validée'}, "
                    f"exemplaire {serial} de grade {grade}, {euros(p['priceCents'])}.")
         proposals.append(Proposal(p["productId"], p["sku"], p["name"], str(unit["id"]), serial, int(unit["warehouse_id"]), grade, p["priceCents"],
                                   "EXACT" if validated else "DOCUMENTED", score,
-                                  {"summary": summary, "criteria": criteria, "warnings": warnings, "score_max": 100}))
+                                  {"summary": summary, "criteria": criteria, "warnings": warnings, "score_max": 100, "quantity": quantity},
+                                  need_category=category, unit_ids=[str(u["id"]) for u in chosen]))
     proposals.sort(key=lambda x: (-x.score, x.price_cents, x.product_id))
     return proposals[:MAX_PROPOSALS], excluded, considered
+
+
+def match_needs(equipment_model: str, needs: list[str | None], budget_cents: int | None, products: list[dict], units_by_product: dict[int, list[dict]],
+                quantity: int = 1) -> tuple[list[Proposal], list[Excluded], int]:
+    """Correspondance de CHAQUE besoin (pièce principale, puis pièces complémentaires) : les propositions sont rangées besoin par besoin. Un même exemplaire n'est jamais proposé
+    pour deux besoins (les catégories sont distinctes) ; la réservation reste, de toute façon, exclusive côté stock."""
+    proposals: list[Proposal] = []
+    excluded: list[Excluded] = []
+    considered = 0
+    for need in needs:
+        p, e, c = match(equipment_model, need, budget_cents, products, units_by_product, quantity)
+        proposals += p
+        excluded += e
+        considered = max(considered, c)
+    return proposals, excluded, considered

@@ -22,43 +22,54 @@ const MESSAGES: Record<string, { tone: 'info' | 'success' | 'warning' | 'danger'
   CANCELLED: { tone: 'danger', text: "Cette demande a été annulée ; la pièce réservée, le cas échéant, a été rendue au stock." },
 };
 
+const STAGE: Record<string, { label: string; tone: 'info' | 'success' | 'warning' | 'neutral' }> = {
+  NONE: { label: 'Aucune pièce disponible', tone: 'neutral' }, PROPOSED: { label: 'Pièces proposées', tone: 'info' }, RESERVED: { label: 'Réservée', tone: 'success' }, INSTALLED: { label: 'Installée', tone: 'success' },
+};
+type Need = { category?: string | null; covered: boolean; stage: string; open_proposals: number };
+const URGENCY: Record<string, string> = { LOW: 'Peut attendre', NORMAL: 'Normale', HIGH: 'Haute', CRITICAL: 'Critique' };
+
 /**
- * Ce que la demande a déclenché, en deux blocs distincts : (1) la RECHERCHE de la pièce principale (correspondance automatique, propositions, réservation à l'acceptation) ;
- * (2) les pièces complémentaires, qui n'alimentent QUE le plan d'achats A5 de l'atelier. La couverture dans ce plan n'est pas exposée au client : on le dit (« Indisponible »)
- * au lieu d'inventer un état.
+ * Couverture par BESOIN (ADR-032) : la pièce principale puis chaque pièce complémentaire sont recherchées, réservées et installées de la même façon. Un besoin passe de
+ * « proposée » (rien de réservé) à « réservée » (vous avez accepté) puis « installée » (clôture). La demande n'est entièrement couverte que lorsque TOUS les besoins le sont.
  */
-function PartsScope({ r }: { r: { status: string; category?: string | null; additional_categories?: string[]; proposals?: { status: string }[] } }) {
-  const extras = r.additional_categories ?? [];
+function PartsScope({ r }: { r: { status: string; category?: string | null; additional_categories?: string[]; needs?: Need[]; coverage?: { required: number; covered: number; complete: boolean }; proposals?: { status: string }[] } }) {
+  const needs = r.needs ?? [];
+  const extras = needs.filter((n, i) => i > 0 || !r.category);   // sans catégorie principale : un besoin unique, déjà décrit par le bloc principal
+  const main = needs[0];
   const open = (r.proposals ?? []).filter((p) => p.status === 'PROPOSED').length;
-  const outcome = r.status === 'MATCHED' ? `${open || r.proposals?.length || 0} proposition${(open || r.proposals?.length || 0) > 1 ? 's' : ''} de pièce à examiner`
+  const outcome = r.status === 'MATCHED' ? `${open} proposition${open > 1 ? 's' : ''} de pièce à examiner`
     : r.status === 'NO_MATCH' ? 'Aucune pièce ne correspond pour le moment' : (repairStatus[r.status]?.label ?? r.status);
   const box = { backgroundColor: jade.surface, borderRadius: 16, borderWidth: 1, borderColor: jade.line, padding: spacing.lg, gap: spacing.xs } as const;
   const h = { fontFamily: serif, fontWeight: typography.weight.bold, fontSize: typography.size.lg } as const;
+  const extraNeeds = r.category ? needs.slice(1) : [];
   return (
     <View testID="repair-scope" style={{ gap: spacing.md }}>
       <View testID="repair-scope-main" style={box}>
         <Text style={h} accessibilityRole="header">Pièce principale : recherche dans le catalogue et réservation</Text>
         <Text variant="small">Catégorie : <Text variant="small" style={{ fontWeight: typography.weight.bold }}>{r.category ? categoryLabel[r.category] ?? r.category : 'toutes catégories (« Peu importe »)'}</Text></Text>
+        {main ? <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}><Badge testID="repair-main-stage" label={STAGE[main.stage]?.label ?? main.stage} tone={STAGE[main.stage]?.tone ?? 'neutral'} /></View> : null}
         <Text variant="small" testID="repair-scope-outcome">Résultat : {outcome}.</Text>
       </View>
-      {extras.length ? (
+      {extraNeeds.length ? (
         <View testID="repair-scope-extra" style={box}>
           <Text style={h} accessibilityRole="header">Pièces complémentaires</Text>
           <View testID="repair-extra-parts" style={{ gap: spacing.xs }}>
-            {extras.map((c) => (
-              <View key={c} testID={`repair-extra-${c}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-                <Text style={{ fontWeight: typography.weight.bold }}>{categoryLabel[c] ?? c}</Text>
-                <Badge label="Géré par l’atelier" tone="info" />
+            {extraNeeds.map((n) => (
+              <View key={n.category ?? '*'} testID={`repair-extra-${n.category}`} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+                <Text style={{ fontWeight: typography.weight.bold }}>{n.category ? categoryLabel[n.category] ?? n.category : 'Pièce'}</Text>
+                <Badge label={STAGE[n.stage]?.label ?? n.stage} tone={STAGE[n.stage]?.tone ?? 'neutral'} />
               </View>
             ))}
           </View>
-          <Text variant="small" muted>La recherche et la réservation actuelles portent sur la pièce principale. Le calcul de couverture multi-pièces relève du plan d’achats A5 de l’atelier : un dossier n’est compté dans ce plan que si toutes ses pièces sont couvertes.</Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
-            <Badge label="Indisponible" tone="neutral" />
-            <Text variant="small" muted testID="repair-scope-coverage" style={{ flexShrink: 1 }}>Couverture dans le plan d’achats : non communiquée au client, le plan est établi par l’atelier.</Text>
-          </View>
+          <Text variant="small" muted>Chaque pièce complémentaire est recherchée et réservée comme la pièce principale : vous acceptez une proposition par pièce. Rien n’est réservé avant votre accord.</Text>
         </View>
       ) : <Text variant="caption" muted testID="repair-scope-simple">Demande simple : aucune pièce complémentaire, la recherche ci-dessus couvre toute la demande.</Text>}
+      {r.coverage && r.coverage.required > 1 ? (
+        <View testID="repair-scope-coverage" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}>
+          <Badge label={r.coverage.complete ? 'Entièrement couverte' : 'Couverture partielle'} tone={r.coverage.complete ? 'success' : 'warning'} />
+          <Text variant="small" muted style={{ flexShrink: 1 }}>{r.coverage.covered} pièce{r.coverage.covered > 1 ? 's' : ''} sur {r.coverage.required} couverte{r.coverage.covered > 1 ? 's' : ''} : la demande n’est complète que lorsque toutes le sont.</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -88,7 +99,8 @@ export default function RepairPage() {
       : <ErrorState testID="repair-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />}</Screen>;
   }
   const r = q.data!;
-  const msg = MESSAGES[r.status];
+  const partial = r.status === 'MATCHED' && r.coverage && r.coverage.covered > 0 && !r.coverage.complete;
+  const msg = partial ? { tone: 'info' as const, text: `${r.coverage!.covered} pièce${r.coverage!.covered > 1 ? 's' : ''} sur ${r.coverage!.required} réservée${r.coverage!.covered > 1 ? 's' : ''} pour votre réparation. Acceptez une proposition pour chaque pièce restante : la demande n'est complète que lorsque toutes sont couvertes.` } : MESSAGES[r.status];
   const actionError = [accept, reject, rematch, cancel].find((m) => m.isError)?.error;
   const open = ['SUBMITTED', 'MATCHED', 'NO_MATCH', 'ACCEPTED'].includes(r.status);
   return (
@@ -102,6 +114,7 @@ export default function RepairPage() {
           {r.equipment_serial ? <Text variant="small" muted>Machine n° {r.equipment_serial}</Text> : null}
           <Text>{r.symptom}</Text>
           <Text variant="caption" muted>Demande du {formatDateTime(r.created_at)}{r.budget_cents ? ` · budget ${formatMoney(r.budget_cents)}` : ''}</Text>
+          <Text variant="caption" muted testID="repair-planning">Quantité {r.quantity ?? 1} par pièce · urgence {URGENCY[r.urgency ?? 'NORMAL']}{r.due_date ? ` · échéance ${r.due_date}` : ''}{r.overdue ? ' (dépassée)' : ''}{r.documents?.length ? ` · ${r.documents.length} document${r.documents.length > 1 ? 's' : ''} joint${r.documents.length > 1 ? 's' : ''}` : ''}</Text>
         </Card>
         <PartsScope r={r} />
         {msg ? <Notice testID="repair-message" tone={msg.tone}>{msg.text}</Notice> : null}
@@ -111,9 +124,12 @@ export default function RepairPage() {
         {r.proposals?.length ? (
           <View style={{ gap: spacing.md }}>
             <Text variant="heading">Pièces proposées</Text>
-            {r.proposals.map((p) => (
-              <ProposalCard key={p.id} p={p as never} canDecide={r.status === 'MATCHED'} busy={accept.isPending && accept.variables === p.id}
+            {r.proposals.map((p, i, all) => (
+              <React.Fragment key={p.id}>
+                {(r.needs?.length ?? 0) > 1 && (i === 0 || all[i - 1].need_category !== p.need_category) ? <Text variant="small" testID={`need-heading-${p.need_category}`} style={{ fontWeight: typography.weight.bold }}>{p.need_category ? categoryLabel[p.need_category] ?? p.need_category : 'Pièce'}{p.quantity && p.quantity > 1 ? ` × ${p.quantity}` : ''}</Text> : null}
+                <ProposalCard p={p as never} canDecide={r.status === 'MATCHED'} busy={accept.isPending && accept.variables === p.id}
                 onAccept={() => { if (acceptLock.current) return; acceptLock.current = true; accept.mutate(p.id, { onSettled: () => { acceptLock.current = false; } }); }} onReject={() => reject.mutate(p.id)} />
+              </React.Fragment>
             ))}
           </View>
         ) : null}

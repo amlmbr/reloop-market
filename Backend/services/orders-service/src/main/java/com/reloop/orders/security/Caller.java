@@ -13,6 +13,15 @@ public final class Caller {
         return roles != null && roles.contains(role);
     }
 
+    public static boolean isCourier(Jwt jwt) {
+        return hasRole(jwt, "courier");
+    }
+
+    /** Logistique ou administration : peut agir sur n'importe quelle livraison (affectation, retours). */
+    public static boolean isLogistics(Jwt jwt) {
+        return hasRole(jwt, "admin") || hasRole(jwt, "logistics");
+    }
+
     /** Personnel de ReLoop (par opposition à un client professionnel) : peut voir toutes les commandes. */
     public static boolean isStaff(Jwt jwt) {
         return hasRole(jwt, "admin") || hasRole(jwt, "sales") || hasRole(jwt, "analyst") || hasRole(jwt, "logistics") || hasRole(jwt, "service_account");

@@ -4,6 +4,8 @@
  * chaque service revérifie le jeton et les droits (un refus du serveur est affiché tel quel).
  */
 export const INTERNAL_ROLES = ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'] as const;
+/** Le livreur n'est PAS du personnel du back-office : il n'accède qu'à son espace « Mes livraisons » (la coque lui masque tout le reste). */
+export const isCourier = (roles: string[] | undefined) => !!roles?.includes('courier');
 
 export type Action =
   | 'orders.read' | 'orders.create' | 'orders.transition'
@@ -12,6 +14,7 @@ export type Action =
   | 'warehouses.read' | 'stock.read' | 'stock.receive' | 'movements.read' | 'reservations.read'
   | 'diagnostics.read' | 'insights.read'
   | 'assistant.use' | 'reports.use' | 'automations.read' | 'automations.run' | 'receipts.read' | 'receipts.write' | 'receipts.policy' | 'proposals.read' | 'proposals.prepare' | 'proposals.approve'
+  | 'deliveries.read' | 'deliveries.write' | 'couriers.admin' | 'courier.work'
   | 'units.read' | 'units.write' | 'repairs.read' | 'repairs.decide' | 'repairs.complete' | 'recommendations.read';
 
 const RULES: Record<Action, string[]> = {
@@ -44,6 +47,10 @@ const RULES: Record<Action, string[]> = {
   'movements.read': ['admin', 'analyst', 'logistics'],
   'reservations.read': ['admin', 'analyst', 'logistics'],
   'diagnostics.read': ['admin'],
+  'deliveries.read': ['admin', 'logistics', 'analyst'],
+  'deliveries.write': ['admin', 'logistics'],
+  'couriers.admin': ['admin'],
+  'courier.work': ['courier'],
 };
 
 export const can = (roles: string[] | undefined, action: Action) => !!roles?.some((r) => RULES[action].includes(r));
@@ -51,5 +58,5 @@ export const isInternal = (roles: string[] | undefined) => !!roles?.some((r) => 
 
 export const roleLabel: Record<string, string> = {
   admin: 'Administrateur', catalog_manager: 'Responsable catalogue', analyst: 'Analyste', logistics: 'Logistique', sales: 'Commercial',
-  customer: 'Client', service_account: 'Compte technique',
+  customer: 'Client', service_account: 'Compte technique', courier: 'Livreur',
 };

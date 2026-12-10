@@ -61,8 +61,10 @@ class RepairRepository:
 
     # ---- demandes -----------------------------------------------------------------------------------------------
     def insert_request(self, c, rid, sub, username, body: dict[str, Any]):
-        c.execute("INSERT INTO repair_requests (id, created_by, requester_label, equipment_model, equipment_serial, category, additional_categories, symptom, budget_cents) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                  (rid, sub, username, body["equipment_model"].strip(), body.get("equipment_serial"), body.get("category"), list(body.get("additional_categories") or []), body["symptom"].strip(), body.get("budget_cents")))
+        c.execute("INSERT INTO repair_requests (id, created_by, requester_label, equipment_model, equipment_serial, category, additional_categories, symptom, budget_cents, quantity, urgency, due_date, documents) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (rid, sub, username, body["equipment_model"].strip(), body.get("equipment_serial"), body.get("category"), list(body.get("additional_categories") or []), body["symptom"].strip(), body.get("budget_cents"),
+                   body.get("quantity") or 1, body.get("urgency") or "NORMAL", body.get("due_date"), Jsonb(body.get("documents") or [])))
 
     def find_request(self, c, rid, lock: bool = False):
         return self.one(c, "SELECT * FROM repair_requests WHERE id = %s" + (" FOR UPDATE" if lock else ""), (rid,))
@@ -73,11 +75,14 @@ class RepairRepository:
     def count_requests(self, c, where: str, params):
         return self.one(c, f"SELECT count(*) AS n FROM repair_requests WHERE {where}", params)["n"]
 
-    def page_requests(self, c, where: str, params, limit: int, offset: int):
-        return self.all(c, f"SELECT * FROM repair_requests WHERE {where} ORDER BY created_at DESC LIMIT %s OFFSET %s", [*params, limit, offset])
+    PRIORITY = "CASE urgency WHEN 'CRITICAL' THEN 0 WHEN 'HIGH' THEN 1 WHEN 'NORMAL' THEN 2 ELSE 3 END, due_date NULLS LAST, created_at"
+
+    def page_requests(self, c, where: str, params, limit: int, offset: int, priority: bool = False):
+        order = self.PRIORITY if priority else "created_at DESC"
+        return self.all(c, f"SELECT * FROM repair_requests WHERE {where} ORDER BY {order} LIMIT %s OFFSET %s", [*params, limit, offset])
 
     def waiting_requests(self, c):
-        return self.all(c, "SELECT id, equipment_model, category, budget_cents FROM repair_requests WHERE status IN ('SUBMITTED','NO_MATCH') ORDER BY created_at LIMIT 100")
+        return self.all(c, "SELECT id, equipment_model, category, additional_categories, budget_cents, quantity FROM repair_requests WHERE status IN ('SUBMITTED','NO_MATCH') ORDER BY created_at LIMIT 100")
 
     def workshop_history(self, c, sub):
         return self.all(c, "SELECT equipment_model, category FROM repair_requests WHERE created_by = %s AND status <> 'CANCELLED' ORDER BY created_at DESC LIMIT 50", [sub])
@@ -111,8 +116,9 @@ class RepairRepository:
     def proposal_status(self, c, pid, rid):
         return self.one(c, "SELECT status FROM repair_proposals WHERE id=%s AND request_id=%s", (pid, rid))
 
-    def accepted_proposal(self, c, rid):
-        return self.one(c, "SELECT id, unit_id, unit_serial, product_id FROM repair_proposals WHERE request_id=%s AND status='ACCEPTED'", (rid,))
+    def accepted_proposals(self, c, rid):
+        """Propositions acceptées d'une demande : UNE PAR BESOIN (pièce principale et pièces complémentaires)."""
+        return self.all(c, "SELECT id, unit_id, unit_ids, unit_serial, product_id, need_category FROM repair_proposals WHERE request_id=%s AND status='ACCEPTED' ORDER BY rank", (rid,))
 
     def accepted_counts(self, c):
         return {r["product_id"]: r["n"] for r in self.all(c, "SELECT product_id, count(*) AS n FROM repair_proposals WHERE status = 'ACCEPTED' AND decided_at > now() - interval '180 days' GROUP BY product_id")}
@@ -122,9 +128,10 @@ class RepairRepository:
         c.execute("UPDATE repair_proposals SET status='SUPERSEDED', decided_at=coalesce(decided_at, now()) WHERE request_id=%s AND status IN ('PROPOSED','REJECTED','UNAVAILABLE')", (rid,))
 
     def insert_proposal(self, c, rid, rank, p):
-        c.execute("INSERT INTO repair_proposals (id, request_id, rank, product_id, product_sku, product_name, unit_id, unit_serial, warehouse_id, grade, price_cents, match_type, score, explanation) "
-                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                  (uuid.uuid4(), rid, rank, p.product_id, p.product_sku, p.product_name, p.unit_id, p.unit_serial, p.warehouse_id, p.grade, p.price_cents, p.match_type, p.score, Jsonb(p.explanation)))
+        c.execute("INSERT INTO repair_proposals (id, request_id, rank, product_id, product_sku, product_name, unit_id, unit_serial, warehouse_id, grade, price_cents, match_type, score, explanation, need_category, unit_ids) "
+                  "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                  (uuid.uuid4(), rid, rank, p.product_id, p.product_sku, p.product_name, p.unit_id, p.unit_serial, p.warehouse_id, p.grade, p.price_cents, p.match_type, p.score, Jsonb(p.explanation),
+                   p.need_category, [uuid.UUID(u) for u in p.unit_ids]))
 
     def mark_unavailable(self, c, pid):
         c.execute("UPDATE repair_proposals SET status='UNAVAILABLE', decided_at=now() WHERE id=%s", (pid,))
@@ -135,8 +142,9 @@ class RepairRepository:
     def accept_proposal(self, c, pid, reservation_id):
         c.execute("UPDATE repair_proposals SET status='ACCEPTED', reservation_id=%s, decided_at=now() WHERE id=%s", (reservation_id, pid))
 
-    def supersede_other_proposals(self, c, rid, pid):
-        c.execute("UPDATE repair_proposals SET status='SUPERSEDED', decided_at=now() WHERE request_id=%s AND status='PROPOSED' AND id<>%s", (rid, pid))
+    def supersede_other_proposals(self, c, rid, pid, need_category):
+        """Les autres propositions du MÊME besoin deviennent sans objet ; celles des autres besoins restent ouvertes."""
+        c.execute("UPDATE repair_proposals SET status='SUPERSEDED', decided_at=now() WHERE request_id=%s AND status='PROPOSED' AND id<>%s AND coalesce(need_category,'*') = coalesce(%s,'*')", (rid, pid, need_category))
 
     def supersede_proposed(self, c, rid):
         c.execute("UPDATE repair_proposals SET status='SUPERSEDED', decided_at=now() WHERE request_id=%s AND status='PROPOSED'", (rid,))

@@ -54,7 +54,7 @@ test('budget : virgule décimale, centimes entiers', () => {
 
 test('la charge utile reprend le flux existant et n’envoie les complémentaires qu’avec une principale', () => {
   const p = buildPayload(draft({ category: 'PUMP', extra: ['SENSOR'], budget: '500', serial: ' SN-1 ' }));
-  assert.deepEqual(p, { equipment_model: 'Barista Duo', equipment_serial: 'SN-1', category: 'PUMP', additional_categories: ['SENSOR'], symptom: 'Fuite au joint', budget_cents: 50000 });
+  assert.deepEqual(p, { equipment_model: 'Barista Duo', equipment_serial: 'SN-1', category: 'PUMP', additional_categories: ['SENSOR'], symptom: 'Fuite au joint', budget_cents: 50000, quantity: 1, urgency: 'NORMAL', due_date: undefined, documents: undefined });
   const simple = buildPayload(draft());
   assert.equal(simple.category, undefined);
   assert.equal(simple.additional_categories, undefined);
@@ -76,4 +76,41 @@ test('un refus du serveur ramène à l’étape et au champ concernés', () => {
 
 test('la palette jade respecte les contrastes WCAG AA visés', () => {
   for (const p of jadePairs) assert.ok(contrastRatio(p.fg, p.bg) >= p.min, `${p.name} : ${contrastRatio(p.fg, p.bg).toFixed(2)} < ${p.min}`);
+});
+
+// ---- besoin complété : quantité, urgence, échéance, documents (ADR-032) -------------------------------------------------------------------------
+import { MAX_DOCS, docProblem, parseDueDate, parseQuantity } from './repairsRules.ts';
+
+test('quantité : entier de 1 à 20, champ vide = 1, le reste est refusé', () => {
+  assert.deepEqual(parseQuantity(''), { ok: true, value: 1 });
+  assert.deepEqual(parseQuantity(' 3 '), { ok: true, value: 3 });
+  for (const bad of ['0', '21', '-1', '1,5', 'deux', '1e2']) assert.equal(parseQuantity(bad).ok, false, bad);
+});
+
+test('échéance : date réelle AAAA-MM-JJ, aujourd\'hui ou plus tard', () => {
+  const today = new Date(2026, 11, 10);                                  // 10 décembre 2026
+  assert.deepEqual(parseDueDate('', today), { ok: true, iso: null });
+  assert.deepEqual(parseDueDate('2026-12-10', today), { ok: true, iso: '2026-12-10' });
+  assert.deepEqual(parseDueDate('2027-02-28', today), { ok: true, iso: '2027-02-28' });
+  assert.deepEqual(parseDueDate('2026-12-09', today), { ok: false, reason: 'past' });
+  for (const bad of ['10/12/2026', '2026-13-01', '2026-02-30', '2027-02-29', 'demain']) assert.deepEqual(parseDueDate(bad, today), { ok: false, reason: 'format' }, bad);
+});
+
+test('document : nom obligatoire, lien facultatif en https seulement', () => {
+  assert.equal(docProblem({ name: 'Photo plaque', kind: 'PHOTO', url: '' }), null);
+  assert.equal(docProblem({ name: 'Notice', kind: 'MANUAL', url: 'https://exemple.test/n.pdf' }), null);
+  assert.match(docProblem({ name: '  ', kind: 'OTHER', url: '' }) ?? '', /nom/);
+  assert.match(docProblem({ name: 'Notice', kind: 'MANUAL', url: 'http://exemple.test/n.pdf' }) ?? '', /https/);
+});
+
+test('validate et buildPayload portent les nouveaux champs ; une erreur de champ ramène à l\'étape 3', () => {
+  const d = { ...emptyDraft('M1'), symptom: 'fuite', quantity: '2', urgency: 'HIGH' as const, dueDate: '2099-01-01', docs: [{ name: 'Photo', kind: 'PHOTO' as const, url: 'https://exemple.test/p.jpg' }] };
+  assert.deepEqual(validate(d), []);
+  const p = buildPayload(d);
+  assert.deepEqual([p.quantity, p.urgency, p.due_date], [2, 'HIGH', '2099-01-01']);
+  assert.deepEqual(p.documents, [{ name: 'Photo', kind: 'PHOTO', url: 'https://exemple.test/p.jpg' }]);
+  const bad = validate({ ...d, quantity: '0', dueDate: '2020-01-01', docs: Array.from({ length: MAX_DOCS + 1 }, () => d.docs[0]) });
+  assert.deepEqual(bad.map((x) => x.field).sort(), ['documents', 'dueDate', 'quantity']);
+  assert.ok(bad.every((x) => x.step === 3));
+  assert.equal(buildPayload(emptyDraft('M1')).documents, undefined, 'aucun document : rien n\'est envoyé');
 });

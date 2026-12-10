@@ -79,12 +79,13 @@ def test_reservation_is_an_ordinary_reservation_with_consistent_stock_and_is_ide
     other = reserve(tokens, u["id"], str(uuid.uuid4()))
     assert other.status_code == 409 and other.json()["code"] == "UNIT_NOT_AVAILABLE"           # une autre réparation : refus
     second = certified_unit(tokens, pid, "B")
-    dup = reserve(tokens, second["id"], repair_id)
-    assert dup.status_code == 409 and dup.json()["code"] == "REPAIR_ALREADY_HAS_UNIT"
+    more = reserve(tokens, second["id"], repair_id)                                              # ADR-032 : une réparation peut réserver plusieurs exemplaires (un par besoin, quantité)
+    assert more.status_code == 200 and more.json()["status"] == "RESERVED"
+    assert reserve(tokens, second["id"], str(uuid.uuid4())).json()["code"] == "UNIT_NOT_AVAILABLE"   # mais un exemplaire n'est jamais réservé par deux réparations
     # invariant : stock réservé = Σ des réservations vivantes (commandes ET réparations)
     live = su_query("SELECT coalesce(sum(i.quantity),0) FROM inventory.reservation_items i JOIN inventory.reservations r ON r.id = i.reservation_id "
                     "WHERE r.status IN ('ACTIVE','CONFIRMED') AND i.product_id = %s", (pid,))[0][0]
-    assert live == stock(tokens, pid)["quantity_reserved"] == 1
+    assert live == stock(tokens, pid)["quantity_reserved"] == 2
     res = su_query("SELECT repair_id, order_id, status FROM inventory.reservations WHERE id = %s", (r1.json()["reservation_id"],))[0]
     assert str(res[0]) == repair_id and res[1] is None and res[2] == "ACTIVE"
 

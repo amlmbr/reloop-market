@@ -10,7 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { categoryLabel, motion, radii, spacing, typography } from '@reloop/design-tokens';
 import { Text, formatMoney } from '@reloop/ui';
 import { CATEGORY_ICON, MachineImage, serif } from './parts';
-import { categoryCount, parseBudget, type Category, type Draft } from '../../services/repairsRules';
+import { URGENCY_LABEL, categoryCount, parseBudget, parseQuantity, type Category, type Draft } from '../../services/repairsRules';
 import { jade } from './theme';
 
 export const countLabel = (d: Pick<Draft, 'category' | 'extra'>) => {
@@ -66,6 +66,10 @@ export function RequestSummary({ draft, detail, testID = 'rf-summary' }: { draft
           <View style={{ gap: 2 }}>
             <Text variant="small" muted>Panne décrite</Text>
             <Text testID={`${testID}-symptom`} numberOfLines={3}>{draft.symptom.trim() || 'À renseigner'}</Text>
+          </View>
+          <View style={{ gap: 2 }}>
+            <Text variant="small" muted>Quantité · urgence · échéance</Text>
+            <Text testID={`${testID}-planning`}>{`${parseQuantity(draft.quantity).ok ? (parseQuantity(draft.quantity) as { value: number }).value : '?'} × · ${URGENCY_LABEL[draft.urgency]} · ${draft.dueDate.trim() || 'sans échéance'}${draft.docs.length ? ` · ${draft.docs.length} document${draft.docs.length > 1 ? 's' : ''}` : ''}`}</Text>
           </View>
           <View style={{ gap: 2 }}>
             <Text variant="small" muted>Budget maximum</Text>

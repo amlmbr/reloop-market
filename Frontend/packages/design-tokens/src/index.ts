@@ -203,6 +203,7 @@ export const orderStatus: Record<string, { label: string; tone: StatusTone }> = 
   CANCELLED: { label: 'Annulée', tone: 'danger' },
   COMPENSATION_PENDING: { label: 'Annulation en cours', tone: 'warning' },
   CANCELLING: { label: 'Annulation en cours (remboursement)', tone: 'warning' },
+  RETURNED: { label: 'Retournée', tone: 'neutral' },
 };
 
 /** Statut de demande de réparation -> libellé + teinte (source unique pour les deux applications). */

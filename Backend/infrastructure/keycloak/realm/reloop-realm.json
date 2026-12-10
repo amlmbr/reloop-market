@@ -36,6 +36,10 @@
         "description": "Stocks et entrepôts"
       },
       {
+        "name": "courier",
+        "description": "Livreur : ses propres missions de livraison (ADR-031)"
+      },
+      {
         "name": "sales",
         "description": "Saisie commerciale (adaptation ReLoop)"
       },
@@ -96,6 +100,74 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "reloopcustomer://auth/logout"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "basic",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "offline_access"
+      ],
+      "protocolMappers": [
+        {
+          "name": "reloop-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "reloop-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "reloop-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "username-for-id-token",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-property-mapper",
+          "config": {
+            "user.attribute": "username",
+            "claim.name": "preferred_username",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "reloop-admin-mobile",
+      "name": "ReLoop espace livreur mobile (Expo)",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "reloopadmin://auth/callback"
+      ],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "reloopadmin://auth/logout"
       },
       "defaultClientScopes": [
         "web-origins",
@@ -448,6 +520,44 @@
       "lastName": "Logistique",
       "realmRoles": [
         "logistics"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SEED_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000d1",
+      "username": "courier.a",
+      "email": "courier.a@reloop.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Camille",
+      "lastName": "Coursier",
+      "realmRoles": [
+        "courier"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${SEED_USER_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000d2",
+      "username": "courier.b",
+      "email": "courier.b@reloop.example",
+      "emailVerified": true,
+      "enabled": true,
+      "firstName": "Basile",
+      "lastName": "Coursier",
+      "realmRoles": [
+        "courier"
       ],
       "credentials": [
         {

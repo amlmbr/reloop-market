@@ -18,6 +18,7 @@ import { categoryLabel, motion, radii, spacing, typography } from '@reloop/desig
 import { useApi } from '../../api/ApiProvider';
 import { CategoryImage, Chip, FieldError, Grid, GradientBackdrop, JadeButton, JadeField, MachineImage, SelectableCard, StepNav, isKeyboardFocus, serif } from './parts';
 import { RequestSummary, countLabel } from './RequestSummary';
+import { DOC_KINDS, DOC_KIND_LABEL, MAX_DOCS, URGENCIES, URGENCY_LABEL, docProblem, type DocKind, type DocRef } from '../../services/repairsRules';
 import { CATEGORIES, MAX_EXTRA, MAX_SERIAL, MAX_SYMPTOM, buildPayload, emptyDraft, fieldFromServerError, selectMain, toggleExtra, validate, type Category, type Draft, type Field, type Problem, type Step } from '../../services/repairsRules';
 import { jade } from './theme';
 
@@ -51,6 +52,35 @@ function SearchingPanel() {
       <View style={{ height: 6, borderRadius: 3, backgroundColor: '#C6DFD0', overflow: 'hidden' }}>
         <Animated.View style={[{ position: 'absolute', top: 0, bottom: 0, width: reduce ? '100%' : '40%', borderRadius: 3, backgroundColor: jade.jade }, bar]} />
       </View>
+    </View>
+  );
+}
+
+/** Références de documents (photo, notice, devis…) : un nom et un lien https facultatif. AUCUN fichier n'est téléversé ni lu : c'est une référence que l'atelier consultera. */
+function DocumentsEditor({ docs, busy, problem, onChange }: { docs: DocRef[]; busy: boolean; problem?: string; onChange: (d: DocRef[]) => void }) {
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [kind, setKind] = useState<DocKind>('PHOTO');
+  const draftDoc: DocRef = { name, kind, url };
+  const why = name || url ? docProblem(draftDoc) : null;
+  const add = () => { if (!name.trim() || why || docs.length >= MAX_DOCS) return; onChange([...docs, { name: name.trim(), kind, url: url.trim() }]); setName(''); setUrl(''); };
+  return (
+    <View testID="rf-docs" style={{ gap: spacing.sm }}>
+      <Text variant="small" style={{ fontWeight: typography.weight.medium }}>Documents (facultatif, {MAX_DOCS} au plus)</Text>
+      <Text variant="caption" muted>Indiquez le nom et, si vous en avez un, le lien https du document : aucun fichier n’est envoyé.</Text>
+      {docs.map((d, i) => <Chip key={`${d.name}-${i}`} testID={`rf-doc-${i}`} label={`${DOC_KIND_LABEL[d.kind]} : ${d.name}`} onRemove={() => onChange(docs.filter((_, j) => j !== i))} />)}
+      {docs.length < MAX_DOCS ? (
+        <View style={{ gap: spacing.sm }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel="Type de document" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+            {DOC_KINDS.map((k) => <JadeButton key={k} testID={`rf-doc-kind-${k}`} variant={kind === k ? 'solid' : 'outline'} label={DOC_KIND_LABEL[k]} disabled={busy} onPress={() => setKind(k)} />)}
+          </View>
+          <JadeField label="Nom du document" testID="rf-doc-name" value={name} maxLength={120} editable={!busy} onChangeText={setName} />
+          <JadeField label="Lien https (facultatif)" testID="rf-doc-url" value={url} maxLength={500} autoCapitalize="none" keyboardType="url" editable={!busy} onChangeText={setUrl} />
+          <FieldError testID="rf-error-doc">{why}</FieldError>
+          <JadeButton testID="rf-doc-add" variant="outline" icon="add" label="Ajouter ce document" disabled={busy || !name.trim() || !!why} onPress={add} />
+        </View>
+      ) : null}
+      <FieldError testID="rf-error-documents">{problem}</FieldError>
     </View>
   );
 }
@@ -234,6 +264,22 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
         invalid={stepProblems.some((p) => p.field === 'symptom')} style={{ minHeight: 112, textAlignVertical: 'top' }} onChangeText={(t) => update({ symptom: t }, ['symptom'])} />
       <JadeField inputRef={setRef('budget')} label="Budget maximum en € (facultatif)" testID="rf-budget" value={draft.budget} keyboardType="decimal-pad" editable={!busy}
         invalid={stepProblems.some((p) => p.field === 'budget')} onChangeText={(t) => update({ budget: t }, ['budget'])} />
+      <JadeField inputRef={setRef('quantity')} label="Quantité de chaque pièce" testID="rf-quantity" value={draft.quantity} keyboardType="number-pad" editable={!busy}
+        invalid={stepProblems.some((p) => p.field === 'quantity')} onChangeText={(t) => update({ quantity: t }, ['quantity'])} />
+      <FieldError testID="rf-error-quantity">{stepProblems.find((p) => p.field === 'quantity')?.message}</FieldError>
+      <View style={{ gap: spacing.xs }}>
+        <Text variant="small" style={{ fontWeight: typography.weight.medium }}>Urgence</Text>
+        <View accessibilityRole="radiogroup" accessibilityLabel="Urgence" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {URGENCIES.map((u) => (
+            <JadeButton key={u} testID={`rf-urgency-${u}`} variant={draft.urgency === u ? 'solid' : 'outline'} label={URGENCY_LABEL[u]} disabled={busy} accessibilityLabel={`Urgence : ${URGENCY_LABEL[u]}${draft.urgency === u ? ' (choisie)' : ''}`}
+              onPress={() => update({ urgency: u }, [])} />
+          ))}
+        </View>
+      </View>
+      <JadeField inputRef={setRef('dueDate')} label="Échéance souhaitée, AAAA-MM-JJ (facultatif)" testID="rf-due" value={draft.dueDate} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" editable={!busy}
+        invalid={stepProblems.some((p) => p.field === 'dueDate')} onChangeText={(t) => update({ dueDate: t }, ['dueDate'])} />
+      <FieldError testID="rf-error-dueDate">{stepProblems.find((p) => p.field === 'dueDate')?.message}</FieldError>
+      <DocumentsEditor docs={draft.docs} busy={busy} problem={stepProblems.find((p) => p.field === 'documents')?.message} onChange={(docs) => update({ docs }, ['documents'])} />
       {!wide ? (
         <View testID="rf-recap" style={{ gap: spacing.sm, backgroundColor: jade.ivory, borderRadius: radii.lg, borderWidth: 1, borderColor: jade.line, padding: spacing.lg }}>
           <Text accessibilityRole="header" style={{ fontFamily: serif, fontWeight: typography.weight.bold, fontSize: typography.size.xl }}>Récapitulatif</Text>

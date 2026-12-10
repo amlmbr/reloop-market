@@ -78,6 +78,14 @@ def seed_orders(w: World) -> dict:
         issuer = os.environ.get("KEYCLOAK_PUBLIC_URL", "http://localhost:18080").rstrip("/") + "/realms/reloop"
         for cid, sub in ((1, "00000000-0000-4000-8000-0000000000c1"), (2, "00000000-0000-4000-8000-0000000000c2")):
             cur.execute("UPDATE customers SET auth_issuer = %s, auth_subject = %s WHERE id = %s AND auth_subject IS NULL", (issuer, sub, cid))
+        # Livreurs de démonstration (ADR-031) : profils SYNTHÉTIQUES ; les deux premiers sont rapprochés des comptes courier.a / courier.b du realm (sub fixes), les autres
+        # n'ont pas d'identité. Zones = départements des villes du jeu de démonstration ; ON CONFLICT : le rejeu ne duplique rien et ne remet pas à zéro la disponibilité.
+        zones = ["06", "13", "31", "33", "35", "44", "59", "67", "69", "75"]
+        couriers = [(1, "00000000-0000-4000-8000-0000000000d1", "Camille Coursier", zones, 5), (2, "00000000-0000-4000-8000-0000000000d2", "Basile Coursier", ["69", "13", "06"], 3),
+                    (3, None, "Dina Dupont (sans compte)", ["75", "59"], 4), (4, None, "Émile Express (sans compte)", ["33", "31", "44", "35"], 4)]
+        for cid, sub, name, zs, cap in couriers:
+            cur.execute("""INSERT INTO couriers (id, identity_issuer, identity_subject, display_name, zones, capacity, active, available, is_synthetic)
+                           VALUES (%s,%s,%s,%s,%s,%s,TRUE,FALSE,TRUE) ON CONFLICT (id) DO NOTHING""", (cid, issuer if sub else None, sub, name, zs, cap))
         for o in w.orders:
             cur.execute(
                 """INSERT INTO orders (id, customer_id, status, total_cents, currency, is_synthetic, created_at, updated_at)
@@ -106,7 +114,7 @@ def seed_orders(w: World) -> dict:
                  o.reservations[-1].id if o.reservations else None,
                  uid("payment", o.id) if o.attempts else None, o.created_at, o.updated_at))
         stats["events"] = _outbox(cur, w.events["orders"])
-        _sync_sequences(cur, [("customers", "id"), ("orders", "id"), ("order_items", "id"), ("order_status_history", "id")])
+        _sync_sequences(cur, [("customers", "id"), ("orders", "id"), ("order_items", "id"), ("order_status_history", "id"), ("couriers", "id")])
         conn.commit()
     return stats
 

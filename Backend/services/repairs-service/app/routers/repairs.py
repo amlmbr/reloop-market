@@ -7,7 +7,7 @@ from typing import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from ..schemas.repair import STATUSES, CancelBody, CompleteBody, RepairCreate
+from ..schemas.repair import STATUSES, URGENCIES, CancelBody, CompleteBody, RepairCreate
 from ..security.viewer import Viewer
 from ..services.repair_service import RepairService
 
@@ -38,11 +38,15 @@ def build_repairs_router(require: Callable) -> APIRouter:
         return JSONResponse(out, status_code=status, headers=headers)
 
     @router.get("/v1/repairs")
-    def list_(status: str | None = Query(None), page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
-              v: Viewer = Depends(require(*READERS)), s: RepairService = Depends(svc)):
+    def list_(status: str | None = Query(None), page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100), urgency: str | None = Query(None),
+              overdue: bool = Query(False), sort: str | None = Query(None), v: Viewer = Depends(require(*READERS)), s: RepairService = Depends(svc)):
         if status is not None and status not in STATUSES:
             raise HTTPException(422, f"status : {', '.join(STATUSES)}")
-        return s.list(v, status, page, page_size)
+        if urgency is not None and urgency not in URGENCIES:
+            raise HTTPException(422, f"urgency : {', '.join(URGENCIES)}")
+        if sort not in (None, "created", "priority"):
+            raise HTTPException(422, "sort : created, priority")
+        return s.list(v, status, page, page_size, urgency, overdue, sort)
 
     @router.get("/v1/repairs/{rid}")
     def get(rid: uuid.UUID, v: Viewer = Depends(require(*READERS)), s: RepairService = Depends(svc)):

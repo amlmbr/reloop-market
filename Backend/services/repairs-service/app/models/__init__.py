@@ -7,7 +7,7 @@ from typing import Optional
 import datetime
 import uuid
 
-from sqlalchemy import BigInteger, CHAR, CheckConstraint, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, Uuid, text
+from sqlalchemy import BigInteger, CHAR, CheckConstraint, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -84,6 +84,10 @@ class RepairRequests(Base):
     created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
     updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
     additional_categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), nullable=False, server_default=text("'{}'::text[]"))
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('1'))
+    urgency: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'NORMAL'::text"))
+    documents: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    due_date: Mapped[Optional[datetime.date]] = mapped_column(Date)
     equipment_serial: Mapped[Optional[str]] = mapped_column(Text)
     category: Mapped[Optional[str]] = mapped_column(Text)
     budget_cents: Mapped[Optional[int]] = mapped_column(Integer)
@@ -130,7 +134,7 @@ class RepairProposals(Base):
         CheckConstraint("status = ANY (ARRAY['PROPOSED'::text, 'ACCEPTED'::text, 'REJECTED'::text, 'UNAVAILABLE'::text, 'SUPERSEDED'::text])", name='proposal_status_valid'),
         ForeignKeyConstraint(['request_id'], ['repairs.repair_requests.id'], name='repair_proposals_request_id_fkey'),
         PrimaryKeyConstraint('id', name='repair_proposals_pkey'),
-        Index('repair_proposals_one_accepted_idx', 'request_id', postgresql_where="(status = 'ACCEPTED'::text)", unique=True),
+        Index('repair_proposals_one_accepted_per_need_idx', 'request_id', text("coalesce(need_category, '*'::text)"), postgresql_where="(status = 'ACCEPTED'::text)", unique=True),
         Index('repair_proposals_request_idx', 'request_id', 'rank'),
         {'schema': 'repairs'}
     )
@@ -142,6 +146,8 @@ class RepairProposals(Base):
     product_sku: Mapped[str] = mapped_column(Text, nullable=False)
     product_name: Mapped[str] = mapped_column(Text, nullable=False)
     unit_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    need_category: Mapped[Optional[str]] = mapped_column(Text)
+    unit_ids: Mapped[Optional[list[uuid.UUID]]] = mapped_column(ARRAY(Uuid()))
     unit_serial: Mapped[str] = mapped_column(Text, nullable=False)
     warehouse_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     grade: Mapped[str] = mapped_column(Text, nullable=False)

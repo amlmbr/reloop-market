@@ -120,21 +120,39 @@ test.describe('Nouvelle demande : bureau (1440 px)', () => {
     await page.getByTestId('rf-symptom').fill('Pompe, capteur et carte à remplacer');
     await page.getByTestId('rf-budget').fill('800');
     await expect(page.getByTestId('rf-summary-budget')).toContainText('800,00');
+    // besoin complété : quantité, urgence, échéance, documents (références seulement)
+    await page.getByTestId('rf-quantity').fill('0');
+    await page.getByTestId('rf-submit').click();
+    await expect(page.getByTestId('rf-error-quantity')).toContainText('1 à 20');                          // quantité invalide : refusée avant l'envoi, au bon champ
+    await page.getByTestId('rf-quantity').fill('2');
+    await page.getByTestId('rf-urgency-HIGH').click();
+    await page.getByTestId('rf-due').fill('2020-01-01');
+    await page.getByTestId('rf-doc-name').fill('Photo de la plaque');
+    await page.getByTestId('rf-doc-url').fill('http://non-https.test/p.jpg');
+    await expect(page.getByTestId('rf-error-doc')).toContainText('https');
+    await expect(page.getByTestId('rf-doc-add')).toBeDisabled();
+    await page.getByTestId('rf-doc-url').fill('https://exemple.test/plaque.jpg');
+    await page.getByTestId('rf-doc-add').click();
+    await expect(page.getByTestId('rf-doc-0')).toContainText('Photo de la plaque');
+    await page.getByTestId('rf-submit').click();
+    await expect(page.getByTestId('rf-error-dueDate')).toContainText('passé');                           // l'échéance passée est refusée AVANT l'envoi, au bon champ
+    await page.getByTestId('rf-due').fill('2099-12-31');
+    await expect(page.getByTestId('rf-summary-planning')).toContainText('2 × · Haute · 2099-12-31 · 1 document');
     await shot(page, 'desktop-3-details-multi');
     const req = page.waitForRequest(isCreate);
     await page.getByTestId('rf-submit').click();
     const body = (await req).postDataJSON();
-    expect(body).toMatchObject({ category: 'PUMP', additional_categories: ['SENSOR', 'ELECTRONIC_BOARD'], budget_cents: 80000 });
+    expect(body).toMatchObject({ category: 'PUMP', additional_categories: ['SENSOR', 'ELECTRONIC_BOARD'], budget_cents: 80000, quantity: 2, urgency: 'HIGH', due_date: '2099-12-31',
+      documents: [{ name: 'Photo de la plaque', kind: 'PHOTO', url: 'https://exemple.test/plaque.jpg' }] });
 
     await expect(page.getByTestId('repair-title')).toHaveText(s.model);
     await expect(page.getByTestId('repair-scope-main')).toContainText('Pompes');                          // bloc 1 : recherche de la pièce principale
     await expect(page.getByTestId('repair-scope-main')).toContainText('recherche dans le catalogue');
-    await expect(page.getByTestId('repair-scope-extra')).toContainText('plan d’achats');                  // bloc 2 : plan d'achats A5, distinct
+    await expect(page.getByTestId('repair-scope-extra')).toContainText('recherchée et réservée comme la pièce principale');   // chaque besoin suit le même parcours
     await expect(page.getByTestId('repair-extra-parts')).toContainText('Capteurs');
     await expect(page.getByTestId('repair-extra-parts')).toContainText('Cartes électroniques');
-    await expect(page.getByTestId('repair-scope-extra')).toContainText('Géré par l’atelier');                  // libellé des pièces complémentaires
-    await expect(page.getByTestId('repair-scope-extra')).toContainText('portent sur la pièce principale');
-    await expect(page.getByTestId('repair-scope-coverage')).toContainText('non communiquée');             // couverture A5 : indisponible côté client, dit sans inventer
+    await expect(page.getByTestId('repair-planning')).toContainText('Quantité 2 par pièce · urgence Haute · échéance 2099-12-31 · 1 document joint');
+    await expect(page.getByTestId('repair-scope-coverage')).toContainText('Couverture partielle');         // aucune pièce réservée : le dossier n'est pas « couvert »
     await shot(page, 'desktop-4-resultat-multi');
   });
 
