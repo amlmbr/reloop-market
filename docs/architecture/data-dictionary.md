@@ -975,6 +975,19 @@ Rôles : `payments_owner / payments_svc` (propriétaire pour les migrations / ex
 
 Rôles : `analytics_owner / analytics_writer (pipeline) / insights_svc (lecture seule)` (propriétaire pour les migrations / exécution limitée).
 
+### `analytics.alert_engine_comparison` (vue)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `alert_type` | text | oui |  |  |
+| `alert_key` | text | oui |  |  |
+| `owner_engine` | text | oui |  |  |
+| `owner_active` | boolean | oui |  |  |
+| `shadow_active` | boolean | oui |  |  |
+| `owner_severity` | text | oui |  |  |
+| `shadow_severity` | text | oui |  |  |
+| `agreement` | text | oui |  |  |
+
 ### `analytics.alert_events` (table)
 
 Historique ajout seulement : transitions de la condition, actions humaines, commentaires, rappels.
@@ -1053,6 +1066,46 @@ Un incident par apparition d'une condition d'alerte : condition active/résolue 
 | `alert_incidents_pkey` | `CREATE UNIQUE INDEX alert_incidents_pkey ON analytics.alert_incidents USING btree (id)` |
 | `alert_incidents_state_idx` | `CREATE INDEX alert_incidents_state_idx ON analytics.alert_incidents USING btree (handling_state, resolved_at)` |
 
+### `analytics.alert_rule_engine_changes` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `alert_type` | text | non |  |  |
+| `from_engine` | text | non |  |  |
+| `to_engine` | text | non |  |  |
+| `changed_at` | timestamp with time zone | non | now() |  |
+| `changed_by` | text | non |  |  |
+| `reason` | text | non |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_rule_engine_changes_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `alert_rule_engine_changes_pkey` | `CREATE UNIQUE INDEX alert_rule_engine_changes_pkey ON analytics.alert_rule_engine_changes USING btree (id)` |
+
+### `analytics.alert_rule_engines` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `alert_type` | text | non |  |  |
+| `owner_engine` | text | non | 'SPARK'::text |  |
+| `changed_at` | timestamp with time zone | non | now() |  |
+| `changed_by` | text | non | 'migration'::text |  |
+| `reason` | text | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_rule_engines_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_rule_engines_owner_engine_check` | CHECK | `CHECK ((owner_engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
+| `alert_rule_engines_pkey` | PRIMARY KEY | `PRIMARY KEY (alert_type)` |
+
+| Index | Définition |
+|---|---|
+| `alert_rule_engines_pkey` | `CREATE UNIQUE INDEX alert_rule_engines_pkey ON analytics.alert_rule_engines USING btree (alert_type)` |
+
 ### `analytics.alert_subscriptions` (table)
 
 Correspondance équipe -> adresse -> types et sévérité minimale ; seules des adresses validées et fournies, jamais « tous les utilisateurs ».
@@ -1111,6 +1164,33 @@ Alertes calculées par le pipeline ; active=false quand la condition a disparu.
 |---|---|
 | `alerts_active_idx` | `CREATE INDEX alerts_active_idx ON analytics.alerts USING btree (raised_at DESC) WHERE active` |
 | `alerts_pkey` | `CREATE UNIQUE INDEX alerts_pkey ON analytics.alerts USING btree (alert_key)` |
+
+### `analytics.alerts_shadow` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `engine` | text | non |  |  |
+| `alert_key` | text | non |  |  |
+| `alert_type` | text | non |  |  |
+| `severity` | text | non |  |  |
+| `subject` | text | oui |  |  |
+| `message` | text | non |  |  |
+| `raised_at` | timestamp with time zone | non |  |  |
+| `first_seen_at` | timestamp with time zone | non | now() |  |
+| `last_seen_at` | timestamp with time zone | non | now() |  |
+| `active` | boolean | non | true |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alerts_shadow_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alerts_shadow_engine_check` | CHECK | `CHECK ((engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
+| `alerts_shadow_severity_check` | CHECK | `CHECK ((severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
+| `alerts_shadow_pkey` | PRIMARY KEY | `PRIMARY KEY (engine, alert_key)` |
+
+| Index | Définition |
+|---|---|
+| `alerts_shadow_pkey` | `CREATE UNIQUE INDEX alerts_shadow_pkey ON analytics.alerts_shadow USING btree (engine, alert_key)` |
+| `alerts_shadow_type_idx` | `CREATE INDEX alerts_shadow_type_idx ON analytics.alerts_shadow USING btree (alert_type, engine)` |
 
 ### `analytics.ingest_offsets` (table)
 
@@ -1261,6 +1341,61 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 | Index | Définition |
 |---|---|
 | `stock_levels_pkey` | `CREATE UNIQUE INDEX stock_levels_pkey ON analytics.stock_levels USING btree (product_id, warehouse_id)` |
+
+### `analytics.stock_snapshot` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `product_id` | bigint | non |  |  |
+| `warehouse_id` | bigint | non |  |  |
+| `on_hand` | bigint | non |  |  |
+| `reserved` | bigint | non |  |  |
+| `last_event_at` | timestamp with time zone | non |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `stock_snapshot_pkey` | PRIMARY KEY | `PRIMARY KEY (product_id, warehouse_id)` |
+
+| Index | Définition |
+|---|---|
+| `stock_snapshot_pkey` | `CREATE UNIQUE INDEX stock_snapshot_pkey ON analytics.stock_snapshot USING btree (product_id, warehouse_id)` |
+
+### `analytics.stock_snapshot_cut` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `partition_id` | integer | non |  |  |
+| `next_offset` | bigint | non |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `stock_snapshot_cut_next_offset_check` | CHECK | `CHECK ((next_offset >= 0))` |
+| `stock_snapshot_cut_pkey` | PRIMARY KEY | `PRIMARY KEY (partition_id)` |
+
+| Index | Définition |
+|---|---|
+| `stock_snapshot_cut_pkey` | `CREATE UNIQUE INDEX stock_snapshot_cut_pkey ON analytics.stock_snapshot_cut USING btree (partition_id)` |
+
+### `analytics.stock_snapshot_meta` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | smallint | non |  |  |
+| `snapshot_id` | text | non |  |  |
+| `topic` | text | non |  |  |
+| `computed_at` | timestamp with time zone | non | now() |  |
+| `curated_version` | bigint | non |  |  |
+| `keys_count` | integer | non |  |  |
+| `events_in_baseline` | bigint | non |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `stock_snapshot_meta_id_check` | CHECK | `CHECK ((id = 1))` |
+| `stock_snapshot_meta_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `stock_snapshot_meta_pkey` | `CREATE UNIQUE INDEX stock_snapshot_meta_pkey ON analytics.stock_snapshot_meta USING btree (id)` |
 
 ### Triggers
 

@@ -635,6 +635,76 @@ Connection: close
     ports:
       - "127.0.0.1:${SPARK_UI_PORT:-14040}:4040"
 
+  # Job Flink des alertes de stock (ADR-034), profil OPT-IN `flink` : docker compose --profile core --profile data --profile flink up -d flink-jobmanager flink-taskmanager
+  # Mode application : le JobManager exécute directement le job du jar ; le TaskManager porte les tâches. Les points de contrôle sont dans le volume `flink-state`.
+  # Flink écrit par la procédure write_alert_p : c'est la base qui décide « propriétaire » (table alerts) ou « shadow » (table alerts_shadow).
+  flink-jobmanager:
+    build:
+      context: ./Backend/data/flink-alerts
+      additional_contexts: { services: ./Backend/services }
+    image: reloop-flink-alerts:1.20.2
+    profiles: [flink]
+    restart: unless-stopped
+    command: ["standalone-job", "--job-classname", "com.reloop.flink.StockAlertJob"]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      db-grants: { condition: service_completed_successfully }
+    environment:
+      FLINK_PROPERTIES: &flink-properties |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 768m
+        taskmanager.memory.process.size: 1280m
+        taskmanager.numberOfTaskSlots: 2
+        rest.address: flink-jobmanager
+        rest.bind-address: 0.0.0.0
+        state.backend.type: hashmap
+        state.checkpoints.dir: file:///opt/flink/state/checkpoints
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
+        restart-strategy.type: fixed-delay
+        restart-strategy.fixed-delay.attempts: 2147483647
+        restart-strategy.fixed-delay.delay: 10 s
+        metrics.reporters: prom
+        metrics.reporter.prom.factory.class: org.apache.flink.metrics.prometheus.PrometheusReporterFactory
+        metrics.reporter.prom.port: 9249
+      KAFKA_BOOTSTRAP: kafka:9092
+      KAFKA_TOPIC: reloop.inventory.events
+      KAFKA_GROUP: flink-alerts-low-stock
+      PG_HOST: postgres
+      PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
+      LOW_STOCK_UNITS: ${LOW_STOCK_UNITS:-5}
+      CHECKPOINT_INTERVAL_MS: "10000"
+      JOB_PARALLELISM: "2"
+    volumes:
+      - flink-state:/opt/flink/state
+    ports:
+      - "127.0.0.1:${FLINK_UI_PORT:-18082}:8081"
+    mem_limit: 1100m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8081/overview >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  flink-taskmanager:
+    image: reloop-flink-alerts:1.20.2
+    profiles: [flink]
+    restart: unless-stopped
+    command: ["taskmanager"]
+    depends_on:
+      flink-jobmanager: { condition: service_healthy }
+    environment:
+      FLINK_PROPERTIES: *flink-properties
+    volumes:
+      - flink-state:/opt/flink/state
+    mem_limit: 1700m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://flink-jobmanager:8081/taskmanagers | grep -q taskmanagers || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
   # Traitement batch de réconciliation, à la demande : docker compose --profile core --profile data run --rm spark-batch
   spark-batch:
     image: reloop-spark-streaming:4.0.5
@@ -646,6 +716,24 @@ Connection: close
       S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
       S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
     entrypoint: ["/bin/bash", "-c", "exec /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g --conf spark.jars.ivy=/opt/ivy --packages \"$$PACKAGES\" /app/batch.py"]
+
+  # Couche BATCH du contrat de consolidation (ADR-034) : publie l'instantané des niveaux de stock dont Flink repart. À lancer AVANT le job Flink (et à chaque reconstruction de son état) :
+  #   docker compose --profile core --profile data --profile batch run --rm spark-snapshot
+  spark-snapshot:
+    image: reloop-spark-streaming:4.0.5
+    profiles: [batch, demo]
+    depends_on:
+      kafka-init: { condition: service_completed_successfully }
+      minio-init: { condition: service_completed_successfully }
+      db-grants: { condition: service_completed_successfully }
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
+      S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      PG_HOST: postgres
+      PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
+    entrypoint: ["/bin/bash", "-c", "exec /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g --conf spark.jars.ivy=/opt/ivy --packages \"$$PACKAGES\" /app/snapshot.py"]
 
   repairs-service:
     build:
@@ -884,6 +972,7 @@ Connection: close
       start_period: 40s
 
 volumes:
+  flink-state:
   pgdata:
   airflowdata:
   airflowlogs:

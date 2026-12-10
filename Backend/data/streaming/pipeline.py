@@ -165,11 +165,13 @@ class Heartbeat(StreamingQueryListener):
 
 
 def upsert_alert(c: psycopg.Connection, key: str, kind: str, severity: str, subject: str, message: str, raised_at: datetime) -> None:
-    c.execute("""
-        INSERT INTO alerts (alert_key, alert_type, severity, subject, message, raised_at, last_seen_at, active)
-        VALUES (%s, %s, %s, %s, %s, %s, now(), TRUE)
-        ON CONFLICT (alert_key) DO UPDATE SET severity = EXCLUDED.severity, message = EXCLUDED.message, last_seen_at = now(), active = TRUE""",
-              (key, kind, severity, subject, message, raised_at))
+    """Écrit l'alerte par le point d'entrée UNIQUE `write_alert` (ADR-034) : la base route vers `alerts` si Spark est propriétaire de la règle, vers `alerts_shadow` sinon."""
+    c.execute("SELECT write_alert('SPARK', %s, %s, %s, %s, %s, %s, TRUE)", (key, kind, severity, subject, message, raised_at))
+
+
+def resolve_alert(c: psycopg.Connection, key: str, kind: str) -> None:
+    """La condition a disparu : résolution par le même point d'entrée (jamais de création d'une alerte déjà résolue)."""
+    c.execute("SELECT write_alert('SPARK', %s, %s, 'INFO', NULL, 'condition disparue', now(), FALSE)", (key, kind))
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -336,7 +338,10 @@ def windows_batch(df: DataFrame, batch_id: int) -> None:
                 upsert_alert(c, f"PAYMENT_FAILURE:{stamp}", "PAYMENT_FAILURE", "CRITICAL", stamp,
                              f"Paiements refusés : {r.declined} refus pour {r.succeeded} acceptations dans la minute {stamp} UTC.", r.window_start)
         # une alerte de fenêtre s'éteint 30 minutes (temps événementiel) après son déclenchement
-        c.execute("UPDATE alerts SET active = FALSE WHERE alert_type IN ('ORDER_SPIKE','PAYMENT_FAILURE') AND active AND raised_at < %s",
+        # (uniquement pour les règles dont Spark est propriétaire ; sinon c'est son résultat « shadow » qui s'éteint)
+        c.execute("""UPDATE alerts SET active = FALSE WHERE alert_type IN ('ORDER_SPIKE','PAYMENT_FAILURE') AND active AND raised_at < %s
+                     AND alert_type IN (SELECT alert_type FROM alert_rule_engines WHERE owner_engine = 'SPARK')""", (newest - timedelta(minutes=30),))
+        c.execute("""UPDATE alerts_shadow SET active = FALSE WHERE engine = 'SPARK' AND alert_type IN ('ORDER_SPIKE','PAYMENT_FAILURE') AND active AND raised_at < %s""",
                   (newest - timedelta(minutes=30),))
     record_status("windows", batch_id, newest)
     compact_if_due(df.sparkSession, C_SALES, C_PAY)
@@ -365,7 +370,7 @@ def stock_batch(df: DataFrame, batch_id: int) -> None:
                 upsert_alert(c, key, "LOW_STOCK", "CRITICAL" if avail <= 0 else "WARNING", f"{r.product_id}/{r.warehouse_id}", msg, r.last_event_at)
                 alerts.append((key, "LOW_STOCK", "CRITICAL" if avail <= 0 else "WARNING", f"{r.product_id}/{r.warehouse_id}", msg, r.last_event_at, True))
             else:
-                c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (key,))
+                resolve_alert(c, key, "LOW_STOCK")
                 alerts.append((key, "LOW_STOCK", "INFO", f"{r.product_id}/{r.warehouse_id}", "Stock rétabli", r.last_event_at, False))
     if alerts:
         a = spark.createDataFrame(alerts, "alert_key string, alert_type string, severity string, subject string, message string, raised_at timestamp, active boolean")

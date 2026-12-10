@@ -6,7 +6,7 @@ correspondent à la base réelle. Les dépôts (app/repositories) écrivent du S
 from typing import Optional
 import datetime
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Computed, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, SmallInteger, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -228,4 +228,100 @@ class NotificationOutbox(Base):
     transport: Mapped[Optional[str]] = mapped_column(Text)
     sending_since: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
     sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class AlertRuleEngines(Base):
+    __tablename__ = 'alert_rule_engines'
+    __table_args__ = (
+        CheckConstraint("owner_engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])", name='alert_rule_engines_owner_engine_check'),
+        PrimaryKeyConstraint('alert_type', name='alert_rule_engines_pkey'),
+        {'comment': 'Un seul moteur PROPRIÉTAIRE par règle d\'alerte : il écrit dans alerts ; l\'autre moteur écrit dans alerts_shadow (ADR-034).', 'schema': 'analytics'}
+    )
+
+    alert_type: Mapped[str] = mapped_column(Text, primary_key=True)
+    owner_engine: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'SPARK'::text"))
+    changed_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    changed_by: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'migration'::text"))
+    reason: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class AlertRuleEngineChanges(Base):
+    __tablename__ = 'alert_rule_engine_changes'
+    __table_args__ = (
+        PrimaryKeyConstraint('id', name='alert_rule_engine_changes_pkey'),
+        {'comment': 'Historique des bascules de propriété d\'une règle (acteur et motif obligatoires).', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    alert_type: Mapped[str] = mapped_column(Text, nullable=False)
+    from_engine: Mapped[str] = mapped_column(Text, nullable=False)
+    to_engine: Mapped[str] = mapped_column(Text, nullable=False)
+    changed_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    changed_by: Mapped[str] = mapped_column(Text, nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+
+
+class AlertsShadow(Base):
+    __tablename__ = 'alerts_shadow'
+    __table_args__ = (
+        CheckConstraint("engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])", name='alerts_shadow_engine_check'),
+        CheckConstraint("severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])", name='alerts_shadow_severity_check'),
+        PrimaryKeyConstraint('engine', 'alert_key', name='alerts_shadow_pkey'),
+        Index('alerts_shadow_type_idx', 'alert_type', 'engine'),
+        {'comment': 'Résultat du moteur NON propriétaire de la règle (mode shadow) : aucun incident, aucun e-mail.', 'schema': 'analytics'}
+    )
+
+    engine: Mapped[str] = mapped_column(Text, primary_key=True)
+    alert_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    alert_type: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(Text, nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    raised_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    first_seen_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    last_seen_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
+    subject: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class StockSnapshotMeta(Base):
+    __tablename__ = 'stock_snapshot_meta'
+    __table_args__ = (
+        CheckConstraint('id = 1', name='stock_snapshot_meta_id_check'),
+        PrimaryKeyConstraint('id', name='stock_snapshot_meta_pkey'),
+        {'comment': 'Instantané courant des niveaux de stock publié par la couche batch pour la couche rapide (contrat de consolidation, ADR-034).', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    snapshot_id: Mapped[str] = mapped_column(Text, nullable=False)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    computed_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    curated_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    keys_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    events_in_baseline: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class StockSnapshotCut(Base):
+    __tablename__ = 'stock_snapshot_cut'
+    __table_args__ = (
+        CheckConstraint('next_offset >= 0', name='stock_snapshot_cut_next_offset_check'),
+        PrimaryKeyConstraint('partition_id', name='stock_snapshot_cut_pkey'),
+        {'comment': 'Offsets de coupure par partition : premier offset NON compris dans l\'instantané, d\'où la couche rapide repart.', 'schema': 'analytics'}
+    )
+
+    partition_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    next_offset: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class StockSnapshot(Base):
+    __tablename__ = 'stock_snapshot'
+    __table_args__ = (
+        PrimaryKeyConstraint('product_id', 'warehouse_id', name='stock_snapshot_pkey'),
+        {'comment': 'Niveau de départ de chaque (référence, entrepôt) jusqu\'aux offsets de coupure.', 'schema': 'analytics'}
+    )
+
+    product_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    warehouse_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    on_hand: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    reserved: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    last_event_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
 

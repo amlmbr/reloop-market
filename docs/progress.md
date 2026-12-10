@@ -461,3 +461,9 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 ## Centre d'alertes et e-mails d'équipe (2026-12-10)
 - Réalisé : incidents d'alerte dérivés par la base (condition ≠ traitement), traitement humain tracé, droits par rôle et par type, dérogation visible, abonnements d'équipe, file de notifications (outbox) et worker, Mailpit (capture SMTP), écran Alertes du back-office, contrat OpenAPI. Décision : `docs/adr/ADR-033-centre-d-alertes-et-notifications.md`.
 - Non fait : job Flink, architecture Lambda, moteur de la règle de saturation, transport SMTP réel, escalade.
+
+## Job Flink des alertes de stock et contrat de consolidation Lambda (2026-12-10)
+- Réalisé : job Flink 1.20.2 (Java, image épinglée par condensat) pour la règle de stock bas, en mode shadow ; propriété d'une règle par moteur routée PAR LA BASE (`write_alert`, `alert_rule_engines`, bascule auditée) ; couche batch `spark-snapshot` (instantané des niveaux de stock depuis `curated`, offsets de coupure) ; Flink repart exactement de ces offsets et refuse de démarrer sans instantané. Décision : `docs/adr/ADR-034-architecture-lambda-flink-et-consolidation.md` ; exploitation : `docs/runbooks/flink-alertes.md`.
+- Mesuré : Flink = recalcul indépendant (4 994 clés, sévérités comprises) ; 4 993 / 4 994 clés d'accord avec la règle appliquée au stock de Spark (l'écart restant est un `event_id` réutilisé par le générateur de test) ; ouverture d'alerte 0,5 s (Flink) contre 20,9 s (Spark). Un premier essai sans instantané donnait 3 228 alertes absentes (Kafka ne garde que 7 jours).
+- Un test de sécurité a révélé et fait corriger une faille : le rôle des moteurs pouvait modifier la propriété des règles par un UPDATE (droits par défaut du schéma).
+- Non fait : les règles de fenêtre (paiements, pic de commandes) restent sur Spark ; saturation d'entrepôt sans producteur ; points de contrôle hors volume local ; aucune bascule définitive de propriété.
