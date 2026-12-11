@@ -87,7 +87,10 @@ def start_flink(profiles: list[str]) -> None:
         if r.returncode != 0:
             say("avertissement : instantané non publié (zone raw en retard ou topic vide) ; Flink refusera de démarrer tant qu'il manque. Relancez plus tard : "
                 "docker compose --profile core --profile data --profile batch run --rm spark-snapshot")
-    run(compose(profiles + ["flink"], "up", "-d", "flink-jobmanager", "flink-taskmanager"))
+    r = subprocess.run(compose(profiles + ["flink"], "up", "-d", "flink-jobmanager", "flink-taskmanager"), cwd=ROOT)
+    if r.returncode != 0:                      # Flink est un moteur supplémentaire : son échec ne doit pas empêcher le reste de l'application de démarrer
+        say("avertissement : Flink n'a pas démarré (cause : docker compose --profile flink logs flink-jobmanager). Le reste de l'application est démarré ; "
+            "sur une base neuve Spark est propriétaire de l'alerte de stock bas : aucune alerte n'est perdue. Relancer ensuite : python scripts/up.py --flink")
 
 
 def wait_http(url: str, what: str, seconds: int = 120) -> bool:

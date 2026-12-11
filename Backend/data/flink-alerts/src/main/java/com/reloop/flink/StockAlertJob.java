@@ -74,10 +74,14 @@ public final class StockAlertJob {
         DataStream<StockMovement> fromKafka = env
                 .fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-inventory-events")
                 .process(new ParseFunction()).name("parse-stock-events");
-        // Évaluation initiale : chaque clé de l'instantané passe une fois dans la règle, même si aucun événement récent ne la touche
-        DataStream<StockMovement> snapshotKeys = env.fromData(snapshot.bootstrap()).name("snapshot-keys");
+        // Évaluation initiale : chaque clé de l'instantané passe une fois dans la règle, même si aucun événement récent ne la touche.
+        // Instantané SANS clé (installation neuve : aucun mouvement de stock n'existe encore) : il n'y a rien à réévaluer, et Flink refuse une collection vide
+        // (« Collection must not be empty ») ; le job lit alors seulement Kafka, depuis les offsets de coupure.
+        DataStream<StockMovement> input = hasBaseline(snapshot.bootstrap())
+                ? fromKafka.union(env.fromData(snapshot.bootstrap()).name("snapshot-keys"))
+                : fromKafka;
 
-        DataStream<AlertRecord> alerts = fromKafka.union(snapshotKeys)
+        DataStream<AlertRecord> alerts = input
                 .keyBy(StockMovement::key)
                 .process(new LowStockFunction(threshold, repository)).name("low-stock-rule");
 
@@ -99,6 +103,11 @@ public final class StockAlertJob {
         )).name("alerts-via-write_alert_p");
 
         env.execute("reloop-flink-low-stock");
+    }
+
+    /** Vrai s'il y a des clés de départ à réévaluer ; faux pour un instantané vide (première installation). */
+    static boolean hasBaseline(java.util.Collection<?> baseline) {
+        return baseline != null && !baseline.isEmpty();
     }
 
     /**

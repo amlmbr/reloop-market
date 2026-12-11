@@ -34,6 +34,13 @@ class StockAlertJobTest {
     }
 
     @Test
+    void anEmptyBaselineMeansNothingToReevaluateAndNeverBuildsAnEmptySource() {
+        assertEquals(false, StockAlertJob.hasBaseline(List.of()));
+        assertEquals(false, StockAlertJob.hasBaseline(null));
+        assertEquals(true, StockAlertJob.hasBaseline(List.of(new StockMovement("e1", 1L, 7L, 1L, 0L, 0L))));
+    }
+
+    @Test
     void aValidSnapshotIsAccepted() {
         SnapshotRepository.Snapshot ok = new SnapshotRepository.Snapshot("s3", TOPIC, Map.of(0, 6549L, 1, 6645L), List.of());
         assertSame(ok, StockAlertJob.requireSnapshot(ok, TOPIC));
