@@ -1,14 +1,14 @@
 # Intégration continue ReLoop Market : s'exécute à chaque push et pull request (exigence du sujet : « tests lancés à chaque commit »).
-# Statut honnête : ce fichier a été validé (syntaxe YAML) et chaque commande qu'il lance a été exécutée en local, mais il N'A JAMAIS TOURNÉ sur GitHub
-# (le projet n'est publié nulle part ; en local, les contrôles tournent à chaque commit via ci/hooks). Aucun secret n'est nécessaire : `scripts/setup.py` génère un .env aléatoire dans le job.
+# Statut honnête (2026-12-11) : à chaque push, les jobs « statique, unitaires, contrats » et « construction des images » (Java 21 + images Docker) ont tourné sur GitHub.
+# Les jobs « intégration et bout en bout » et « temps réel » (pile Compose complète, 75 à 90 minutes, plus de mémoire que les exécuteurs gratuits) n'ont JAMAIS été
+# validés sur GitHub : ils sont en déclenchement MANUEL seulement (workflow_dispatch), pour ne pas consommer les minutes gratuites ni échouer à chaque push ; la pile complète
+# est validée en local (docs/matrice-finale-lambda-alertes-reporting.md). Aucun secret n'est nécessaire : `scripts/setup.py` génère un .env aléatoire dans le job.
 name: ci
 
 on:
   push:
   pull_request:
-  workflow_dispatch:          # lancement manuel (utile pour le niveau « data »)
-  schedule:
-    - cron: "0 3 * * *"       # chaque nuit : niveau « data » (Kafka/Spark, ~15 min), trop lent pour chaque commit
+  workflow_dispatch:          # lancement manuel : seul moyen de démarrer les jobs « platform » et « data » (pile complète)
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
       - name: static + unit + contract
         run: python scripts/run_tests.py --level static,unit,contract --evidence
       - name: "Gateway NGINX : image épinglée et configuration valide (nginx -t)"
-        run: docker build -t reloop-gateway-ci gateway && docker run --rm reloop-gateway-ci nginx -t
+        run: docker build -t reloop-gateway-ci Backend/gateway && docker run --rm reloop-gateway-ci nginx -t
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: preuves-fast, path: docs/evidence/tests-*.txt, if-no-files-found: ignore }
@@ -68,6 +68,7 @@ jobs:
   # 3. Plateforme réelle : services, bases, Keycloak, puis tests d'intégration et navigateur ------------------------------------
   platform:
     name: intégration et bout en bout (Compose réel)
+    if: github.event_name == 'workflow_dispatch'
     needs: [fast, build]
     runs-on: ubuntu-latest
     timeout-minutes: 75
@@ -103,7 +104,7 @@ jobs:
   # 4. Temps réel : lent, donc nocturne ou manuel ----------------------------------------------------------------------------------
   data:
     name: temps réel (Kafka, Spark, Delta)
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
