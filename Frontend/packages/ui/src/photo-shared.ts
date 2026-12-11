@@ -23,6 +23,10 @@ export function representationLabel(image?: Pick<ProductImage, 'representation' 
 /** Identifiant d'asset déduit du chemin enregistré dans le catalogue (`/photos/RL-PH-06` → `RL-PH-06`). */
 export const assetIdOf = (image: Pick<ProductImage, 'path' | 'assetId'>): string => image.assetId ?? image.path.split('/').pop()!.replace(/\.[a-z0-9]+$/i, '');
 
+/** Préfixe des photographies ENVOYÉES depuis le back-office (ADR-038) : servies par le catalogue (via la passerelle), en une seule taille, pas par les fichiers statiques `/photos/`. */
+export const UPLOADED_PREFIX = '/v1/catalog/images/';
+export const isUploaded = (image: Pick<ProductImage, 'path'>): boolean => image.path.startsWith(UPLOADED_PREFIX);
+
 /** Largeurs réellement produites par scripts/photos_build.py : 480, 960, 1600 px, plafonnées à la largeur de l'original. */
 export function photoWidths(width?: number | null): number[] {
   const max = width && width > 0 ? width : 1600;

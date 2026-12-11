@@ -114,3 +114,23 @@ test('panier et favoris : les identifiants partent par lots de 100, avec la disp
   const found = await createApiClient({ ...base, fetchImpl: f.impl }).shopProductsByIds(ids);
   assert.deepEqual(found.map((p) => [p.productId, p.availability?.quantity_available ?? null]), [[1, 2], [101, null]]);
 });
+
+test("l'envoi d'une photographie part en multipart SANS Content-Type fixé à la main, avec le jeton et la provenance", async () => {
+  const f = fake([{ status: 201, body: { id: 'a'.repeat(32), path: '/v1/catalog/images/x.jpg' } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'p.jpg', { type: 'image/jpeg' });
+  await api.uploadProductImage(12, file, { representation: 'model', alt: 'Vanne', credit: 'ReLoop', license: 'Photo propre', source: '' });
+  assert.equal(f.calls[0].url, 'http://gw/v1/catalog/products/12/images');
+  const h = f.calls[0].init.headers as Record<string, string>;
+  assert.equal(h.Authorization, 'Bearer tok-1');
+  assert.equal(h['Content-Type'], undefined, 'la frontière multipart est posée par le navigateur');
+  const form = f.calls[0].init.body as FormData;
+  assert.ok(form instanceof FormData && form.get('file') instanceof File);
+  assert.deepEqual(['representation', 'alt', 'credit', 'license'].map((k) => form.get(k)), ['model', 'Vanne', 'ReLoop', 'Photo propre']);
+});
+
+test("un refus d'envoi (image invalide, stockage absent) devient une erreur typée lisible", async () => {
+  const f = fake([{ status: 503, body: { code: 'image_storage_unavailable', detail: "Stockage d'images indisponible" } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  await assert.rejects(api.uploadProductImage(1, new Blob(['x']), { representation: 'family', alt: 'a', credit: 'b', license: 'c' }), (e: ApiError) => e.status === 503 && e.code === 'image_storage_unavailable');
+});

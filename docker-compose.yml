@@ -297,6 +297,11 @@ services:
       CATALOG_STOCK_GRPC_CA: /certs/ca.crt
       CATALOG_STOCK_GRPC_CERT: /certs/client.crt
       CATALOG_STOCK_GRPC_KEY: /certs/client.key
+      # Photographies de produits envoyées depuis le back-office : compartiment SÉPARÉ `product-images` de MinIO, compte dédié (ADR-038). Pas de depends_on :
+      # MinIO est dans le profil `data` ; sans lui le catalogue démarre et l'envoi d'image répond « stockage d'images indisponible » (503).
+      CATALOG_MINIO_ENDPOINT: minio:9000
+      CATALOG_MINIO_ACCESS_KEY: ${MINIO_IMAGES_ACCESS_KEY:-catalog_images}
+      CATALOG_MINIO_SECRET_KEY: ${MINIO_IMAGES_SECRET_KEY:?MINIO_IMAGES_SECRET_KEY manquant - lancez python scripts/setup.py}
     ports:
       - "127.0.0.1:8004:8004"
 
@@ -595,10 +600,13 @@ Connection: close
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?}
       MINIO_SPARK_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
       MINIO_SPARK_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      MINIO_IMAGES_ACCESS_KEY: ${MINIO_IMAGES_ACCESS_KEY:-catalog_images}
+      MINIO_IMAGES_SECRET_KEY: ${MINIO_IMAGES_SECRET_KEY:?MINIO_IMAGES_SECRET_KEY manquant - lancez python scripts/setup.py}
       MC_CONFIG_DIR: /tmp/mc
     volumes:
       - ./Backend/data/minio/init.sh:/init.sh:ro
       - ./Backend/data/minio/pipeline-policy.json:/pipeline-policy.json:ro
+      - ./Backend/data/minio/images-policy.json:/images-policy.json:ro
     entrypoint: ["/bin/sh", "/init.sh"]
 
   outbox-relay:

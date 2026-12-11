@@ -69,6 +69,37 @@ server {
         proxy_pass http://$reloop_target;
     }
 
+    # --- Photographies de produits (ADR-038) : LECTURE PUBLIQUE ------------------------------------------------------------------
+    # Une balise <img> ne peut pas envoyer de jeton. Chemin EXACT (identifiant aléatoire de 32 caractères hexadécimaux), GET et HEAD seulement, limite par adresse.
+    # C'est la seule route publique hors connexion : les photographies sont faites pour être vues par tout visiteur de la boutique. Envoi et retrait exigent un jeton (ci-dessous).
+    location ~ "^/v1/catalog/images/[0-9a-f]{32}\.jpg$" {
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        limit_conn reloop_conn ${RELOOP_CONN_IP};
+        limit_req zone=reloop_ip burst=${RELOOP_RATE_IP_BURST} nodelay;
+        error_page 404 = @err_not_found;
+        error_page 429 = @err_rate_limited;
+        error_page 502 = @err_upstream_unavailable;
+        error_page 504 = @err_upstream_timeout;
+        include /etc/nginx/generated/proxy.inc;
+        proxy_hide_header X-Content-Type-Options;        # la passerelle pose déjà le sien (response-headers.conf) : un seul en-tête, pas deux
+        proxy_pass http://$reloop_target;
+    }
+
+    # --- Envoi d'une photographie (ADR-038) : même chaîne que /v1/ (jeton exigé), corps relevé à 6 Mo (5 Mo de fichier + champs du formulaire) pour CE chemin seulement ---
+    location ~ "^/v1/catalog/products/[0-9]+/images$" {
+        client_max_body_size 6m;
+        include /etc/nginx/snippets/cors-preflight.conf;
+        limit_conn reloop_conn ${RELOOP_CONN_IP};
+        include /etc/nginx/snippets/auth-gate.conf;
+        error_page 401 = @err_unauthenticated;
+        error_page 403 = @err_forbidden;
+        error_page 404 = @err_not_found;
+        error_page 413 = @err_too_large;
+        error_page 429 = @err_rate_limited;
+        error_page 500 = @err_auth_unavailable;
+        try_files /.reloop-routed @routed_upload;
+    }
+
     # --- API : tout le reste de /v1/ exige un jeton valide, sauf la pré-vérification CORS -----------------------------------------
     location /v1/ {
         include /etc/nginx/snippets/cors-preflight.conf;
@@ -100,9 +131,29 @@ server {
         proxy_pass http://$reloop_target;
     }
 
+    # Copie EXACTE de @routed pour l'envoi d'une photographie, à une seule différence : le corps y est limité à 6 Mo au lieu de RELOOP_MAX_BODY. (client_max_body_size n'accepte
+    # pas de variable : il faut un emplacement distinct. tests/contract/test_gateway_config.py vérifie que les deux restent identiques, à cette ligne près.)
+    location @routed_upload {
+        client_max_body_size 6m;
+        error_page 404 = @err_not_found;
+        error_page 413 = @err_too_large;
+        error_page 429 = @err_rate_limited;
+        error_page 502 = @err_upstream_unavailable;
+        error_page 504 = @err_upstream_timeout;
+
+        if ($reloop_target = "") { return 404; }
+        if ($reloop_rewrite != "") { rewrite ^ $reloop_rewrite break; }
+
+        limit_req zone=reloop_user burst=${RELOOP_RATE_CAPACITY} nodelay;
+        limit_req zone=reloop_ip burst=${RELOOP_RATE_IP_BURST} nodelay;
+        include /etc/nginx/generated/proxy.inc;
+        proxy_pass http://$reloop_target;
+    }
+
     # --- Validation du jeton : sous-requête INTERNE, non joignable par un client -----------------------------------------------------
     location = /_auth {
         internal;
+        client_max_body_size 6m;                 # la sous-requête ne porte AUCUN corps, mais nginx lui applique la taille annoncée de la requête d'origine : sans cela, l'envoi de 6 Mo échouerait ici
         set $reloop_auth_upstream ${RELOOP_AUTH_UPSTREAM};
         proxy_pass http://$reloop_auth_upstream/validate;
         proxy_method GET;

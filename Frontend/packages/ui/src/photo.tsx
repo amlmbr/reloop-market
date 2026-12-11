@@ -9,12 +9,15 @@ import { Image, PixelRatio, Platform, View, useWindowDimensions } from 'react-na
 import type { ProductImage } from '@reloop/shared-types';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import { Text } from './index';
-import { assetIdOf, photoWidths, representationLabel, type PhotoVariant } from './photo-shared';
+import { assetIdOf, isUploaded, photoWidths, representationLabel, type PhotoVariant } from './photo-shared';
 
 declare const process: { env: Record<string, string | undefined> };   // Expo remplace `process.env.EXPO_PUBLIC_*` à la construction
 
 /** Adresse de base des médias (photographies, film) : variable PUBLIQUE, aucun secret. */
 export const MEDIA_URL = Platform.OS === 'web' ? '' : (process.env.EXPO_PUBLIC_MEDIA_URL ?? 'http://localhost:8081').replace(/\/$/, '');   // web : même origine que la boutique
+
+/** Adresse de la passerelle d'API (même variable PUBLIQUE que les applications) : les photographies envoyées en sont lues, sans jeton. */
+const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:18081').replace(/\/$/, '');
 
 export function ProductPhoto({ image, name, variant = 'card', showBadge = true, testID }: { image?: ProductImage | null; name: string; variant?: PhotoVariant; eager?: boolean; showBadge?: boolean; testID?: string }) {
   const [failed, setFailed] = useState(false);
@@ -38,7 +41,7 @@ export function ProductPhoto({ image, name, variant = 'card', showBadge = true, 
   const label = representationLabel(usable);
   return (
     <View testID={testID ?? 'photo-frame'} style={frame}>
-      <Image source={{ uri: `${MEDIA_URL}/photos/${assetIdOf(usable)}-${width}.jpg` }} accessible accessibilityRole="image" accessibilityLabel={usable.alt ?? name}
+      <Image source={{ uri: isUploaded(usable) ? `${API_URL}${usable.path}` : `${MEDIA_URL}/photos/${assetIdOf(usable)}-${width}.jpg` }} accessible accessibilityRole="image" accessibilityLabel={usable.alt ?? name}
         resizeMode="contain" onError={() => setFailed(true)} style={{ width: '100%', height: '100%' }} />
       {showBadge && label && variant !== 'thumb' ? (
         <View testID="photo-badge" style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: colors.surface, borderColor: colors.borderStrong, borderWidth: borders.thin, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3 }}>

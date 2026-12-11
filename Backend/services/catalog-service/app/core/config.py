@@ -34,6 +34,18 @@ class Settings(BaseSettings):
     stock_grpc_cert: str | None = None    # certificat et clé de CE service : TLS mutuel
     stock_grpc_key: str | None = None
 
+    # Photographies envoyées depuis le back-office (ADR-038) : compartiment SÉPARÉ de MinIO, compte dédié sans droit sur le data lake.
+    # Non configuré (profil `data` absent) : l'envoi répond 503 « stockage d'images indisponible » ; la création d'un produit sans image reste possible.
+    minio_endpoint: str | None = None
+    minio_access_key: str | None = None
+    minio_secret_key: str | None = Field(default=None, repr=False)
+    minio_secure: bool = False
+    images_bucket: str = "product-images"
+    image_max_bytes: int = 5_000_000        # taille maximale du fichier reçu
+    image_max_side: int = 1600              # côté maximal de l'image enregistrée (réduite, jamais agrandie)
+    image_max_pixels: int = 40_000_000      # protège contre les images « bombes » (petit fichier, énorme décompression)
+    image_max_per_product: int = 10
+
     max_page_size: int = 100
     max_query_depth: int = 6
     enable_graphiql: bool = False

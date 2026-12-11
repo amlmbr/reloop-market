@@ -99,10 +99,25 @@ def test_security_rules_of_the_configuration():
 
 
 def test_the_paths_open_without_a_token_are_exactly_the_public_ones_of_the_contract():
-    pattern = re.search(r"location ~ (\^/v1/auth/\S+) \{", SERVER).group(1)
-    assert {p for p, v in SPEC["paths"].items() if re.search(pattern, p)} == {p for p, v in SPEC["paths"].items() for o in v.values() if isinstance(o, dict) and o.get("x-public")}
-    block = SERVER.split(f"location ~ {pattern} {{", 1)[1].split("location /v1/ {", 1)[0]
+    login = re.search(r"location ~ (\^/v1/auth/\S+) \{", SERVER).group(1)
+    image = re.search(r'location ~ "(\^/v1/catalog/images/\S+)" \{', SERVER).group(1)             # lecture d'une photographie de produit (ADR-038)
+    concrete = lambda p: p.replace("{image_id}", "0" * 32)
+    opened = {p for p in SPEC["paths"] if re.search(login, p) or re.search(image, concrete(p))}
+    declared = {p for p, v in SPEC["paths"].items() for o in v.values() if isinstance(o, dict) and o.get("x-public")}
+    assert opened == declared, "les emplacements publics de NGINX et les routes x-public du contrat doivent être les mêmes"
+    block = SERVER.split(f"location ~ {login} {{", 1)[1].split("location ", 1)[0]
     assert "limit_req zone=reloop_login" in block
+    photo = SERVER.split(f'location ~ "{image}" {{', 1)[1].split("\n    }\n", 1)[0]
+    assert "limit_req zone=reloop_ip" in photo and "$request_method !~ ^(GET|HEAD)$" in photo and "return 405" in photo, "lecture publique : GET et HEAD seulement, limitée par adresse"
+    assert "auth_request" not in photo and "client_max_body_size" not in photo
+    upload = SERVER.split('location ~ "^/v1/catalog/products/[0-9]+/images$" {', 1)[1].split("\n    }\n", 1)[0]
+    assert "auth-gate.conf" in upload and "client_max_body_size 6m;" in upload, "l'envoi exige un jeton ; la taille relevée ne concerne que ce chemin"
+    assert "@routed_upload" in upload and "@routed;" not in upload, "l'envoi passe par la copie à 6 Mo, jamais par @routed"
+    def body(name):                      # directives seules : commentaires de fin de ligne et lignes vides ignorés
+        raw = SERVER.split(f"location {name} {{", 1)[1].split("\n    }\n", 1)[0].replace("client_max_body_size 6m;", "")
+        return [re.sub(r"\s+#.*$", "", line).strip() for line in raw.splitlines() if line.strip()]
+    assert body("@routed") == body("@routed_upload"), "@routed_upload doit rester la copie exacte de @routed (hors taille du corps)"
+    assert len(re.findall(r"^\s*client_max_body_size ", SERVER, re.M)) == 4, "limite générale, envoi (6m), copie @routed_upload (6m) et validation du jeton : rien d'autre"
 
 
 def test_a_deprecated_route_is_cut_exactly_at_its_sunset_date():

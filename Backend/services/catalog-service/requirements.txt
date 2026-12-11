@@ -4,10 +4,13 @@ fastapi==0.162.0
 grpcio==1.84.1
 grpcio-tools==1.84.1
 httpx==0.28.1
+minio==7.2.20
+Pillow==13.0.0
 prometheus-client==0.26.0
 pydantic==2.14.2
 pydantic-settings==2.16.2
 PyJWT==2.15.1
+python-multipart==0.0.34
 pymongo==4.13.2
 starlette==1.10.0
 strawberry-graphql==0.339.1

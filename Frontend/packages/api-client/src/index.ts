@@ -87,6 +87,11 @@ export interface LlmObservability {
   tasks: { state: string; audience: string; n: number; steps: number }[];
 }
 
+/** Provenance exigée pour chaque photographie : le type de représentation est celui du dossier de design (instance | model | family). */
+export interface ProductImageMeta { representation: 'instance' | 'model' | 'family'; alt: string; credit: string; license: string; source?: string }
+export interface UploadedImage { id: string; path: string; assetId: string; alt: string; source: string; license: string; credit: string; representation: string; isPlaceholder: boolean; width: number; height: number }
+const isForm = (b: unknown): boolean => typeof FormData !== 'undefined' && b instanceof FormData;
+
 export class ApiError extends Error {
   status: number;
   code: string;
@@ -152,8 +157,9 @@ export function createApiClient(opts: ClientOptions) {
     try {
       const res = await doFetch(opts.baseUrl + path, {
         method,
-        headers: { Accept: 'application/json', ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        // FormData : le navigateur fixe lui-même le Content-Type (avec la frontière multipart) ; on ne le fixe jamais à la main
+        headers: { Accept: 'application/json', ...(body !== undefined && !isForm(body) ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+        body: body === undefined ? undefined : isForm(body) ? (body as FormData) : JSON.stringify(body),
         signal: ctrl.signal,
       });
       if (res.status === 401 && !retried && opts.onUnauthorized) {
@@ -231,6 +237,14 @@ export function createApiClient(opts: ClientOptions) {
       graphql<{ updateProduct: Product }>(`mutation($id:Int!,$i:UpdateProductInput!){ updateProduct(productId:$id,input:$i){ ${PRODUCT_FIELDS} } }`, { id: productId, i: input }).then((d) => d.updateProduct),
     archiveProduct: (productId: number, expectedVersion: number) =>
       graphql<{ archiveProduct: Product }>(`mutation($id:Int!,$v:Int!){ archiveProduct(productId:$id, expectedVersion:$v){ ${PRODUCT_FIELDS} } }`, { id: productId, v: expectedVersion }).then((d) => d.archiveProduct),
+    /** Photographie d'un produit (ADR-038) : envoyée APRÈS la création de la fiche ; la provenance est obligatoire. Renvoyer la même image est sans effet (idempotent). */
+    uploadProductImage: (productId: number, file: Blob, meta: ProductImageMeta) => {
+      const form = new FormData();
+      form.append('file', file, (file as { name?: string }).name ?? 'photo.jpg');
+      for (const [k, v] of Object.entries(meta)) form.append(k, v ?? '');
+      return request<UploadedImage>('POST', `/v1/catalog/products/${productId}/images`, form);
+    },
+    removeProductImage: (productId: number, imageId: string) => request<void>('DELETE', `/v1/catalog/products/${productId}/images/${imageId}`),
     deleteDraftProduct: (productId: number) =>
       graphql<{ deleteDraftProduct: { productId: number; deleted: boolean } }>(`mutation($id:Int!){ deleteDraftProduct(productId:$id){ productId deleted } }`, { id: productId }).then((d) => d.deleteDraftProduct),
 

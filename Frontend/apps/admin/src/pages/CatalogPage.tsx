@@ -6,11 +6,13 @@
  */
 import React, { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
 import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, ProductPhoto, Text, TextField, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
 import { colors, sectorLabel, spacing } from '@reloop/design-tokens';
+import { UPLOADED_PREFIX, isUploaded } from '@reloop/ui';
+import type { ProductImageMeta } from '@reloop/api-client';
 import type { Availability, Category, Lifecycle, Product, ProductSort, ProductStatus, Sector } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
 import { NoRight, PageHeader } from '../components/Shell';
@@ -81,7 +83,28 @@ function Choice({ label, selected, onPress, testID }: { label: string; selected:
   return <Button testID={testID} label={label} variant={selected ? 'primary' : 'secondary'} selected={selected} onPress={onPress} />;
 }
 
-function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone: (p: Product) => void; onCancel: () => void }) {
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const PHOTO_MAX = 5_000_000;
+const REPRESENTATIONS: { id: ProductImageMeta['representation']; label: string; hint: string }[] = [
+  { id: 'instance', label: "De l'exemplaire", hint: "photo de la pièce réellement vendue" },
+  { id: 'model', label: 'Du modèle', hint: 'photo du modèle ou de la référence exacte' },
+  { id: 'family', label: 'Illustrative', hint: "photo d'une famille de pièces : elle ne montre pas la pièce vendue" },
+];
+
+/** Sélection d'une photographie (web). Retourne le fichier tel quel : le serveur le valide, le réduit et le réencode (ADR-038). */
+function pickPhoto(): Promise<File | null> {
+  return new Promise((resolve) => {
+    if (Platform.OS !== 'web') { resolve(null); return; }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = PHOTO_TYPES.join(',');
+    input.setAttribute('data-testid', 'f-photo-input');
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.click();
+  });
+}
+
+function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone: (p: Product, warning?: string) => void; onCancel: () => void }) {
   const api = useApi();
   const qc = useQueryClient();
   const [sku, setSku] = useState(product?.sku ?? '');
@@ -97,6 +120,26 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
   const [publish, setPublish] = useState(product?.lifecycle === 'PUBLISHED');
   const [form, setForm] = useState<Record<string, string>>(product ? toForm(product.category, product.attributes) : {});
   const [problems, setProblems] = useState<string[]>([]);
+  // Photographie (facultative, création seulement) : laisser vide est un état valide, la boutique affiche alors « Photo indisponible ».
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [representation, setRepresentation] = useState<ProductImageMeta['representation']>('model');
+  const [alt, setAlt] = useState('');
+  const [credit, setCredit] = useState('');
+  const [license, setLicense] = useState('');
+  const [photoSource, setPhotoSource] = useState('');
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const choosePhoto = async () => {
+    const f = await pickPhoto();
+    if (!f) return;
+    if (!PHOTO_TYPES.includes(f.type)) { setProblems(['Photographie : JPEG, PNG ou WebP uniquement']); return; }
+    if (f.size > PHOTO_MAX) { setProblems(['Photographie : 5 Mo au plus']); return; }
+    setProblems([]);
+    setPhoto(f);
+    setPreview(URL.createObjectURL(f));
+    setAlt((a) => a || `Photographie de ${name.trim() || 'la pièce'}`);
+  };
+  const clearPhoto = () => { setPhoto(null); setPreview(null); };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -108,6 +151,11 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       if (brand.length > 80) errs.push('Marque : 80 caractères au plus');
       if (family.length > 120) errs.push("Famille d'équipement : 120 caractères au plus");
       if (mfr.length > 80) errs.push('Référence fabricant : 80 caractères au plus');
+      if (photo && !product) {
+        if (!alt.trim()) errs.push('Photographie : description (texte alternatif) obligatoire');
+        if (!credit.trim()) errs.push('Photographie : crédit (auteur) obligatoire');
+        if (!license.trim()) errs.push('Photographie : licence ou droit d\'usage obligatoire');
+      }
       const { attrs, errors } = fromForm(category, form);
       errs.push(...errors);
       if (errs.length) { setProblems(errs); throw new Error('VALIDATION_LOCALE'); }
@@ -115,11 +163,19 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       const priceCents = Math.round(euros * 100);
       const descriptors = { sector: sector ?? undefined, equipmentFamily: family.trim() || undefined, brand: brand.trim() || undefined, manufacturerRef: mfr.trim() || undefined };
       if (product) {
-        return api.updateProduct(product.productId, { name: name.trim(), description, priceCents, condition, ...descriptors, attributes: attrs, publish, expectedVersion: product.version });
+        return { product: await api.updateProduct(product.productId, { name: name.trim(), description, priceCents, condition, ...descriptors, attributes: attrs, publish, expectedVersion: product.version }) };
       }
-      return api.createProduct({ sku, name: name.trim(), category, description, priceCents, condition, ...descriptors, attributes: attrs, publish });
+      const created = await api.createProduct({ sku, name: name.trim(), category, description, priceCents, condition, ...descriptors, attributes: attrs, publish });
+      if (!photo) return { product: created };
+      // La fiche existe déjà : un échec d'envoi ne la défait pas, il est annoncé clairement (la photo se renvoie ensuite).
+      try {
+        await api.uploadProductImage(created.productId, photo, { representation, alt: alt.trim(), credit: credit.trim(), license: license.trim(), source: photoSource.trim() });
+        return { product: created };
+      } catch (e) {
+        return { product: created, warning: `Produit créé, mais la photographie n'a pas pu être envoyée : ${describeError(e)} La fiche reste sans photo ; vous pouvez la renvoyer.` };
+      }
     },
-    onSuccess: (p) => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); onDone(p); },
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); onDone(r.product, r.warning); },
   });
 
   const serverError = save.isError && (save.error as Error).message !== 'VALIDATION_LOCALE' ? save.error : null;
@@ -161,7 +217,35 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
         <TextField key={`${category}-${f.key}`} label={f.label} value={form[f.key] ?? ''} testID={`f-attr-${f.key}`}
           keyboardType={f.kind === 'int' ? 'number-pad' : 'default'} onChangeText={(v) => setForm((c) => ({ ...c, [f.key]: v }))} />
       ))}
-      <Text variant="caption" muted>Photographies : elles sont rattachées à la référence dans le catalogue (manifest et licences : docs/assets). Ce formulaire n'en téléverse pas ; sans photographie autorisée, « Photo indisponible » est affiché.</Text>
+      {product ? <Text variant="caption" muted>Photographies : elles sont rattachées à la référence dans le catalogue. Ce formulaire de modification ne les change pas.</Text> : (
+        <View testID="photo-section" style={{ gap: spacing.sm }}>
+          <Text variant="heading" accessibilityRole="header">Photographie (facultative)</Text>
+          <Text variant="caption" muted>Laissez vide si vous n'avez pas de photographie autorisée : la fiche affichera « Photo indisponible ». JPEG, PNG ou WebP, 5 Mo au plus ; l'image est réduite et nettoyée de ses métadonnées (position GPS comprise) par le serveur.</Text>
+          {preview ? (
+            <View style={{ gap: spacing.sm }}>
+              <View testID="photo-preview" style={{ width: 160, height: 120, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                <img src={preview} alt="Aperçu de la photographie choisie" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+              </View>
+              <Text variant="small" muted>{photo?.name} · {Math.round((photo?.size ?? 0) / 1024)} Ko</Text>
+              <View style={{ gap: spacing.xs }}>
+                <Text variant="small" muted>Ce que la photo représente</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+                  {REPRESENTATIONS.map((r) => <Choice key={r.id} testID={`f-photo-rep-${r.id}`} label={r.label} selected={representation === r.id} onPress={() => setRepresentation(r.id)} />)}
+                </View>
+                <Text variant="caption" muted>{REPRESENTATIONS.find((r) => r.id === representation)?.hint}</Text>
+              </View>
+              <TextField label="Description de l'image (accessibilité)" value={alt} onChangeText={setAlt} testID="f-photo-alt" />
+              <TextField label="Crédit (auteur de la photo)" value={credit} onChangeText={setCredit} testID="f-photo-credit" />
+              <TextField label="Licence ou droit d'usage" value={license} onChangeText={setLicense} testID="f-photo-license" />
+              <TextField label="Source (facultatif)" value={photoSource} onChangeText={setPhotoSource} testID="f-photo-source" />
+              <View style={{ flexDirection: 'row', gap: spacing.md }}>
+                <Button testID="f-photo-change" label="Changer d'image" variant="secondary" onPress={() => void choosePhoto()} />
+                <Button testID="f-photo-clear" label="Retirer l'image" variant="ghost" onPress={clearPhoto} />
+              </View>
+            </View>
+          ) : <Button testID="f-photo-choose" label="Choisir une image" variant="secondary" onPress={() => void choosePhoto()} />}
+        </View>
+      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
         <Button testID="f-publish" label={publish ? 'Publié (visible des clients)' : 'Brouillon (invisible des clients)'} variant="secondary" selected={publish} onPress={() => setPublish((p) => !p)} />
       </View>
@@ -195,6 +279,15 @@ const statusBadges = (p: Product) => (
 /** Détail d'une référence : descripteurs, attributs propres à la catégorie, compatibilités avec leur source et leur état de validation, provenance des visuels. */
 function Detail({ p }: { p: Product }) {
   const imgs = p.images;
+  const api = useApi();
+  const qc = useQueryClient();
+  const canWrite = useAllowed('catalog.write');
+  // Retrait d'une photographie ENVOYÉE depuis le back-office (les photographies historiques du dépôt ne se retirent pas d'ici).
+  const removePhoto = useMutation({
+    mutationFn: (imageId: string) => api.removeProductImage(p.productId, imageId),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+  });
+  const uploaded = imgs.filter((i) => isUploaded(i));
   return (
     <View testID={`detail-panel-${p.sku}`} style={{ gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
@@ -222,6 +315,12 @@ function Detail({ p }: { p: Product }) {
       <Text variant="caption" muted>
         {imgs.length === 0 ? 'Aucune photographie enregistrée : « Photo indisponible » est affiché.' : imgs.map((i) => `${i.isPlaceholder ? 'Illustration' : i.representation === 'family' ? 'Photo illustrative de la famille (ne montre pas la pièce vendue)' : i.representation === 'model' ? 'Photo du modèle' : i.representation === 'instance' ? "Photo de l'exemplaire" : 'Photographie'} — ${i.credit ?? i.source ?? 'source non renseignée'}${i.license ? ` (licence : ${i.license})` : ''}`).join(' · ')}
       </Text>
+      {canWrite ? uploaded.map((i) => {
+        const id = i.path.slice(UPLOADED_PREFIX.length).replace(/\.jpg$/, '');
+        return <Button key={id} testID={`photo-remove-${p.sku}`} label="Retirer la photo envoyée" variant="ghost" loading={removePhoto.isPending}
+          accessibilityLabel={`Retirer la photographie de ${p.sku}`} onPress={() => removePhoto.mutate(id)} />;
+      }) : null}
+      {removePhoto.isError ? <Notice tone="danger" testID="photo-remove-error">{describeError(removePhoto.error)}</Notice> : null}
     </View>
   );
 }
@@ -289,7 +388,7 @@ export default function CatalogPage() {
       {flash ? <Notice tone="success" testID="catalog-flash">{flash}</Notice> : null}
       {archive.isError || remove.isError ? <Notice tone="danger" testID="catalog-action-error">{describeError(archive.error ?? remove.error)}</Notice> : null}
       {editing && canWrite ? <ProductForm product={editing === 'new' ? undefined : editing} onCancel={() => setEditing(null)}
-        onDone={(p) => { setEditing(null); setFlash(`${p.sku} enregistré (version ${p.version}).`); }} /> : null}
+        onDone={(p, warning) => { setEditing(null); setFlash(warning ?? `${p.sku} enregistré (version ${p.version}).`); }} /> : null}
 
       <TextField label="Rechercher (nom, référence, description)" value={search} onChangeText={change(setSearch)} testID="catalog-search" />
       <CollapsibleFilters activeCount={activeFilters - (search.trim() ? 1 : 0)}>

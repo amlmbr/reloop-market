@@ -117,6 +117,70 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/catalog/products/{product_id}/images:
+    post:
+      tags: [catalog]
+      operationId: uploadProductImage
+      x-implemented: true
+      summary: "Envoie une photographie de produit (ADR-038) : validée, réduite, réencodée en JPEG, stockée dans le compartiment MinIO `product-images`"
+      description: "Multipart. La PROVENANCE est obligatoire (représentation, texte alternatif, crédit, licence). Fichier : JPEG, PNG ou WebP, 5 Mo au plus. Les métadonnées (EXIF, position GPS) sont supprimées. Sans stockage disponible : 503, et le produit peut être créé sans photographie."
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: product_id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, representation, alt, credit, license]
+              properties:
+                file: { type: string, format: binary, description: "JPEG, PNG ou WebP, 5 Mo au plus" }
+                representation: { type: string, enum: [instance, model, family], description: "Ce que la photo montre : l'exemplaire réel, le modèle exact, ou une illustration d'une famille de pièces" }
+                alt: { type: string, maxLength: 300 }
+                credit: { type: string, maxLength: 200 }
+                license: { type: string, maxLength: 200 }
+                source: { type: string, maxLength: 300 }
+      responses:
+        '201': { description: "Photographie ajoutée à la fiche", content: { application/json: { schema: { $ref: '#/components/schemas/CatalogImage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: "Fichier trop volumineux" }
+        '415': { description: "Format non pris en charge (JPEG, PNG ou WebP)" }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/catalog/products/{product_id}/images/{image_id}:
+    delete:
+      tags: [catalog]
+      operationId: deleteProductImage
+      x-implemented: true
+      summary: "Retire une photographie envoyée depuis le back-office (la référence et le fichier)"
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: product_id, in: path, required: true, schema: { type: integer } }
+        - { name: image_id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{32}$' } }
+      responses:
+        '204': { description: "Photographie retirée" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/catalog/images/{image_id}.jpg:
+    get:
+      tags: [catalog]
+      operationId: readProductImage
+      x-implemented: true
+      summary: "Lit une photographie de produit (PUBLIC : une balise image ne peut pas envoyer de jeton ; identifiant aléatoire, GET et HEAD seulement)"
+      security: []
+      x-public: true
+      parameters:
+        - { name: image_id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{32}$' } }
+      responses:
+        '200': { description: "Image JPEG, cache d'un an (immuable)", content: { image/jpeg: { schema: { type: string, format: binary } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Unavailable' }
   /v1/warehouses:
     get:
       tags: [inventory]
@@ -2148,6 +2212,22 @@ components:
       description: "Date d'arrêt prévue (RFC 8594), ajoutée avec Deprecation."
       schema: { type: string }
   schemas:
+    CatalogImage:
+      type: object
+      description: "Photographie d'une fiche produit, avec sa provenance"
+      required: [id, path, assetId, alt, representation, isPlaceholder]
+      properties:
+        id: { type: string, pattern: '^[0-9a-f]{32}$' }
+        path: { type: string, example: "/v1/catalog/images/0123456789abcdef0123456789abcdef.jpg" }
+        assetId: { type: string }
+        alt: { type: string }
+        source: { type: string }
+        license: { type: string }
+        credit: { type: string }
+        representation: { type: string, enum: [instance, model, family] }
+        isPlaceholder: { type: boolean }
+        width: { type: integer }
+        height: { type: integer }
     AlertType: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] }
     AlertAssignInput:
       type: object

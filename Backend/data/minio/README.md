@@ -10,4 +10,7 @@
 
 Le pipeline Spark et les jobs batch utilisent un **compte dédié** à droits limités ; le compte administrateur n'est jamais utilisé par les applications.
 
-Voir ADR-008 et `docs/runbooks/data-platform.md`.
+## Compartiment des photographies de produits (ADR-038)
+Un cinquième compartiment, **`product-images`**, héberge les photographies envoyées depuis le back-office. Il est **séparé des quatre zones du lac** : compte dédié `catalog_images` (`images-policy.json` : lecture, écriture, suppression sur `product-images/*` seulement), utilisé uniquement par `catalog-service`. Le compte du pipeline n'y a aucun droit, et le compte des images n'en a aucun sur les zones du lac (testé : `AccessDenied` dans les deux sens). Variables : `MINIO_IMAGES_ACCESS_KEY` et `MINIO_IMAGES_SECRET_KEY` (le secret est généré par `python scripts/setup.py`, jamais affiché). `init.sh` est rejouable sans effet sur l'existant.
+
+Voir ADR-008, ADR-038 et `docs/runbooks/data-platform.md`.

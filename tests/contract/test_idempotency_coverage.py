@@ -17,6 +17,7 @@ AL = "tests/integration/data/test_alert_center.py"
 WR = "tests/integration/data/test_weekly_report.py"
 
 COVERED = {
+    "/v1/catalog/products/{product_id}/images": (S + "test_product_images.py", "test_the_same_photo_sent_twice_is_stored_once"),
     "/v1/customers": (ORDERS, "test_customers_api"),
     "/v1/orders": (ORDERS, "test_same_key_same_body_returns_the_same_order_and_does_not_reserve_twice"),
     "/v1/orders/{id}/transitions": (ORDERS, "test_logistics_flow_ships_and_consumes_stock_once"),
@@ -80,6 +81,7 @@ DRAFT = (BA, "test_a_purchase_draft_created_decided_and_executed_at_once_counts_
 
 # Envois simultanés : la même requête libérée au même instant.
 CONCURRENT = {
+    "/v1/catalog/products/{product_id}/images": (S + "test_product_images.py", "test_the_same_photo_sent_at_once_is_stored_once"),
     "/v1/customers": (BS, "test_the_same_customer_sent_at_once_is_created_once"),
     "/v1/orders": (ORDERS, "test_same_key_sent_concurrently_creates_a_single_order"),
     "/v1/orders/{id}/transitions": (BS, "test_order_transitions_sent_at_once_move_the_order_and_the_stock_once"),

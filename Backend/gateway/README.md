@@ -21,7 +21,7 @@ Entrée publique unique des API (`http://localhost:18081`). Documentation compl�
 | `RELOOP_RATE_IP` / `RELOOP_RATE_IP_BURST` / `RELOOP_CONN_IP` | `300` / `600` / `500` | filets par adresse TCP |
 | `RELOOP_RATE_LOGIN` / `RELOOP_RATE_LOGIN_BURST` | `10` / `30` | routes publiques de connexion `/v1/auth/*`, **par adresse** |
 | `RELOOP_CORS_ORIGINS` | `http://localhost:8081,http://localhost:8082` | origines autorisées (jamais `*`) |
-| `RELOOP_MAX_BODY` | `1m` | taille maximale d'un corps (413 au-delà) |
+| `RELOOP_MAX_BODY` | `1m` | taille maximale d'un corps (413 au-delà) ; exception : l'envoi d'une photographie de produit accepte 6 Mo, sur son seul chemin (ADR-038) |
 | `RELOOP_UPSTREAM_READ_TIMEOUT` | `10s` | délai de lecture des services |
 | `OTEL_ENABLED` (→ `RELOOP_OTEL_ENABLED`) | `false` | traces `ngx_otel_module` vers `otel-collector:4317` |
 Recette de la limitation : `RELOOP_RATE_CAPACITY=5 RELOOP_RATE_REFILL=2 docker compose --profile core up -d api-gateway` (abaisse les seuils sans toucher au code), puis revenir aux valeurs par défaut.

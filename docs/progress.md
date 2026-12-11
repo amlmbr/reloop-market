@@ -487,3 +487,10 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Passes** : voir `docs/matrice-finale-lambda-alertes-reporting.md` (anciens échecs, relances ciblées et résultats complets séparés). Commandes de démarrage mises à jour : `docs/runbooks/quickstart.md` et `docs/runbooks/flink-alertes.md` (profils `orchestration` et `flink`).
 - **Résultat de référence** : suite `data` complète rejouée sur le code commité : **94 réussis** ; navigateur complet : 193 réussis, 0 échec, 11 ignorés (2 Stripe, 9 assistant sans Llama local).
 - **Limites** : voir la section 5 de la matrice (suites `auth`, `repairs`, `assistant` non rejouées dans ce complément ; `services` rejouée : 474 réussis, 10 ignorés).
+
+## Photographies de produits depuis le back-office (2026-12-11)
+- **Fonction** : à la création d'un produit, le gestionnaire du catalogue **choisit une image ou laisse vide** (aperçu, type de représentation, description, crédit, licence obligatoires si une image est choisie) ; le détail permet de la retirer. La boutique affiche la même photographie.
+- **Stockage** : MinIO, compartiment **`product-images`** avec compte et politique dédiés, **séparé du lac de données** (ADR-038). L'isolation est testée dans les deux sens.
+- **Sécurité** : fichier validé puis réencodé en JPEG (EXIF/GPS supprimés), 5 Mo, provenance obligatoire, envoi réservé à `admin` et `catalog_manager`, idempotent. **Exception assumée** : la lecture d'une image est publique (identifiant aléatoire, GET/HEAD, limitée par adresse).
+- **Preuves** : catalogue 78 tests unitaires ; contrats 53 ; intégration réelle `test_product_images.py` 15 ; navigateur `admin-product-photo.spec.ts` 6 (+ 7 anciens du tableau produits rejoués) ; captures `docs/evidence/cloture-20261120/captures/produit-creation-photo-*.png`.
+- **Non vérifié / limites** : arrêt réel de MinIO non rejoué (503 vérifié en test unitaire et par interception navigateur) ; modification de la photo d'un produit existant non proposée (retrait seulement) ; pas d'envoi depuis l'application mobile.

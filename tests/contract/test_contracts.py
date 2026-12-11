@@ -17,7 +17,9 @@ def test_openapi_document_is_valid():
 def test_every_path_is_versioned_and_auth_is_only_a_facade_without_password():
     assert all(p.startswith("/v1/") for p, _, _ in OPS)
     public = {p for p, _, o in OPS if o.get("x-public")}
-    assert public == {f"/v1/auth/{n}" for n in ("config", "authorize", "token", "refresh", "logout")}, "seules les routes de connexion sont publiques"
+    # Seules exceptions publiques : la connexion (pas encore de jeton) et la LECTURE d'une photographie de produit par identifiant aléatoire (une balise <img> ne peut pas envoyer
+    # de jeton ; les photographies historiques du dépôt sont déjà des fichiers statiques publics ; GET et HEAD seulement, limitée par adresse : ADR-038).
+    assert public == {f"/v1/auth/{n}" for n in ("config", "authorize", "token", "refresh", "logout")} | {"/v1/catalog/images/{image_id}.jpg"}, "seules la connexion et la lecture d'une photographie sont publiques"
     assert all((o.get("security") == []) == bool(o.get("x-public")) for _, _, o in OPS)
     fields = {f for s in SPEC["components"]["schemas"].values() for f in (s.get("properties") or {})}
     assert not fields & {"password", "client_secret"}, "Keycloak reçoit les mots de passe, jamais nos services"

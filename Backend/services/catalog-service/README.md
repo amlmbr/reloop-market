@@ -15,11 +15,17 @@
 - **DataLoader** (ADR-023) : regroupe les lectures de stock, pas de requête par produit.
 - GraphiQL (IDE GraphQL) disponible en développement seulement.
 
+## Photographies de produits (ADR-038)
+- `POST /v1/catalog/products/{id}/images` : envoi multipart (rôles `admin`, `catalog_manager`) ; fichier JPEG, PNG ou WebP de 5 Mo au plus, **réencodé en JPEG** (EXIF et GPS supprimés), provenance obligatoire (`representation`, `alt`, `credit`, `license`). **Idempotent** : la même photo envoyée deux fois n'existe qu'une fois.
+- `DELETE /v1/catalog/products/{id}/images/{image_id}` : retrait d'une photographie envoyée (fichier et référence).
+- `GET`/`HEAD /v1/catalog/images/{image_id}.jpg` : lecture **publique** (la seule route publique hors connexion, exception documentée dans l'ADR-038).
+- Stockage : compartiment MinIO `product-images` (compte `catalog_images`), jamais les zones du lac. Sans MinIO (profil `data` absent), l'envoi répond `503 image_storage_unavailable` ; créer un produit sans image fonctionne toujours.
+
 ## Sécurité
 Chaque opération GraphQL exige un jeton valide **et** le bon rôle, vérifié côté serveur (`app/graphql/permissions.py`, refus journalisé). Le prix, l'identifiant et le statut ne sont jamais déduits de l'interface.
 
 ## Configuration
-`CATALOG_ISSUER`, `CATALOG_JWKS_URL`, `CATALOG_MONGO_HOST`, `CATALOG_MONGO_PORT`, `CATALOG_MONGO_USER`, `CATALOG_MONGO_PASSWORD`, `CATALOG_STOCK_GRPC_TARGET`, `CATALOG_STOCK_GRPC_CA`, `CATALOG_STOCK_GRPC_CERT`, `CATALOG_STOCK_GRPC_KEY`.
+`CATALOG_ISSUER`, `CATALOG_JWKS_URL`, `CATALOG_MONGO_HOST`, `CATALOG_MONGO_PORT`, `CATALOG_MONGO_USER`, `CATALOG_MONGO_PASSWORD`, `CATALOG_MINIO_ENDPOINT`, `CATALOG_MINIO_ACCESS_KEY`, `CATALOG_MINIO_SECRET_KEY` (photographies), `CATALOG_STOCK_GRPC_TARGET`, `CATALOG_STOCK_GRPC_CA`, `CATALOG_STOCK_GRPC_CERT`, `CATALOG_STOCK_GRPC_KEY`.
 
 ## Santé et mesures
 `GET /health/live`, `GET /health/ready` (vérifie MongoDB), `GET /metrics` (Prometheus).
@@ -32,4 +38,4 @@ cd Backend/services/catalog-service && ../../../.venv/Scripts/python -m pytest t
 ```
 
 ## Voir aussi
-ADR-002 (MongoDB pour le catalogue), ADR-014 (descripteurs), ADR-023 (GraphQL, DataLoader).
+ADR-002 (MongoDB pour le catalogue), ADR-014 (descripteurs), ADR-023 (GraphQL, DataLoader), ADR-038 (photographies, compartiment MinIO séparé).

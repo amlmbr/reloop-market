@@ -81,6 +81,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/products/{product_id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Envoie une photographie de produit (ADR-038) : validée, réduite, réencodée en JPEG, stockée dans le compartiment MinIO `product-images`
+         * @description Multipart. La PROVENANCE est obligatoire (représentation, texte alternatif, crédit, licence). Fichier : JPEG, PNG ou WebP, 5 Mo au plus. Les métadonnées (EXIF, position GPS) sont supprimées. Sans stockage disponible : 503, et le produit peut être créé sans photographie.
+         */
+        post: operations["uploadProductImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/products/{product_id}/images/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Retire une photographie envoyée depuis le back-office (la référence et le fichier) */
+        delete: operations["deleteProductImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/images/{image_id}.jpg": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lit une photographie de produit (PUBLIC : une balise image ne peut pas envoyer de jeton ; identifiant aléatoire, GET et HEAD seulement) */
+        get: operations["readProductImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/warehouses": {
         parameters: {
             query?: never;
@@ -2268,6 +2322,22 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Photographie d'une fiche produit, avec sa provenance */
+        CatalogImage: {
+            id: string;
+            /** @example /v1/catalog/images/0123456789abcdef0123456789abcdef.jpg */
+            path: string;
+            assetId: string;
+            alt: string;
+            source?: string;
+            license?: string;
+            credit?: string;
+            /** @enum {string} */
+            representation: "instance" | "model" | "family";
+            isPlaceholder: boolean;
+            width?: number;
+            height?: number;
+        };
         /** @enum {string} */
         AlertType: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE";
         AlertAssignInput: {
@@ -4039,6 +4109,116 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    uploadProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description JPEG, PNG ou WebP, 5 Mo au plus
+                     */
+                    file: string;
+                    /**
+                     * @description Ce que la photo montre : l'exemplaire réel, le modèle exact, ou une illustration d'une famille de pièces
+                     * @enum {string}
+                     */
+                    representation: "instance" | "model" | "family";
+                    alt: string;
+                    credit: string;
+                    license: string;
+                    source?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Photographie ajoutée à la fiche */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description Fichier trop volumineux */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Format non pris en charge (JPEG, PNG ou WebP) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Photographie retirée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    readProductImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image JPEG, cache d'un an (immuable) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["Unavailable"];
         };
     };
     listWarehouses: {

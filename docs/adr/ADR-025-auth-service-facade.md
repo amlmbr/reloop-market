@@ -10,7 +10,7 @@ garder Keycloak seul, puis a demandé de créer `auth-service` avec le guide de 
 - `Backend/services/auth-service` (FastAPI, port 8008) expose `/v1/auth/config|authorize|token|refresh|logout|me|roles` et **délègue tout** à
   Keycloak : Authorization Code + PKCE S256.
 - Il ne reçoit **aucun mot de passe**, ne détient aucun secret de client, ne signe aucun jeton, n'a pas de base de données.
-- `config`, `authorize`, `token`, `refresh`, `logout` sont les seules routes publiques de la passerelle (chemins exacts, limite basse par adresse).
+- `config`, `authorize`, `token`, `refresh`, `logout` sont les seules routes publiques de la passerelle (chemins exacts, limite basse par adresse). *Amendement (ADR-038) : s'y ajoute la lecture `GET`/`HEAD /v1/catalog/images/{id}.jpg` des photographies de produits.*
   `me` et `roles` exigent un jeton, revalidé par le service.
 - Les applications web et mobile continuent de parler directement à Keycloak : elles ne sont pas modifiées.
 
