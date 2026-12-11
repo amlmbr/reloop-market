@@ -1,6 +1,6 @@
 # AGENTS.md — ReLoop Market
 
-Conventions pour tout agent ou contributeur. `CLAUDE.md` reprend ce fichier.
+Conventions pour tout contributeur, humain ou outil d'assistance au développement. Les consignes d'environnement et de sécurité (ne jamais afficher un secret, builds Java via Docker, `pip` derrière un proxy TLS) sont dans la section « Environnement et conventions techniques » du [README](README.md).
 
 ## Responsabilités
 | Composant | Possède | Ne fait jamais |
@@ -66,4 +66,4 @@ git hook run pre-commit                                             # le contrô
 - Tests : `npm test -w @reloop/design-tokens -w @reloop/api-client` ; `npm run typecheck` ; `npm run e2e` (Playwright, lit `.env` lui-même ; projets `customer` 8081 et `admin` 8082, applications à exporter avant : `npm run export:web -w @reloop/customer -w @reloop/admin`).
 
 ## Interdits
-Publier le projet, créer un dépôt distant, effectuer un paiement réel, écrire à des fournisseurs, modifier la configuration globale de l'agent.
+Effectuer un paiement réel, écrire à de vrais fournisseurs ou à de vraies adresses (les e-mails de démonstration vont au serveur de capture), publier un secret, une clé ou une donnée personnelle, modifier la configuration globale de l'outil de développement d'un contributeur.

@@ -1,7 +1,7 @@
 # Direction artistique ReLoop Market — première tranche (2026-11-23)
 
 Portée de cette tranche : **accueil**, **cartes produit**, **fiche produit** (boutique) et **tableau Produits** (back-office). Les autres écrans (vue d'ensemble, commandes, réparations, logistique…) reprennent les jetons communs mais n'ont pas été recomposés : ils sont hors de cette tranche.
-Méthode : skill `reloop-design-system` (dépôt : `.claude/skills/reloop-design-system`). Les chemins du skill ont été adaptés à la structure réelle (`Frontend/apps/{customer,admin}`, `Frontend/packages/{ui,design-tokens,shared-types,api-client}`, `Backend/…`) : aucune seconde arborescence n'a été créée.
+Méthode : voir [README](README.md) (procédure en huit étapes), [direction-artistique.md](direction-artistique.md) et [recette-visuelle.md](recette-visuelle.md). Les chemins du skill ont été adaptés à la structure réelle (`Frontend/apps/{customer,admin}`, `Frontend/packages/{ui,design-tokens,shared-types,api-client}`, `Backend/…`) : aucune seconde arborescence n'a été créée.
 Captures « avant » : `docs/evidence/design-20261123/avant/` (1440 et 390 px). Captures « après » : `docs/evidence/design-20261123/apres/` (320, 390, 768, 1440, 1920 px). Mesures : `docs/evidence/design-20261123/mesures.{txt,json}`.
 
 ## 1. Choix graphiques (esthétique, pas norme)

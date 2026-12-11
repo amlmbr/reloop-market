@@ -18,8 +18,9 @@ Le projet vise les équipements **professionnels et embarqués** : machines à c
 11. [Variables d'environnement](#variables-denvironnement)
 12. [Tests](#tests)
 13. [Dépannage](#dépannage)
-14. [Documentation](#documentation)
-15. [Contribution et encadrement](#contribution-et-encadrement)
+14. [Environnement et conventions techniques](#environnement-et-conventions-techniques)
+15. [Documentation](#documentation)
+16. [Contribution, provenance et licences](#contribution-provenance-et-licences)
 
 ## Objectifs
 - Vendre des pièces de réemploi **contrôlées** (état, compatibilité, traçabilité de chaque exemplaire).
@@ -182,7 +183,8 @@ Pour ajouter un autre secteur : un bloc dans `SECTORS` (modèles d'équipement, 
 | Docker Desktop | à jour, ≥ 8 Go de mémoire alloués | faire tourner le Backend |
 | Python | 3.12 | scripts de démarrage, tests |
 | Node.js | ≥ 22.13 | applications web |
-| Ollama + modèle `llama3.2` | optionnel | assistant (A6) |
+| Ollama + modèle `llama3.2` | optionnel | assistant (A6) ; sans lui, tout fonctionne sauf la page Assistant (« indisponible ») |
+| JDK 21 | optionnel | le projet exige Java 21 ; un JDK local plus ancien (17) ne suffit pas : les builds et tests Java passent par Docker (`python scripts/maven_test.py`) |
 
 ### Étape 1 : récupérer le projet
 ```bash
@@ -316,6 +318,17 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - **Mot de passe de connexion oublié** : `SEED_USER_PASSWORD` dans `.env`.
 - **Horloge Windows en retard** (quelques secondes) : certains tests sensibles à l'heure (expiration de jeton, « derniers dossiers ») échouent. Corrigez avec `w32tm /resync` dans une PowerShell administrateur.
 
+## Environnement et conventions techniques
+Ces règles étaient auparavant dans des fichiers d'aide propres à un outil de développement ; elles sont reprises ici pour tout contributeur.
+- **Secrets** : ne jamais afficher le contenu de `.env`, ni coller un secret dans une réponse, un test, un journal ou un fichier versionné. `.env` est généré (`python scripts/setup.py`) et ignoré par Git ; seul `.env.example` (sans valeur secrète) est versionné.
+- **Environnement de référence** : Windows 11 avec Git Bash ou PowerShell et Docker Desktop. Linux et macOS ne sont pas testés (les scripts `.sh` existent mais n'ont pas été exécutés sur ces systèmes).
+- **Java** : Java 21 requis ; construire et tester dans Docker ou avec un JDK 21 (`python scripts/maven_test.py`).
+- **Pas de `psql` ni `mongosh` locaux requis** : utiliser les tests Python ou `docker compose exec` (par exemple `docker compose exec -T postgres psql -U postgres -d reloop`).
+- **`pip` derrière un proxy ou un antivirus qui intercepte le TLS** : utiliser `--cert <fichier PEM de l'autorité>` (variable `PIP_CERT`), **jamais** `--trusted-host`. Pour les images Docker : `Backend/services/corporate-ca.pem` (ignoré par Git).
+- **Documents d'origine du projet** : `Projet_final_Market.docx` et `Market.pptx` (énoncé pédagogique EFREI, non versionnés) ; leurs exigences sont tracées dans [docs/requirements-matrix.md](docs/requirements-matrix.md).
+- **Avant de déclarer un incrément terminé** : lancer les tests adaptés, mettre à jour [docs/progress.md](docs/progress.md) et la matrice des exigences, et régénérer le dictionnaire de données (`python scripts/gen_data_dictionary.py`) si une migration a changé.
+- **Statuts honnêtes** : *vérifié* (une commande a tourné sur de vrais moteurs, la preuve est citée), *partiel*, *non vérifié*, *non développé*. Un fichier ou un README ne prouve pas une exécution.
+
 ## Documentation
 - Démarrage détaillé : [docs/runbooks/quickstart.md](docs/runbooks/quickstart.md)
 - Architecture et liens entre services : [docs/architecture/services-overview.md](docs/architecture/services-overview.md)
@@ -324,5 +337,10 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - Avancement et statuts réels : [docs/progress.md](docs/progress.md) · exigences : [docs/requirements-matrix.md](docs/requirements-matrix.md)
 - Services (y compris les innovations) : [Backend/services/README.md](Backend/services/README.md) · Interfaces : [Frontend/README.md](Frontend/README.md) · Données : [Backend/data/README.md](Backend/data/README.md)
 
-## Contribution et encadrement
+## Contribution, provenance et licences
 Équipe : à renseigner. Projet réalisé dans le cadre d'un projet EFREI. Encadrement : à renseigner.
+
+- **Provenance du travail** : le code, les tests et la documentation de ce dépôt ont été produits avec l'assistance de **Claude Code** (Anthropic), sous la direction du propriétaire du dépôt. Les commits concernés portent la mention `Co-Authored-By: Claude …` ; l'historique Git est conservé tel quel. Aucun test de détection de contenu généré par IA n'a été réalisé et aucun résultat n'est promis.
+- **Fonctionnalités d'IA du produit** : l'assistant interne et l'assistant client (Llama local via Ollama ; Azure Foundry **non configuré**, jamais exécuté), les recommandations et la prévision sont des fonctions de ReLoop et font partie du dépôt, avec leurs limites documentées (`docs/innovations/`).
+- **Licences** : aucun fichier `LICENSE` n'a encore été choisi pour le code (par défaut : tous droits réservés tant que le propriétaire n'en publie pas). Les photographies conservent leur licence et leur crédit d'origine (Wikimedia Commons : [docs/assets/README.md](docs/assets/README.md) et `docs/assets/photo-manifest.csv`) ; aucune n'est générée par IA. Les composants tiers (MinIO compilé depuis les sources, Keycloak, Kafka, Spark, Flink, Airflow, NGINX…) gardent leurs licences propres.
+- **Contributions** : l'auteur de tous les commits actuels est le propriétaire du dépôt ; aucune contribution d'une autre personne n'est enregistrée.

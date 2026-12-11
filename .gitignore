@@ -18,6 +18,17 @@ backups/
 *.dump
 *.archive
 
+# configuration locale des outils de développement (jamais publiée)
+.claude/
+CLAUDE.md
+*.log
+*.key
+*.p12
+*.pfx
+*.jks
+.env.*
+!.env.example
+
 # IDE / OS
 .idea/
 .vscode/
