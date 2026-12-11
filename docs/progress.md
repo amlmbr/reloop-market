@@ -485,4 +485,5 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Scénarios de panne** : JobManager tué, worker arrêté, correction tardive de bout en bout (jeu de données isolé), échec réel d'export dans Airflow (`test_weekly_report_incidents`, 2).
 - **Rattachement paiement/commande durable** (ADR-035) : identification par identifiant de corrélation d'abord, règle de date en secours, jamais d'exclusion.
 - **Passes** : voir `docs/matrice-finale-lambda-alertes-reporting.md` (anciens échecs, relances ciblées et résultats complets séparés). Commandes de démarrage mises à jour : `docs/runbooks/quickstart.md` et `docs/runbooks/flink-alertes.md` (profils `orchestration` et `flink`).
-- **Limites** : voir la section 5 de la matrice (suite `data` complète non rejouée après le dernier correctif de nettoyage ; suites `auth`, `repairs`, `services`, `assistant` non rejouées dans ce complément).
+- **Résultat de référence** : suite `data` complète rejouée sur le code commité : **94 réussis** ; navigateur complet : 193 réussis, 0 échec, 11 ignorés (2 Stripe, 9 assistant sans Llama local).
+- **Limites** : voir la section 5 de la matrice (suites `auth`, `repairs`, `services`, `assistant` non rejouées dans ce complément).
