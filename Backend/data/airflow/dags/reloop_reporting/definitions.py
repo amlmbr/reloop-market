@@ -33,6 +33,7 @@ CONVENTIONS = {
     "tax_and_delivery": "le modèle de commande ne contient ni taxe ni frais de livraison : HT/TTC non distinguable, rien n'est inventé",
     "currency": "aucune conversion : une devise autre que la principale est listée à part, jamais additionnée",
     "money_mode": "tous les paiements du jeu de données sont SIMULÉS ou en mode test : aucun encaissement réel",
+    "matching": "un paiement est rattaché à sa commande par une identification DURABLE d'abord (même identifiant de corrélation de requête et même numéro de commande ; un remboursement par l'identifiant de son paiement), à défaut par une règle de date (création la plus récente du même numéro avant le paiement) ; chaque méthode est comptée, aucun paiement n'est exclu faute de rattachement",
 }
 
 HEADLINE_FIELDS = ("gross_paid_cents", "refunds_cents", "net_cash_cents", "sales_cents", "paid_orders", "created_orders", "declined_attempts")
@@ -133,6 +134,7 @@ def assemble(period_label: str, local_days: list[str], metrics: dict[str, Any], 
             "late_events": int(q.get("late_events", 0)),
             "quarantined_events": int(q.get("quarantined_events", 0)),
             "synthetic_excluded": int(q.get("synthetic_excluded", 0)),
+            "matching": q.get("matching") or {"payments": {"correlation": 0, "date_rule": 0, "none": 0}, "refunds": {"payment_id": 0, "date_rule": 0, "none": 0}},
             "anomalies": anomalies,
         },
         "pilotage": metrics["pilotage"],

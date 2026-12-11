@@ -417,3 +417,42 @@ class WeeklyReportNotifications(Base):
     detail: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
+
+class WarehouseStatus(Base):
+    __tablename__ = 'warehouse_status'
+    __table_args__ = (
+        CheckConstraint('capacity_units > 0', name='warehouse_status_capacity_units_check'),
+        CheckConstraint('used_units >= 0', name='warehouse_status_used_units_check'),
+        PrimaryKeyConstraint('warehouse_id', name='warehouse_status_pkey'),
+        {'comment': 'Dernier état connu de chaque entrepôt d\'après les événements de stock ; saturé = strictement au-dessus de 90 % (calculé par la base, en entiers).', 'schema': 'analytics'}
+    )
+
+    warehouse_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    capacity_units: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    used_units: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    saturated: Mapped[Optional[bool]] = mapped_column(Boolean, Computed('((used_units * 100) > (capacity_units * 90))', persisted=True))
+
+
+class AlertRuleOwnership(Base):
+    __tablename__ = 'alert_rule_ownership'
+    __table_args__ = (
+        CheckConstraint("btrim(decided_by) <> ''::text", name='alert_rule_ownership_decided_by_check'),
+        CheckConstraint("btrim(rationale) <> ''::text", name='alert_rule_ownership_rationale_check'),
+        CheckConstraint("cardinality(eligible_engines) >= 1 AND eligible_engines <@ ARRAY['SPARK'::text, 'FLINK'::text]", name='alert_rule_ownership_eligible_engines_check'),
+        CheckConstraint("fallback_engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])", name='alert_rule_ownership_fallback_engine_check'),
+        CheckConstraint("fallback_engine = ANY (eligible_engines)", name='alert_rule_ownership_check'),
+        CheckConstraint("responsible_team = ANY (ARRAY['logistics'::text, 'admin'::text, 'catalog_manager'::text, 'analyst'::text, 'sales'::text])", name='alert_rule_ownership_responsible_team_check'),
+        ForeignKeyConstraint(['alert_type'], ['analytics.alert_rule_engines.alert_type'], name='alert_rule_ownership_alert_type_fkey'),
+        PrimaryKeyConstraint('alert_type', name='alert_rule_ownership_pkey'),
+        {'schema': 'analytics'}
+    )
+
+    alert_type: Mapped[str] = mapped_column(Text, primary_key=True)
+    responsible_team: Mapped[str] = mapped_column(Text, nullable=False)
+    eligible_engines: Mapped[list] = mapped_column(ARRAY(Text()), nullable=False)
+    fallback_engine: Mapped[str] = mapped_column(Text, nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_by: Mapped[str] = mapped_column(Text, nullable=False)
+    decided_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))

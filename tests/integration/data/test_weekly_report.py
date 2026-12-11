@@ -47,6 +47,10 @@ def reporting_stack():
     for dag in ("reloop_weekly_revenue_report", "reloop_weekly_revenue_requests"):
         airflow("airflow", "dags", "unpause", dag)
     airflow("airflow", "variables", "set", "reloop_report_recipients", RECIPIENT)
+    with pg_superuser() as c:                                                            # auto-réparation : une passe précédente tuée en pleine panne injectée (droit retiré) ne doit pas fausser celle-ci
+        c.execute("SET search_path = analytics")
+        c.execute("GRANT SELECT ON weekly_report_files TO analytics_writer")
+        c.commit()
     yield
     airflow("airflow", "variables", "delete", "reloop_report_recipients")
     with pg_superuser() as c:
@@ -96,7 +100,7 @@ def emails_for(report_label: str) -> list[str]:
 
 # ---- recalcul indépendant (Python pur, lecture de curated par deltalake) ------------------------------------------------------------------------
 def reference(week: date, version: int) -> dict:
-    cols = ["event_id", "event_type", "occurred_at", "order_id", "amount_cents", "total_cents", "synthetic", "is_late", "payload"]
+    cols = ["event_id", "event_type", "occurred_at", "order_id", "amount_cents", "total_cents", "synthetic", "is_late", "payload", "correlation_id"]
     table = delta("curated", "events")
     table.load_as_version(version)                                    # la MÊME version de curated que le job Spark a lue
     rows = table.to_pyarrow_table(columns=cols).to_pylist()
@@ -133,13 +137,40 @@ def reference(week: date, version: int) -> dict:
         cand = [x for x in items if x["occurred_at"] <= r["occurred_at"]]
         return max(cand, key=lambda x: (x["occurred_at"], x["event_id"])) if cand else None
 
+    by_corr: dict[tuple, dict] = {}
+    for o in orders:
+        if o["correlation_id"]:
+            by_corr[(o["correlation_id"], o["order_id"])] = o                    # identification durable : même requête ET même numéro
+
+    def match_order(p):
+        o = by_corr.get((p["correlation_id"], p["order_id"])) if p["correlation_id"] else None
+        return (o, "correlation") if o else ((asof(by_order.get(p["order_id"], []), p), "date_rule"))
+
+    all_matches = [(p, *match_order(p)) for p in pays]                            # tous les paiements : savoir quelles commandes sont payées
+    paid_events = {o["event_id"] for _p, o, _k in all_matches if o}
     pays_w = [p for p in pays if inside(p["occurred_at"])]
-    matched = [(p, asof(by_order.get(p["order_id"], []), p)) for p in pays_w]
+    matched = [(p, o) for p, o, _k in all_matches if inside(p["occurred_at"])]
+    pay_kinds = {"correlation": 0, "date_rule": 0, "none": 0}
+    for _p, o, k in (m for m in all_matches if inside(m[0]["occurred_at"])):
+        pay_kinds[k if o else "none"] += 1
     refs_w = [r for r in refs if inside(r["occurred_at"])]
     pays_by_order: dict[int, list] = {}
     for p in pays:
         pays_by_order.setdefault(p["order_id"], []).append(p)
-    ref_match = [(r, asof(pays_by_order.get(r["order_id"], []), r)) for r in refs]
+    pays_by_id = {(j(p, "payment_id") or "evt:" + p["event_id"]): p for p in pays}
+
+    def match_payment(r):
+        pid = j(r, "payment_id")
+        if pid and pid in pays_by_id:
+            return pays_by_id[pid], "payment_id"
+        return asof(pays_by_order.get(r["order_id"], []), r), "date_rule"
+
+    ref_all = [(r, *match_payment(r)) for r in refs]
+    ref_match = [(r, p) for r, p, _k in ref_all]
+    ref_kinds = {"payment_id": 0, "date_rule": 0, "none": 0}
+    for r, p, k in ref_all:
+        if inside(r["occurred_at"]):
+            ref_kinds[k if p else "none"] += 1
     refunded: dict[str, int] = {}
     last_refund: dict[str, datetime] = {}
     for r, p in ref_match:
@@ -149,7 +180,7 @@ def reference(week: date, version: int) -> dict:
             last_refund[k] = max(last_refund.get(k, r["occurred_at"]), r["occurred_at"])
     paid_by_key = {(j(p, "payment_id") or "evt:" + p["event_id"]): p["amount_cents"] for p in pays}
     orders_w = [o for o in orders if inside(o["occurred_at"])]
-    sales_orders = [o for o in orders_w if any(p["occurred_at"] >= o["occurred_at"] and (o.get("next_at") is None or p["occurred_at"] < o["next_at"]) for p in pays_by_order.get(o["order_id"], []))]
+    sales_orders = [o for o in orders_w if o["event_id"] in paid_events]
     money = {"payment.succeeded", "payment.refunded", "payment.declined", "order.created"}
     days: dict[str, dict] = {}
     for p, o in matched:
@@ -173,6 +204,7 @@ def reference(week: date, version: int) -> dict:
         "dup_payments": sum(1 for r in dup_pays if inside(r["occurred_at"])), "dup_refunds": sum(1 for r in dup_refs if inside(r["occurred_at"])),
         "synthetic_excluded": sum(1 for r in rows if r["synthetic"] and r["event_type"] in money and inside(r["occurred_at"])),
         "late": sum(1 for r in real if r["event_type"] in money and r["is_late"] and inside(r["occurred_at"])),
+        "matching": {"payments": pay_kinds, "refunds": ref_kinds},
     }
 
 
@@ -269,6 +301,9 @@ def test_every_published_amount_equals_an_independent_recalculation(tokens, week
     assert counts.get("ORPHAN_PAYMENTS", 0) == ref["orphans"] and counts.get("AMOUNT_MISMATCH", 0) == ref["mismatch"]
     assert counts.get("REFUNDS_WITHOUT_PAYMENT", 0) == ref["refunds_without_payment"] and counts.get("OVER_REFUNDED_ORDERS", 0) == ref["over_refunded"]
     assert (q["duplicates_removed"]["payments"], q["duplicates_removed"]["refunds"], q["late_events"], q["synthetic_excluded"]) == (ref["dup_payments"], ref["dup_refunds"], ref["late"], ref["synthetic_excluded"])
+    assert q["matching"] == ref["matching"], (q["matching"], ref["matching"])
+    total_week_payments = ref["matching"]["payments"]["correlation"] + ref["matching"]["payments"]["date_rule"] + ref["matching"]["payments"]["none"]
+    assert total_week_payments >= ref["paid_orders"], "aucun paiement n'est exclu faute de rattachement : tous sont comptés dans le brut"
     assert r["net_cash_cents"] == r["gross_paid_cents"] - r["refunds_cents"]
     print(f"\n{r['week_label']} : brut {r['gross_paid_cents']} c, net {r['net_cash_cents']} c, {r['paid_orders']} commandes payées — identique au recalcul indépendant")
 
@@ -331,11 +366,28 @@ def test_the_downloaded_exports_are_the_stored_ones_and_are_readable(tokens):
 
 def test_the_recipients_and_delivery_states_are_visible_to_the_administration_only(tokens):
     r = current_report(tokens["admin"], WEEK_MAIN)
+    # La vraie notification est exécutée DANS le conteneur Airflow (même code que la tâche du DAG), pour la révision courante : déterministe, quel que soit le moment où la révision a été produite.
+    probe = f"""
+import sys
+sys.path.insert(0, '/opt/airflow/dags')
+from reloop_reporting import notify, store
+conn = store.connect()
+report = store.load_report(conn, {r['id']})
+kind = 'REVISION' if report['supersedes_id'] else 'NEW'
+print('RESULT', notify.notify(conn, {r['id']}, report, kind, report.get('change_summary')))
+"""
+    with pg_superuser() as c:                                      # le destinataire d'essai est celui du test : on efface SON état d'envoi pour que la vraie notification parte (le serveur de capture est vide après un redémarrage de Docker)
+        c.execute("SET search_path = analytics")
+        c.execute("DELETE FROM weekly_report_notifications WHERE report_id = %s AND recipient = %s", (r["id"], RECIPIENT))
+        c.commit()
+    out = airflow("python", "-c", probe)
+    assert "RESULT" in out.stdout, out.stdout + out.stderr
     admin_view = api("GET", f"/v1/reports/weekly-revenue/{r['id']}", tokens["admin"]).json()
     analyst_view = api("GET", f"/v1/reports/weekly-revenue/{r['id']}", tokens["analyst"]).json()
     assert "notifications" in admin_view and "notifications" not in analyst_view
     assert any(n["recipient"] == RECIPIENT and n["status"] == "SENT" for n in admin_view["notifications"])
     assert RECIPIENT not in json.dumps(analyst_view)
+    assert emails_for(r["week_label"]), "l'e-mail est bien dans le serveur de capture"
 
 
 # ---- publication par révisions : niveau base, sans Spark ------------------------------------------------------------------------------------------

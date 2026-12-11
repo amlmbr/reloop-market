@@ -180,6 +180,12 @@ class AlertRepository:
                                 next_attempt_at = CASE WHEN %s::float8 IS NOT NULL THEN now() + %s::float8 * interval '1 second' ELSE next_attempt_at END
                          WHERE id = %s""", (status, error, transport, status, retry_in_seconds, retry_in_seconds, notification_id))
 
+    def queue_stats(self) -> dict:
+        """Profondeur de la file par état et âge (secondes) du plus ancien message encore à envoyer : lecture seule, pour la supervision."""
+        depth = {r["status"]: r["n"] for r in self._rows("SELECT status, count(*) AS n FROM notification_outbox GROUP BY status")}
+        oldest = self._rows("SELECT extract(epoch FROM now() - min(created_at)) AS age FROM notification_outbox WHERE status IN ('PENDING', 'SENDING', 'UNCERTAIN')")[0]["age"]
+        return {"depth": depth, "oldest_pending_seconds": float(oldest) if oldest is not None else None}
+
     def release(self, notification_id: int, previous_status: str) -> None:
         """Rend une notification prise mais NON essayée (le transport est tombé pendant le tour) : même statut qu'avant, la tentative n'est pas comptée."""
         with self.tx() as c:

@@ -475,4 +475,14 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 
 ## Bilan du chantier livraison, alertes, Lambda, Flink et reporting (2026-12-10)
 - Résultats exacts, écarts, limites et commandes de rejeu : `docs/matrice-finale-lambda-alertes-reporting.md` (code testé `660ebc5` + correctifs `6267af5`). Matrice des 5V mesurée : `docs/architecture/matrice-5v.md`.
-- Non fait : déplacement du disque de Docker vers D:, transport SMTP réel, saturation d'entrepôt, observabilité d'Airflow et du worker, séparation des alertes métier et techniques, vérification sur Android natif des nouveaux écrans.
+- Non fait à cette date (repris dans la section suivante) : déplacement du disque de Docker vers D:, saturation d'entrepôt, observabilité d'Airflow et du worker, séparation des alertes métier et techniques. Toujours non fait : transport SMTP réel, vérification sur Android natif des nouveaux écrans.
+
+## Compléments du chantier : saturation, observabilité, propriété des règles, pannes (2026-12-11)
+- **Disque Docker déplacé vers D:** (fait le 2026-12-10, preuves avant/après et 144 tests `db` : `docs/evidence/docker-deplacement-disque-20261210.md`).
+- **Saturation d'entrepôt** (ADR-036, migration analytics V7) : strictement au-dessus de 90 % ; capacité et occupation publiées par le stock-service dans l'événement ; `test_warehouse_saturation` (4), unitaires (22).
+- **Observabilité** (ADR-037) : mesures du worker (port 9110), StatsD d'Airflow converti pour Prometheus (image épinglée), règles Grafana `kind=technical` routées par équipe vers le serveur de capture, tableau « Exploitation » ; alertes métier et techniques séparées ; `test_technical_alerts` (panne réelle du worker).
+- **Lambda** (ADR-034 amendé) : trois rôles du batch ; **propriété explicite de chaque règle** (migration V8, table `alert_rule_ownership`, garde dans `set_alert_rule_engine`) ; **`LOW_STOCK` basculé vers Flink** ; reprise du JobManager depuis le point de contrôle (`start-job.sh`) après mesure d'un rejeu coûteux (134 incidents et 276 notifications en double) ; consolidation du stock dans `spark-batch` ; `test_rule_ownership` (4), `test_flink_resilience` (1), `test_lambda_consolidation` (2).
+- **Scénarios de panne** : JobManager tué, worker arrêté, correction tardive de bout en bout (jeu de données isolé), échec réel d'export dans Airflow (`test_weekly_report_incidents`, 2).
+- **Rattachement paiement/commande durable** (ADR-035) : identification par identifiant de corrélation d'abord, règle de date en secours, jamais d'exclusion.
+- **Passes** : voir `docs/matrice-finale-lambda-alertes-reporting.md` (anciens échecs, relances ciblées et résultats complets séparés). Commandes de démarrage mises à jour : `docs/runbooks/quickstart.md` et `docs/runbooks/flink-alertes.md` (profils `orchestration` et `flink`).
+- **Limites** : voir la section 5 de la matrice (suite `data` complète non rejouée après le dernier correctif de nettoyage ; suites `auth`, `repairs`, `services`, `assistant` non rejouées dans ce complément).

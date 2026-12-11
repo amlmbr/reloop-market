@@ -7,6 +7,7 @@ Ce que ces tests établissent, et ce qu'ils ne prétendent pas établir :
   * le job survit à la perte de son TaskManager sans changer le résultat ; ses mesures sont exposées à Prometheus.
 Prérequis : profils core, data, batch et flink ; le fixture publie l'instantané s'il manque et démarre le job s'il est arrêté.
 """
+import contextlib
 import json
 import os
 import subprocess
@@ -26,6 +27,28 @@ PROFILES = ["compose", "--profile", "core", "--profile", "data", "--profile", "b
 TASK_MANAGER = "reloop-market-flink-taskmanager-1"
 
 
+def owner() -> str:
+    return analytics("SELECT owner_engine FROM alert_rule_engines WHERE alert_type = 'LOW_STOCK'")[0][0]
+
+
+def set_owner(engine: str, reason: str | None = None) -> None:
+    with pg_superuser() as c:
+        c.execute("SET search_path = analytics")
+        c.execute("SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)", (engine, reason or f"essai de bascule vers {engine}"))
+        c.commit()
+
+
+@contextlib.contextmanager
+def owned_by(engine: str):
+    """Impose le moteur propriétaire le temps d'un test puis RÉTABLIT celui d'origine : les tests ne dépendent pas du propriétaire de production."""
+    previous = owner()
+    set_owner(engine)
+    try:
+        yield
+    finally:
+        set_owner(previous, f"rétablissement du propriétaire d'origine ({previous}) après essai")
+
+
 def job_state() -> str:
     try:
         jobs = httpx.get(f"{FLINK}/jobs/overview", timeout=5).json()["jobs"]
@@ -34,7 +57,10 @@ def job_state() -> str:
     return jobs[0]["state"] if jobs else "NOJOB"
 
 
-def shadow_active() -> dict[str, str]:
+def flink_output() -> dict[str, str]:
+    """Alertes de stock bas actives selon Flink : dans `alerts` s'il est propriétaire de la règle, dans `alerts_shadow` sinon (la base route ; le contenu doit être le même)."""
+    if owner() == "FLINK":
+        return {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts WHERE alert_type = 'LOW_STOCK' AND active")}
     return {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts_shadow WHERE engine = 'FLINK' AND alert_type = 'LOW_STOCK' AND active")}
 
 
@@ -45,7 +71,7 @@ def flink_ready():
         assert run.returncode == 0 and "RAPPORT" in run.stdout, (run.stdout[-400:], run.stderr[-400:])
     docker(*PROFILES, "up", "-d", "flink-jobmanager", "flink-taskmanager")
     wait_until(lambda: job_state() == "RUNNING", 240, interval=5, what="job Flink en cours d'exécution")
-    wait_until(lambda: len(shadow_active()) > 100, 240, interval=5, what="rejeu initial terminé (résultat shadow rempli)")
+    wait_until(lambda: len(flink_output()) > 100, 240, interval=5, what="rejeu initial terminé (résultat de Flink rempli)")
     yield
 
 
@@ -95,8 +121,8 @@ def independent_expectation() -> dict[str, str]:
 def test_flink_equals_an_independent_recomputation_from_the_snapshot_and_kafka():
     expected = independent_expectation()
     assert len(expected) > 1000, "le jeu de démonstration doit contenir des milliers de références en alerte"
-    wait_until(lambda: shadow_active() == expected, 90, interval=5, what="résultat de Flink égal au recalcul indépendant")
-    actual = shadow_active()
+    wait_until(lambda: flink_output() == expected, 90, interval=5, what="résultat de Flink égal au recalcul indépendant")
+    actual = flink_output()
     assert set(actual) == set(expected) and actual == expected
     print(f"\n{len(actual)} alertes actives : Flink = recalcul indépendant (clés et sévérités)")
 
@@ -104,7 +130,7 @@ def test_flink_equals_an_independent_recomputation_from_the_snapshot_and_kafka()
 def test_flink_and_spark_apply_the_same_rule_to_the_same_stock():
     """Spark (couche rapide actuelle) et Flink (nouvelle couche rapide) doivent s'accorder sur le niveau de chaque référence : écart toléré 0,1 % des clés, toujours listé."""
     truth = {f"LOW_STOCK:{p}:{w}": ("CRITICAL" if a <= 0 else "WARNING") for p, w, a in analytics("SELECT product_id, warehouse_id, available FROM stock_levels WHERE available <= %s", (THRESHOLD,))}
-    flink = shadow_active()
+    flink = flink_output()
     missing, extra = sorted(set(truth) - set(flink)), sorted(set(flink) - set(truth))
     other_severity = [k for k in set(truth) & set(flink) if truth[k] != flink[k]]
     gap = len(missing) + len(extra) + len(other_severity)
@@ -113,54 +139,52 @@ def test_flink_and_spark_apply_the_same_rule_to_the_same_stock():
     assert gap <= max(1, len(truth) // 1000), (missing[:5], extra[:5], other_severity[:5])
 
 
-def test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_and_the_owner_stays_spark():
-    assert analytics("SELECT owner_engine FROM alert_rule_engines WHERE alert_type = 'LOW_STOCK'")[0][0] == "SPARK"
-    s = generate("--scenario", "lowstock")
-    key = f"LOW_STOCK:{s['expected']['low_stock_product']}:1"
-    t0 = time.time()
-    wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s AND active", (key,)), 60, interval=0.5, what="alerte vue par Flink (shadow)")
-    flink_delay = time.time() - t0
-    wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s AND active", (key,)), 90, interval=1, what="alerte vue par Spark (propriétaire)")
-    spark_delay = time.time() - t0
-    print(f"\ndélai d'ouverture mesuré depuis l'envoi des événements : Flink {flink_delay:.1f} s, Spark {spark_delay:.1f} s")
-    assert flink_delay < 30
-    incidents = analytics("SELECT engine FROM alert_incidents WHERE alert_key = %s", (key,))
-    assert incidents == [("SPARK",)], "un seul incident, ouvert par le propriétaire de la règle ; le mode shadow n'ouvre rien"
-    assert analytics("SELECT count(*) FROM alerts_shadow WHERE alert_key = %s AND engine = 'SPARK'", (key,))[0][0] == 0, "Spark propriétaire n'écrit pas en shadow"
-    generate("--scenario", "restock", "--product", str(s["expected"]["low_stock_product"]))
-    wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s", (key,)) == [(False,)], 60, interval=0.5, what="résolution vue par Flink")
-    wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,)) == [(False,)], 90, interval=1, what="résolution vue par Spark")
+def test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_when_spark_owns_the_rule():
+    with owned_by("SPARK"):
+        s = generate("--scenario", "lowstock")
+        key = f"LOW_STOCK:{s['expected']['low_stock_product']}:1"
+        t0 = time.time()
+        wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s AND active", (key,)), 60, interval=0.5, what="alerte vue par Flink (shadow)")
+        flink_delay = time.time() - t0
+        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s AND active", (key,)), 90, interval=1, what="alerte vue par Spark (propriétaire)")
+        spark_delay = time.time() - t0
+        print(f"\ndélai d'ouverture mesuré depuis l'envoi des événements : Flink {flink_delay:.1f} s, Spark {spark_delay:.1f} s")
+        assert flink_delay < 30
+        incidents = analytics("SELECT engine FROM alert_incidents WHERE alert_key = %s", (key,))
+        assert incidents == [("SPARK",)], "un seul incident, ouvert par le propriétaire de la règle ; le mode shadow n'ouvre rien"
+        assert analytics("SELECT count(*) FROM alerts_shadow WHERE alert_key = %s AND engine = 'SPARK'", (key,))[0][0] == 0, "Spark propriétaire n'écrit pas en shadow"
+        generate("--scenario", "restock", "--product", str(s["expected"]["low_stock_product"]))
+        wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s", (key,)) == [(False,)], 60, interval=0.5, what="résolution vue par Flink")
+        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,)) == [(False,)], 90, interval=1, what="résolution vue par Spark")
 
 
 def test_switching_the_owner_moves_the_writes_and_the_incident_follows_the_new_owner():
-    def set_owner(engine: str) -> None:
-        with pg_superuser() as c:
-            c.execute("SET search_path = analytics")
-            c.execute("SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)", (engine, f"essai de bascule vers {engine}"))
-            c.commit()
-
-    set_owner("FLINK")
+    start = owner()
+    target = "SPARK" if start == "FLINK" else "FLINK"
+    other = start
     try:
+        set_owner(target)
         s = generate("--scenario", "lowstock")
         p = s["expected"]["low_stock_product"]
         key = f"LOW_STOCK:{p}:1"
-        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s AND active", (key,)), 60, interval=0.5, what="alerte écrite par Flink devenu propriétaire")
-        assert analytics("SELECT engine FROM alert_incidents WHERE alert_key = %s", (key,)) == [("FLINK",)]
-        wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'SPARK' AND alert_key = %s AND active", (key,)), 90, interval=1, what="Spark rétrogradé en shadow")
+        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s AND active", (key,)), 90, interval=0.5, what=f"alerte écrite par {target} devenu propriétaire")
+        assert analytics("SELECT engine FROM alert_incidents WHERE alert_key = %s", (key,)) == [(target,)]
+        wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = %s AND alert_key = %s AND active", (other, key)), 90, interval=1, what=f"{other} rétrogradé en shadow")
         generate("--scenario", "restock", "--product", str(p))
-        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,)) == [(False,)], 60, interval=0.5, what="résolution écrite par Flink")
+        wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,)) == [(False,)], 90, interval=0.5, what=f"résolution écrite par {target}")
         changes = analytics("SELECT from_engine, to_engine, changed_by FROM alert_rule_engine_changes WHERE alert_type = 'LOW_STOCK' ORDER BY id DESC LIMIT 1")
-        assert changes == [("SPARK", "FLINK", "recette")]
+        assert changes == [(start, target, "recette")]
     finally:
-        set_owner("SPARK")
-    assert analytics("SELECT owner_engine FROM alert_rule_engines WHERE alert_type = 'LOW_STOCK'")[0][0] == "SPARK"
+        set_owner(start, f"rétablissement du propriétaire d'origine ({start}) après essai")
+    assert owner() == start
 
 
 def test_an_engine_that_does_not_own_the_rule_writes_in_shadow_and_cannot_change_ownership():
     key = "LOW_STOCK:TST-SHADOW:" + uuid.uuid4().hex[:8]
+    non_owner = "FLINK" if owner() == "SPARK" else "SPARK"
     with pg_connect("analytics_writer") as c:
-        route = c.execute("SELECT write_alert('FLINK', %s, 'LOW_STOCK', 'WARNING', 's', 'm', now(), TRUE)", (key,)).fetchone()[0]
-        assert route == "SHADOW", "Spark est propriétaire : l'écriture de Flink va dans alerts_shadow"
+        route = c.execute("SELECT write_alert(%s, %s, 'LOW_STOCK', 'WARNING', 's', 'm', now(), TRUE)", (non_owner, key)).fetchone()[0]
+        assert route == "SHADOW", "l'écriture du moteur qui n'est pas propriétaire va dans alerts_shadow"
         assert c.execute("SELECT count(*) FROM alerts WHERE alert_key = %s", (key,)).fetchone()[0] == 0
         with pytest.raises(Exception, match="permission denied"):
             c.execute("SELECT set_alert_rule_engine('LOW_STOCK', 'FLINK', 'moteur', 'tentative')")
@@ -181,15 +205,15 @@ def test_an_engine_that_does_not_own_the_rule_writes_in_shadow_and_cannot_change
 
 
 def test_the_job_survives_the_loss_of_its_task_manager_without_changing_the_result():
-    before = shadow_active()
+    before = flink_output()
     assert len(before) > 1000
     docker("restart", TASK_MANAGER)
     wait_until(lambda: job_state() in ("RESTARTING", "FAILING", "RUNNING"), 60, interval=1, what="le JobManager constate la perte")
     wait_until(lambda: job_state() == "RUNNING", 240, interval=5, what="job relancé après la perte du TaskManager")
-    wait_until(lambda: shadow_active() == before, 180, interval=5, what="même résultat après reprise (aucune alerte perdue ni inventée)")
+    wait_until(lambda: flink_output() == before, 180, interval=5, what="même résultat après reprise (aucune alerte perdue ni inventée)")
     s = generate("--scenario", "lowstock")
     key = f"LOW_STOCK:{s['expected']['low_stock_product']}:1"
-    wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s AND active", (key,)), 90, interval=1, what="un nouvel événement est traité après la reprise")
+    wait_until(lambda: key in flink_output(), 90, interval=1, what="un nouvel événement est traité après la reprise")
 
 
 def test_flink_metrics_are_exposed_to_prometheus():

@@ -12,6 +12,7 @@ import time
 
 from psycopg_pool import ConnectionPool
 
+from . import worker_metrics
 from .core.config import Settings, get_settings
 from .core.logging_config import configure_logging
 from .repositories.alert_repository import AlertRepository
@@ -85,6 +86,7 @@ def main() -> int:
                   extra={"event": "notify_not_configured"})
     else:
         log.info("transport %s -> %s:%s", transport.name, transport.host, transport.port, extra={"event": "notify_start"})
+    worker_metrics.start(s.metrics_port, s.notify_transport, transport is not None)
     pool = ConnectionPool(f"host={s.pg_host} port={s.pg_port} dbname={s.pg_db} user={s.pg_user} password={s.pg_password} connect_timeout=3", min_size=1, max_size=2, open=True)
     repo = AlertRepository(pool)
     stop = {"now": False}
@@ -93,9 +95,11 @@ def main() -> int:
     while not stop["now"]:
         try:
             r = run_once(repo, transport, s)
+            worker_metrics.observe_tick(r, repo.queue_stats())
             if any(r.values()):
                 log.info("tour : %s", r, extra={"event": "notify_tick", **r})
         except Exception as e:  # noqa: BLE001 : le worker ne s'arrête jamais sur une panne de base ou de réseau
+            worker_metrics.observe_failure()
             log.warning("tour impossible : %s", e, extra={"event": "notify_tick_failed"})
         time.sleep(s.worker_interval_seconds)
     pool.close()

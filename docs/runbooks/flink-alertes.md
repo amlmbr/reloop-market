@@ -1,6 +1,13 @@
 # Runbook — job Flink des alertes de stock et consolidation Lambda
 
-Décision de référence : [ADR-034](../adr/ADR-034-architecture-lambda-flink-et-consolidation.md). Ce document se limite à l'exploitation. Le profil `flink` est **optionnel** (environ 2,8 Go de mémoire réservée) : ne le lancer que pour travailler sur ce moteur, jamais en même temps qu'une autre charge lourde.
+Décision de référence : [ADR-034](../adr/ADR-034-architecture-lambda-flink-et-consolidation.md) (amendement du 2026-12-11). **Depuis cet amendement, Flink est propriétaire de la règle `LOW_STOCK`** : le profil `flink` doit donc tourner avec la pile de données, sinon aucune alerte de stock bas n'est ouverte (Spark écrit alors en shadow). Il consomme environ 2,8 Go de mémoire réservée.
+
+## Démarrage complet de la pile (tous profils utiles à ce chantier)
+```powershell
+docker compose --profile core --profile data --profile observability --profile orchestration --profile batch --profile flink up -d
+```
+- `observability` : Prometheus, Grafana (règles techniques par équipe), exporteurs ; `orchestration` : Airflow et le collecteur StatsD ; `flink` : JobManager et TaskManager ; `batch` : les jobs à la demande (`spark-snapshot`, `spark-batch`), qui ne démarrent pas seuls.
+- Premier démarrage ou instantané absent : publier l'instantané **avant** (étape 1 ci-dessous), sinon le JobManager refuse de démarrer.
 
 ## Ordre de démarrage (important)
 1. **Publier l'instantané batch** (couche batch, une à deux minutes) :
@@ -18,20 +25,36 @@ Décision de référence : [ADR-034](../adr/ADR-034-architecture-lambda-flink-et
 - **Toujours** après une longue interruption : si les offsets de coupure ont expiré (rétention Kafka de 7 jours par défaut), Flink s'arrête avec une erreur d'offset hors plage. C'est voulu : il ne saute jamais d'événements en silence.
 - Après une reconstruction volontaire de l'état de Flink (volume `flink-state` supprimé, conteneur JobManager recréé sans point de contrôle).
 
-## Mode shadow et bascule de propriété
-Par défaut Spark est propriétaire de `LOW_STOCK` ; Flink écrit en **shadow** (table `analytics.alerts_shadow`) sans incident ni e-mail.
+## Propriétaire de chaque règle, mode shadow et bascule
+Chaque règle a un **propriétaire explicite** (équipe responsable, moteurs éligibles, moteur de repli ; table `analytics.alert_rule_ownership`) :
+```sql
+SELECT o.alert_type, e.owner_engine AS moteur_actuel, o.responsible_team, o.eligible_engines, o.fallback_engine FROM analytics.alert_rule_ownership o JOIN analytics.alert_rule_engines e USING (alert_type);
+```
+État actuel : `LOW_STOCK` → **Flink** ; `WAREHOUSE_SATURATION`, `PAYMENT_FAILURE`, `ORDER_SPIKE` → Spark (seul moteur éligible). Le moteur qui n'est pas propriétaire écrit en **shadow** (`analytics.alerts_shadow`), sans incident ni e-mail.
 
-Comparer les deux moteurs :
+Comparer les deux moteurs (significatif **avant** une bascule ; après, il ne se remplit qu'au fil des nouveaux événements) :
 ```sql
 SELECT agreement, count(*) FROM analytics.alert_engine_comparison WHERE alert_type = 'LOW_STOCK' GROUP BY 1;
 ```
-`MATCH` est l'accord ; `ONLY_OWNER`, `ONLY_SHADOW`, `DIFFERENT_STATE` ou `DIFFERENT_SEVERITY` sont à expliquer avant toute bascule.
+`MATCH` est l'accord ; `ONLY_OWNER`, `ONLY_SHADOW`, `DIFFERENT_STATE` ou `DIFFERENT_SEVERITY` sont à expliquer. La base **refuse** une bascule vers un moteur autre que le repli si plus de 0,1 % des clés sont en désaccord, ou si le moteur n'est pas éligible, ou si la règle n'a pas de propriétaire explicite.
 
-Basculer (décision d'exploitation, motif obligatoire, réservé au propriétaire du schéma) :
-```sql
-SELECT analytics.set_alert_rule_engine('LOW_STOCK', 'FLINK', 'votre.nom', 'motif de la bascule');
+Basculer (décision d'exploitation, acteur et motif obligatoires, réservé au propriétaire du schéma) :
+```powershell
+docker compose exec -T postgres psql -U postgres -d reloop -c "SET search_path = analytics" -c "SELECT set_alert_rule_engine('LOW_STOCK', 'FLINK', 'votre.nom', 'motif de la bascule')"
 ```
-Retour arrière : même appel avec `'SPARK'`. L'historique est dans `analytics.alert_rule_engine_changes`. Les moteurs eux-mêmes n'ont **aucun** droit de modifier la propriété (testé).
+**Retour arrière d'urgence** (jamais bloqué, immédiat, sans redéploiement) : même appel avec `'SPARK'`. L'historique est dans `analytics.alert_rule_engine_changes`. Les moteurs n'ont **aucun** droit de modifier la propriété (testé).
+
+## Panne et redémarrage
+- **TaskManager perdu** : le job reprend seul au dernier point de contrôle (testé).
+- **JobManager perdu** : Docker ne relance pas un conteneur arrêté à la main ; redémarrer avec `docker compose --profile core --profile data --profile flink up -d flink-jobmanager`. Le script `start-job.sh` **reprend depuis le dernier point de contrôle complet** (journal : `REPRISE depuis le point de contrôle …`) : pas de rejeu, pas d'incident ni d'e-mail en double (testé par un vrai `docker kill`). Une règle technique prévient l'équipe données si un job qui tournait s'arrête.
+- **Démarrage à froid** (journal : `DEMARRAGE A FROID`) : volume `flink-state` supprimé, `FLINK_RESTORE=false`, ou nouvel instantané à appliquer. Il **rejoue l'historique** : propriétaire, Flink réémettrait d'anciennes alertes. Procédure : (1) `set_alert_rule_engine('LOW_STOCK','SPARK', …)` (avec `SET search_path = analytics` comme ci-dessus) ; (2) republier l'instantané ; (3) démarrer Flink à froid, le laisser rejouer en shadow ; (4) vérifier l'accord ci-dessus ; (5) rebasculer vers `'FLINK'`.
+
+## Consolidation des vues provisoires (batch)
+```powershell
+docker compose --profile core --profile data --profile batch run --rm spark-batch                       # rapport en lecture seule
+$env:CONSOLIDATE_APPLY = "true"; docker compose --profile core --profile data --profile batch run --rm spark-batch   # le batch fait foi : insère et corrige (ne supprime jamais)
+```
+Le rapport (`RAPPORT {…}`) chiffre `stock_missing`, `stock_extra`, `stock_different` ; le code de sortie est non nul s'il reste un écart non corrigé.
 
 ## Surveillance
 - Interface Flink : état du job, points de contrôle, redémarrages.
@@ -49,5 +72,5 @@ Retour arrière : même appel avec `'SPARK'`. L'historique est dans `analytics.a
 
 ## Limites connues
 - Seule la règle de stock bas est portée sur Flink.
-- Points de contrôle dans un volume local, pas de haute disponibilité du JobManager : sa perte entraîne un rejeu depuis l'instantané (résultat identique, écritures idempotentes).
+- Points de contrôle dans un volume local, pas de haute disponibilité du JobManager : sa perte exige un redémarrage manuel (reprise depuis le point de contrôle, sans rejeu). Fenêtre résiduelle : les transitions des ~10 dernières secondes avant la panne peuvent être réécrites.
 - Le dédoublonnage de Flink est borné à 24 h.

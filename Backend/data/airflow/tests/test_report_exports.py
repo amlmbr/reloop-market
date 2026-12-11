@@ -30,7 +30,8 @@ def sample_metrics(empty=False):
                                     {"day": DAYS[3], "currency": "EUR", "gross_cents": 234667, "refund_cents": 25000, "paid_orders": 11}],
         "sales": [] if empty else [{"currency": "EUR", "sales_cents": 1200000}],
         "paid_orders": [] if empty else [{"currency": "EUR", "n": 41}], "created_orders": [] if empty else [{"currency": "EUR", "n": 45}], "declined": [{"currency": "EUR", "n": 3}],
-        "quality": {"duplicate_payments": 1, "late_events": 2, "quarantined_events": 4, "synthetic_excluded": 9, "orphan_payments": 1},
+        "quality": {"duplicate_payments": 1, "late_events": 2, "quarantined_events": 4, "synthetic_excluded": 9, "orphan_payments": 1,
+                    "matching": {"payments": {"correlation": 30, "date_rule": 10, "none": 1}, "refunds": {"payment_id": 2, "date_rule": 0, "none": 0}}},
         "pilotage": {"repairs": {"requested": 5, "accepted": 3, "completed": 2, "cancelled": 1}, "low_stock_raised_in_week": 7,
                      "snapshot": {"active_low_stock": 4994, "critical_low_stock": 12}, "deliveries": {"available": False, "reason": "aucun événement de livraison publié"}},
     }
@@ -90,6 +91,7 @@ def test_the_pdf_renders_and_contains_the_figures():
     for expected in ("2026-W50", "12 346,67 €", "révision 1", "SIMULATED", "Qualité des données", "scheduled__2026-12-14T08:00:00+01:00", "curated v2283"):
         assert expected in text, f"absent du PDF : {expected}"
     assert "aucun encaissement réel" in text
+    assert "30 par identifiant durable" in text and "10 par la règle de date" in text and "1 sans commande connue" in text
 
 
 def test_an_empty_week_produces_three_valid_files_without_undefined_values():

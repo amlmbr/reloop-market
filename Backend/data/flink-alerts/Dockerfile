@@ -19,3 +19,4 @@ FROM flink:1.20.2-java17@sha256:f0f0a1bcdad2b1b21246256b4c3754c527833930750a5189
 # Point de contrôle : volume monté sur /opt/flink/state, qui doit appartenir à l'utilisateur flink (uid 9999).
 RUN mkdir -p /opt/flink/state && chown flink:flink /opt/flink/state
 COPY --from=build --chown=flink:flink /w/target/flink-alerts.jar /opt/flink/usrlib/flink-alerts.jar
+COPY --chmod=755 start-job.sh /opt/flink/start-job.sh

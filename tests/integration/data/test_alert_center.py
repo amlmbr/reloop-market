@@ -17,7 +17,7 @@ auth = services.auth
 
 INSIGHTS = "http://127.0.0.1:8005"
 MAILPIT = "http://127.0.0.1:18025"
-PREFIX = "LOW_STOCK:99"           # produits 99 000 000 et plus : réservés aux tests (jamais un vrai produit)
+PREFIX = "LOW_STOCK:99______:"     # EXACTEMENT les produits à 8 chiffres (99 000 000 et plus) créés par ce module ; le motif plus large « LOW_STOCK:99 » supprimait aussi les alertes des produits 990500 à 990511 du générateur (Kafka les gardait : Flink divergeait)
 
 
 @pytest.fixture(scope="module")

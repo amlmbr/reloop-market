@@ -20,6 +20,10 @@ x-airflow-env: &airflow-env
   AIRFLOW__WEBSERVER__EXPOSE_CONFIG: "false"
   AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_SECRET_KEY:-demo-locale-sans-authentification}
   AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL: "30"
+  AIRFLOW__METRICS__STATSD_ON: "True"              # mesures de l'ordonnanceur et des tâches, converties pour Prometheus par `statsd-exporter` (ADR-037)
+  AIRFLOW__METRICS__STATSD_HOST: statsd-exporter
+  AIRFLOW__METRICS__STATSD_PORT: "9125"
+  AIRFLOW__METRICS__STATSD_PREFIX: airflow
   RELOOP_KAFKA_BOOTSTRAP: kafka:9092
   RELOOP_SPARK_UI: http://spark-streaming:4040
   RELOOP_ENVELOPE_CONTRACT: /opt/reloop/contracts/envelope.v1.json
@@ -645,7 +649,7 @@ Connection: close
     image: reloop-flink-alerts:1.20.2
     profiles: [flink]
     restart: unless-stopped
-    command: ["standalone-job", "--job-classname", "com.reloop.flink.StockAlertJob"]
+    entrypoint: ["/opt/flink/start-job.sh"]       # reprise depuis le dernier point de contrôle complet, sinon démarrage à froid (ADR-034)
     depends_on:
       kafka-init: { condition: service_completed_successfully }
       db-grants: { condition: service_completed_successfully }
@@ -673,6 +677,7 @@ Connection: close
       PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
       LOW_STOCK_UNITS: ${LOW_STOCK_UNITS:-5}
       CHECKPOINT_INTERVAL_MS: "10000"
+      FLINK_RESTORE: ${FLINK_RESTORE:-true}
       JOB_PARALLELISM: "2"
     volumes:
       - flink-state:/opt/flink/state
@@ -711,10 +716,14 @@ Connection: close
     profiles: [batch, demo]
     depends_on:
       minio-init: { condition: service_completed_successfully }
+      db-grants: { condition: service_completed_successfully }
     environment:
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
       S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      PG_HOST: postgres
+      PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
+      CONSOLIDATE_APPLY: ${CONSOLIDATE_APPLY:-false}     # true : le batch corrige la vue provisoire du stock (insertion et mise à jour seulement)
     entrypoint: ["/bin/bash", "-c", "exec /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g --conf spark.jars.ivy=/opt/ivy --packages \"$$PACKAGES\" /app/batch.py"]
 
   # Couche BATCH du contrat de consolidation (ADR-034) : publie l'instantané des niveaux de stock dont Flink repart. À lancer AVANT le job Flink (et à chaque reconstruction de son état) :
@@ -848,8 +857,12 @@ Connection: close
       INSIGHTS_SMTP_STARTTLS: ${INSIGHTS_SMTP_STARTTLS:-false}
       INSIGHTS_SMTP_FROM: ${INSIGHTS_SMTP_FROM:-alertes@reloop.example}
       INSIGHTS_PUBLIC_URL: ${INSIGHTS_PUBLIC_URL:-http://localhost:8082}
-    healthcheck:
-      disable: true                         # le worker n'écoute aucun port : son état se lit dans la file (notification_outbox) et ses journaux
+    healthcheck:                            # le worker publie ses mesures (ADR-037) : la santé est celle de ce port
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9110/metrics', timeout=3).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
     restart: unless-stopped
     mem_limit: 192m
 
@@ -904,6 +917,11 @@ Connection: close
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-grafana_admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD manquant - lancez python scripts/setup.py}
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SMTP_ENABLED: "true"                       # alertes TECHNIQUES par équipe : e-mails reçus par le serveur de capture (aucun envoi réel)
+      GF_SMTP_HOST: mailpit:1025
+      GF_SMTP_FROM_ADDRESS: supervision@reloop.example
+      GF_SMTP_FROM_NAME: ReLoop supervision technique
+      GF_SMTP_SKIP_VERIFY: "true"
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
     volumes:
@@ -942,6 +960,15 @@ Connection: close
     restart: "no"
     environment: *airflow-env
     command: ["bash", "-c", "airflow db migrate"]
+
+  statsd-exporter:
+    image: prom/statsd-exporter:v0.28.0@sha256:4e7a1f00b9b23ef0c5b4fdbb7f4748bdc218cfdff04acc8033bc5b9f7c15009d
+    profiles: [orchestration]
+    restart: unless-stopped
+    command: ["--statsd.mapping-config=/etc/statsd/mapping.yml", "--statsd.listen-udp=:9125", "--web.listen-address=:9102"]
+    volumes:
+      - ./Backend/observability/prometheus/statsd-airflow-mapping.yml:/etc/statsd/mapping.yml:ro
+    mem_limit: 128m
 
   airflow-scheduler:
     image: reloop-airflow:2.10.5

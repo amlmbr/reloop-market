@@ -38,6 +38,14 @@ scrape_configs:
     static_configs:
       - { targets: ['flink-jobmanager:9249'],  labels: { service: flink-jobmanager } }
       - { targets: ['flink-taskmanager:9249'], labels: { service: flink-taskmanager } }
+  # Worker d'envoi des e-mails d'alerte : file, âge du plus ancien message, issues d'envoi, dernier tour réussi (ADR-037).
+  - job_name: notification-worker
+    static_configs:
+      - { targets: ['notification-worker:9110'], labels: { service: notification-worker } }
+  # Airflow : ses mesures StatsD (battement de l'ordonnanceur, DAG, tâches) sont converties par statsd-exporter (profil orchestration).
+  - job_name: airflow-statsd
+    static_configs:
+      - { targets: ['statsd-exporter:9102'], labels: { service: airflow } }
   - job_name: minio
     metrics_path: /minio/v2/metrics/cluster
     static_configs:

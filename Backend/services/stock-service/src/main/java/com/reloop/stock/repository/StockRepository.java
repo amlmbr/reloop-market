@@ -147,6 +147,15 @@ public class StockRepository {
                 .params(quantity, quantity, productId, warehouseId).update();
     }
 
+    /** Capacité de l'entrepôt et unités physiquement présentes (somme du stock en main) : la MÊME mesure que la vue `warehouse_occupancy`, lue dans la transaction du mouvement. */
+    public Occupancy warehouseOccupancy(long warehouseId) {
+        return jdbc.sql("SELECT w.capacity_units, COALESCE(SUM(s.quantity_on_hand), 0)::bigint FROM warehouses w LEFT JOIN stock s ON s.warehouse_id = w.id WHERE w.id = ? GROUP BY w.capacity_units")
+                .params(warehouseId).query((rs, n) -> new Occupancy(rs.getInt(1), rs.getLong(2))).optional().orElse(null);
+    }
+
+    public record Occupancy(int capacityUnits, long usedUnits) {
+    }
+
     public void insertMovement(int productId, long warehouseId, String type, int quantityDelta, int reservedDelta, UUID reservationId,
                                String reference, String correlationId) {
         jdbc.sql("""

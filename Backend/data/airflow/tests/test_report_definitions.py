@@ -127,3 +127,15 @@ def test_the_report_states_its_conventions_and_limits():
     conv = r["detail"]["conventions"]
     assert "taxe" in conv["tax_and_delivery"] and "SIMULÉS" in conv["money_mode"]
     assert any("catégorie" in x for x in r["detail"]["limits"]) and any("livraison" in x for x in r["detail"]["limits"])
+
+
+def test_the_report_declares_how_every_payment_was_matched_to_its_order():
+    m = metrics()
+    m["quality"]["matching"] = {"payments": {"correlation": 7, "date_rule": 2, "none": 1}, "refunds": {"payment_id": 1, "date_rule": 0, "none": 0}}
+    q = D.assemble("2026-W50", DAYS, m)["detail"]["quality"]["matching"]
+    assert q["payments"] == {"correlation": 7, "date_rule": 2, "none": 1} and q["refunds"]["payment_id"] == 1
+    assert "DURABLE" in D.CONVENTIONS["matching"] and "aucun paiement n'est exclu" in D.CONVENTIONS["matching"]
+    assert D.assemble("2026-W50", DAYS, metrics())["detail"]["quality"]["matching"]["payments"] == {"correlation": 0, "date_rule": 0, "none": 0}, "valeur par défaut explicite, jamais absente"
+    other = metrics()
+    other["quality"]["matching"] = {"payments": {"correlation": 1, "date_rule": 8, "none": 1}, "refunds": {"payment_id": 1, "date_rule": 0, "none": 0}}
+    assert D.assemble("2026-W50", DAYS, other)["fingerprint"] != D.assemble("2026-W50", DAYS, m)["fingerprint"], "un changement de méthode de rattachement est un changement de rapport"

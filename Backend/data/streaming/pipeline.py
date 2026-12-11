@@ -25,12 +25,13 @@ import time
 from datetime import datetime, timedelta
 
 import psycopg
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql.streaming import StreamingQueryListener
 from pyspark.sql import functions as F
 from pyspark.sql.types import StringType
 
 import pseudonym
+import saturation
 
 log = logging.getLogger("pipeline")
 
@@ -347,6 +348,23 @@ def windows_batch(df: DataFrame, batch_id: int) -> None:
     compact_if_due(df.sparkSession, C_SALES, C_PAY)
 
 
+def apply_warehouse_state(c: psycopg.Connection, warehouse_id: int, capacity: int, used: int, at: datetime) -> tuple[str, bool] | None:
+    """Retient l'état de l'entrepôt porté par l'événement (MONOTONE : un événement plus ancien que l'état déjà retenu n'écrase rien) puis écrit l'alerte de saturation par le point d'entrée
+    unique `write_alert`. Retourne (clé d'alerte, saturé) ou None si l'événement est périmé."""
+    row = c.execute("""INSERT INTO warehouse_status (warehouse_id, capacity_units, used_units, event_at) VALUES (%s, %s, %s, %s)
+                       ON CONFLICT (warehouse_id) DO UPDATE SET capacity_units = EXCLUDED.capacity_units, used_units = EXCLUDED.used_units, event_at = EXCLUDED.event_at, updated_at = now()
+                       WHERE warehouse_status.event_at <= EXCLUDED.event_at
+                       RETURNING saturated""", (warehouse_id, capacity, used, at)).fetchone()
+    if row is None:
+        return None
+    key = saturation.alert_key(warehouse_id)
+    if row[0]:
+        upsert_alert(c, key, saturation.ALERT_TYPE, saturation.severity(used, capacity), str(warehouse_id), saturation.message(warehouse_id, used, capacity), at)
+    else:
+        resolve_alert(c, key, saturation.ALERT_TYPE)
+    return key, bool(row[0])
+
+
 def stock_batch(df: DataFrame, batch_id: int) -> None:
     spark = df.sparkSession
     keys = df.where("event_type = 'stock.movement'").select("product_id", "warehouse_id").distinct()
@@ -375,6 +393,24 @@ def stock_batch(df: DataFrame, batch_id: int) -> None:
     if alerts:
         a = spark.createDataFrame(alerts, "alert_key string, alert_type string, severity string, subject string, message string, raised_at timestamp, active boolean")
         merge_into(spark, a, C_ALERTS, ["alert_key"])
+    # Saturation d'entrepôt : le dernier état (capacité, unités présentes) porté par les mouvements de CE lot, par entrepôt (le plus récent par temps événementiel)
+    wh = (df.where("event_type = 'stock.movement'")
+          .withColumn("cap", F.get_json_object("payload", "$.warehouse_capacity_units").cast("long")).withColumn("used", F.get_json_object("payload", "$.warehouse_used_units").cast("long"))
+          .where("cap IS NOT NULL AND used IS NOT NULL AND cap > 0 AND used >= 0 AND warehouse_id IS NOT NULL")
+          .withColumn("rn", F.row_number().over(Window.partitionBy("warehouse_id").orderBy(F.col("occurred_at").desc(), F.col("kafka_offset").desc()))).where("rn = 1")
+          .select("warehouse_id", "cap", "used", "occurred_at").collect())
+    if wh:
+        wh_alerts = []
+        with pg() as c:
+            for r in wh:
+                applied = apply_warehouse_state(c, int(r.warehouse_id), int(r.cap), int(r.used), r.occurred_at)
+                if applied:
+                    key, saturated = applied
+                    wh_alerts.append((key, saturation.ALERT_TYPE, saturation.severity(int(r.used), int(r.cap)) if saturated else "INFO", str(int(r.warehouse_id)),
+                                      saturation.message(int(r.warehouse_id), int(r.used), int(r.cap)) if saturated else "Saturation levée", r.occurred_at, saturated))
+        if wh_alerts:
+            a = spark.createDataFrame(wh_alerts, "alert_key string, alert_type string, severity string, subject string, message string, raised_at timestamp, active boolean")
+            merge_into(spark, a, C_ALERTS, ["alert_key"])
     record_status("stock", batch_id, max((r.last_event_at for r in rows), default=None))
     levels.unpersist()
     compact_if_due(spark, C_STOCK, C_ALERTS)

@@ -201,9 +201,8 @@ def burst_load(n: int) -> dict:
         if f"{engine}_seconds" in res:
             res[f"{engine}_events_per_second"] = round(n / res[f"{engine}_seconds"], 1)
     q("SELECT 1")
-    with pg_superuser() as c:
-        c.execute("DELETE FROM analytics.stock_levels WHERE product_id >= %s AND product_id < %s", (base, base + n))
-        c.commit()
+    # Les lignes de `stock_levels` de la rafale ne sont PAS supprimées : la zone `curated` garde ces événements, donc la vue provisoire doit les garder aussi (la consolidation
+    # batch `spark-batch` les aurait sinon signalées comme manquantes : 10 000 clés d'écart mesurées, résorbées avec CONSOLIDATE_APPLY=true).
     res["note"] = f"{n} événements synthétiques sur {n} références ; durée mesurée de la publication au traitement complet (lecture depuis Kafka, état, écriture)"
     return res
 

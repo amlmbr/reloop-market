@@ -15,6 +15,6 @@ RUN /opt/spark/bin/spark-submit --master local[1] --conf spark.jars.ivy=/opt/ivy
 # Le code du pipeline vient APRÈS la résolution des dépendances : le modifier ne retélécharge rien.
 # Le module de pseudonymisation doit être importable par les processus Python de Spark (fonctions utilisateur) : /app dans PYTHONPATH.
 ENV PYTHONPATH=/app
-COPY --chown=spark:spark pseudonym.py pipeline.py batch.py snapshot.py ./
+COPY --chown=spark:spark pseudonym.py saturation.py pipeline.py batch.py snapshot.py ./
 EXPOSE 4040
 ENTRYPOINT ["/bin/bash", "-c", "exec /opt/spark/bin/spark-submit --master local[${SPARK_CORES:-3}] --driver-memory ${SPARK_DRIVER_MEMORY:-2g} --conf spark.jars.ivy=/opt/ivy --conf spark.ui.port=4040 --packages \"$PACKAGES\" /app/pipeline.py"]

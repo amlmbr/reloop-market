@@ -230,6 +230,12 @@ public class InventoryService {
         payload.put("warehouse_id", warehouseId);
         payload.put("quantity_delta", quantityDelta);
         payload.put("reserved_delta", reservedDelta);
+        // État de l'entrepôt APRÈS le mouvement (même transaction) : le pipeline en tire l'alerte de saturation sans lire la base d'un autre service ni la recalculer à partir d'un historique incomplet.
+        StockRepository.Occupancy occupancy = stockRepo.warehouseOccupancy(warehouseId);
+        if (occupancy != null) {
+            payload.put("warehouse_capacity_units", occupancy.capacityUnits());
+            payload.put("warehouse_used_units", occupancy.usedUnits());
+        }
         outbox.write("stock.movement", "stock", productId + ":" + warehouseId, payload);
     }
 

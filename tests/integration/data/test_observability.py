@@ -44,7 +44,7 @@ def test_every_dashboard_query_is_valid_promql_and_key_series_exist(tokens):
     exprs = []
     for f in DASHBOARDS.glob("*.json"):
         for p in json.loads(f.read_text(encoding="utf-8"))["panels"]:
-            exprs += [(p["title"], t["expr"]) for t in p["targets"]]
+            exprs += [(p["title"], t["expr"]) for t in p.get("targets", [])]        # un panneau de texte n'a pas de requête
     assert len(exprs) >= 20
     for title, expr in exprs:
         prom(expr)  # lève si la requête est invalide

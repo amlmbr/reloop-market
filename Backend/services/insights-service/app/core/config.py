@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: float = 8.0
     public_url: str = "http://localhost:8082"         # base des liens des e-mails (écran authentifié ; jamais de jeton dans l'adresse)
     worker_interval_seconds: float = 5.0
+    metrics_port: int = 9110                 # mesures Prometheus du worker (réseau Compose seulement)
     max_attempts: int = 5
     reminders_max: int = 2
 

@@ -267,7 +267,7 @@ def main():
         purge_test_data()
         with pg_superuser() as c:          # alertes de test (clés LOW_STOCK:99… et *:TST-…), leurs incidents, historiques, notifications
             c.autocommit = True
-            where = "alert_key LIKE 'LOW_STOCK:99%%' OR alert_key LIKE '%%:TST-%%'"
+            where = "alert_key LIKE 'LOW_STOCK:99______:%%' OR alert_key LIKE '%%:TST-%%'"      # produits à 8 chiffres seulement : 990500-990511 sont ceux du générateur (Kafka garde leurs événements)
             c.execute(f"DELETE FROM analytics.notification_outbox WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE {where})")
             c.execute(f"DELETE FROM analytics.alert_events WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE {where})")
             c.execute(f"DELETE FROM analytics.alert_incidents WHERE {where}")

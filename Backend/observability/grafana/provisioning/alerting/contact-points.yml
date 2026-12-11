@@ -1,0 +1,36 @@
+apiVersion: 1
+# Alertes TECHNIQUES (supervision de la plateforme) routées par équipe ; les alertes MÉTIER (stock, entrepôt, paiements, commandes) n'y passent jamais : elles vivent dans le
+# centre d'alertes de l'application, avec ses propres abonnements (ADR-033). Les adresses sont des adresses de DÉMONSTRATION reçues par le serveur de capture (Mailpit) : aucun envoi réel.
+contactPoints:
+  - orgId: 1
+    name: equipe-plateforme
+    receivers:
+      - uid: cp-plateforme
+        type: email
+        settings:
+          addresses: plateforme@reloop.example
+          singleEmail: true
+          subject: '[TECHNIQUE · plateforme] {{ template "default.title" . }}'
+  - orgId: 1
+    name: equipe-donnees
+    receivers:
+      - uid: cp-donnees
+        type: email
+        settings:
+          addresses: donnees@reloop.example
+          singleEmail: true
+          subject: '[TECHNIQUE · données] {{ template "default.title" . }}'
+policies:
+  - orgId: 1
+    receiver: equipe-plateforme                # équipe par défaut d'une alerte technique sans équipe explicite
+    group_by: ['alertname']
+    group_wait: 10s
+    group_interval: 1m
+    repeat_interval: 4h
+    routes:
+      - receiver: equipe-donnees
+        object_matchers:
+          - ['team', '=', 'data']
+      - receiver: equipe-plateforme
+        object_matchers:
+          - ['team', '=', 'platform']

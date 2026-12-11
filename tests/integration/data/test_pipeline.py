@@ -107,8 +107,7 @@ def test_low_stock_alert_is_raised_then_cleared_by_a_receipt():
     p = s["expected"]["low_stock_product"]
     key = f"LOW_STOCK:{p}:1"
     wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s AND active", (key,)), 120, what="alerte de stock bas")
-    lvl = analytics("SELECT on_hand, reserved, available FROM stock_levels WHERE product_id = %s AND warehouse_id = 1", (p,))[0]
-    assert lvl == (10, 8, 2)
+    wait_until(lambda: analytics("SELECT on_hand, reserved, available FROM stock_levels WHERE product_id = %s AND warehouse_id = 1", (p,)) == [(10, 8, 2)], 120, what="niveau de stock écrit par le pipeline")
     generate("--scenario", "restock", "--product", str(p))
     wait_until(lambda: analytics("SELECT available FROM stock_levels WHERE product_id = %s AND warehouse_id = 1", (p,))[0][0] == 22, 120, what="stock rétabli")
     assert analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,))[0][0] is False
@@ -233,3 +232,4 @@ def test_batch_reconciliation_explains_every_streaming_difference():
     assert line, run.stdout[-500:] + run.stderr[-500:]
     rep = json.loads(line[len("RAPPORT "):])
     assert rep["unexplained_by_lateness"] == 0 and rep["orders_batch"] >= rep["orders_streaming"] > 0 and rep["days_written"] >= 1
+    assert rep["stock_missing"] == 0 and rep["stock_different"] == 0 and rep["stock_extra"] == 0 and rep["stock_keys_batch"] > 1000, rep["stock_examples"]   # vue provisoire du stock = recalcul complet

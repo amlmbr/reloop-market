@@ -25,8 +25,11 @@ from pyspark.sql import functions as F  # noqa: E402
 
 from reloop_reporting import definitions, periods, store  # noqa: E402
 
-CURATED, QUARANTINE = "s3a://curated/events", "s3a://staging/quarantine"
-C_WEEKLY, C_DAILY = "s3a://consumption/weekly_revenue", "s3a://consumption/weekly_revenue_daily"
+# Chemins par défaut = la zone réelle ; ils ne se changent que par variables d'environnement, pour exécuter le MÊME code sur un jeu de données de test isolé (aucune donnée réelle touchée).
+CURATED = os.environ.get("RELOOP_CURATED_PATH", "s3a://curated/events")
+QUARANTINE = os.environ.get("RELOOP_QUARANTINE_PATH", "s3a://staging/quarantine")
+C_WEEKLY = os.environ.get("RELOOP_WEEKLY_PATH", "s3a://consumption/weekly_revenue")
+C_DAILY = os.environ.get("RELOOP_DAILY_PATH", "s3a://consumption/weekly_revenue_daily")
 PARIS = periods.TZ_NAME
 
 
@@ -53,31 +56,51 @@ def money_frames(curated):
     """Paiements confirmés, remboursements et créations de commande, DÉDOUBLONNÉS par événement métier, hors données synthétiques.
 
     ATTENTION, le numéro de commande n'est PAS unique dans le temps : chaque remise à zéro de la base de développement rejoue les mêmes numéros (475 des 1 119 numéros réels
-    apparaissent plusieurs fois entre novembre et décembre). Un paiement est donc rattaché à la création de commande la PLUS RÉCENTE portant le même numéro AVANT lui
-    (voir `asof`), jamais à « la » commande de ce numéro."""
+    apparaissent plusieurs fois entre novembre et décembre). Le rattachement d'un paiement à sa commande se fait donc par une IDENTIFICATION DURABLE d'abord (même identifiant
+    de corrélation de requête ET même numéro de commande ; pour un remboursement : l'identifiant du paiement), et seulement à défaut par une règle de date (voir `asof`). Chaque
+    méthode est comptée dans le rapport ; aucun paiement n'est jamais exclu faute de rattachement."""
     real = curated.where(~F.coalesce(F.col("synthetic"), F.lit(False)))
     succ = (real.where("event_type = 'payment.succeeded'")
-            .select("event_id", "order_id", "amount_cents", "occurred_at", F.coalesce(payload("$.payment_id"), F.concat(F.lit("evt:"), F.col("event_id"))).alias("pkey"),
+            .select("event_id", "order_id", "amount_cents", "occurred_at", "correlation_id", F.coalesce(payload("$.payment_id"), F.concat(F.lit("evt:"), F.col("event_id"))).alias("pkey"),
                     F.coalesce(payload("$.provider"), F.lit("INCONNU")).alias("provider"), F.coalesce(payload("$.currency"), F.lit("XXX")).alias("currency"))
             .withColumn("rn", F.row_number().over(Window.partitionBy("pkey").orderBy("occurred_at", "event_id"))))
     refunds = (real.where("event_type = 'payment.refunded'")
-               .select("event_id", "order_id", "amount_cents", "occurred_at",
+               .select("event_id", "order_id", "amount_cents", "occurred_at", payload("$.payment_id").alias("pay_id"),
                        F.coalesce(payload("$.refund_reference"), F.concat_ws(":", payload("$.payment_id"), F.col("amount_cents").cast("string")), F.col("event_id")).alias("rkey"),
                        F.coalesce(payload("$.provider"), F.lit("INCONNU")).alias("provider"), F.coalesce(payload("$.currency"), F.lit("XXX")).alias("currency"))
                .withColumn("rn", F.row_number().over(Window.partitionBy("rkey").orderBy("occurred_at", "event_id"))))
     orders = (real.where("event_type = 'order.created'")
-              .select("event_id", "order_id", "total_cents", "occurred_at", F.coalesce(payload("$.currency"), F.lit("XXX")).alias("currency"))
-              .withColumn("next_at", F.lead("occurred_at").over(Window.partitionBy("order_id").orderBy("occurred_at", "event_id"))))
+              .select("event_id", "order_id", "total_cents", "occurred_at", "correlation_id", F.coalesce(payload("$.currency"), F.lit("XXX")).alias("currency")))
     declined = real.where("event_type = 'payment.declined'").select("event_id", "occurred_at", F.coalesce(payload("$.currency"), F.lit("XXX")).alias("currency"))
     return real, succ, refunds, orders, declined
 
 
 def asof(left, right, left_key: str, right_cols: dict[str, str]):
-    """Pour chaque ligne de `left` (clé unique `left_key`), la ligne de `right` de MÊME numéro de commande la plus récente ANTÉRIEURE ou égale ; colonnes de `right` renommées selon
-    `right_cols` ({colonne: alias}), nulles s'il n'y en a aucune."""
+    """RÈGLE DE SECOURS. Pour chaque ligne de `left` (clé unique `left_key`), la ligne de `right` de MÊME numéro de commande la plus récente ANTÉRIEURE ou égale ; colonnes de `right`
+    renommées selon `right_cols` ({colonne: alias}), nulles s'il n'y en a aucune. Mesurée sur les données réelles : elle retrouve la même commande que l'identifiant durable dans
+    1 449 cas sur 1 450 : bonne mais pas durable, d'où son rôle de secours."""
     j = left.alias("d").join(right.alias("r"), (F.col("d.order_id") == F.col("r.order_id")) & (F.col("r.occurred_at") <= F.col("d.occurred_at")), "left")
     ranked = j.withColumn("_rn", F.row_number().over(Window.partitionBy(F.col(f"d.{left_key}")).orderBy(F.col("r.occurred_at").desc_nulls_last(), F.col("r.event_id").desc_nulls_last())))
     return ranked.where("_rn = 1").select("d.*", *[F.col(f"r.{c}").alias(a) for c, a in right_cols.items()])
+
+
+def match_payments_to_orders(pay, orders):
+    """Colonnes ajoutées : o_event, o_total, match_kind (CORRELATION = identification durable, DATE_RULE = règle de secours, NONE = aucune commande connue : le paiement reste compté)."""
+    durable = (pay.alias("d").join(orders.alias("r"), F.col("d.correlation_id").isNotNull() & (F.col("d.correlation_id") == F.col("r.correlation_id")) & (F.col("d.order_id") == F.col("r.order_id")), "inner")
+               .withColumn("_rn", F.row_number().over(Window.partitionBy("d.pkey").orderBy(F.col("r.occurred_at").desc(), F.col("r.event_id").desc()))).where("_rn = 1")
+               .select("d.*", F.col("r.event_id").alias("o_event"), F.col("r.total_cents").alias("o_total"), F.lit("CORRELATION").alias("match_kind")))
+    rest = pay.join(durable.select("pkey"), "pkey", "left_anti")
+    dated = asof(rest, orders, "pkey", {"event_id": "o_event", "total_cents": "o_total"}).withColumn("match_kind", F.when(F.col("o_event").isNotNull(), F.lit("DATE_RULE")).otherwise(F.lit("NONE")))
+    return durable.unionByName(dated)
+
+
+def match_refunds_to_payments(refunds, succ):
+    """Colonnes ajoutées : p_key, p_amount, match_kind (PAYMENT_ID = identification durable, DATE_RULE, NONE)."""
+    durable = (refunds.alias("d").join(succ.alias("p"), F.col("d.pay_id").isNotNull() & (F.col("d.pay_id") == F.col("p.pkey")), "inner")
+               .select("d.*", F.col("p.pkey").alias("p_key"), F.col("p.amount_cents").alias("p_amount"), F.lit("PAYMENT_ID").alias("match_kind")))
+    rest = refunds.join(durable.select("rkey"), "rkey", "left_anti")
+    dated = asof(rest, succ, "rkey", {"pkey": "p_key", "amount_cents": "p_amount"}).withColumn("match_kind", F.when(F.col("p_key").isNotNull(), F.lit("DATE_RULE")).otherwise(F.lit("NONE")))
+    return durable.unionByName(dated)
 
 
 def aggregate(spark, curated, period: periods.ReportPeriod) -> dict:
@@ -88,8 +111,11 @@ def aggregate(spark, curated, period: periods.ReportPeriod) -> dict:
         return df.where((F.col(col) >= s) & (F.col(col) < e))
 
     succ, refunds = succ_all.where("rn = 1"), ref_all.where("rn = 1")
-    succ_w, ref_w, ord_w = inside(succ), inside(refunds), inside(orders)
-    succ_m = asof(succ_w, orders, "pkey", {"event_id": "o_event", "total_cents": "o_total"}).withColumn("order_key", F.coalesce(F.col("o_event"), F.concat(F.lit("orphan:"), F.col("order_id").cast("string")))).cache()
+    ord_w = inside(orders)
+    succ_matched = match_payments_to_orders(succ, orders).cache()               # TOUS les paiements, pour savoir quelles commandes sont payées
+    succ_m = inside(succ_matched).withColumn("order_key", F.coalesce(F.col("o_event"), F.concat(F.lit("orphan:"), F.col("order_id").cast("string")))).cache()
+    ref_matched = match_refunds_to_payments(refunds, succ).cache()
+    ref_w = inside(ref_matched)
     local_day = lambda: F.date_format(F.from_utc_timestamp("occurred_at", PARIS), "yyyy-MM-dd")  # noqa: E731
 
     gross = {(r["currency"], r["provider"]): (int(r["cents"]), int(r["n"])) for r in succ_m.groupBy("currency", "provider").agg(F.sum("amount_cents").alias("cents"), F.count("*").alias("n")).collect()}
@@ -104,9 +130,9 @@ def aggregate(spark, curated, period: periods.ReportPeriod) -> dict:
     by_day = [{"day": d, "currency": c, "gross_cents": day_gross.get((d, c), (0, 0))[0], "refund_cents": day_ref.get((d, c), 0), "paid_orders": day_gross.get((d, c), (0, 0))[1]}
               for d, c in sorted(set(day_gross) | set(day_ref))]
 
-    # Ventes : commandes CRÉÉES dans la semaine qui ont reçu un paiement confirmé entre leur création et la création suivante du même numéro (ou sans limite si aucune)
-    paid_orders_created = ord_w.alias("o").join(succ.alias("p"), (F.col("o.order_id") == F.col("p.order_id")) & (F.col("p.occurred_at") >= F.col("o.occurred_at"))
-                                                & (F.col("o.next_at").isNull() | (F.col("p.occurred_at") < F.col("o.next_at"))), "left_semi")
+    # Ventes : commandes CRÉÉES dans la semaine auxquelles au moins un paiement confirmé est RATTACHÉ (identification durable d'abord, règle de date en secours)
+    paid_events = succ_matched.where(F.col("o_event").isNotNull()).select(F.col("o_event").alias("paid_event")).distinct()
+    paid_orders_created = ord_w.join(paid_events, ord_w.event_id == paid_events.paid_event, "left_semi")
     sales = [{"currency": r["currency"], "sales_cents": int(r["cents"])} for r in paid_orders_created.groupBy("currency").agg(F.sum("total_cents").alias("cents")).collect()]
     paid_orders = [{"currency": r["currency"], "n": int(r["n"])} for r in succ_m.groupBy("currency").agg(F.countDistinct("order_key").alias("n")).collect()]
     created = [{"currency": r["currency"], "n": int(r["n"])} for r in ord_w.groupBy("currency").agg(F.countDistinct("event_id").alias("n")).collect()]
@@ -119,18 +145,21 @@ def aggregate(spark, curated, period: periods.ReportPeriod) -> dict:
         quarantined = inside(spark.read.format("delta").load(QUARANTINE), "quarantined_at").count()
     except Exception:  # noqa: BLE001 : table de quarantaine absente = aucune quarantaine
         quarantined = 0
-    # Remboursements : rattachés au paiement le plus récent du même numéro AVANT eux ; « sur-remboursé » = total remboursé d'un paiement supérieur à son montant
-    ref_m = asof(refunds, succ, "rkey", {"pkey": "p_key", "amount_cents": "p_amount"})
-    over = (ref_m.where(F.col("p_key").isNotNull()).groupBy("p_key").agg(F.sum("amount_cents").alias("refunded"), F.max("p_amount").alias("paid"), F.max("occurred_at").alias("last_refund"))
-            .where((F.col("refunded") > F.col("paid"))))
+    # « sur-remboursé » = total remboursé d'un paiement supérieur à son montant
+    over = (ref_matched.where(F.col("p_key").isNotNull()).groupBy("p_key").agg(F.sum("amount_cents").alias("refunded"), F.max("p_amount").alias("paid"), F.max("occurred_at").alias("last_refund"))
+            .where(F.col("refunded") > F.col("paid")))
+    kinds = lambda df: {r["match_kind"]: int(r["n"]) for r in df.groupBy("match_kind").agg(F.count("*").alias("n")).collect()}  # noqa: E731
+    pm, rm = kinds(succ_m), kinds(ref_w)
     quality = {
         "duplicate_payments": inside(succ_all.where("rn > 1")).count(),
         "duplicate_refunds": inside(ref_all.where("rn > 1")).count(),
         "late_events": late, "quarantined_events": quarantined, "synthetic_excluded": synthetic_excluded,
         "orphan_payments": succ_m.where(F.col("o_event").isNull()).count(),
         "amount_mismatch": succ_m.where(F.col("o_event").isNotNull() & (F.col("amount_cents") != F.col("o_total"))).count(),
-        "refunds_without_payment": inside(ref_m).where(F.col("p_key").isNull()).count(),
+        "refunds_without_payment": ref_w.where(F.col("p_key").isNull()).count(),
         "over_refunded_orders": inside(over, "last_refund").count(),
+        "matching": {"payments": {"correlation": pm.get("CORRELATION", 0), "date_rule": pm.get("DATE_RULE", 0), "none": pm.get("NONE", 0)},
+                     "refunds": {"payment_id": rm.get("PAYMENT_ID", 0), "date_rule": rm.get("DATE_RULE", 0), "none": rm.get("NONE", 0)}},
     }
     repairs = {r["event_type"]: int(r["n"]) for r in inside(real.where(F.col("event_type").startswith("repair."))).groupBy("event_type").agg(F.count("*").alias("n")).collect()}
     return {"by_provider": by_provider, "by_day": by_day, "sales": sales, "paid_orders": paid_orders, "created_orders": created, "declined": declined_n, "quality": quality,

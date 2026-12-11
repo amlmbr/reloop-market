@@ -1106,6 +1106,33 @@ Un incident par apparition d'une condition d'alerte : condition active/résolue 
 |---|---|
 | `alert_rule_engines_pkey` | `CREATE UNIQUE INDEX alert_rule_engines_pkey ON analytics.alert_rule_engines USING btree (alert_type)` |
 
+### `analytics.alert_rule_ownership` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `alert_type` | text | non |  |  |
+| `responsible_team` | text | non |  |  |
+| `eligible_engines` | text[] | non |  |  |
+| `fallback_engine` | text | non |  |  |
+| `rationale` | text | non |  |  |
+| `decided_by` | text | non |  |  |
+| `decided_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `alert_rule_ownership_check` | CHECK | `CHECK ((fallback_engine = ANY (eligible_engines)))` |
+| `alert_rule_ownership_decided_by_check` | CHECK | `CHECK ((btrim(decided_by) <> ''::text))` |
+| `alert_rule_ownership_eligible_engines_check` | CHECK | `CHECK (((cardinality(eligible_engines) >= 1) AND (eligible_engines <@ ARRAY['SPARK'::text, 'FLINK'::text])))` |
+| `alert_rule_ownership_fallback_engine_check` | CHECK | `CHECK ((fallback_engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
+| `alert_rule_ownership_rationale_check` | CHECK | `CHECK ((btrim(rationale) <> ''::text))` |
+| `alert_rule_ownership_responsible_team_check` | CHECK | `CHECK ((responsible_team = ANY (ARRAY['logistics'::text, 'admin'::text, 'catalog_manager'::text, 'analyst'::text, 'sales'::text])))` |
+| `alert_rule_ownership_alert_type_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (alert_type) REFERENCES analytics.alert_rule_engines(alert_type)` |
+| `alert_rule_ownership_pkey` | PRIMARY KEY | `PRIMARY KEY (alert_type)` |
+
+| Index | Définition |
+|---|---|
+| `alert_rule_ownership_pkey` | `CREATE UNIQUE INDEX alert_rule_ownership_pkey ON analytics.alert_rule_ownership USING btree (alert_type)` |
+
 ### `analytics.alert_subscriptions` (table)
 
 Correspondance équipe -> adresse -> types et sévérité minimale ; seules des adresses validées et fournies, jamais « tous les utilisateurs ».
@@ -1396,6 +1423,27 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 | Index | Définition |
 |---|---|
 | `stock_snapshot_meta_pkey` | `CREATE UNIQUE INDEX stock_snapshot_meta_pkey ON analytics.stock_snapshot_meta USING btree (id)` |
+
+### `analytics.warehouse_status` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `warehouse_id` | bigint | non |  |  |
+| `capacity_units` | bigint | non |  |  |
+| `used_units` | bigint | non |  |  |
+| `saturated` | boolean | oui | généré : ((used_units * 100) > (capacity_units * 90)) |  |
+| `event_at` | timestamp with time zone | non |  |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `warehouse_status_capacity_units_check` | CHECK | `CHECK ((capacity_units > 0))` |
+| `warehouse_status_used_units_check` | CHECK | `CHECK ((used_units >= 0))` |
+| `warehouse_status_pkey` | PRIMARY KEY | `PRIMARY KEY (warehouse_id)` |
+
+| Index | Définition |
+|---|---|
+| `warehouse_status_pkey` | `CREATE UNIQUE INDEX warehouse_status_pkey ON analytics.warehouse_status USING btree (warehouse_id)` |
 
 ### `analytics.weekly_report_files` (table)
 

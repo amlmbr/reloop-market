@@ -37,3 +37,8 @@ Identité (période, fuseau, révision, exécution, version de `curated`, fraîc
 | Notification en échec | serveur d'e-mails injoignable | l'état est `FAILED`, la tâche est retentée ; le rapport reste publié |
 | Chiffres différents d'une relance à l'autre | corrections tardives de données (événements en retard) | normal : une révision numérotée est créée, avec l'écart |
 | Mémoire de l'ordonnanceur à saturation | calcul Spark (limite 3,2 Go) | ne pas lancer deux calculs en parallèle ; une exécution à la fois (configuré) |
+
+## Incidents rejoués et vérifiés (2026-12-11)
+- **Échec d'export** : si la tâche `make_exports` échoue (base, droit, bibliothèque), la tâche est reprise une fois après 2 minutes ; si elle échoue encore, la demande passe à `FAILED`, **aucun e-mail de succès** n'est envoyé, et l'équipe données reçoit l'alerte technique « Tâche Airflow en échec ». Après correction de la cause, relancer la même demande (écran ou API) : elle aboutit.
+- **Correction tardive** : un événement arrivé après la publication, daté dans la semaine, donne une **révision supplémentaire** (détail dans `change_summary`) et un seul e-mail de correction par destinataire ; sans changement, rien n'est publié ni envoyé.
+- **Rattachement paiement/commande** : identification durable d'abord, règle de date en secours, jamais d'exclusion ; compteurs dans le rapport (ADR-035).

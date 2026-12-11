@@ -77,6 +77,10 @@ def build_csv(r: dict[str, Any]) -> bytes:
     for k, v in (("doublons paiements ecartes", q["duplicates_removed"]["payments"]), ("doublons remboursements ecartes", q["duplicates_removed"]["refunds"]),
                  ("evenements tardifs", q["late_events"]), ("evenements en quarantaine", q["quarantined_events"]), ("evenements synthetiques exclus", q["synthetic_excluded"])):
         w.writerow(["qualite", k, k, v, "count"])
+    for k, v in (("paiements rattaches par identifiant durable", q["matching"]["payments"]["correlation"]), ("paiements rattaches par la regle de date", q["matching"]["payments"]["date_rule"]),
+                 ("paiements sans commande connue", q["matching"]["payments"]["none"]), ("remboursements rattaches par identifiant de paiement", q["matching"]["refunds"]["payment_id"]),
+                 ("remboursements rattaches par la regle de date", q["matching"]["refunds"]["date_rule"])):
+        w.writerow(["rattachement", k, k, v, "count"])
     for a in q["anomalies"]:
         w.writerow(["anomalie", a["code"], a["message"], a.get("count", ""), "count"])
     rep = d["pilotage"]["repairs"]
@@ -132,7 +136,11 @@ def build_xlsx(r: dict[str, Any]) -> bytes:
     q = d["quality"]
     sheet("Qualité", ["Contrôle", "Valeur"], [["Doublons de paiements écartés", q["duplicates_removed"]["payments"]], ["Doublons de remboursements écartés", q["duplicates_removed"]["refunds"]],
                                               ["Événements tardifs", q["late_events"]], ["Événements en quarantaine (toutes catégories)", q["quarantined_events"]],
-                                              ["Événements synthétiques exclus", q["synthetic_excluded"]]] + [[a["message"], a.get("count", "")] for a in q["anomalies"]], [60, 14])
+                                              ["Événements synthétiques exclus", q["synthetic_excluded"]],
+                                              ["Paiements rattachés à leur commande par identifiant durable", q["matching"]["payments"]["correlation"]],
+                                              ["Paiements rattachés par la règle de date (secours)", q["matching"]["payments"]["date_rule"]], ["Paiements sans commande connue (comptés, non exclus)", q["matching"]["payments"]["none"]],
+                                              ["Remboursements rattachés par identifiant de paiement", q["matching"]["refunds"]["payment_id"]], ["Remboursements rattachés par la règle de date", q["matching"]["refunds"]["date_rule"]]]
+                                             + [[a["message"], a.get("count", "")] for a in q["anomalies"]], [66, 14])
     p = d["pilotage"]
     sheet("Pilotage", ["Indicateur", "Valeur"], [["Réparations demandées", p["repairs"].get("requested", 0)], ["Réparations acceptées", p["repairs"].get("accepted", 0)],
                                                  ["Réparations terminées", p["repairs"].get("completed", 0)], ["Réparations annulées", p["repairs"].get("cancelled", 0)],
@@ -218,6 +226,9 @@ def build_pdf(r: dict[str, Any]) -> bytes:
     story.append(Paragraph("Qualité des données", h2))
     story.append(Paragraph(f"Doublons écartés : {q['duplicates_removed']['payments']} paiement(s), {q['duplicates_removed']['refunds']} remboursement(s) · événements tardifs : {q['late_events']} · "
                            f"en quarantaine : {q['quarantined_events']} · synthétiques exclus : {q['synthetic_excluded']}", styles["BodyText"]))
+    m = q["matching"]
+    story.append(Paragraph(f"Rattachement des paiements à leur commande : {m['payments']['correlation']} par identifiant durable, {m['payments']['date_rule']} par la règle de date (secours), "
+                           f"{m['payments']['none']} sans commande connue (comptés, jamais exclus) · remboursements : {m['refunds']['payment_id']} par identifiant de paiement, {m['refunds']['date_rule']} par la règle de date.", small))
     for a in q["anomalies"]:
         story.append(Paragraph(f"• Anomalie : {a['message']}", styles["BodyText"]))
     if not q["anomalies"]:

@@ -6,6 +6,9 @@ STREAMING (`consumption/sales_by_minute`). Les écarts attendus sont exactement 
 modifie plus une fenêtre close, alors que le batch les compte. Le rapport chiffre l'écart et vérifie qu'il s'explique entièrement par ces
 événements tardifs. Produit aussi `consumption/orders_by_day` (agrégat quotidien recalculé, remplacé en entier à chaque exécution).
 
+CONSOLIDATION DE LA VUE PROVISOIRE DU STOCK : `analytics.stock_levels` (écrite par le streaming) est confrontée au recalcul COMPLET depuis `curated` : clés manquantes, clés en trop, niveaux différents.
+Le rapport les chiffre ; avec CONSOLIDATE_APPLY=true, le batch FAIT FOI : il insère les clés manquantes et corrige les niveaux différents (jamais de suppression : les clés en trop sont seulement signalées).
+
     docker compose --profile core --profile data run --rm spark-batch
 """
 from __future__ import annotations
@@ -14,11 +17,36 @@ import json
 import os
 import sys
 
+import psycopg
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 CURATED, C_SALES, C_DAILY = "s3a://curated/events", "s3a://consumption/sales_by_minute", "s3a://consumption/orders_by_day"
 LATE_MINUTES = int(os.environ.get("LATE_MINUTES", "10"))
+
+
+def consolidate_stock(spark: SparkSession) -> dict:
+    """Confronte la vue provisoire des niveaux de stock au recalcul complet depuis la zone de vérité ; corrige si CONSOLIDATE_APPLY=true (insertion et mise à jour seulement)."""
+    levels = (spark.read.format("delta").load(CURATED).where("event_type = 'stock.movement'").groupBy("product_id", "warehouse_id")
+              .agg(F.sum("quantity_delta").alias("on_hand"), F.sum("reserved_delta").alias("reserved"), F.max("occurred_at").alias("last_event_at")).collect())
+    truth = {(int(r["product_id"]), int(r["warehouse_id"])): (int(r["on_hand"]), int(r["reserved"]), r["last_event_at"]) for r in levels}
+    apply = os.environ.get("CONSOLIDATE_APPLY", "false").lower() == "true"
+    with psycopg.connect(host=os.environ.get("PG_HOST", "postgres"), port=int(os.environ.get("PG_PORT", "5432")), dbname="reloop", user="analytics_writer",
+                         password=os.environ["PG_ANALYTICS_WRITER_PASSWORD"], connect_timeout=5) as c:
+        provisional = {(p, w): (oh, rs) for p, w, oh, rs in c.execute("SELECT product_id, warehouse_id, on_hand, reserved FROM stock_levels").fetchall()}
+        missing = sorted(k for k in truth if k not in provisional)
+        extra = sorted(k for k in provisional if k not in truth)
+        different = sorted(k for k in truth if k in provisional and provisional[k] != truth[k][:2])
+        corrected = 0
+        if apply and (missing or different):
+            with c.transaction(), c.cursor() as cur:
+                cur.executemany("""INSERT INTO stock_levels (product_id, warehouse_id, on_hand, reserved, last_event_at) VALUES (%s, %s, %s, %s, %s)
+                                   ON CONFLICT (product_id, warehouse_id) DO UPDATE SET on_hand = EXCLUDED.on_hand, reserved = EXCLUDED.reserved,
+                                   last_event_at = EXCLUDED.last_event_at, updated_at = now()""",
+                                [(p, w, truth[(p, w)][0], truth[(p, w)][1], truth[(p, w)][2]) for p, w in missing + different])
+            corrected = len(missing) + len(different)
+    return {"stock_keys_batch": len(truth), "stock_keys_provisional": len(provisional), "stock_missing": len(missing), "stock_extra": len(extra), "stock_different": len(different),
+            "stock_corrected": corrected, "stock_mode": "apply" if apply else "report", "stock_examples": [list(k) for k in (missing + different + extra)[:5]]}
 
 
 def main() -> int:
@@ -53,8 +81,9 @@ def main() -> int:
 
     report = {"orders_batch": int(total_batch), "orders_streaming": int(total_stream), "windows_compared": joined.count(), "windows_different": n_diff,
               "unexplained_by_lateness": unexplained, "days_written": daily.count()}
+    report.update(consolidate_stock(spark))
     print("RAPPORT " + json.dumps(report))
-    return 0 if unexplained == 0 else 1
+    return 0 if unexplained == 0 and (report["stock_corrected"] > 0 or report["stock_missing"] + report["stock_different"] == 0) else 1
 
 
 if __name__ == "__main__":

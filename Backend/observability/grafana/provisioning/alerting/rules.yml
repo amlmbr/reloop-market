@@ -12,9 +12,11 @@ groups:
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Au moins un service n'est plus joignable par Prometheus.
+      summary: "Au moins un service n'est plus joignable par Prometheus."
     labels:
       severity: critical
+      kind: technical
+      team: platform
     data:
     - refId: A
       relativeTimeRange:
@@ -22,7 +24,7 @@ groups:
         to: 0
       datasourceUid: prometheus
       model:
-        expr: count(up{job!="prometheus"} == 0) or vector(0)
+        expr: count(up{job!~"prometheus|flink|airflow-statsd"} == 0) or vector(0)
         instant: true
         refId: A
     - refId: B
@@ -50,9 +52,11 @@ groups:
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Plus de 1000 messages Kafka ne sont pas encore ingérés par Spark.
+      summary: "Plus de 1000 messages Kafka ne sont pas encore ingérés par Spark."
     labels:
       severity: warning
+      kind: technical
+      team: data
     data:
     - refId: A
       relativeTimeRange:
@@ -88,9 +92,11 @@ groups:
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Aucun signe de vie du pipeline Spark depuis plus de 60 s.
+      summary: "Aucun signe de vie du pipeline Spark depuis plus de 60 s."
     labels:
       severity: critical
+      kind: technical
+      team: data
     data:
     - refId: A
       relativeTimeRange:
@@ -126,9 +132,11 @@ groups:
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Plus d'une erreur 5xx toutes les 2 s côté services Java.
+      summary: "Plus d'une erreur 5xx toutes les 2 s côté services Java."
     labels:
       severity: warning
+      kind: technical
+      team: platform
     data:
     - refId: A
       relativeTimeRange:
@@ -166,9 +174,11 @@ groups:
     noDataState: OK
     execErrState: Error
     annotations:
-      summary: Plus de 100 événements attendent d'être publiés dans Kafka.
+      summary: "Plus de 100 événements attendent d'être publiés dans Kafka."
     labels:
       severity: warning
+      kind: technical
+      team: data
     data:
     - refId: A
       relativeTimeRange:
@@ -197,3 +207,323 @@ groups:
             type: gt
             params:
             - 100
+  - uid: reloop-worker-down
+    title: Worker de notifications arrêté
+    condition: C
+    for: 30s
+    noDataState: NoData
+    execErrState: Error
+    annotations:
+      summary: "Le worker d'envoi des e-mails d'alerte ne répond plus : les notifications restent en file."
+    labels:
+      severity: critical
+      kind: technical
+      team: platform
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: count(up{job="notification-worker"} == 1) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: reloop-worker-queue-stalled
+    title: File de notifications qui vieillit
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Un e-mail d'alerte attend depuis plus de 10 minutes (worker ou serveur d'envoi en cause)."
+    labels:
+      severity: warning
+      kind: technical
+      team: platform
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: max(reloop_notification_oldest_pending_age_seconds) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 600
+  - uid: reloop-worker-ticks-stale
+    title: Worker de notifications sans tour réussi
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Le worker tourne mais n'achève plus aucun tour depuis plus de 2 minutes (base injoignable ?)."
+    labels:
+      severity: warning
+      kind: technical
+      team: platform
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: time() - max(reloop_notification_worker_last_successful_tick_timestamp_seconds)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 120
+  - uid: reloop-notification-failures
+    title: Échecs définitifs d'envoi d'e-mails
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Au moins une notification a échoué définitivement dans les 15 dernières minutes."
+    labels:
+      severity: warning
+      kind: technical
+      team: platform
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: sum(increase(reloop_notifications_total{outcome="failed"}[15m])) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: reloop-airflow-heartbeat
+    title: Ordonnanceur Airflow sans battement
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Airflow est joignable par la supervision mais son ordonnanceur n'émet plus de battement."
+    labels:
+      severity: critical
+      kind: technical
+      team: data
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: sum(increase(airflow_scheduler_heartbeat[3m]))
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+  - uid: reloop-airflow-task-failures
+    title: Tâche Airflow en échec
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Au moins une tâche de DAG a échoué dans les 5 dernières minutes."
+    labels:
+      severity: warning
+      kind: technical
+      team: data
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: (sum(airflow_ti_failures) or vector(0)) - (sum(airflow_ti_failures offset 5m) or vector(0))
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: reloop-airflow-import-errors
+    title: DAG Airflow illisible
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Airflow ne peut pas charger au moins un fichier de DAG."
+    labels:
+      severity: warning
+      kind: technical
+      team: data
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: max(airflow_dag_processing_import_errors) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+  - uid: reloop-flink-job-not-running
+    title: Job Flink arrêté
+    condition: C
+    for: 2m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Un job Flink tournait dans les 2 dernières heures et plus aucun ne tourne (JobManager ou job arrêté)."
+    labels:
+      severity: critical
+      kind: technical
+      team: data
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: (max_over_time(flink_jobmanager_numRunningJobs[2h]) unless on() (flink_jobmanager_numRunningJobs >= 1)) or vector(0)
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
