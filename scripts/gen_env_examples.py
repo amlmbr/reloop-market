@@ -57,7 +57,7 @@ def resolve(key: str, value: str) -> tuple[str, str]:
 def code_defaults(folder: Path) -> dict[str, str]:
     """Variables lues par le code, avec leur défaut : Spring (application.yml), pydantic-settings (core/config.py), os.environ."""
     out: dict[str, str] = {}
-    for yml in folder.glob("src/main/resources/application*.y*ml"):
+    for yml in sorted(folder.glob("src/main/resources/application*.y*ml")):          # triés : l'ordre de glob dépend du système (Windows alphabétique, Linux quelconque)
         for name, default in re.findall(r"\$\{([A-Z][A-Z0-9_]+):([^${}]*)\}", yml.read_text(encoding="utf-8")):
             out.setdefault(name, default)
     config = folder / "app" / "core" / "config.py"
@@ -72,7 +72,7 @@ def code_defaults(folder: Path) -> dict[str, str]:
                     value = stmt.value.value if isinstance(stmt.value, ast.Constant) else None
                     if value is not None:
                         out.setdefault(prefix + stmt.target.id.upper(), str(value).lower() if isinstance(value, bool) else str(value))
-    for script in folder.glob("*.py"):
+    for script in sorted(folder.glob("*.py")):                                              # triés : sinon le contrôle diffère entre Windows et Linux (CI)
         for name, default in re.findall(r"os\.(?:environ\.get|getenv)\(\s*[\"']([A-Z0-9_]+)[\"']\s*,\s*[\"']([^\"']*)[\"']", script.read_text(encoding="utf-8")):
             out.setdefault(name, default)
     return out
