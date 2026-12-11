@@ -186,6 +186,10 @@ def main() -> int:
     if not a.no_seed:
         say("4/5 données de démonstration (synthétiques, relançable)")
         run([str(VENV_PY), "Backend/data/database/seeds/seed.py"], stdout=subprocess.DEVNULL)
+        say("4c/5 remises « souvent acheté avec » (modèle de recommandation, relançable : la publication remplace la précédente)")
+        r = subprocess.run([str(VENV_PY), "scripts/publish_offers.py"], cwd=ROOT, stdout=subprocess.DEVNULL)
+        if r.returncode != 0:
+            say("avertissement : remises non publiées ; la boutique fonctionne mais « souvent acheté avec » est vide. Relancer : python scripts/publish_offers.py")
     else:
         say("4/5 données : ignorées (--no-seed)")
     if with_flink:
