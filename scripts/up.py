@@ -3,11 +3,14 @@
 
     python scripts/up.py                 # plateforme métier : bases, Keycloak, services, passerelle + données de démonstration
     python scripts/up.py --data          # + Kafka, MinIO, Spark, relais d'outbox, insights-service (temps réel, lac de données)
-    python scripts/up.py --all           # + observabilité (Prometheus, Grafana, Tempo) et les deux applications web (8081 et 8082)
-    python scripts/up.py --apps          # seulement + les applications web
-    python scripts/up.py --backend       # TOUT le Backend (métier + temps réel + observabilité), sans les applications web
+    python scripts/up.py --backend       # TOUT le Backend : métier, temps réel, observabilité, Airflow, Flink (+ instantané batch), sans les applications web
     python scripts/up.py --frontend      # SEULEMENT les deux applications web (export + service sur 8081 et 8082) : le Backend doit déjà tourner
+    python scripts/up.py --all           # TOUT : le Backend complet ci-dessus + les deux applications web (8081 et 8082)
+    python scripts/up.py --apps          # seulement + les applications web
+    python scripts/up.py --flink         # + Flink (suppose --data) ; --orchestration : + Airflow
     python scripts/up.py --down          # arrête tout (les volumes — donc les données — sont conservés) et les applications web
+
+Lanceurs : start-backend, start-frontend, start-full (.ps1 pour Windows, .sh pour Git Bash / Linux), qui appellent ce script.
 
 Étapes (chacune relançable sans risque) : vérif. de Docker -> .env avec secrets aléatoires (scripts/setup.py) -> environnement Python (.venv)
 -> docker compose up --build --wait -> données de démonstration synthétiques (seed.py) -> [applications web exportées et servies] -> résumé des adresses.
@@ -65,6 +68,26 @@ def ensure_venv() -> None:
         say("installation des dépendances Python (Backend/data/database/requirements.txt)")
         cert = os.environ.get("PIP_CERT") or os.environ.get("REQUESTS_CA_BUNDLE")  # réseau d'entreprise à interception TLS : --cert, jamais --trusted-host
         run([str(VENV_PY), "-m", "pip", "install", "-q", "-r", "Backend/data/database/requirements.txt", *(["--cert", cert] if cert else [])])
+
+
+def snapshot_published() -> bool:
+    """Vrai si un instantané batch (niveau de départ de Flink) est déjà publié dans PostgreSQL."""
+    user = os.environ.get("POSTGRES_SUPERUSER", "postgres")
+    r = subprocess.run(["docker", "compose", "exec", "-T", "postgres", "psql", "-U", user, "-d", "reloop", "-tA", "-c", "SELECT count(*) FROM analytics.stock_snapshot_meta"],
+                       cwd=ROOT, capture_output=True, text=True)
+    return r.returncode == 0 and r.stdout.strip().endswith("1")
+
+
+def start_flink(profiles: list[str]) -> None:
+    """Flink repart d'un instantané batch (Kafka ne garde que 7 jours, ADR-034) : on le publie s'il manque, puis on démarre le JobManager et le TaskManager.
+    Au premier démarrage d'une base neuve, Spark est propriétaire de l'alerte de stock bas et Flink tourne en « shadow » ; la bascule est une décision d'exploitation (docs/runbooks/flink-alertes.md)."""
+    if not snapshot_published():
+        say("instantané batch absent : publication (une à deux minutes)")
+        r = subprocess.run(compose(profiles + ["batch"], "run", "--rm", "spark-snapshot"), cwd=ROOT)
+        if r.returncode != 0:
+            say("avertissement : instantané non publié (zone raw en retard ou topic vide) ; Flink refusera de démarrer tant qu'il manque. Relancez plus tard : "
+                "docker compose --profile core --profile data --profile batch run --rm spark-snapshot")
+    run(compose(profiles + ["flink"], "up", "-d", "flink-jobmanager", "flink-taskmanager"))
 
 
 def wait_http(url: str, what: str, seconds: int = 120) -> bool:
@@ -125,16 +148,19 @@ def ollama_hint() -> None:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--data", action="store_true", help="+ temps réel et lac de données (profil data)")
-    ap.add_argument("--all", action="store_true", help="+ observabilité + applications web")
+    ap.add_argument("--all", action="store_true", help="tout : Backend complet (avec Airflow et Flink) + applications web")
     ap.add_argument("--orchestration", action="store_true", help="+ Apache Airflow (profil orchestration, environ 1,4 Go de mémoire ; suppose --data)")
+    ap.add_argument("--flink", action="store_true", help="+ job Flink des alertes de stock (profil flink, environ 2,8 Go ; suppose --data ; publie l'instantané batch si absent)")
     ap.add_argument("--apps", action="store_true", help="+ applications web (export puis service sur 8081 / 8082)")
-    ap.add_argument("--backend", action="store_true", help="tout le Backend (profils core + data + observability), sans les applications web")
+    ap.add_argument("--backend", action="store_true", help="tout le Backend (core, data, observability, orchestration, flink), sans les applications web")
     ap.add_argument("--frontend", action="store_true", help="seulement les applications web (le Backend doit déjà tourner)")
     ap.add_argument("--no-seed", action="store_true", help="ne recharge pas les données de démonstration")
     ap.add_argument("--rebuild", action="store_true", help="force la reconstruction de toutes les images (sinon seules les images absentes sont construites)")
     ap.add_argument("--down", action="store_true", help="arrête la plateforme (données conservées)")
     a = ap.parse_args()
-    profiles = ["core"] + (["data", "observability"] if (a.all or a.backend) else ["data"] if a.data or a.orchestration else []) + (["orchestration"] if a.orchestration else [])
+    full = a.all or a.backend
+    profiles = ["core"] + (["data", "observability"] if full else ["data"] if (a.data or a.orchestration or a.flink) else []) + (["orchestration"] if (a.orchestration or full) else [])
+    with_flink = a.flink or full
 
     if a.frontend:
         say("applications web seules (le Backend doit déjà tourner : python scripts/up.py --backend)")
@@ -144,7 +170,7 @@ def main() -> int:
     ensure_docker()
     if a.down:
         stop_apps()
-        run(compose(["core", "data", "observability", "batch", "orchestration"], "down"))
+        run(compose(["core", "data", "observability", "batch", "orchestration", "flink"], "down"))
         say("arrêté (volumes conservés ; `docker compose down -v` les supprimerait)")
         return 0
 
@@ -159,6 +185,9 @@ def main() -> int:
         run([str(VENV_PY), "Backend/data/database/seeds/seed.py"], stdout=subprocess.DEVNULL)
     else:
         say("4/5 données : ignorées (--no-seed)")
+    if with_flink:
+        say("4b/5 Flink (instantané batch puis job des alertes de stock)")
+        start_flink(profiles)
     if a.apps or a.all:
         say("5/5 applications web")
         serve_apps()
@@ -168,8 +197,12 @@ def main() -> int:
     rows = [("Passerelle API", "http://localhost:18081"), ("Keycloak (connexion)", "http://localhost:18080"), ("PostgreSQL", "127.0.0.1:55432"), ("MongoDB", "127.0.0.1:57017")]
     if "data" in profiles:
         rows += [("MinIO (console)", "http://localhost:19001"), ("Spark (interface)", "http://localhost:14040"), ("insights-service", "http://localhost:8005/docs")]
+    if "data" in profiles:
+        rows += [("Mailpit (e-mails captés)", "http://127.0.0.1:18025")]
     if "orchestration" in profiles:
         rows += [("Airflow (sans authentification, ce PC seulement)", "http://127.0.0.1:18085")]
+    if with_flink:
+        rows += [("Flink (interface)", "http://127.0.0.1:18082")]
     if "observability" in profiles:
         rows += [("Prometheus", "http://localhost:19090"), ("Grafana", "http://localhost:13000")]
     if a.apps or a.all:

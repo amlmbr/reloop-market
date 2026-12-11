@@ -45,6 +45,8 @@ npx serve -s Frontend/apps/admin/dist -l 8082           # terminal 3
 ```
 `core` seul suffit pour les bases, Keycloak, les services métier et la gateway ; `data` ajoute Kafka, le relais d'outbox, Spark, MinIO et insights-service ; `observability` ajoute Prometheus, Grafana et les traces.
 
+**Trois lanceurs** (Windows `.ps1`, Git Bash et Linux `.sh`, à la racine) : `start-backend` (tout le Backend, Airflow et Flink compris), `start-frontend` (boutique 8081 et back-office 8082, Backend déjà lancé) et `start-full` (les deux). Ils appellent `scripts/up.py` ; arrêt : `stop-all`.
+
 **Pile complète du chantier alertes / Lambda / rapport** (à utiliser pour tout ce qui touche Flink, Airflow, les e-mails d'alerte et le rapport hebdomadaire) :
 ```bash
 docker compose --profile core --profile data --profile observability --profile orchestration --profile batch --profile flink up -d --build

@@ -2,18 +2,20 @@
 
 Tous les services sont ici, **y compris les services innovants** (`repairs-service`, `assistant-service`), comme dans l'arborescence du cours.
 
-| Service | Techno | Données | Rôle |
+| Service (README) | Techno | Données | Rôle |
 |---|---|---|---|
-| `gateway-auth-service` | Python 3.12, FastAPI, PyJWT | aucune | valide le JWT pour `auth_request` de NGINX (la passerelle publique est `../Backend/gateway`, NGINX) |
-| `auth-service` | Python 3.12, FastAPI | aucune | connexion, jetons, rôles : façade devant Keycloak ([guide](auth-service/README.md)) |
-| `orders-service` | Java 21, Spring Boot | schéma `orders` | commandes, Saga (réserver, payer, compenser), annulation, ticket de livraison, idempotence, outbox |
-| `stock-service` | Java 21, Spring Boot | schéma `inventory` | stock, entrepôts, réservations atomiques, exemplaires traçables (**A2**) |
-| `payment-service` | Java 21, Spring Boot | schéma `payments` | paiement et remboursement SIMULÉS, tentatives, nouvelle tentative explicite |
-| `reloop-common` | Java (bibliothèque) | aucune | erreurs Problem, corrélation, sécurité JWT, idempotence, outbox |
-| `catalog-service` | Python, FastAPI + GraphQL | MongoDB `reloop_catalog` | catalogue et CRUD GraphQL |
-| `insights-service` | Python, FastAPI | schéma `analytics` | indicateurs temps réel et alertes (lus, alimentés par Spark) |
-| `repairs-service` | Python 3.12, FastAPI | schéma `repairs` | **innovation** : **A1** demandes de réparation · **A3** rapprochement expliqué · **A4** recommandations · **A5** plan d'achats · **A8** prévision |
-| `assistant-service` | Python 3.12, FastAPI, Ollama | schéma `assistant` | **innovation** : **A6** assistant (outils, sources, droits, RAG, secours Llama) · **A9** brouillons d'achat approuvables |
+| [`gateway-auth-service`](gateway-auth-service/README.md) | Python 3.12, FastAPI, PyJWT | aucune | valide le JWT pour `auth_request` de NGINX (la passerelle publique est `Backend/gateway`, NGINX) |
+| [`auth-service`](auth-service/README.md) | Python 3.12, FastAPI | aucune | connexion, jetons, rôles : façade devant Keycloak |
+| [`orders-service`](orders-service/README.md) | Java 21, Spring Boot | schéma `orders` | commandes, saga (réserver, payer, compenser), annulation, **livraisons et livreurs**, idempotence, outbox |
+| [`stock-service`](stock-service/README.md) | Java 21, Spring Boot | schéma `inventory` | stock, entrepôts (capacité, saturation), réservations atomiques, exemplaires traçables (**A2**), gRPC |
+| [`payment-service`](payment-service/README.md) | Java 21, Spring Boot | schéma `payments` | paiement et remboursement **simulés ou Stripe en mode test** (aucun paiement réel) |
+| [`reloop-common`](reloop-common/README.md) | Java (bibliothèque) | aucune | erreurs Problem, corrélation, sécurité JWT, idempotence, outbox |
+| [`catalog-service`](catalog-service/README.md) | Python, FastAPI + GraphQL | MongoDB `reloop_catalog` | catalogue et CRUD GraphQL |
+| [`insights-service`](insights-service/README.md) | Python, FastAPI + worker | schéma `analytics` | indicateurs, **centre d'alertes**, abonnements et e-mails d'équipe, **rapport hebdomadaire** |
+| [`repairs-service`](repairs-service/README.md) | Python 3.12, FastAPI | schéma `repairs` | **innovation** : **A1** demandes de réparation (besoin par pièce) · **A3** rapprochement expliqué · **A4** recommandations · **A5** plan d'achats · **A8** prévision |
+| [`assistant-service`](assistant-service/README.md) | Python 3.12, FastAPI, Ollama | schéma `assistant` | **innovation** : **A6** assistants interne et client (outils, sources, droits, RAG, secours Llama) · **A9** brouillons d'achat approuvables |
+
+Composants de données (README dans chaque dossier de `Backend/data/`) : [`airflow`](../data/airflow/README.md), [`streaming`](../data/streaming/README.md), [`flink-alerts`](../data/flink-alerts/README.md), [`outbox-relay`](../data/outbox-relay/README.md), [`minio`](../data/minio/README.md), [`event-generator`](../data/event-generator/README.md), [`catalog`](../data/catalog/README.md) ; supervision : [`observability`](../observability/README.md).
 
 Les fiches A1 à A10 (besoin, statut réel, preuves, limites) sont dans [`docs/innovations/`](../../docs/innovations/README.md). **A7 et A10 sont prévus, non développés.** Azure Foundry (A6) n'a jamais été exécuté.
 

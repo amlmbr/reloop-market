@@ -105,7 +105,7 @@ reloop-market/
 ├── tests/                            integration · contract · e2e (navigateur, Playwright)
 ├── scripts/                          outils : up.py (démarrage), setup.py (secrets), k8s.py, tests, recette, sauvegarde
 ├── docker-compose.yml                tous les conteneurs (profils core, data, observability, batch, orchestration)
-├── start-all.ps1 / .sh               lance TOUT (Backend + Frontend) · stop-all.ps1 / .sh : arrête TOUT
+├── start-full / start-backend / start-frontend (.ps1 / .sh)   lancent TOUT, le Backend seul, le Frontend seul · stop-all.ps1 / .sh : arrête TOUT (start-all = ancien nom de start-full)
 ├── package.json · package-lock.json  espace de travail npm (Frontend + tests e2e)
 ├── .env.example                      modèle de configuration (le vrai `.env` est généré, jamais versionné)
 └── README.md
@@ -202,11 +202,11 @@ Sans cela, tout fonctionne sauf la page **Assistant** (affichée « indisponible
 ### Étape 4 : tout lancer (le plus simple)
 **Windows (PowerShell) :**
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\start-all.ps1
+powershell -ExecutionPolicy Bypass -File .\start-full.ps1
 ```
 **Linux / macOS / Git Bash :**
 ```bash
-./start-all.sh
+./start-full.sh
 ```
 Ce script fait tout seul : création du `.env` avec des secrets aléatoires, environnement Python, construction et démarrage des conteneurs, chargement des données de démonstration, export et service des deux applications web.
 La première fois, comptez **25 à 40 minutes** (construction des images) ; ensuite 2 à 3 minutes.
@@ -215,14 +215,14 @@ La première fois, comptez **25 à 40 minutes** (construction des images) ; ensu
 
 | Je veux… | Commande (Windows) | Équivalent Linux/macOS |
 |---|---|---|
-| **Tout** (Backend + Frontend) | `.\start-all.ps1` | `./start-all.sh` |
-| **Seulement le Backend** | `python scripts/up.py --backend` | `python scripts/up.py --backend` |
-| **Seulement le Frontend** (Backend déjà lancé) | `python scripts/up.py --frontend` | `python scripts/up.py --frontend` |
+| **Toute l'application** (Backend complet + Frontend) | `.\start-full.ps1` | `./start-full.sh` |
+| **Seulement le Backend** (bases, services, Kafka, Spark, Airflow, Flink, supervision) | `.\start-backend.ps1` | `./start-backend.sh` |
+| **Seulement le Frontend** (Backend déjà lancé) | `.\start-frontend.ps1` | `./start-frontend.sh` |
 | Frontend en **mode développement** | `.\Frontend\start-dev.ps1` | `npx --workspace @reloop/customer expo start --web --port 8081` |
 | Arrêter sans effacer les données | `python scripts/up.py --down` | `python scripts/up.py --down` |
 | **Tout arrêter** | `.\stop-all.ps1` | `./stop-all.sh` |
 
-Les scripts appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--down`). Les données sont conservées à l'arrêt (volumes Docker) ; `docker compose ... down -v` les efface.
+Les trois lanceurs appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--down`) ; options transmises, par exemple `--no-seed` (ne recharge pas les données) ou `--rebuild` (reconstruit les images). Le Backend complet demande environ 10 Go de mémoire pour Docker (Flink et Airflow compris). Les données sont conservées à l'arrêt (volumes Docker) ; `docker compose ... down -v` les efface.
 
 **Lancement manuel** (si vous voulez comprendre chaque étape) :
 ```bash
