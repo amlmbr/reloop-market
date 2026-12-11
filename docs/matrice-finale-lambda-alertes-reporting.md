@@ -20,7 +20,9 @@ Statuts : **conforme et vérifié** (exécuté sur la pile réelle, résultat co
 | Contrôles statiques, unitaires, contrats | secrets, en-têtes, types, unitaires (catalog, **insights 43**, auth, gateway-auth, repairs, pseudonymisation, **Airflow 55**, assistant, JavaScript), **contrats 53** | tous réussis ; fichiers `.env.example` régénérés (4) |
 | Intégration `db` | migrations V7 et V8 incluses, modèles à jour | **144 réussis** |
 | JUnit | `stock-service` (capacité et occupation dans l'événement de mouvement) ; module Flink inchangé | réussis (`stock-service` : BUILD SUCCESS) ; Flink : **27** (résultat du 2026-12-10, module non modifié) |
-| **Non rejoués dans ce complément** | intégration `auth`, `repairs`, `services`, `assistant` | derniers résultats : 77, 81, 474 (+10 ignorés), 116 (2026-12-10). **Le stock-service a changé** (deux champs ajoutés aux événements de mouvement) : la suite `services` n'a pas été rejouée, seuls ses tests JUnit, les contrats (53) et `data` l'ont été |
+| Intégration `services` (le stock-service a changé : deux champs ajoutés aux événements de mouvement) | rejouée sur le code commité | **474 réussis, 10 ignorés** (les 10 Stripe), 28 min 41 s : identique au résultat précédent |
+| Spec navigateur `admin-alerts` (exécute le nettoyage corrigé de `tests/e2e/helper.py`) | rejoué après le resserrement du motif | **4 réussis** ; les 35 alertes des produits du générateur (`LOW_STOCK:9905…`) **survivent** au nettoyage |
+| **Non rejoués dans ce complément** | intégration `auth`, `repairs`, `assistant` | derniers résultats : 77, 81, 116 (2026-12-10) ; aucun de ces services n'a été modifié |
 
 ### 1b. Résultats du 2026-12-10 (commit `660ebc5`, conservés pour mémoire)
 
@@ -115,7 +117,7 @@ Statuts : **conforme et vérifié** (exécuté sur la pile réelle, résultat co
 ## 5. Ce qui reste (limites assumées)
 - **Non vérifié ou non développé** : vrai Stripe, iOS, tablette physique, Android natif pour les nouveaux écrans ; transport SMTP réel ; règles de fenêtre (paiements, pic de commandes) et saturation sur Flink ; ventilation du chiffre d'affaires par catégorie ; indicateurs de livraison dans le pipeline ; haute disponibilité de Flink (JobManager unique, redémarrage manuel) ; Alertmanager et astreinte ; déclenchement réel des règles « job Flink arrêté » et « ordonnanceur sans battement » (seules le sont : worker arrêté, tâche Airflow en échec).
 - **Flink propriétaire de `LOW_STOCK` suppose le profil `flink` démarré** : sans lui, aucune alerte de stock bas n'est ouverte (Spark écrit en shadow). Retour arrière en une commande (ADR-034).
-- **Passes de tests** : `auth`, `repairs`, `services`, `assistant` non rejouées dans ce complément ; 9 scénarios de l'assistant ignorés (Llama local absent) ; la suite navigateur complète a précédé le dernier resserrement du motif de nettoyage de `tests/e2e/helper.py` (le spec concerné n'a pas été rejoué : le motif a été vérifié en SQL).
+- **Passes de tests** : `auth`, `repairs`, `assistant` non rejouées dans ce complément (services non modifiés) ; 9 scénarios de l'assistant ignorés (Llama local absent) ; la suite navigateur **complète** a précédé le dernier resserrement du motif de nettoyage de `tests/e2e/helper.py` : seul le spec `admin-alerts` (qui l'exécute) a été rejoué (4/4).
 - **Fragilité de test connue** : les suites laissent des résidus d'événements de stock (produits de test supprimés) qui font diverger les deux moteurs au-delà du seuil de 0,1 % de la garde de bascule ; une passe interrompue peut laisser un propriétaire ou un droit SQL modifié (les fixtures réparent le droit ; le propriétaire se rétablit par la fonction gardée).
 
 ## 6. Commits
