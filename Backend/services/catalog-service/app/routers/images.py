@@ -96,9 +96,12 @@ def text(name: str, value: str, limit: int, required: bool = True) -> str:
 
 
 @router.post("/products/{product_id}/images", status_code=201)
-async def upload(request: Request, product_id: int, file: UploadFile = File(...), representation: str = Form(...), alt: str = Form(...),
-                 credit: str = Form(...), license: str = Form(...), source: str = Form("")):
+async def upload(request: Request, product_id: int, file: UploadFile | None = File(None), representation: str = Form(""), alt: str = Form(""),
+                 credit: str = Form(""), license: str = Form(""), source: str = Form("")):
+    # Champs facultatifs POUR FASTAPI, obligatoires ici : la validation du formulaire par le framework précéderait l'authentification (un appelant anonyme recevrait alors la liste des champs attendus).
     principal = await writer(request)
+    if file is None:
+        raise problem(422, "missing_field", "Le champ « file » est obligatoire.")
     settings = request.app.state.settings
     images = store(request)
     if representation not in REPRESENTATIONS:

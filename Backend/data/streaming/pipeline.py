@@ -22,7 +22,7 @@ import os
 import sys
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 from pyspark.sql import DataFrame, SparkSession, Window
@@ -30,6 +30,7 @@ from pyspark.sql.streaming import StreamingQueryListener
 from pyspark.sql import functions as F
 from pyspark.sql.types import StringType
 
+import cart_abandonment
 import pseudonym
 import saturation
 
@@ -52,6 +53,7 @@ TRIGGER = os.environ.get("TRIGGER_SECONDS", "5")
 # (déduplication, niveaux de stock) coûtait 12 à 25 s : un lot dépassait 20 à 45 s pour une cadence visée de 5 s (mesure : docs/evidence/stock-alert-probe-*.json).
 COMPACT_MIN_FILES = int(os.environ.get("COMPACT_MIN_FILES", "20"))          # compacter dès que la table compte au moins ce nombre de fichiers
 COMPACT_EVERY_SECONDS = int(os.environ.get("COMPACT_EVERY_SECONDS", "60"))  # période du fil de maintenance (tables en ajout seul)
+CART_EVERY_SECONDS = int(os.environ.get("CART_EVERY_SECONDS", "30"))        # période de l'évaluation des paniers abandonnés (ADR-039)
 
 RAW = "s3a://raw/events"
 STG_VALID = "s3a://staging/events_valid"
@@ -66,7 +68,7 @@ CKPT = {"raw": "s3a://raw/_checkpoints/raw_events", "process": "s3a://staging/_c
 
 EVENT_TYPES = ["order.created", "order.cancelled", "reservation.created", "stock.movement", "payment.succeeded", "payment.declined", "payment.refunded",
                "unit.received", "unit.quality_checked", "unit.reserved", "unit.released", "unit.installed",
-               "repair.requested", "repair.matched", "repair.accepted", "repair.completed", "repair.cancelled"]
+               "repair.requested", "repair.matched", "repair.accepted", "repair.completed", "repair.cancelled", "cart.updated"]
 UUID_RE = r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 ISO_RE = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$"
 UINT, SINT = r"^[0-9]+$", r"^-?[0-9]+$"
@@ -84,6 +86,7 @@ PAYLOAD_RULES = {  # champs obligatoires du payload et leur forme, par type (con
     "unit.installed": {"unit_id": UUID_FIELD, "repair_id": UUID_FIELD},
     "repair.requested": {"repair_id": UUID_FIELD}, "repair.matched": {"repair_id": UUID_FIELD}, "repair.accepted": {"repair_id": UUID_FIELD},
     "repair.completed": {"repair_id": UUID_FIELD}, "repair.cancelled": {"repair_id": UUID_FIELD},
+    "cart.updated": {"customer_id": UINT, "items_count": UINT},          # ADR-039 : items_count = 0 quand le client vide son panier
 }
 
 TYPED_COLS = ("event_id STRING, event_type STRING, schema_version INT, occurred_at TIMESTAMP, aggregate_id STRING, correlation_id STRING, "
@@ -218,6 +221,47 @@ def maintenance(spark: SparkSession) -> None:
         time.sleep(COMPACT_EVERY_SECONDS)
 
 
+def evaluate_carts(spark: SparkSession) -> dict:
+    """Paniers abandonnés (ADR-039) : le dernier panier de chaque client, comparé à sa dernière commande, relu dans `curated` (source de vérité dédupliquée).
+    L'attente de 30 minutes est mesurée à l'horloge du pipeline : une fenêtre de session Spark ne se fermerait que lorsqu'un événement plus récent ferait avancer
+    le watermark, et une boutique calme ne signalerait jamais son dernier panier. Les alertes passent par le point d'entrée unique `write_alert`."""
+    now = int(time.time())
+    horizon = f"current_timestamp() - INTERVAL {cart_abandonment.HORIZON_HOURS} HOURS"
+    ev = (spark.read.format("delta").load(CURATED)
+          .where(F.col("event_type").isin("cart.updated", "order.created") & F.col("customer_code").isNotNull() & F.expr(f"occurred_at >= {horizon}")))
+    last = Window.partitionBy("customer_code").orderBy(F.col("occurred_at").desc(), F.col("kafka_offset").desc())
+    carts = (ev.where("event_type = 'cart.updated'").withColumn("rn", F.row_number().over(last)).where("rn = 1")
+             .select("customer_code", F.unix_timestamp("occurred_at").alias("cart_at"), F.coalesce("items_count", F.lit(0)).alias("items")))
+    orders = ev.where("event_type = 'order.created'").groupBy("customer_code").agg(F.max(F.unix_timestamp("occurred_at")).alias("order_at"))
+    found = cart_abandonment.decide([cart_abandonment.Cart(r.customer_code, int(r.cart_at), int(r.items), None if r.order_at is None else int(r.order_at))
+                                     for r in carts.join(orders, "customer_code", "left").collect()], now)
+    opened = resolved = 0
+    with pg() as c:
+        active = {k for (k,) in c.execute("SELECT alert_key FROM alerts WHERE alert_type = %s AND active", (cart_abandonment.ALERT_TYPE,)).fetchall()}
+        for key, cart in found.items():
+            if key in active:         # déjà signalé : ne PAS réécrire (chaque réécriture d'une alerte active ajouterait une « occurrence » à l'incident, toutes les 30 s)
+                continue
+            upsert_alert(c, key, cart_abandonment.ALERT_TYPE, "WARNING", cart.customer_code, cart_abandonment.message(cart),
+                         datetime.fromtimestamp(cart_abandonment.raised_at(cart), tz=timezone.utc))
+            opened += 1
+        for key in active - found.keys():     # commande passée, panier vidé ou modifié, ou panier sorti de l'horizon : la condition a disparu
+            resolve_alert(c, key, cart_abandonment.ALERT_TYPE)
+            resolved += 1
+    return {"abandoned": len(found), "alerts_opened": opened, "alerts_resolved": resolved}
+
+
+def cart_watch(spark: SparkSession) -> None:
+    """Fil d'évaluation des paniers abandonnés : une erreur (base, lac) est journalisée et l'évaluation reprend au tour suivant, sans arrêter le pipeline."""
+    while True:
+        try:
+            result = evaluate_carts(spark)
+            if result["alerts_opened"] or result["alerts_resolved"]:
+                log.info("paniers abandonnés : %s", result)
+        except Exception:      # noqa: BLE001 : ne jamais tuer le fil
+            log.exception("évaluation des paniers abandonnés impossible, nouvel essai dans %d s", CART_EVERY_SECONDS)
+        time.sleep(CART_EVERY_SECONDS)
+
+
 def merge_into(spark: SparkSession, df: DataFrame, path: str, keys: list[str]) -> None:
     df.createOrReplaceTempView("merge_src")
     cond = " AND ".join(f"t.{k} = s.{k}" for k in keys)
@@ -272,7 +316,7 @@ def typed(valid: DataFrame) -> DataFrame:
         PSEUDO_TEXT(F.col("e_pay")).alias("payload"), F.coalesce(p("synthetic") == "true", F.lit(False)).alias("synthetic"),
         p("order_id").cast("bigint").alias("order_id"), PSEUDO_CODE(p("customer_id")).alias("customer_code"),
         p("total_cents").cast("bigint").alias("total_cents"), p("amount_cents").cast("bigint").alias("amount_cents"),
-        F.when(F.col("e_type") == "order.created", F.json_array_length(p("items"))).cast("int").alias("items_count"),
+        F.when(F.col("e_type") == "order.created", F.json_array_length(p("items"))).when(F.col("e_type") == "cart.updated", p("items_count")).cast("int").alias("items_count"),
         p("product_id").cast("int").alias("product_id"), p("warehouse_id").cast("bigint").alias("warehouse_id"),
         p("quantity_delta").cast("int").alias("quantity_delta"), p("reserved_delta").cast("int").alias("reserved_delta"),
         p("movement_type").alias("movement_type"),
@@ -471,6 +515,7 @@ def main() -> int:
     q_stock = (curated.writeStream.queryName("stock_levels").foreachBatch(stock_batch)
                .option("checkpointLocation", CKPT["stock"]).trigger(**trig).start())
     threading.Thread(target=maintenance, args=(spark,), name="delta-maintenance", daemon=True).start()
+    threading.Thread(target=cart_watch, args=(spark,), name="cart-watch", daemon=True).start()
     log.info("requêtes démarrées : %s ; compaction des petits fichiers active (>= %d fichiers)", [q.name for q in (q_raw, q_proc, q_win, q_stock)], COMPACT_MIN_FILES)
     spark.streams.awaitAnyTermination()
     return 1  # une requête s'est arrêtée : sortir en erreur pour que l'orchestrateur redémarre et reprenne au checkpoint

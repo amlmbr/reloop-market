@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-ALERT_TYPES = ("LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE")
+ALERT_TYPES = ("LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE", "CART_ABANDONED")
 HANDLING = ("UNACKNOWLEDGED", "ACKNOWLEDGED", "ASSIGNED", "DEFERRED")
 TEAMS = ("logistics", "admin", "catalog_manager", "analyst", "sales")
 MAX_DEFERRAL = timedelta(days=7)
@@ -15,6 +15,7 @@ HANDLERS: dict[str, frozenset[str]] = {
     "WAREHOUSE_SATURATION": frozenset({"admin", "logistics"}),
     "PAYMENT_FAILURE": frozenset({"admin"}),
     "ORDER_SPIKE": frozenset({"admin"}),
+    "CART_ABANDONED": frozenset({"admin"}),     # comme « pic de commandes » : l'équipe ventes est RESPONSABLE de la règle (alert_rule_ownership), l'administration traite (ADR-039)
 }
 READ_ONLY_ROLES = frozenset({"analyst"})
 OVERRIDE_ROLES = frozenset({"admin"})

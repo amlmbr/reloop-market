@@ -39,7 +39,8 @@
         "repair.matched",
         "repair.accepted",
         "repair.completed",
-        "repair.cancelled"
+        "repair.cancelled",
+        "cart.updated"
       ]
     },
     "schema_version": {
@@ -180,6 +181,12 @@
     "repair.cancelled": [
       "repair_id",
       "from_status"
+    ],
+    "cart.updated": [
+      "customer_id  (client commercial lié au jeton, jamais fourni par le frontend ; pseudonymisé dans le lac : customer_code)",
+      "items_count  (nombre de lignes du panier à cet instant ; 0 = panier vidé)",
+      "units  (somme des quantités)",
+      "aggregate_id = cart:<customer_id> ; occurred_at = instant de la modification ; aucun prix ni nom de produit"
     ]
   },
   "x-lake": {

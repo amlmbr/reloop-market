@@ -226,7 +226,7 @@ La première fois, comptez **25 à 40 minutes** (construction des images) ; ensu
 
 Au premier démarrage, `up.py` charge aussi les données de démonstration et **publie les remises « souvent acheté avec »** (modèle de recommandation ; sans cette étape, la recommandation est vide) ; à relancer à la main si besoin : `python scripts/publish_offers.py`.
 
-Les trois lanceurs appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--down`) ; options transmises, par exemple `--no-seed` (ne recharge pas les données) ou `--rebuild` (reconstruit les images). Le Backend complet demande environ 10 Go de mémoire pour Docker (Flink et Airflow compris). Les données sont conservées à l'arrêt (volumes Docker) ; `docker compose ... down -v` les efface.
+Les trois lanceurs appellent `scripts/up.py` (`--all`, `--backend`, `--frontend`, `--down`) ; options transmises, par exemple `--no-seed` (ne recharge pas les données) ou `--no-build` (redémarrage rapide : sinon les images sont reconstruites d'après les sources à chaque lancement, avec cache) ou `--rebuild` (reconstruit sans cache). Le Backend complet demande environ 10 Go de mémoire pour Docker (Flink et Airflow compris). Les données sont conservées à l'arrêt (volumes Docker) ; `docker compose ... down -v` les efface.
 
 **Lancement manuel** (si vous voulez comprendre chaque étape) :
 ```bash

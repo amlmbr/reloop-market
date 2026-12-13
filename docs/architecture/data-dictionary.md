@@ -1047,7 +1047,7 @@ Un incident par apparition d'une condition d'alerte : condition active/résolue 
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `alert_incidents_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_incidents_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])))` |
 | `alert_incidents_assigned_has_owner` | CHECK | `CHECK (((handling_state <> 'ASSIGNED'::text) OR ((assignee IS NOT NULL) OR (team IS NOT NULL))))` |
 | `alert_incidents_deferred_has_date` | CHECK | `CHECK (((handling_state <> 'DEFERRED'::text) OR (deferred_until IS NOT NULL)))` |
 | `alert_incidents_dismissal_complete` | CHECK | `CHECK ((((dismissed_at IS NULL) = (dismissed_by IS NULL)) AND ((dismissed_at IS NULL) = (dismissed_reason IS NULL))))` |
@@ -1098,7 +1098,7 @@ Un incident par apparition d'une condition d'alerte : condition active/résolue 
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `alert_rule_engines_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_rule_engines_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])))` |
 | `alert_rule_engines_owner_engine_check` | CHECK | `CHECK ((owner_engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
 | `alert_rule_engines_pkey` | PRIMARY KEY | `PRIMARY KEY (alert_type)` |
 
@@ -1157,7 +1157,7 @@ Correspondance équipe -> adresse -> types et sévérité minimale ; seules des 
 | `alert_subscriptions_min_severity_check` | CHECK | `CHECK ((min_severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
 | `alert_subscriptions_remind_after_min_check` | CHECK | `CHECK (((remind_after_min IS NULL) OR ((remind_after_min >= 5) AND (remind_after_min <= 1440))))` |
 | `alert_subscriptions_team_check` | CHECK | `CHECK ((team = ANY (ARRAY['logistics'::text, 'admin'::text, 'catalog_manager'::text, 'analyst'::text, 'sales'::text])))` |
-| `alert_subscriptions_types_valid` | CHECK | `CHECK (((alert_types IS NULL) OR (alert_types <@ ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alert_subscriptions_types_valid` | CHECK | `CHECK (((alert_types IS NULL) OR (alert_types <@ ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])))` |
 | `alert_subscriptions_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `alert_subscriptions_team_email_key` | UNIQUE | `UNIQUE (team, email)` |
 
@@ -1183,7 +1183,7 @@ Alertes calculées par le pipeline ; active=false quand la condition a disparu.
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `alerts_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alerts_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])))` |
 | `alerts_severity_check` | CHECK | `CHECK ((severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
 | `alerts_pkey` | PRIMARY KEY | `PRIMARY KEY (alert_key)` |
 
@@ -1209,7 +1209,7 @@ Alertes calculées par le pipeline ; active=false quand la condition a disparu.
 
 | Contrainte | Type | Définition |
 |---|---|---|
-| `alerts_shadow_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])))` |
+| `alerts_shadow_alert_type_check` | CHECK | `CHECK ((alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])))` |
 | `alerts_shadow_engine_check` | CHECK | `CHECK ((engine = ANY (ARRAY['SPARK'::text, 'FLINK'::text])))` |
 | `alerts_shadow_severity_check` | CHECK | `CHECK ((severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])))` |
 | `alerts_shadow_pkey` | PRIMARY KEY | `PRIMARY KEY (engine, alert_key)` |

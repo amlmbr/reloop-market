@@ -37,6 +37,7 @@ flowchart LR
 | `ORDER_SPIKE` | ≥ `ORDER_SPIKE_PER_MIN` (30) commandes dans une minute | 30 min (temps événementiel) après la fenêtre |
 | `PAYMENT_FAILURE` | ≥ `PAYMENT_FAILURE_MIN` (3) refus **et** refus ≥ acceptations dans une minute | idem |
 | `WAREHOUSE_SATURATION` | **non calculée par le pipeline** (la capacité d'entrepôt n'est pas dans les événements) ; le back-office l'affiche à partir de l'API entrepôts | — |
+| `CART_ABANDONED` | dernier `cart.updated` d'un client : ≥ 1 article, ≥ 30 min, sans `order.created` ensuite, < 24 h (ADR-039) ; évalué toutes les 30 s par le fil `cart-watch` (module `cart_abandonment.py`) | quand le client commande, vide ou modifie son panier |
 
 ## Qualité
 Rejets (quarantaine) : `JSON_INVALIDE`, `EVENT_ID_INVALIDE`, `EVENT_TYPE_INCONNU`, `SCHEMA_VERSION_INVALIDE`, `OCCURRED_AT_INVALIDE`, `OCCURRED_AT_DANS_LE_FUTUR`, `AGGREGATE_ID_MANQUANT`, `CORRELATION_ID_MANQUANT`, `PAYLOAD_INVALIDE`, `PAYLOAD_<CHAMP>_INVALIDE`.

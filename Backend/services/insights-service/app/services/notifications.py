@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 
-TYPE_LABEL = {"LOW_STOCK": "Stock bas", "WAREHOUSE_SATURATION": "Saturation d'entrepôt", "PAYMENT_FAILURE": "Échecs de paiement", "ORDER_SPIKE": "Pic de commandes"}
+TYPE_LABEL = {"LOW_STOCK": "Stock bas", "WAREHOUSE_SATURATION": "Saturation d'entrepôt", "PAYMENT_FAILURE": "Échecs de paiement", "ORDER_SPIKE": "Pic de commandes", "CART_ABANDONED": "Panier abandonné"}
 SEVERITY_LABEL = {"INFO": "information", "WARNING": "avertissement", "CRITICAL": "critique"}
 TRANSITION_LABEL = {"OPENED": "Nouvelle alerte", "RESOLVED": "Alerte résolue", "REMINDER": "Rappel : alerte non acquittée"}
 EXPECTED_ACTION = {
@@ -21,6 +21,7 @@ EXPECTED_ACTION = {
     "WAREHOUSE_SATURATION": "Contrôler le taux de remplissage de l'entrepôt et libérer ou répartir des emplacements.",
     "PAYMENT_FAILURE": "Examiner les paiements refusés et contacter le service de paiement si le taux reste anormal.",
     "ORDER_SPIKE": "Vérifier la capacité de préparation et de livraison pour absorber le pic de commandes.",
+    "CART_ABANDONED": "Relancer le client (panier laissé sans commande) ou vérifier qu'aucun obstacle de paiement ou de stock ne l'a bloqué.",
 }
 RESOLVED_ACTION = "Aucune action : la condition a disparu. Clôturer le suivi si besoin."
 

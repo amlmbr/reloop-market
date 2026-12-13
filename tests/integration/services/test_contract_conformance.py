@@ -11,7 +11,7 @@ from conftest import auth
 
 SPEC = yaml.safe_load((Path(__file__).resolve().parents[3] / "Backend" / "contracts" / "openapi" / "reloop-api.v1.yaml").read_text(encoding="utf-8"))
 OPS = [(p, m, o) for p, v in SPEC["paths"].items() for m, o in v.items() if m in ("get", "post", "put", "delete")]
-BASES = {"/v1/auth": 8008, "/v1/availability": 8002, "/v1/customers": 8001, "/v1/orders": 8001, "/v1/offers": 8001, "/v1/diagnostics": 8001, "/v1/warehouses": 8002, "/v1/inventory": 8002, "/v1/payments": 8003,
+BASES = {"/v1/auth": 8008, "/v1/availability": 8002, "/v1/customers": 8001, "/v1/orders": 8001, "/v1/offers": 8001, "/v1/carts": 8001, "/v1/catalog": 8004, "/v1/diagnostics": 8001, "/v1/warehouses": 8002, "/v1/inventory": 8002, "/v1/payments": 8003,
          "/v1/dashboard": 8005, "/v1/alerts": 8005, "/v1/alert-incidents": 8005, "/v1/reports/weekly-revenue": 8005, "/v1/alert-subscriptions": 8005, "/v1/deliveries": 8001, "/v1/couriers": 8001,  # insights-service : nécessite le profil `data`
          "/v1/repairs": 8006, "/v1/recommendations": 8006,   # repairs-service (A4 recommandations)
          "/v1/assistant": 8007, "/v1/customer-assistant": 8007}                              # assistant-service (A6 assistant, A9 brouillons) : ajoutés au mapping le 2026-11-13 (ils manquaient depuis leur arrivée dans le contrat)

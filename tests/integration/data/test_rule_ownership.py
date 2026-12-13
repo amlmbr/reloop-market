@@ -10,7 +10,7 @@ import pytest
 
 from conftest import analytics, pg_connect, pg_superuser
 
-KNOWN_RULES = {"LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE"}
+KNOWN_RULES = {"LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE", "CART_ABANDONED"}
 
 
 def switch(c, rule, engine, reason="essai"):
@@ -25,7 +25,7 @@ def test_every_known_rule_has_an_explicit_owner_and_the_current_engine_is_eligib
         assert team and rationale.strip(), rule
         assert current in eligible and fallback in eligible, rule
     assert rows["LOW_STOCK"][2] == ["SPARK", "FLINK"] and rows["LOW_STOCK"][1] == "logistics"
-    for rule in ("WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE"):
+    for rule in ("WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE", "CART_ABANDONED"):
         assert rows[rule][2] == ["SPARK"], f"{rule} n'est portée que par Spark : aucun propriétaire Flink possible"
     types = analytics("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'alerts_alert_type_check'")[0][0]
     assert all(r in types for r in KNOWN_RULES), "la liste des règles de la table des alertes est celle des propriétaires"

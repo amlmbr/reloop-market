@@ -118,3 +118,21 @@ test('téléphone : le centre d\'alertes reste utilisable sans débordement', as
   await expect(p.getByTestId('alert-ack')).toBeVisible();
   await ctx.close();
 });
+
+test("« panier abandonné » (ADR-039) : l'administration voit le type, aucun lien d'objet inventé, acquitter ne répare rien ; la logistique ne le voit pas", async ({ page, browser }) => {
+  const a = raise('WARNING', 'CART_ABANDONED');
+  await loginAdminOk(page, 'admin.demo', '/alerts');
+  await expect(page.getByTestId('page-title')).toHaveText('Alertes');
+  await openIncident(page, a.incident);
+  await expect(page.getByTestId('alert-detail-title')).toContainText('Panier abandonné');
+  await expect(page.getByTestId('alert-open-related')).toHaveCount(0);                                // le sujet est un pseudonyme : aucun lien inventé
+  await page.getByTestId('alert-ack').click();
+  await expect(page.getByTestId('alert-handling')).toHaveText('Acquittée');
+  await expect(page.getByTestId('alert-condition')).toHaveText('Condition active');
+  await page.screenshot({ path: 'test-results/panier-abandonne/alerte.png', fullPage: true });
+  const other = await (await browser.newContext()).newPage();                                          // la logistique : ce type n'existe pas pour elle
+  await loginAdminOk(other, 'logistics.demo', '/alerts');
+  await other.getByTestId('alert-search').or(other.getByTestId('filters-toggle')).first().waitFor();
+  await expect(other.getByTestId(`alert-row-${a.incident}`)).toHaveCount(0);
+  helper('alert-resolve', a.key);
+});

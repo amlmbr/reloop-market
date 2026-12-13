@@ -3,7 +3,7 @@
 # Contenu : bases (PostgreSQL, MongoDB), Keycloak, services metier, passerelle, Kafka, Spark, MinIO, Airflow, Flink (apres publication de
 # l'instantane batch), Mailpit (e-mails captes), Prometheus, Grafana. Donnees de demonstration chargees (relancable sans risque).
 # Premiere fois : 25 a 40 minutes (construction des images). Ensuite : 3 a 5 minutes. Besoin d'environ 10 Go de memoire pour Docker.
-# Options (transmises a scripts/up.py) : -- --no-seed (ne recharge pas les donnees)   -- --rebuild (reconstruit les images)
+# Options (transmises a scripts/up.py) : -- --no-seed (ne recharge pas les donnees)   -- --no-build (sans reconstruction)   -- --rebuild (reconstruit sans cache)
 # Arreter : .\stop-all.ps1   (les donnees sont conservees)
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot

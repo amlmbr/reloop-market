@@ -9,12 +9,19 @@ NOW = datetime(2026, 12, 10, 12, 0, tzinfo=timezone.utc)
 def test_logistics_handles_stock_alerts_only_and_the_analyst_reads_everything_without_acting():
     assert can_handle({"logistics"}, "LOW_STOCK") and can_handle({"logistics"}, "WAREHOUSE_SATURATION")
     assert not can_handle({"logistics"}, "PAYMENT_FAILURE") and not can_handle({"logistics"}, "ORDER_SPIKE")
-    assert all(can_handle({"admin"}, t) for t in ("LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE"))
-    assert set(readable_types({"analyst"})) == {"LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE"}
+    assert all(can_handle({"admin"}, t) for t in ("LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE", "CART_ABANDONED"))
+    assert set(readable_types({"analyst"})) == {"LOW_STOCK", "WAREHOUSE_SATURATION", "PAYMENT_FAILURE", "ORDER_SPIKE", "CART_ABANDONED"}
     assert not any(can_handle({"analyst"}, t) for t in ("LOW_STOCK", "PAYMENT_FAILURE"))
     assert readable_types({"logistics"}) == ["LOW_STOCK", "WAREHOUSE_SATURATION"]
     for role in ("customer", "courier", "sales", "catalog_manager", "service_account"):
         assert readable_types({role}) == [], role
+
+
+def test_abandoned_carts_follow_the_order_spike_policy():
+    """ADR-039 : l'administration traite, l'analyse lit ; ni la logistique ni les ventes n'ont accès au centre d'alertes interne (inchangé) ; aucun lien inventé."""
+    assert can_handle({"admin"}, "CART_ABANDONED") and not can_handle({"logistics"}, "CART_ABANDONED") and not can_handle({"sales"}, "CART_ABANDONED")
+    assert "CART_ABANDONED" in readable_types({"analyst"}) and "CART_ABANDONED" not in readable_types({"logistics"})
+    assert related("CART_ABANDONED", "cus.k1.0123456789abcdef01234567") is None
 
 
 def test_only_the_administration_may_override():

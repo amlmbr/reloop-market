@@ -118,6 +118,22 @@ def test_only_admin_and_catalog_manager_may_upload(env, token, status):
     assert app.state.images.objects == {} and app.state.service.products[7]["images"] == []
 
 
+@pytest.mark.parametrize("token,status", [(None, 401), ("faux-jeton", 401), ("sales-token", 403), ("customer-token", 403)])
+def test_authentication_comes_before_form_validation_so_a_stranger_learns_nothing_about_the_fields(env, token, status):
+    """Une requête SANS aucun champ de formulaire : l'appelant non autorisé reçoit 401 ou 403, jamais la liste des champs attendus (422 de validation)."""
+    app, client = env
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
+    response = client.post("/v1/catalog/products/7/images", headers=headers)
+    assert response.status_code == status and "Field required" not in response.text and "body" not in response.text.lower().replace("bearer", "")
+    assert app.state.images.objects == {}
+
+
+def test_an_authorised_caller_who_omits_the_file_gets_a_clear_422(env):
+    app, client = env
+    response = client.post("/v1/catalog/products/7/images", headers={"Authorization": "Bearer manager-token"}, data={"representation": "model", "alt": "a", "credit": "c", "license": "l"})
+    assert response.status_code == 422 and response.json()["code"] == "missing_field"
+
+
 @pytest.mark.parametrize("missing", ["alt", "credit", "license", "representation"])
 def test_provenance_is_mandatory_a_photo_without_it_is_refused(env, missing):
     app, client = env

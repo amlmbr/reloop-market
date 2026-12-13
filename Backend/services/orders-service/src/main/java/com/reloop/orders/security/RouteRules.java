@@ -22,6 +22,7 @@ class RouteRules {
     @Bean @Order(6) RouteRule writeCustomers() { return new RouteRule(HttpMethod.POST, "/v1/customers", "admin", "sales"); }
     @Bean @Order(6) RouteRule readCustomer() { return new RouteRule(HttpMethod.GET, "/v1/customers/*", "admin", "sales", "analyst"); }
     @Bean @Order(7) RouteRule quote() { return new RouteRule(HttpMethod.GET, "/v1/offers/quote", "admin", "sales", "customer"); }
+    @Bean @Order(7) RouteRule cartActivity() { return new RouteRule(HttpMethod.POST, "/v1/carts/activity", "customer"); }
     @Bean @Order(7) RouteRule readOffers() { return new RouteRule(HttpMethod.GET, "/v1/offers", ORDER_READERS); }
     @Bean @Order(7) RouteRule publishOffers() { return new RouteRule(HttpMethod.PUT, "/v1/offers", "admin"); }
     @Bean @Order(7) RouteRule diagnostics() { return new RouteRule(HttpMethod.GET, "/v1/diagnostics", "admin"); }

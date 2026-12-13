@@ -1,0 +1,105 @@
+...........................FF...F....................................... [ 69%]
+................................                                         [100%]
+================================== FAILURES ===================================
+_ test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_when_spark_owns_the_rule _
+
+    def test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_when_spark_owns_the_rule():
+>       with owned_by("SPARK"):
+
+tests\integration\data\test_flink_alerts.py:143: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+C:\Users\lenovo\AppData\Local\Programs\Python\Python312\Lib\contextlib.py:144: in __exit__
+    next(self.gen)
+tests\integration\data\test_flink_alerts.py:49: in owned_by
+    set_owner(previous, f"r�tablissement du propri�taire d'origine ({previous}) apr�s essai")
+tests\integration\data\test_flink_alerts.py:37: in set_owner
+    c.execute("SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)", (engine, reason or f"essai de bascule vers {engine}"))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <psycopg.Connection [BAD] at 0x2d4bf014830>
+query = "SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)"
+params = ('FLINK', "r�tablissement du propri�taire d'origine (FLINK) apr�s essai")
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool = False,
+    ) -> Cursor[Row]:
+        """Execute a query and return a cursor to read its results."""
+        try:
+            cur = self.cursor()
+            if binary:
+                cur.format = BINARY
+    
+            return cur.execute(query, params, prepare=prepare)
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.InvalidParameterValue: accord insuffisant pour la r�gle LOW_STOCK : 243 cl�s sur 5717 en d�saccord (seuil 0,1 %)
+E           CONTEXT:  PL/pgSQL function set_alert_rule_engine(text,text,text,text) line 20 at RAISE
+
+.venv\Lib\site-packages\psycopg\connection.py:257: InvalidParameterValue
+---------------------------- Captured stdout call -----------------------------
+
+d�lai d'ouverture mesur� depuis l'envoi des �v�nements : Flink 0.5 s, Spark 23.9 s
+_ test_switching_the_owner_moves_the_writes_and_the_incident_follows_the_new_owner _
+
+    def test_switching_the_owner_moves_the_writes_and_the_incident_follows_the_new_owner():
+        start = owner()
+        target = "SPARK" if start == "FLINK" else "FLINK"
+        other = start
+        try:
+>           set_owner(target)
+
+tests\integration\data\test_flink_alerts.py:166: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\integration\data\test_flink_alerts.py:37: in set_owner
+    c.execute("SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)", (engine, reason or f"essai de bascule vers {engine}"))
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = <psycopg.Connection [BAD] at 0x2d47c821130>
+query = "SELECT set_alert_rule_engine('LOW_STOCK', %s, 'recette', %s)"
+params = ('FLINK', 'essai de bascule vers FLINK')
+
+    def execute(
+        self,
+        query: Query,
+        params: Params | None = None,
+        *,
+        prepare: bool | None = None,
+        binary: bool = False,
+    ) -> Cursor[Row]:
+        """Execute a query and return a cursor to read its results."""
+        try:
+            cur = self.cursor()
+            if binary:
+                cur.format = BINARY
+    
+            return cur.execute(query, params, prepare=prepare)
+        except e._NO_TRACEBACK as ex:
+>           raise ex.with_traceback(None)
+E           psycopg.errors.InvalidParameterValue: accord insuffisant pour la r�gle LOW_STOCK : 243 cl�s sur 5717 en d�saccord (seuil 0,1 %)
+E           CONTEXT:  PL/pgSQL function set_alert_rule_engine(text,text,text,text) line 20 at RAISE
+
+.venv\Lib\site-packages\psycopg\connection.py:257: InvalidParameterValue
+_ test_the_job_manager_loss_replays_from_the_snapshot_without_duplicating_incidents_or_emails _
+
+    def test_the_job_manager_loss_replays_from_the_snapshot_without_duplicating_incidents_or_emails():
+>       assert owner() == "FLINK", "ce sc�nario n'a de sens que si Flink est propri�taire (ses �critures ont des effets visibles)"
+E       AssertionError: ce sc�nario n'a de sens que si Flink est propri�taire (ses �critures ont des effets visibles)
+E       assert 'SPARK' == 'FLINK'
+E         
+E         - FLINK
+E         + SPARK
+
+tests\integration\data\test_flink_resilience.py:24: AssertionError
+============================== warnings summary ===============================
+tests/integration/data/test_weekly_report.py::test_one_email_per_revision_and_recipient_with_retry_after_failure_and_no_resend
+  C:\efrei\Data use case\reloop-market\.venv\Lib\site-packages\reportlab\lib\rl_safe_eval.py:12: DeprecationWarning: ast.NameConstant is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    haveNameConstant = hasattr(ast,'NameConstant')
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+3 failed, 101 passed, 1 warning in 3933.36s (1:05:33)
+exit 1

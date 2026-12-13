@@ -725,6 +725,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/carts/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Signale l'état du panier du client connecté (source de l'alerte « panier abandonné », ADR-039)
+         * @description Le front-office envoie l'état courant du panier (références et quantités, aucun prix) ; une liste vide signifie « panier vidé ». Le client est celui du jeton :
+         *     aucun identifiant de client n'est accepté. Le service écrit l'événement `cart.updated` dans l'outbox (publié vers Kafka) ; il ne conserve ni prix ni nom de produit.
+         *     Même `Idempotency-Key` + même corps = un seul événement (rejeu : 200 avec `Idempotent-Replay`).
+         */
+        post: operations["recordCartActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/offers": {
         parameters: {
             query?: never;
@@ -2339,7 +2361,7 @@ export interface components {
             height?: number;
         };
         /** @enum {string} */
-        AlertType: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE";
+        AlertType: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE" | "CART_ABANDONED";
         AlertAssignInput: {
             assignee?: string;
             /** @enum {string} */
@@ -3118,6 +3140,14 @@ export interface components {
             customer_id?: number;
             items: components["schemas"]["OrderLineInput"][];
         };
+        /** @description État du panier à cet instant. Aucun prix ni identifiant de client : le client se déduit du jeton. Liste vide = panier vidé. */
+        CartActivityInput: {
+            items: components["schemas"]["OrderLineInput"][];
+        };
+        CartActivity: {
+            items_count: number;
+            units: number;
+        };
         OrderLine: {
             product_id: number;
             sku: string;
@@ -3416,7 +3446,7 @@ export interface components {
         Alert: {
             id: string;
             /** @enum {string} */
-            type: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE";
+            type: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE" | "CART_ABANDONED";
             /** @enum {string} */
             severity: "INFO" | "WARNING" | "CRITICAL";
             /** Format: date-time */
@@ -4734,7 +4764,7 @@ export interface operations {
     listAlerts: {
         parameters: {
             query?: {
-                type?: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE";
+                type?: "LOW_STOCK" | "WAREHOUSE_SATURATION" | "PAYMENT_FAILURE" | "ORDER_SPIKE" | "CART_ABANDONED";
             };
             header?: never;
             path?: never;
@@ -5290,6 +5320,46 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Invalid"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    recordCartActivity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Même clé + même corps = même résultat ; même clé + corps différent = 409. */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CartActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Rejeu idempotent d'une requête déjà traitée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartActivity"];
+                };
+            };
+            /** @description Activité enregistrée (l'événement est publié ensuite, de façon asynchrone) */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartActivity"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
         };
     };
     listOffers: {

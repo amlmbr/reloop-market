@@ -424,7 +424,7 @@ paths:
       tags: [dashboard]
       operationId: listAlerts
       x-roles: [admin, catalog_manager, analyst, logistics]
-      parameters: [{ name: type, in: query, schema: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] } }]
+      parameters: [{ name: type, in: query, schema: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE, CART_ABANDONED] } }]
       responses:
         '200': { description: "Alertes", content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Alert' } } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -708,6 +708,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Invalid' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/carts/activity:
+    post:
+      tags: [orders]
+      operationId: recordCartActivity
+      x-implemented: true
+      summary: "Signale l'état du panier du client connecté (source de l'alerte « panier abandonné », ADR-039)"
+      description: |
+        Le front-office envoie l'état courant du panier (références et quantités, aucun prix) ; une liste vide signifie « panier vidé ». Le client est celui du jeton :
+        aucun identifiant de client n'est accepté. Le service écrit l'événement `cart.updated` dans l'outbox (publié vers Kafka) ; il ne conserve ni prix ni nom de produit.
+        Même `Idempotency-Key` + même corps = un seul événement (rejeu : 200 avec `Idempotent-Replay`).
+      x-roles: [customer]
+      parameters: [{ $ref: '#/components/parameters/IdempotencyKey' }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/CartActivityInput' } } } }
+      responses:
+        '202': { description: "Activité enregistrée (l'événement est publié ensuite, de façon asynchrone)", content: { application/json: { schema: { $ref: '#/components/schemas/CartActivity' } } } }
+        '200': { description: "Rejeu idempotent d'une requête déjà traitée", content: { application/json: { schema: { $ref: '#/components/schemas/CartActivity' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/offers:
     get:
       tags: [orders]
@@ -2228,7 +2248,7 @@ components:
         isPlaceholder: { type: boolean }
         width: { type: integer }
         height: { type: integer }
-    AlertType: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] }
+    AlertType: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE, CART_ABANDONED] }
     AlertAssignInput:
       type: object
       properties:
@@ -2830,6 +2850,15 @@ components:
       description: "Aucun montant ni prix : le serveur les calcule. `customer_id` n'est accepté que pour admin/sales ; pour un customer il est déduit du jeton (claim sub)."
       required: [items]
       properties: { customer_id: { type: integer, format: int64 }, items: { type: array, minItems: 1, items: { $ref: '#/components/schemas/OrderLineInput' } } }
+    CartActivityInput:
+      type: object
+      description: "État du panier à cet instant. Aucun prix ni identifiant de client : le client se déduit du jeton. Liste vide = panier vidé."
+      required: [items]
+      properties: { items: { type: array, minItems: 0, maxItems: 50, items: { $ref: '#/components/schemas/OrderLineInput' } } }
+    CartActivity:
+      type: object
+      required: [items_count, units]
+      properties: { items_count: { type: integer, minimum: 0 }, units: { type: integer, minimum: 0 } }
     OrderLine:
       type: object
       required: [product_id, sku, name, quantity, unit_price_cents, line_total_cents, list_unit_price_cents, discount_percent]
@@ -3052,7 +3081,7 @@ components:
       required: [id, type, severity, raised_at, message]
       properties:
         id: { type: string }
-        type: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE] }
+        type: { type: string, enum: [LOW_STOCK, WAREHOUSE_SATURATION, PAYMENT_FAILURE, ORDER_SPIKE, CART_ABANDONED] }
         severity: { type: string, enum: [INFO, WARNING, CRITICAL] }
         raised_at: { type: string, format: date-time }
         message: { type: string }

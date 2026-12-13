@@ -28,6 +28,17 @@ test("envoie le jeton Bearer et l'Idempotency-Key, jamais de prix ni de total", 
   assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { items: [{ product_id: 1001, quantity: 2 }] });
 });
 
+test("l'activité du panier part vers /v1/carts/activity avec une clé, sans prix ni identifiant de client", async () => {
+  const f = fake([{ status: 202, body: { items_count: 1, units: 3 } }]);
+  const api = createApiClient({ ...base, fetchImpl: f.impl });
+  const out = await api.recordCartActivity([{ product_id: 1001, quantity: 3 }], 'cart-12345678');
+  assert.deepEqual(out, { items_count: 1, units: 3 });
+  assert.equal(f.calls[0].url, 'http://gw/v1/carts/activity');
+  assert.equal(f.calls[0].init.method, 'POST');
+  assert.equal((f.calls[0].init.headers as Record<string, string>)['Idempotency-Key'], 'cart-12345678');
+  assert.deepEqual(JSON.parse(String(f.calls[0].init.body)), { items: [{ product_id: 1001, quantity: 3 }] });
+});
+
 test('une erreur Problem devient une ApiError typée avec correlation_id', async () => {
   const f = fake([{ status: 403, body: { status: 403, code: 'FORBIDDEN', detail: 'droit insuffisant', correlation_id: 'c-1' } }]);
   const api = createApiClient({ ...base, fetchImpl: f.impl });

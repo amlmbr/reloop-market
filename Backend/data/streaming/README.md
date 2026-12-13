@@ -8,6 +8,7 @@
 | `batch.py` | job **batch** : rapproche les ventes par minute du flux avec le recalcul complet depuis `curated` (écart expliqué par les événements tardifs) et **consolide la vue de stock provisoire** ; `CONSOLIDATE_APPLY=true` corrige (insertion et mise à jour, jamais de suppression) |
 | `snapshot.py` | job batch d'**instantané** : niveau de départ de chaque clé jusqu'aux offsets de coupure Kafka, pour démarrer Flink juste (ADR-034) |
 | `saturation.py` | règle pure de saturation : `occupé × 100 > capacité × 90`, en entiers (ADR-036) |
+| `cart_abandonment.py` | règle pure « panier abandonné » (ADR-039) : dernier panier non vide d'un client, ≥ 30 min, sans commande ensuite ; évaluée toutes les 30 s par le fil `cart-watch` de `pipeline.py` |
 | `pseudonym.py` | pseudonymisation du lac (ADR-015) : les données personnelles ne sont jamais écrites en clair |
 | `warmup.py` | préchauffage de Spark |
 

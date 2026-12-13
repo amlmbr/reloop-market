@@ -9,7 +9,7 @@
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
 import type {
-  Availability, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
+  Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
   Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
   PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
 } from '@reloop/shared-types';
@@ -18,7 +18,7 @@ export interface Indicator { name: string; available: boolean; value: number | n
 export interface DashboardSummary { indicators: Indicator[]; low_stock_products?: { product_id: number; warehouse_id: number; quantity_on_hand: number; quantity_reserved: number; quantity_available: number }[] }
 export interface PipelineEntry { last_batch_id: number; last_event_time: string | null; processed_at: string; age_seconds: number; stale: boolean; events_valid: number; events_invalid: number; events_duplicate: number; events_late: number }
 export interface PipelineStatus { available: boolean; pipelines: Record<string, PipelineEntry> }
-export type AlertType = 'LOW_STOCK' | 'WAREHOUSE_SATURATION' | 'PAYMENT_FAILURE' | 'ORDER_SPIKE';
+export type AlertType = 'LOW_STOCK' | 'WAREHOUSE_SATURATION' | 'PAYMENT_FAILURE' | 'ORDER_SPIKE' | 'CART_ABANDONED';
 export interface LiveAlert { id: string; type: AlertType; severity: 'INFO' | 'WARNING' | 'CRITICAL'; raised_at: string; message: string; subject?: string | null }
 export interface SalesPoint { hour: string; orders: number; revenue_cents?: number }
 export interface Movement { id: number; product_id: number; warehouse_id: number; movement_type: string; quantity_delta: number; reserved_delta: number; reservation_id?: string | null; reference?: string | null; occurred_at: string }
@@ -260,6 +260,9 @@ export function createApiClient(opts: ClientOptions) {
     /** La clé d'idempotence est OBLIGATOIRE et doit être conservée pour toute nouvelle tentative de la même commande. */
     createOrder: (items: OrderInput['items'], idempotencyKey: string, customerId?: number) =>
       request<Order>('POST', '/v1/orders', customerId === undefined ? { items } : { customer_id: customerId, items }, { 'Idempotency-Key': idempotencyKey }),
+    /** Signale l'état du panier du client connecté (ADR-039) : références et quantités, jamais de prix ; liste vide = panier vidé. Le client est celui du jeton. */
+    recordCartActivity: (items: OrderInput['items'], idempotencyKey: string) =>
+      request<CartActivity>('POST', '/v1/carts/activity', { items }, { 'Idempotency-Key': idempotencyKey }),
     orders: (p: { status?: string; sort?: string; from?: string; to?: string; page?: number; pageSize?: number }) =>
       request<OrderPage>('GET', `/v1/orders${qs({ status: p.status, sort: p.sort, from: p.from, to: p.to, page: p.page, page_size: p.pageSize })}`),
     order: (id: number) => request<OrderDetail>('GET', `/v1/orders/${id}`),

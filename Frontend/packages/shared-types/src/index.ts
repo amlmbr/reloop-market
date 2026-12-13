@@ -8,6 +8,7 @@ import type { components } from './api';
 type S = components['schemas'];
 
 export type Order = S['Order'];
+export type CartActivity = S['CartActivity'];
 export type OrderDetail = S['OrderDetail'];
 export type PaymentSession = S['PaymentSession'];
 export type Delivery = S['Delivery'];

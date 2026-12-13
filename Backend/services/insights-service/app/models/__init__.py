@@ -17,7 +17,7 @@ class Base(DeclarativeBase):
 class Alerts(Base):
     __tablename__ = 'alerts'
     __table_args__ = (
-        CheckConstraint("alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text])", name='alerts_alert_type_check'),
+        CheckConstraint("alert_type = ANY (ARRAY['LOW_STOCK'::text, 'WAREHOUSE_SATURATION'::text, 'PAYMENT_FAILURE'::text, 'ORDER_SPIKE'::text, 'CART_ABANDONED'::text])", name='alerts_alert_type_check'),
         CheckConstraint("severity = ANY (ARRAY['INFO'::text, 'WARNING'::text, 'CRITICAL'::text])", name='alerts_severity_check'),
         PrimaryKeyConstraint('alert_key', name='alerts_pkey'),
         Index('alerts_active_idx', 'raised_at', postgresql_where='active'),

@@ -8,6 +8,7 @@ invalides, tardifs) que les tests comparent au contenu réel de `curated` et de 
   python generate.py --bootstrap 127.0.0.1:19092 --scenario chaos --orders 40 --seed 7
 Scénarios : normal | chaos (doublons + tardifs + invalides) | peak (rafale de commandes dans UNE minute) | declines (refus de paiement en rafale)
             | lowstock (une référence synthétique passe sous le seuil) | restock (réception qui la rétablit : --product requis)
+            | carts (paniers de clients SYNTHÉTIQUES : abandonnés, transformés en commande, vidés, actifs, rouverts ; --orders = nombre de clients par cas)
 Sans --seed, la graine dépend du run_id : deux exécutions ne produisent JAMAIS les mêmes event_id (sinon le pipeline les écarterait comme doublons).
 """
 from __future__ import annotations
@@ -57,13 +58,13 @@ class Gen:
             self.expected["late"] += 1
 
     # --- familles d'événements -------------------------------------------------------------------------
-    def order_flow(self, occurred: datetime, decline: bool | None = None, late: bool = False) -> None:
+    def order_flow(self, occurred: datetime, decline: bool | None = None, late: bool = False, customer: int | None = None) -> None:
         r = self.rng
         self.order_seq += 1
         oid = self.order_seq
         items = [{"product_id": r.choice(SYN_PRODUCTS), "quantity": r.randint(1, 3), "unit_price_cents": r.choice([2500, 4900, 12000])} for _ in range(r.randint(1, 3))]
         total = sum(i["quantity"] * i["unit_price_cents"] for i in items)
-        self.emit("orders", self.event("order.created", f"order-{oid}", {"order_id": oid, "customer_id": r.randint(1, 20), "total_cents": total, "currency": "EUR", "items": items}, occurred), late=late)
+        self.emit("orders", self.event("order.created", f"order-{oid}", {"order_id": oid, "customer_id": customer if customer is not None else r.randint(1, 20), "total_cents": total, "currency": "EUR", "items": items}, occurred), late=late)
         wh = r.choice(WAREHOUSES)
         for i in items:
             self.emit("inventory", self.event("stock.movement", f"stock-{i['product_id']}-{wh}",
@@ -79,6 +80,10 @@ class Gen:
                                                   occurred + timedelta(milliseconds=200)), late=late)
         else:
             self.emit("payments", self.event("payment.succeeded", f"order-{oid}", pay, occurred + timedelta(milliseconds=120)), late=late)
+
+    def cart(self, customer: int, items: int, occurred: datetime) -> None:
+        """État du panier d'un client (événement `cart.updated`, ADR-039) ; `items` = 0 : panier vidé."""
+        self.emit("orders", self.event("cart.updated", f"cart:{customer}", {"customer_id": customer, "items_count": items, "units": items * 2}, occurred))
 
     def receipt(self, product: int, warehouse: int, qty: int, occurred: datetime) -> None:
         self.emit("inventory", self.event("stock.movement", f"stock-{product}-{warehouse}",
@@ -117,7 +122,7 @@ class Gen:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--bootstrap", default="127.0.0.1:19092")
-    ap.add_argument("--scenario", choices=["normal", "chaos", "peak", "declines", "lowstock", "restock"], default="normal")
+    ap.add_argument("--scenario", choices=["normal", "chaos", "peak", "declines", "lowstock", "restock", "carts"], default="normal")
     ap.add_argument("--orders", type=int, default=20)
     ap.add_argument("--seed", type=int, default=None)
     ap.add_argument("--product", type=int, default=None, help="référence synthétique pour lowstock / restock")
@@ -150,6 +155,20 @@ def main() -> int:
         g.emit("inventory", g.event("stock.movement", f"stock-{p}-1", {"movement_type": "RESERVATION", "product_id": p, "warehouse_id": 1, "quantity_delta": 0, "reserved_delta": 8}, now + timedelta(seconds=1)))
         g.expected["low_stock_product"] = p
         g.expected["minute"] = iso(minute)
+    if a.scenario == "carts":
+        # Clients fictifs de cette exécution (numéros ≥ 9 100 000, jamais un vrai client). L'attente de « panier abandonné » est de 30 minutes : les dates sont passées.
+        base = 9_100_000 + int(hashlib.sha256(run_id.encode()).hexdigest(), 16) % 800_000 * 10
+        abandoned, kept = [], {"converted": [], "emptied": [], "active": [], "reopened": []}
+        for i in range(max(1, a.orders)):
+            c = base + i * 10
+            g.cart(c + 1, 2, now - timedelta(minutes=45)); abandoned.append(c + 1)                                  # laissé depuis 45 minutes : abandonné
+            g.cart(c + 2, 1, now - timedelta(minutes=50)); g.order_flow(now - timedelta(minutes=40), decline=False, customer=c + 2); kept["converted"].append(c + 2)   # commande ensuite : transformé
+            g.cart(c + 3, 2, now - timedelta(minutes=60)); g.cart(c + 3, 0, now - timedelta(minutes=55)); kept["emptied"].append(c + 3)                        # vidé : pas abandonné
+            g.cart(c + 4, 3, now - timedelta(minutes=2)); kept["active"].append(c + 4)                                                                         # récent : pas encore
+            g.order_flow(now - timedelta(hours=2), decline=False, customer=c + 5); g.cart(c + 5, 1, now - timedelta(minutes=40))                                # nouveau panier après une commande : abandonné
+            abandoned.append(c + 5); kept["reopened"].append(c + 5)
+        g.expected["abandoned_customers"] = sorted(abandoned)
+        g.expected["not_abandoned_customers"] = sorted(sum((v for k, v in kept.items() if k != "reopened"), []))
     if a.scenario == "chaos":
         for i in range(max(3, a.orders // 4)):  # événements tardifs : plus anciens que le watermark (10 min)
             g.order_flow(now - timedelta(minutes=g.rng.randint(30, 90)), late=True)

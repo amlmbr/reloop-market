@@ -12,6 +12,7 @@
 
 ## Ce qu'il fait
 - **Commandes** : `POST /v1/orders` (avec `Idempotency-Key`), consultation, devis (`/v1/orders/quote`, remises « souvent acheté avec »), transitions autorisées, annulation, contrôle et session de paiement.
+- **Activité du panier** (ADR-039) : `POST /v1/carts/activity` (rôle `customer`, `Idempotency-Key`) : le front-office signale l'état du panier (références et quantités, aucun prix ; liste vide = vidé) ; le client est celui du jeton ; l'événement `cart.updated` part par l'outbox et alimente l'alerte « panier abandonné ».
 - **Saga** : réserve le stock, demande le paiement, confirme ou libère ; chaque étape est reprise sans doublon grâce aux clés d'idempotence (ADR-006).
 - **Livraisons et livreurs** (ADR-028, ADR-031) : machine d'états (prête, affectée, en tournée, remise, incident, retour), affectation suggérée et réaffectation, preuve de remise, rôle `courier` limité à ses propres livraisons.
 - **Diagnostics** : `/v1/orders/diagnostics` pour l'exploitation.

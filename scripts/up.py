@@ -158,7 +158,8 @@ def main() -> int:
     ap.add_argument("--backend", action="store_true", help="tout le Backend (core, data, observability, orchestration, flink), sans les applications web")
     ap.add_argument("--frontend", action="store_true", help="seulement les applications web (le Backend doit déjà tourner)")
     ap.add_argument("--no-seed", action="store_true", help="ne recharge pas les données de démonstration")
-    ap.add_argument("--rebuild", action="store_true", help="force la reconstruction de toutes les images (sinon seules les images absentes sont construites)")
+    ap.add_argument("--rebuild", action="store_true", help="reconstruit toutes les images SANS cache (plus long : à n'utiliser qu'en cas de doute sur le cache de construction)")
+    ap.add_argument("--no-build", action="store_true", help="ne reconstruit rien (redémarrage rapide ; les images existantes sont utilisées telles quelles, même si les sources ont changé)")
     ap.add_argument("--down", action="store_true", help="arrête la plateforme (données conservées)")
     a = ap.parse_args()
     full = a.all or a.backend
@@ -181,8 +182,12 @@ def main() -> int:
     run([sys.executable, "scripts/setup.py"], stdout=subprocess.DEVNULL)
     say("2/5 environnement Python")
     ensure_venv()
-    say(f"3/5 conteneurs ({', '.join(profiles)}) : les images absentes sont construites (plusieurs minutes la première fois)")
-    run(compose(profiles, "up", "-d", *(["--build"] if a.rebuild else []), "--wait", "--wait-timeout", "900"))
+    say(f"3/5 conteneurs ({', '.join(profiles)}) : images construites ou mises à jour d'après les sources (plusieurs minutes la première fois, quelques secondes ensuite grâce au cache)")
+    # Toujours reconstruire (cache de couches) : sans cela, une image périmée — dont celle des JOBS DE MIGRATION — serait réutilisée après une mise à jour du code, et une migration
+    # nouvelle ne serait jamais appliquée. `up` recrée ensuite les conteneurs dont l'image a changé, migrations comprises.
+    if a.rebuild:
+        run(compose(profiles, "build", "--no-cache"))
+    run(compose(profiles, "up", "-d", *([] if (a.no_build and not a.rebuild) else ["--build"]), "--wait", "--wait-timeout", "900"))
     if not a.no_seed:
         say("4/5 données de démonstration (synthétiques, relançable)")
         run([str(VENV_PY), "Backend/data/database/seeds/seed.py"], stdout=subprocess.DEVNULL)

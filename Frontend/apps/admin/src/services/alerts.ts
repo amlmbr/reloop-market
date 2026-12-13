@@ -1,8 +1,8 @@
 /** Libellés et règles d'AFFICHAGE du centre d'alertes (ADR-033) : fonctions pures, sans réseau. Le serveur reste seul juge des droits et des transitions. */
 export type Tone = 'info' | 'success' | 'warning' | 'danger' | 'neutral';
 
-export const TYPES = ['LOW_STOCK', 'WAREHOUSE_SATURATION', 'PAYMENT_FAILURE', 'ORDER_SPIKE'] as const;
-export const TYPE_LABEL: Record<string, string> = { LOW_STOCK: 'Stock bas', WAREHOUSE_SATURATION: "Saturation d'entrepôt", PAYMENT_FAILURE: 'Échecs de paiement', ORDER_SPIKE: 'Pic de commandes' };
+export const TYPES = ['LOW_STOCK', 'WAREHOUSE_SATURATION', 'PAYMENT_FAILURE', 'ORDER_SPIKE', 'CART_ABANDONED'] as const;
+export const TYPE_LABEL: Record<string, string> = { LOW_STOCK: 'Stock bas', WAREHOUSE_SATURATION: "Saturation d'entrepôt", PAYMENT_FAILURE: 'Échecs de paiement', ORDER_SPIKE: 'Pic de commandes', CART_ABANDONED: 'Panier abandonné' };
 
 export const SEVERITY_LABEL: Record<'INFO' | 'WARNING' | 'CRITICAL', string> = { INFO: 'Information', WARNING: 'Avertissement', CRITICAL: 'Critique' };
 export const SEVERITY_TONE: Record<'INFO' | 'WARNING' | 'CRITICAL', Tone> = { INFO: 'info', WARNING: 'warning', CRITICAL: 'danger' };

@@ -12,6 +12,7 @@
 ## Ce qu'il fait
 - **Tableaux de bord** : `/v1/dashboard/summary`, `/sales-series`, `/pipeline`.
 - **Alertes** (ADR-033) : `/v1/alerts`, `/v1/alert-incidents` (accuser réception, affecter, commenter, différer, écarter avec motif) ; la **condition** de l'alerte (décidée par le moteur) reste distincte de son **traitement** (décidé par l'équipe). Types : stock bas, saturation d'entrepôt, échecs de paiement, pic de commandes.
+- **Types d'alerte** : `LOW_STOCK`, `WAREHOUSE_SATURATION`, `PAYMENT_FAILURE`, `ORDER_SPIKE`, `CART_ABANDONED` (ADR-039, migration V9 ; traitée par l'administration, lue par l'analyse, équipe responsable : ventes).
 - **Abonnements d'équipe** : `/v1/alert-subscriptions`.
 - **Worker de notifications** : vide la file `notification_outbox` et envoie les e-mails au serveur de **capture** (Mailpit) ; reprises bornées, état explicite (`PENDING`, `SENT`, `FAILED`, `UNCERTAIN`…). Aucun envoi réel.
 - **Rapport hebdomadaire** (ADR-035) : `/v1/reports/weekly-revenue` (historique, consultation, exports PDF, CSV, XLSX, demande de relance) ; le calcul est fait par Airflow et Spark.
