@@ -61,3 +61,18 @@ def test_a_slow_check_is_not_taken_for_a_suspension(clock, capsys):
 
     assert data.wait_until(slow_check, timeout=120, interval=2, what="lent") is True
     assert "veille" not in capsys.readouterr().out
+
+
+def test_the_credit_for_suspensions_is_capped_so_the_wait_can_never_be_endless(clock):
+    c = clock(suspend_at=1020.0, suspension=data.MAX_SUSPENSION_CREDIT * 3)         # une « veille » trois fois plus longue que le plafond
+    with pytest.raises(AssertionError, match=r"hors veille du poste 50400 s"):
+        data.wait_until(lambda: False, timeout=60, interval=5, what="plafond")
+    assert c.now - 1000.0 - data.MAX_SUSPENSION_CREDIT * 3 < 100, "la veille n'est pas créditée au-delà du plafond ; seul le délai demandé s'écoule ensuite"
+
+
+def test_a_blocked_service_while_the_host_is_awake_gets_no_credit_at_all(clock, capsys):
+    c = clock()
+    with pytest.raises(AssertionError, match=r"délai dépassé \(60 s\) : bloqué"):
+        data.wait_until(lambda: False, timeout=60, interval=5, what="bloqué")
+    assert "veille" not in capsys.readouterr().out and c.now - 1000.0 < 70
+
