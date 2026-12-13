@@ -49,15 +49,28 @@ def delta(bucket: str, name: str) -> DeltaTable:
     return DeltaTable(f"s3://{bucket}/{name}", storage_options=storage_options())
 
 
+SUSPENSION_SECONDS = 30      # un `sleep(interval)` qui dure plus de `interval` + 30 s n'est pas un test lent : le poste (donc la machine virtuelle de Docker) était en veille
+
+
 def wait_until(fn, timeout=120, interval=2.0, what="condition"):
+    """Attend qu'une condition devienne vraie. Le temps passé en VEILLE par le poste n'est pas décompté : pendant la veille, Prometheus, Grafana, Kafka, etc. sont gelés et rien n'avance,
+    donc un délai écoulé « au réveil » ne dit rien du produit (constaté : une passe de 11 h 03 dont la veille a fait échouer un test de panne). Les assertions métier restent entières ;
+    une veille est signalée dans la sortie du test."""
     deadline = time.time() + timeout
+    suspended = 0.0
     last = None
     while time.time() < deadline:
         last = fn()
         if last:
             return last
+        before = time.time()
         time.sleep(interval)
-    raise AssertionError(f"délai dépassé ({timeout} s) : {what} (dernier résultat : {str(last)[:200]})")
+        overslept = time.time() - before - interval
+        if overslept > SUSPENSION_SECONDS:
+            suspended += overslept
+            deadline += overslept
+            print(f"\nveille du poste détectée pendant l'attente « {what} » : {overslept:.0f} s non décomptées")
+    raise AssertionError(f"délai dépassé ({timeout} s{f', hors veille du poste {suspended:.0f} s' if suspended else ''}) : {what} (dernier résultat : {str(last)[:200]})")
 
 
 def generate(*args: str) -> dict:

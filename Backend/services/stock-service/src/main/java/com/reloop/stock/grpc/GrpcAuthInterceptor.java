@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import io.grpc.ForwardingServerCall.SimpleForwardingServerCall;
+import io.grpc.ForwardingServerCallListener.SimpleForwardingServerCallListener;
 import io.grpc.Metadata;
 import io.grpc.ServerCall;
 import io.grpc.ServerCallHandler;
@@ -32,6 +33,8 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
     static final Metadata.Key<String> AUTHORIZATION = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
     static final Metadata.Key<String> CORRELATION = Metadata.Key.of("x-correlation-id", Metadata.ASCII_STRING_MARSHALLER);
     private static final Logger log = LoggerFactory.getLogger(GrpcAuthInterceptor.class);
+    /** Un appel plus long que cela est journalisé même réussi : la marge avant l'échéance du client (2 s) est entamée. */
+    static final long SLOW_MILLIS = 1000;
 
     private static final Map<String, Set<String>> ROLES = Map.of(
             InventoryAvailabilityGrpc.getStreamStockMovementsMethod().getFullMethodName(),
@@ -54,8 +57,9 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
     @Override
     public <Q, R> ServerCall.Listener<Q> interceptCall(ServerCall<Q, R> call, Metadata headers, ServerCallHandler<Q, R> next) {
         String method = call.getMethodDescriptor().getFullMethodName();
-        ServerCall<Q, R> measured = measured(call, method);
         String correlation = headers.get(CORRELATION);
+        long started = System.nanoTime();
+        ServerCall<Q, R> measured = measured(call, method, correlation, started);
 
         String header = headers.get(AUTHORIZATION);
         if (header == null || !header.regionMatches(true, 0, "Bearer ", 0, 7)) {
@@ -74,16 +78,26 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
         if (!allowed) {
             return refuse(measured, Status.PERMISSION_DENIED.withDescription("rôle insuffisant"), method, correlation, jwt.getSubject(), authorities);
         }
-        return next.startCall(measured, headers);
+        return new SimpleForwardingServerCallListener<>(next.startCall(measured, headers)) {
+            @Override
+            public void onCancel() {   // le client a abandonné (échéance dépassée ou connexion perdue) : sans cette ligne, un appel perdu ne laisse aucune trace côté serveur
+                log.warn("gRPC annulé par le client méthode={} durée_ms={} correlation_id={}", method, (System.nanoTime() - started) / 1_000_000, correlation);
+                super.onCancel();
+            }
+        };
     }
 
-    private <Q, R> ServerCall<Q, R> measured(ServerCall<Q, R> call, String method) {
+    private <Q, R> ServerCall<Q, R> measured(ServerCall<Q, R> call, String method, String correlation, long started) {
         Timer.Sample sample = Timer.start(meters);
         return new SimpleForwardingServerCall<>(call) {
             @Override
             public void close(Status status, Metadata trailers) {
                 sample.stop(Timer.builder("reloop.grpc.server.requests").tag("method", method).tag("status", status.getCode().name())
                         .publishPercentileHistogram().maximumExpectedValue(java.time.Duration.ofNanos(TimeUnit.SECONDS.toNanos(5))).register(meters));
+                long millis = (System.nanoTime() - started) / 1_000_000;
+                if (millis >= SLOW_MILLIS || !status.isOk()) {
+                    log.warn("gRPC {} méthode={} durée_ms={} correlation_id={}", status.getCode(), method, millis, correlation);
+                }
                 super.close(status, trailers);
             }
         };

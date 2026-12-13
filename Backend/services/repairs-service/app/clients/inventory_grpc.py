@@ -5,7 +5,9 @@ jamais « aucun exemplaire ». Pas de reprise automatique ici : la correspondanc
 """
 from __future__ import annotations
 
+import logging
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
@@ -14,7 +16,11 @@ from pathlib import Path
 import grpc
 from inventory.v1 import inventory_pb2, inventory_pb2_grpc  # généré depuis le contrat à la construction de l'image (voir Dockerfile)
 
+from ..core.correlation import current_correlation_id
 from ..exceptions import Upstream
+
+log = logging.getLogger("reloop.access")
+SLOW_SECONDS = 1.0       # un appel plus long que cela réussit mais est journalisé : la marge avant l'échéance est entamée
 
 BATCH_SIZE = 100  # borne du contrat
 
@@ -107,13 +113,36 @@ class InventoryGrpc:
             raise self._failure(e, self.stream_deadline) from e
 
     def _metadata(self) -> tuple[tuple[str, str], ...]:
-        return (("authorization", f"Bearer {self.bearer()}"), ("x-correlation-id", str(uuid.uuid4())))
+        return (("authorization", f"Bearer {self.bearer()}"), ("x-correlation-id", self._correlation_id()))
+
+    @staticmethod
+    def _correlation_id() -> str:
+        """Celui de la requête en cours (stock-service le journalise : une panne se suit de bout en bout), sinon un identifiant neuf."""
+        return current_correlation_id.get() or str(uuid.uuid4())
 
     def _call(self, method, request):
+        metadata = self._metadata()
+        started = time.monotonic()
         try:
-            return method(request, timeout=self.deadline, metadata=self._metadata(), wait_for_ready=True)
+            response = method(request, timeout=self.deadline, metadata=metadata, wait_for_ready=True)
         except grpc.RpcError as e:
+            elapsed = time.monotonic() - started
+            log.warning("appel gRPC à l'inventaire en échec", extra={"event": "inventory_grpc_failed", "reason": f"{e.code().name} après {elapsed:.2f} s ({self._channel_state()})",
+                                                                      "correlation_id": dict(metadata)["x-correlation-id"], "duration_ms": int(elapsed * 1000)})
             raise self._failure(e, self.deadline) from e
+        elapsed = time.monotonic() - started
+        if elapsed > SLOW_SECONDS:
+            log.warning("appel gRPC à l'inventaire lent", extra={"event": "inventory_grpc_slow", "reason": f"{elapsed:.2f} s pour une échéance de {self.deadline:g} s",
+                                                                  "correlation_id": dict(metadata)["x-correlation-id"], "duration_ms": int(elapsed * 1000)})
+        return response
+
+    def _channel_state(self) -> str:
+        """État de connexion du canal au moment de l'échec (aide au diagnostic : canal en reconnexion, en échec, inactif...). Jamais bloquant."""
+        try:
+            state = self.channel._channel.check_connectivity_state(False)  # noqa: SLF001 : pas d'API publique pour LIRE l'état sans s'abonner
+            return "canal " + {0: "IDLE", 1: "CONNECTING", 2: "READY", 3: "TRANSIENT_FAILURE", 4: "SHUTDOWN"}.get(int(state), str(state))
+        except Exception:  # noqa: BLE001
+            return "état du canal inconnu"
 
     def _failure(self, error: grpc.RpcError, deadline: float) -> Upstream:
         code = error.code()

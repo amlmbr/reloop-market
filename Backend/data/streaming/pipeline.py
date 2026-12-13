@@ -53,6 +53,7 @@ TRIGGER = os.environ.get("TRIGGER_SECONDS", "5")
 # (déduplication, niveaux de stock) coûtait 12 à 25 s : un lot dépassait 20 à 45 s pour une cadence visée de 5 s (mesure : docs/evidence/stock-alert-probe-*.json).
 COMPACT_MIN_FILES = int(os.environ.get("COMPACT_MIN_FILES", "20"))          # compacter dès que la table compte au moins ce nombre de fichiers
 COMPACT_EVERY_SECONDS = int(os.environ.get("COMPACT_EVERY_SECONDS", "60"))  # période du fil de maintenance (tables en ajout seul)
+CART_SLOW_SECONDS = float(os.environ.get("CART_SLOW_SECONDS", "5"))        # une évaluation plus longue est journalisée
 CART_EVERY_SECONDS = int(os.environ.get("CART_EVERY_SECONDS", "30"))        # période de l'évaluation des paniers abandonnés (ADR-039)
 
 RAW = "s3a://raw/events"
@@ -225,6 +226,7 @@ def evaluate_carts(spark: SparkSession) -> dict:
     """Paniers abandonnés (ADR-039) : le dernier panier de chaque client, comparé à sa dernière commande, relu dans `curated` (source de vérité dédupliquée).
     L'attente de 30 minutes est mesurée à l'horloge du pipeline : une fenêtre de session Spark ne se fermerait que lorsqu'un événement plus récent ferait avancer
     le watermark, et une boutique calme ne signalerait jamais son dernier panier. Les alertes passent par le point d'entrée unique `write_alert`."""
+    started = time.monotonic()
     now = int(time.time())
     horizon = f"current_timestamp() - INTERVAL {cart_abandonment.HORIZON_HOURS} HOURS"
     ev = (spark.read.format("delta").load(CURATED)
@@ -247,16 +249,19 @@ def evaluate_carts(spark: SparkSession) -> dict:
         for key in active - found.keys():     # commande passée, panier vidé ou modifié, ou panier sorti de l'horizon : la condition a disparu
             resolve_alert(c, key, cart_abandonment.ALERT_TYPE)
             resolved += 1
-    return {"abandoned": len(found), "alerts_opened": opened, "alerts_resolved": resolved}
+    return {"abandoned": len(found), "alerts_opened": opened, "alerts_resolved": resolved, "seconds": round(time.monotonic() - started, 2)}
 
 
 def cart_watch(spark: SparkSession) -> None:
     """Fil d'évaluation des paniers abandonnés : une erreur (base, lac) est journalisée et l'évaluation reprend au tour suivant, sans arrêter le pipeline."""
+    cycles = 0
     while True:
         try:
             result = evaluate_carts(spark)
-            if result["alerts_opened"] or result["alerts_resolved"]:
-                log.info("paniers abandonnés : %s", result)
+            cycles += 1
+            # le coût est MESURÉ, pas supposé : chaque évaluation relit `curated` (lac) ; une ligne par changement, par évaluation lente ou toutes les 20 évaluations
+            if result["alerts_opened"] or result["alerts_resolved"] or result["seconds"] >= CART_SLOW_SECONDS or cycles % 20 == 1:
+                log.info("paniers abandonnés : %s (évaluation %d, période %d s)", result, cycles, CART_EVERY_SECONDS)
         except Exception:      # noqa: BLE001 : ne jamais tuer le fil
             log.exception("évaluation des paniers abandonnés impossible, nouvel essai dans %d s", CART_EVERY_SECONDS)
         time.sleep(CART_EVERY_SECONDS)

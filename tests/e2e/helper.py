@@ -272,6 +272,7 @@ def main():
             c.execute(f"DELETE FROM analytics.alert_events WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE {where})")
             c.execute(f"DELETE FROM analytics.alert_incidents WHERE {where}")
             c.execute(f"DELETE FROM analytics.alerts WHERE {where}")
+            c.execute(f"DELETE FROM analytics.alerts_shadow WHERE {where}")       # et la trace des moteurs (V10)
             c.execute("DELETE FROM analytics.notification_outbox WHERE subscription_id IN (SELECT id FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example')")
             c.execute("DELETE FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example'")
         print(json.dumps({"cleaned": True}))

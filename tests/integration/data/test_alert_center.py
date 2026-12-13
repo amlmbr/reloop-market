@@ -37,6 +37,7 @@ def purge():
         c.execute("DELETE FROM analytics.alert_events WHERE incident_id IN (SELECT id FROM analytics.alert_incidents WHERE alert_key LIKE %s OR alert_key LIKE 'PAYMENT_FAILURE:TST-%%')", (PREFIX + "%",))
         c.execute("DELETE FROM analytics.alert_incidents WHERE alert_key LIKE %s OR alert_key LIKE 'PAYMENT_FAILURE:TST-%%'", (PREFIX + "%",))
         c.execute("DELETE FROM analytics.alerts WHERE alert_key LIKE %s OR alert_key LIKE 'PAYMENT_FAILURE:TST-%%'", (PREFIX + "%",))
+        c.execute("DELETE FROM analytics.alerts_shadow WHERE alert_key LIKE %s OR alert_key LIKE 'PAYMENT_FAILURE:TST-%%'", (PREFIX + "%",))      # et la trace des moteurs (V10)
         c.execute("DELETE FROM analytics.notification_outbox WHERE subscription_id IN (SELECT id FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example')")
         c.execute("DELETE FROM analytics.alert_subscriptions WHERE email LIKE 'tst-%%@reloop.example'")
 

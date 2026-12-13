@@ -149,3 +149,39 @@ def test_a_broken_stream_is_an_error_never_a_partial_history(fake):
     servicer.moves, servicer.break_after = 10, 4
     with pytest.raises(Upstream, match="UNAVAILABLE"):
         client.movements()
+
+
+def test_the_correlation_id_of_the_current_request_is_sent_to_the_inventory_and_a_new_one_otherwise(fake):
+    servicer, client, _ = fake
+    from app.core.correlation import current_correlation_id
+    assert len(client._correlation_id()) == 36 and client._correlation_id() != client._correlation_id(), "sans requête en cours : un identifiant neuf à chaque appel"
+    token = current_correlation_id.set("req-abc-123")
+    try:
+        assert dict(client._metadata())["x-correlation-id"] == "req-abc-123"
+        client.certified_units([1])                                                  # l'appel réel passe avec ces métadonnées
+    finally:
+        current_correlation_id.reset(token)
+
+
+def test_a_failed_call_is_logged_with_its_correlation_id_duration_and_channel_state(fake, caplog):
+    servicer, client, _ = fake
+    servicer.delay = 1.5
+    from app.core.correlation import current_correlation_id
+    token = current_correlation_id.set("req-timeout-1")
+    try:
+        with caplog.at_level("WARNING", logger="reloop.access"), pytest.raises(Upstream):
+            client.certified_units([1])
+    finally:
+        current_correlation_id.reset(token)
+    record = next(r for r in caplog.records if getattr(r, "event", "") == "inventory_grpc_failed")
+    assert record.correlation_id == "req-timeout-1" and "DEADLINE_EXCEEDED" in record.reason and "canal" in record.reason and record.duration_ms >= 450
+
+
+def test_a_slow_but_successful_call_is_logged_before_it_becomes_a_failure(fake, caplog, monkeypatch):
+    servicer, client, _ = fake
+    monkeypatch.setattr(inventory_grpc, "SLOW_SECONDS", 0.2)
+    client.deadline = 2.0
+    servicer.delay = 0.4
+    with caplog.at_level("WARNING", logger="reloop.access"):
+        client.certified_units([1])
+    assert any(getattr(r, "event", "") == "inventory_grpc_slow" for r in caplog.records)

@@ -32,7 +32,7 @@ SELECT o.alert_type, e.owner_engine AS moteur_actuel, o.responsible_team, o.elig
 ```
 État actuel : `LOW_STOCK` → **Flink** ; `WAREHOUSE_SATURATION`, `PAYMENT_FAILURE`, `ORDER_SPIKE` → Spark (seul moteur éligible). Le moteur qui n'est pas propriétaire écrit en **shadow** (`analytics.alerts_shadow`), sans incident ni e-mail.
 
-Comparer les deux moteurs (significatif **avant** une bascule ; après, il ne se remplit qu'au fil des nouveaux événements) :
+Comparer les deux moteurs (significatif **avant** une bascule ; après, la trace de l'autre moteur ne se remplit qu'au fil de ses nouveaux événements ; depuis V10, la trace de chaque moteur est tenue à jour même quand il est propriétaire, donc un retour d'urgence puis un retour n'est plus refusé à tort) :
 ```sql
 SELECT agreement, count(*) FROM analytics.alert_engine_comparison WHERE alert_type = 'LOW_STOCK' GROUP BY 1;
 ```
@@ -69,6 +69,7 @@ Le rapport (`RAPPORT {…}`) chiffre `stock_missing`, `stock_extra`, `stock_diff
 | Job en `RESTARTING` en boucle | TaskManager arrêté ou base PostgreSQL injoignable | `docker compose ps`, relancer le service concerné ; le job reprend seul au dernier point de contrôle |
 | Résultat shadow vide | job non démarré ou instantané vide | état du job ; `SELECT * FROM analytics.stock_snapshot_meta` |
 | Écart persistant avec Spark sur une clé | événements différents vus par les deux moteurs (par exemple un `event_id` réutilisé pour deux références, déduplication globale chez Spark et par clé chez Flink) | comparer `raw`, `curated` et Kafka pour cette clé ; **le batch fait foi** |
+| Bascule refusée (« accord insuffisant ») | désaccord réel, ou trace incomplète d'un moteur (avant V10 : copie shadow périmée du moteur qui avait été propriétaire) | **conserver la liste avant toute action** : `SELECT agreement, alert_key, owner_active, shadow_active FROM analytics.alert_engine_comparison WHERE alert_type = 'LOW_STOCK' AND agreement <> 'MATCH' ORDER BY 1, 2` ; comparer avec les événements Kafka et `curated` de ces clés ; un démarrage à froid réécrit la trace mais ne corrige aucune cause |
 
 ## Limites connues
 - Seule la règle de stock bas est portée sur Flink.

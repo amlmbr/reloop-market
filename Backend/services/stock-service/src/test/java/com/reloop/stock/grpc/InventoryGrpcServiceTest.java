@@ -33,6 +33,11 @@ import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
 import io.grpc.stub.MetadataUtils;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -185,5 +190,54 @@ class InventoryGrpcServiceTest {
                 .thenReturn(List.of(movement(1))).thenThrow(new DataAccessResourceFailureException("base arrêtée"));
         var stream = stub("analyst").streamStockMovements(request);
         assertEquals(Status.Code.UNAVAILABLE, code(() -> stream.forEachRemaining(m -> { })));
+    }
+
+    // ---- traçabilité : un appel perdu, refusé ou lent laisse une ligne côté serveur, avec l'identifiant de corrélation du client ------------------------------
+    private ListAppender<ILoggingEvent> captureInterceptorLog() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GrpcAuthInterceptor.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.WARN);
+        return appender;
+    }
+
+    private InventoryAvailabilityGrpc.InventoryAvailabilityBlockingStub stubWithCorrelation(String token, String correlation) {
+        Metadata headers = new Metadata();
+        headers.put(GrpcAuthInterceptor.AUTHORIZATION, "Bearer " + token);
+        headers.put(GrpcAuthInterceptor.CORRELATION, correlation);
+        return InventoryAvailabilityGrpc.newBlockingStub(channel).withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
+    }
+
+    @Test
+    void aFailedCallIsLoggedWithItsStatusMethodAndCorrelationIdButAFastSuccessIsNot() {
+        ListAppender<ILoggingEvent> log = captureInterceptorLog();
+        try {
+            when(inventory.availability(List.of(7))).thenReturn(List.of(new AvailabilityResponse(7, 9, "IN_STOCK")));
+            stubWithCorrelation("sales", "req-ok-1").batchGetAvailability(availabilityOf(7));
+            assertEquals(0, log.list.stream().filter(e -> e.getFormattedMessage().contains("req-ok-1")).count(), "un appel rapide et réussi ne journalise rien");
+
+            assertEquals(Status.Code.INVALID_ARGUMENT, code(() -> stubWithCorrelation("sales", "req-bad-2").batchGetAvailability(availabilityOf())));
+            var line = log.list.stream().filter(e -> e.getFormattedMessage().contains("req-bad-2")).findFirst().orElseThrow().getFormattedMessage();
+            org.junit.jupiter.api.Assertions.assertTrue(line.contains("INVALID_ARGUMENT") && line.contains("BatchGetAvailability") && line.contains("durée_ms="), line);
+        } finally {
+            ((Logger) LoggerFactory.getLogger(GrpcAuthInterceptor.class)).detachAppender(log);
+        }
+    }
+
+    @Test
+    void aSlowButSuccessfulCallIsLoggedBeforeItBecomesAClientTimeout() {
+        ListAppender<ILoggingEvent> log = captureInterceptorLog();
+        try {
+            when(inventory.availability(List.of(7))).thenAnswer(invocation -> {
+                Thread.sleep(GrpcAuthInterceptor.SLOW_MILLIS + 150);
+                return List.of(new AvailabilityResponse(7, 9, "IN_STOCK"));
+            });
+            stubWithCorrelation("sales", "req-slow-3").batchGetAvailability(availabilityOf(7));
+            var line = log.list.stream().filter(e -> e.getFormattedMessage().contains("req-slow-3")).findFirst().orElseThrow().getFormattedMessage();
+            org.junit.jupiter.api.Assertions.assertTrue(line.contains("OK") && line.contains("durée_ms="), line);
+        } finally {
+            ((Logger) LoggerFactory.getLogger(GrpcAuthInterceptor.class)).detachAppender(log);
+        }
     }
 }

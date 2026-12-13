@@ -58,9 +58,12 @@ def job_state() -> str:
 
 
 def flink_output() -> dict[str, str]:
-    """Alertes de stock bas actives selon Flink : dans `alerts` s'il est propriétaire de la règle, dans `alerts_shadow` sinon (la base route ; le contenu doit être le même)."""
+    """Alertes de stock bas actives selon Flink : sa trace dans `alerts_shadow` (V10 : tracée même quand Flink est propriétaire) ; propriétaire, elle doit être égale à `alerts`."""
     if owner() == "FLINK":
-        return {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts WHERE alert_type = 'LOW_STOCK' AND active")}
+        official = {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts WHERE alert_type = 'LOW_STOCK' AND active")}
+        traced = {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts_shadow WHERE engine = 'FLINK' AND alert_type = 'LOW_STOCK' AND active")}
+        assert {k: v for k, v in traced.items() if k in official} == official, "la trace de Flink propriétaire doit contenir toutes ses alertes officielles"
+        return official
     return {k: s for k, s in analytics("SELECT alert_key, severity FROM alerts_shadow WHERE engine = 'FLINK' AND alert_type = 'LOW_STOCK' AND active")}
 
 
@@ -152,7 +155,7 @@ def test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_when_spark
         assert flink_delay < 30
         incidents = analytics("SELECT engine FROM alert_incidents WHERE alert_key = %s", (key,))
         assert incidents == [("SPARK",)], "un seul incident, ouvert par le propriétaire de la règle ; le mode shadow n'ouvre rien"
-        assert analytics("SELECT count(*) FROM alerts_shadow WHERE alert_key = %s AND engine = 'SPARK'", (key,))[0][0] == 0, "Spark propriétaire n'écrit pas en shadow"
+        assert analytics("SELECT active FROM alerts_shadow WHERE alert_key = %s AND engine = 'SPARK'", (key,)) == [(True,)], "le propriétaire trace aussi son résultat (V10) : sans incident supplémentaire"
         generate("--scenario", "restock", "--product", str(s["expected"]["low_stock_product"]))
         wait_until(lambda: analytics("SELECT active FROM alerts_shadow WHERE engine = 'FLINK' AND alert_key = %s", (key,)) == [(False,)], 60, interval=0.5, what="résolution vue par Flink")
         wait_until(lambda: analytics("SELECT active FROM alerts WHERE alert_key = %s", (key,)) == [(False,)], 90, interval=1, what="résolution vue par Spark")
