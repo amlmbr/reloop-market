@@ -20,6 +20,7 @@ from deltalake import write_deltalake
 from pyarrow import fs
 
 from conftest import MINIO, analytics, delta, pg_superuser, storage_options, wait_until
+from http_checks import read_json
 from test_weekly_report import RECIPIENT, SCHEDULER, WEEK_ZERO, airflow, api, emails_for, reporting_stack, tokens  # noqa: F401  (fixtures du module de référence)
 
 PROM = "http://127.0.0.1:19090"
@@ -150,11 +151,10 @@ def test_a_real_export_failure_fails_the_task_sends_no_success_email_and_alerts_
         c.commit()
     try:
         r = api("POST", "/v1/reports/weekly-revenue/requests", tokens["admin"], json={"week_start": WEEK_ZERO.isoformat()})
-        assert r.status_code in (200, 202), r.text
-        rid = r.json()["id"]
+        rid = read_json(r, 200, 202)["id"]
 
         def finished():
-            row = next(x for x in api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]).json()["items"] if x["id"] == rid)
+            row = next(x for x in read_json(api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]))["items"] if x["id"] == rid)
             return row if row["status"] in ("DONE", "FAILED") else None
         row = wait_until(finished, 900, interval=10, what="demande terminée (après la reprise automatique de la tâche)")
     finally:
@@ -174,7 +174,7 @@ def test_a_real_export_failure_fails_the_task_sends_no_success_email_and_alerts_
     assert mail[0]["Subject"].startswith("[TECHNIQUE · données]")
 
     again = api("POST", "/v1/reports/weekly-revenue/requests", tokens["admin"], json={"week_start": WEEK_ZERO.isoformat()})
-    rid2 = again.json()["id"]
-    done = wait_until(lambda: next((x for x in api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]).json()["items"] if x["id"] == rid2 and x["status"] in ("DONE", "FAILED")), None),
+    rid2 = read_json(again, 200, 202)["id"]
+    done = wait_until(lambda: next((x for x in read_json(api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]))["items"] if x["id"] == rid2 and x["status"] in ("DONE", "FAILED")), None),
                       600, interval=10, what="même demande rejouée après rétablissement du droit")
     assert done["status"] == "DONE", done

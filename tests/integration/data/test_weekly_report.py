@@ -23,6 +23,7 @@ import httpx
 import pytest
 
 from conftest import GATEWAY, ROOT, delta, kc, pg_connect, pg_superuser, wait_until
+from http_checks import read_json
 
 sys.path.insert(0, str(ROOT / "Backend" / "data" / "airflow" / "dags"))
 from reloop_reporting import definitions, exports, notify, store  # noqa: E402
@@ -73,18 +74,17 @@ def api(method, path, token=None, base=INSIGHTS, **kw):
 
 
 def current_report(token, week: date) -> dict | None:
-    items = api("GET", "/v1/reports/weekly-revenue?page_size=100", token).json()["items"]
+    items = read_json(api("GET", "/v1/reports/weekly-revenue?page_size=100", token))["items"]
     return next((r for r in items if r["week_start"] == week.isoformat()), None)
 
 
 def run_request(token, week: date) -> dict:
     """Passe par le chemin RÉEL : API -> demande enregistrée -> DAG de relève -> DAG du rapport -> Spark. Retourne la demande terminée."""
     r = api("POST", "/v1/reports/weekly-revenue/requests", token, json={"week_start": week.isoformat()})
-    assert r.status_code in (200, 202), r.text
-    rid = r.json()["id"]
+    rid = read_json(r, 200, 202)["id"]
 
     def done():
-        items = api("GET", "/v1/reports/weekly-revenue/requests?limit=50", token).json()["items"]
+        items = read_json(api("GET", "/v1/reports/weekly-revenue/requests?limit=50", token))["items"]
         row = next(x for x in items if x["id"] == rid)
         return row if row["status"] in ("DONE", "FAILED") else None
 
@@ -311,18 +311,18 @@ def test_every_published_amount_equals_an_independent_recalculation(tokens, week
 def test_a_rerun_of_the_same_week_creates_no_duplicate_and_sends_no_new_email(tokens):
     before = current_report(tokens["admin"], WEEK_MAIN)
     emails_before = emails_for(before["week_label"])
-    revisions_before = len(api("GET", "/v1/reports/weekly-revenue?current_only=false&page_size=100", tokens["admin"]).json()["items"])
+    revisions_before = len(read_json(api("GET", "/v1/reports/weekly-revenue?current_only=false&page_size=100", tokens["admin"]))["items"])
     first = api("POST", "/v1/reports/weekly-revenue/requests", tokens["admin"], json={"week_start": WEEK_MAIN.isoformat()})
     second = api("POST", "/v1/reports/weekly-revenue/requests", tokens["admin"], json={"week_start": (WEEK_MAIN + timedelta(days=3)).isoformat()})   # un autre jour de la même semaine
     assert first.status_code == 202 and second.status_code == 200 and second.json()["already_in_flight"] is True and second.json()["id"] == first.json()["id"], \
         "deux demandes simultanées pour la même semaine ne lancent qu'un calcul"
-    done = wait_until(lambda: next((x for x in api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]).json()["items"]
+    done = wait_until(lambda: next((x for x in read_json(api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]))["items"]
                                     if x["id"] == first.json()["id"] and x["status"] in ("DONE", "FAILED")), None), 420, interval=6, what="relance traitée")
     assert done["status"] == "DONE" and done["outcome"] == "UNCHANGED", done
     after = current_report(tokens["admin"], WEEK_MAIN)
     assert (after["id"], after["revision"]) == (before["id"], before["revision"]), "mêmes chiffres : aucune nouvelle révision"
     assert after["last_checked_at"] > before["last_checked_at"], "la relance est tracée (dernière vérification)"
-    assert len(api("GET", "/v1/reports/weekly-revenue?current_only=false&page_size=100", tokens["admin"]).json()["items"]) == revisions_before
+    assert len(read_json(api("GET", "/v1/reports/weekly-revenue?current_only=false&page_size=100", tokens["admin"]))["items"]) == revisions_before
     assert emails_for(before["week_label"]) == emails_before, "aucun e-mail renvoyé pour une relance sans changement"
 
 
@@ -340,7 +340,7 @@ def test_simultaneous_requests_for_one_week_create_exactly_one_request(tokens):
     with pg_superuser() as c:
         assert c.execute("SELECT count(*) FROM analytics.weekly_report_requests WHERE week_start = %s AND status IN ('PENDING', 'RUNNING')", (WEEK_ZERO,)).fetchone()[0] == 1
     rid = ids.pop()
-    wait_until(lambda: next((x for x in api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]).json()["items"] if x["id"] == rid and x["status"] in ("DONE", "FAILED")), None),
+    wait_until(lambda: next((x for x in read_json(api("GET", "/v1/reports/weekly-revenue/requests?limit=50", tokens["admin"]))["items"] if x["id"] == rid and x["status"] in ("DONE", "FAILED")), None),
                420, interval=6, what="demande unique traitée")
 
 
