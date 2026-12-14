@@ -14,10 +14,11 @@ JOB_MANAGER = "reloop-market-flink-jobmanager-1"
 
 
 def counts() -> dict[str, int]:
-    return {"incidents": analytics("SELECT count(*) FROM alert_incidents")[0][0],
-            "open_incidents": analytics("SELECT count(*) FROM alert_incidents WHERE resolved_at IS NULL")[0][0],
-            "events": analytics("SELECT count(*) FROM alert_events")[0][0],
-            "outbox": analytics("SELECT count(*) FROM notification_outbox")[0][0]}
+    """Compteurs de la règle que Flink possède (stock bas) : une règle Spark sans rapport (ex. panier abandonné, qui s'ouvre 30 min après les paniers d'un essai précédent) peut légitimement ouvrir un incident pendant le rejeu et ne doit pas fausser la comparaison. Un doublon de Flink reste détecté."""
+    return {"incidents": analytics("SELECT count(*) FROM alert_incidents WHERE alert_type = 'LOW_STOCK'")[0][0],
+            "open_incidents": analytics("SELECT count(*) FROM alert_incidents WHERE alert_type = 'LOW_STOCK' AND resolved_at IS NULL")[0][0],
+            "events": analytics("SELECT count(*) FROM alert_events e JOIN alert_incidents i ON i.id = e.incident_id WHERE i.alert_type = 'LOW_STOCK'")[0][0],
+            "outbox": analytics("SELECT count(*) FROM notification_outbox o JOIN alert_incidents i ON i.id = o.incident_id WHERE i.alert_type = 'LOW_STOCK'")[0][0]}
 
 
 def test_the_job_manager_loss_replays_from_the_snapshot_without_duplicating_incidents_or_emails():
