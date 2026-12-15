@@ -1,0 +1,145 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.0, pytest-8.4.1, pluggy-1.7.0 -- C:\efrei\Data use case\reloop-market\.venv\Scripts\python.exe
+rootdir: C:\efrei\Data use case\reloop-market
+configfile: pytest.ini
+plugins: anyio-4.16.0, typeguard-4.7.0
+collecting ... collected 113 items
+
+tests/integration/data/test_alert_center.py::test_a_new_condition_opens_one_incident_and_mails_only_the_matching_subscribers PASSED [  0%]
+tests/integration/data/test_alert_center.py::test_a_duplicated_event_opens_no_new_incident_and_sends_no_extra_mail PASSED [  1%]
+tests/integration/data/test_alert_center.py::test_resolution_keeps_the_history_and_a_reappearance_opens_a_new_incident PASSED [  2%]
+tests/integration/data/test_alert_center.py::test_handling_never_changes_the_condition_and_an_override_stays_visible PASSED [  3%]
+tests/integration/data/test_alert_center.py::test_rights_by_role_and_by_type_are_enforced_by_the_api PASSED [  4%]
+tests/integration/data/test_alert_center.py::test_every_human_action_can_be_replayed_without_a_second_effect PASSED [  5%]
+tests/integration/data/test_alert_center.py::test_a_resolved_condition_leaves_nothing_to_treat_but_stays_commentable PASSED [  6%]
+tests/integration/data/test_alert_center.py::test_a_deferral_that_expires_gives_the_incident_back_to_the_team PASSED [  7%]
+tests/integration/data/test_alert_center.py::test_subscriptions_are_admin_only_validated_and_a_deactivated_one_receives_nothing PASSED [  7%]
+tests/integration/data/test_alert_center.py::test_reminders_are_bounded_and_stop_once_the_incident_is_acknowledged PASSED [  8%]
+tests/integration/data/test_alert_center.py::test_an_smtp_outage_neither_blocks_the_engine_nor_loses_the_notification PASSED [  9%]
+tests/integration/data/test_alert_center.py::test_the_team_sees_the_notification_history_with_its_state PASSED [ 10%]
+tests/integration/data/test_alert_center.py::test_the_lifecycle_is_the_same_whichever_engine_writes_the_alert PASSED [ 11%]
+tests/integration/data/test_alert_center.py::test_human_actions_sent_at_once_act_once PASSED [ 12%]
+tests/integration/data/test_alert_center.py::test_the_same_subscription_created_at_once_is_created_once PASSED [ 13%]
+tests/integration/data/test_cart_abandonment.py::test_a_cart_reported_by_the_service_reaches_the_lake_for_a_pseudonymised_customer PASSED [ 14%]
+tests/integration/data/test_cart_abandonment.py::test_only_abandoned_carts_raise_an_alert PASSED [ 15%]
+tests/integration/data/test_cart_abandonment.py::test_the_alert_center_shows_the_incident_to_the_right_roles_with_the_pseudonym_only PASSED [ 15%]
+tests/integration/data/test_cart_abandonment.py::test_an_order_after_the_cart_resolves_that_alert_only PASSED [ 16%]
+tests/integration/data/test_cart_abandonment_lifecycle.py::test_the_whole_life_of_a_cart_alert FAILED [ 17%]
+tests/integration/data/test_cart_abandonment_ordering.py::test_an_older_order_does_not_hide_a_newer_abandoned_cart_but_a_simultaneous_one_closes_it PASSED [ 18%]
+tests/integration/data/test_cart_abandonment_ordering.py::test_the_most_recent_cart_by_event_time_decides_not_the_arrival_order PASSED [ 19%]
+tests/integration/data/test_cart_abandonment_ordering.py::test_a_duplicated_event_is_stored_counted_and_alerted_once PASSED [ 20%]
+tests/integration/data/test_cart_abandonment_ordering.py::test_a_late_or_replayed_event_cannot_reopen_a_resolved_alert PASSED [ 21%]
+tests/integration/data/test_cart_abandonment_restart.py::test_after_a_hard_kill_the_state_is_rebuilt_without_duplicates_and_alerts_stay_correct PASSED [ 22%]
+tests/integration/data/test_flink_alerts.py::test_flink_equals_an_independent_recomputation_from_the_snapshot_and_kafka PASSED [ 23%]
+tests/integration/data/test_flink_alerts.py::test_flink_and_spark_apply_the_same_rule_to_the_same_stock PASSED [ 23%]
+tests/integration/data/test_flink_alerts.py::test_a_new_alert_in_shadow_mode_never_touches_the_incident_center_when_spark_owns_the_rule PASSED [ 24%]
+tests/integration/data/test_flink_alerts.py::test_switching_the_owner_moves_the_writes_and_the_incident_follows_the_new_owner PASSED [ 25%]
+tests/integration/data/test_flink_alerts.py::test_an_engine_that_does_not_own_the_rule_writes_in_shadow_and_cannot_change_ownership PASSED [ 26%]
+tests/integration/data/test_flink_alerts.py::test_the_job_survives_the_loss_of_its_task_manager_without_changing_the_result PASSED [ 27%]
+tests/integration/data/test_flink_alerts.py::test_flink_metrics_are_exposed_to_prometheus PASSED [ 28%]
+tests/integration/data/test_flink_resilience.py::test_the_job_manager_loss_replays_from_the_snapshot_without_duplicating_incidents_or_emails PASSED [ 29%]
+tests/integration/data/test_gateway_chain.py::test_one_public_order_is_traceable_from_the_request_id_to_the_displayed_indicator FAILED [ 30%]
+tests/integration/data/test_http_checks.py::test_the_expected_status_returns_the_body PASSED [ 30%]
+tests/integration/data/test_http_checks.py::test_a_401_says_the_token_expired_without_writing_it PASSED [ 31%]
+tests/integration/data/test_http_checks.py::test_a_403_fails_and_shows_a_still_valid_token PASSED [ 32%]
+tests/integration/data/test_insights_api.py::test_dashboard_endpoints_require_a_token_and_an_internal_role PASSED [ 33%]
+tests/integration/data/test_insights_api.py::test_summary_counts_equal_the_analytics_tables PASSED [ 34%]
+tests/integration/data/test_insights_api.py::test_pipeline_status_exposes_freshness_and_quality_counters PASSED [ 35%]
+tests/integration/data/test_insights_api.py::test_alert_filter_and_validation PASSED [ 36%]
+tests/integration/data/test_insights_api.py::test_sales_series_is_hourly_and_bounded PASSED [ 37%]
+tests/integration/data/test_insights_api.py::test_metrics_endpoint_is_not_reachable_through_the_gateway PASSED [ 38%]
+tests/integration/data/test_lambda_consolidation.py::test_a_late_correction_and_a_replayed_event_are_each_counted_exactly_once PASSED [ 38%]
+tests/integration/data/test_lambda_consolidation.py::test_the_provisional_stock_view_equals_the_full_batch_recompute_from_curated_for_every_key PASSED [ 39%]
+tests/integration/data/test_observability.py::test_every_scrape_target_is_up PASSED [ 40%]
+tests/integration/data/test_observability.py::test_every_dashboard_query_is_valid_promql_and_key_series_exist PASSED [ 41%]
+tests/integration/data/test_observability.py::test_pipeline_lag_is_a_real_number_near_zero_when_the_pipeline_is_healthy PASSED [ 42%]
+tests/integration/data/test_observability.py::test_grafana_has_datasources_dashboards_and_alert_rules PASSED [ 43%]
+tests/integration/data/test_observability.py::test_stopping_a_service_turns_it_down_in_prometheus_and_fires_the_grafana_alert PASSED [ 44%]
+tests/integration/data/test_observability.py::test_a_distributed_trace_crosses_gateway_orders_inventory_and_payment PASSED [ 45%]
+tests/integration/data/test_pipeline.py::test_topics_exist_with_three_partitions PASSED [ 46%]
+tests/integration/data/test_pipeline.py::test_the_four_zones_hold_delta_tables PASSED [ 46%]
+tests/integration/data/test_pipeline.py::test_outbox_is_drained_and_every_event_reaches_curated_exactly_once PASSED [ 47%]
+tests/integration/data/test_pipeline.py::test_raw_zone_keeps_everything_untouched_and_curated_is_a_subset_of_staging PASSED [ 48%]
+tests/integration/data/test_pipeline.py::test_chaos_run_matches_the_expected_counts_exactly PASSED [ 49%]
+tests/integration/data/test_pipeline.py::test_duplicates_are_counted_by_the_pipeline_status PASSED [ 50%]
+tests/integration/data/test_pipeline.py::test_order_peak_raises_a_spike_alert_and_the_minute_window_counts_every_order PASSED [ 51%]
+tests/integration/data/test_pipeline.py::test_payment_decline_burst_raises_a_failure_alert PASSED [ 52%]
+tests/integration/data/test_pipeline.py::test_low_stock_alert_is_raised_then_cleared_by_a_receipt PASSED [ 53%]
+tests/integration/data/test_pipeline.py::test_low_stock_alert_cycle_meets_its_latency_budget PASSED [ 53%]
+tests/integration/data/test_pipeline.py::test_delta_tables_are_kept_compact PASSED [ 54%]
+tests/integration/data/test_pipeline.py::test_stock_rebuilt_from_event_deltas_equals_the_inventory_tables PASSED [ 55%]
+tests/integration/data/test_pipeline.py::test_real_order_flows_through_the_whole_chain_once PASSED [ 56%]
+tests/integration/data/test_pipeline.py::test_hard_kill_of_spark_loses_nothing_and_duplicates_nothing PASSED [ 57%]
+tests/integration/data/test_pipeline.py::test_kafka_outage_does_not_lose_events_the_relay_catches_up PASSED [ 58%]
+tests/integration/data/test_pipeline.py::test_zone_counts_are_consistent_across_raw_staging_and_curated PASSED [ 59%]
+tests/integration/data/test_pipeline.py::test_time_travel_reads_an_earlier_version_of_curated PASSED [ 60%]
+tests/integration/data/test_pipeline.py::test_batch_reconciliation_explains_every_streaming_difference PASSED [ 61%]
+tests/integration/data/test_pseudonymisation.py::test_raw_is_the_restricted_untouched_copy_while_staging_curated_and_quarantine_hold_codes PASSED [ 61%]
+tests/integration/data/test_pseudonymisation.py::test_the_same_customer_keeps_the_same_code_in_every_zone_and_two_customers_differ PASSED [ 62%]
+tests/integration/data/test_pseudonymisation.py::test_analytic_links_survive_orders_per_customer_and_distinct_customers PASSED [ 63%]
+tests/integration/data/test_pseudonymisation.py::test_no_personal_value_exists_in_any_curated_staging_or_consumption_table PASSED [ 64%]
+tests/integration/data/test_pseudonymisation.py::test_the_pipeline_refuses_to_start_without_the_key_instead_of_writing_in_clear PASSED [ 65%]
+tests/integration/data/test_pseudonymisation.py::test_the_key_is_only_in_the_environment_never_in_the_image_or_the_repository PASSED [ 66%]
+tests/integration/data/test_pseudonymisation.py::test_reidentification_works_with_the_key_and_fails_with_another_one PASSED [ 67%]
+tests/integration/data/test_repair_events.py::test_unit_and_repair_events_reach_curated_and_none_is_quarantined PASSED [ 68%]
+tests/integration/data/test_rule_ownership.py::test_every_known_rule_has_an_explicit_owner_and_the_current_engine_is_eligible PASSED [ 69%]
+tests/integration/data/test_rule_ownership.py::test_a_rule_without_explicit_owner_or_with_an_engine_that_does_not_produce_it_cannot_switch PASSED [ 69%]
+tests/integration/data/test_rule_ownership.py::test_disagreement_between_engines_blocks_the_switch_but_never_the_return_to_the_fallback PASSED [ 70%]
+tests/integration/data/test_rule_ownership.py::test_engines_cannot_edit_ownership_and_only_read_it PASSED [ 71%]
+tests/integration/data/test_technical_alerts.py::test_the_worker_and_airflow_are_observed_and_every_rule_is_a_routed_technical_alert PASSED [ 72%]
+tests/integration/data/test_technical_alerts.py::test_a_stopped_worker_keeps_business_notifications_queued_and_alerts_the_platform_team PASSED [ 73%]
+tests/integration/data/test_wait_until.py::test_a_condition_that_never_comes_true_times_out_at_the_given_delay PASSED [ 74%]
+tests/integration/data/test_wait_until.py::test_a_suspension_of_the_host_is_not_counted_against_the_delay PASSED [ 75%]
+tests/integration/data/test_wait_until.py::test_a_suspension_does_not_hide_a_condition_that_is_still_false_after_the_full_delay PASSED [ 76%]
+tests/integration/data/test_wait_until.py::test_a_slow_check_is_not_taken_for_a_suspension PASSED [ 76%]
+tests/integration/data/test_wait_until.py::test_the_credit_for_suspensions_is_capped_so_the_wait_can_never_be_endless PASSED [ 77%]
+tests/integration/data/test_wait_until.py::test_a_blocked_service_while_the_host_is_awake_gets_no_credit_at_all PASSED [ 78%]
+tests/integration/data/test_warehouse_saturation.py::test_the_exact_boundary_the_lifecycle_duplicates_ordering_and_reappearance PASSED [ 79%]
+tests/integration/data/test_warehouse_saturation.py::test_rights_by_role_and_the_logistics_team_can_handle_it PASSED [ 80%]
+tests/integration/data/test_warehouse_saturation.py::test_events_without_a_warehouse_state_never_raise_or_clear_a_saturation PASSED [ 81%]
+tests/integration/data/test_warehouse_saturation.py::test_real_stock_movements_carry_the_warehouse_state_and_it_equals_the_domain_view PASSED [ 82%]
+tests/integration/data/test_weekly_report.py::test_the_weekly_dag_is_scheduled_monday_0800_paris_and_survives_both_clock_changes PASSED [ 83%]
+tests/integration/data/test_weekly_report.py::test_a_failed_quality_or_export_step_can_never_be_followed_by_a_success_email PASSED [ 84%]
+tests/integration/data/test_weekly_report.py::test_the_dag_period_is_the_civil_week_not_the_airflow_interval PASSED [ 84%]
+tests/integration/data/test_weekly_report.py::test_roles_and_inputs_are_enforced PASSED [ 85%]
+tests/integration/data/test_weekly_report.py::test_the_gateway_exposes_the_reports_to_the_right_roles PASSED [ 86%]
+tests/integration/data/test_weekly_report.py::test_a_week_with_no_activity_gives_a_valid_zero_report_without_undefined_values PASSED [ 87%]
+tests/integration/data/test_weekly_report.py::test_every_published_amount_equals_an_independent_recalculation[week0] PASSED [ 88%]
+tests/integration/data/test_weekly_report.py::test_every_published_amount_equals_an_independent_recalculation[week1] PASSED [ 89%]
+tests/integration/data/test_weekly_report.py::test_a_rerun_of_the_same_week_creates_no_duplicate_and_sends_no_new_email PASSED [ 90%]
+tests/integration/data/test_weekly_report.py::test_simultaneous_requests_for_one_week_create_exactly_one_request PASSED [ 91%]
+tests/integration/data/test_weekly_report.py::test_the_downloaded_exports_are_the_stored_ones_and_are_readable PASSED [ 92%]
+tests/integration/data/test_weekly_report.py::test_the_recipients_and_delivery_states_are_visible_to_the_administration_only PASSED [ 92%]
+tests/integration/data/test_weekly_report.py::test_the_publication_creates_then_keeps_then_revises PASSED [ 93%]
+tests/integration/data/test_weekly_report.py::test_concurrent_publications_of_the_same_week_never_create_a_silent_duplicate PASSED [ 94%]
+tests/integration/data/test_weekly_report.py::test_the_database_refuses_inconsistent_reports PASSED [ 95%]
+tests/integration/data/test_weekly_report.py::test_one_email_per_revision_and_recipient_with_retry_after_failure_and_no_resend PASSED [ 96%]
+tests/integration/data/test_weekly_report.py::test_without_recipients_nothing_is_sent_and_the_state_says_so PASSED [ 97%]
+tests/integration/data/test_weekly_report.py::test_a_real_transport_refuses_demonstration_addresses_and_requires_a_configured_server PASSED [ 98%]
+tests/integration/data/test_weekly_report_incidents.py::test_a_late_payment_revises_the_published_report_end_to_end_and_notifies_once PASSED [ 99%]
+tests/integration/data/test_weekly_report_incidents.py::test_a_real_export_failure_fails_the_task_sends_no_success_email_and_alerts_the_data_team PASSED [100%]
+
+================================== FAILURES ===================================
+_____________________ test_the_whole_life_of_a_cart_alert _____________________
+tests\integration\data\test_cart_abandonment_lifecycle.py:106: in test_the_whole_life_of_a_cart_alert
+    assert r.status_code == 200 and r.json()["handling"] == "ACKNOWLEDGED" and r.json()["condition"] == "ACTIVE"
+E   assert (401 == 200)
+E    +  where 401 = <Response [401 Unauthorized]>.status_code
+_ test_one_public_order_is_traceable_from_the_request_id_to_the_displayed_indicator _
+tests\integration\data\test_gateway_chain.py:43: in test_one_public_order_is_traceable_from_the_request_id_to_the_displayed_indicator
+    assert r.status_code == 201 and r.json()["status"] == "PAID"
+E   AssertionError: assert (201 == 201 and 'PAYMENT_PENDING' == 'PAID'
+E    +  where 201 = <Response [201 ]>.status_code
+E     
+E     - PAID
+E     + PAYMENT_PENDING)
+============================== warnings summary ===============================
+tests/integration/data/test_weekly_report.py::test_one_email_per_revision_and_recipient_with_retry_after_failure_and_no_resend
+  C:\efrei\Data use case\reloop-market\.venv\Lib\site-packages\reportlab\lib\rl_safe_eval.py:12: DeprecationWarning: ast.NameConstant is deprecated and will be removed in Python 3.14; use ast.Constant instead
+    haveNameConstant = hasattr(ast,'NameConstant')
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/integration/data/test_cart_abandonment_lifecycle.py::test_the_whole_life_of_a_cart_alert
+FAILED tests/integration/data/test_gateway_chain.py::test_one_public_order_is_traceable_from_the_request_id_to_the_displayed_indicator
+=========== 2 failed, 111 passed, 1 warning in 42194.64s (11:43:14) ===========

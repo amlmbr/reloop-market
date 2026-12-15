@@ -1,0 +1,5 @@
+Réglages d'alimentation du plan actif (Utilisation normale, SCHEME_BALANCED), relevés le 2026-12-15 avant la passe maîtrisée.
+Valeurs : 0 = ne rien faire, 1 = mettre en veille.
+Avant (secteur / batterie) : fermeture du capot 1 / 1 ; bouton d'alimentation 1 / 1 ; bouton de veille 1 / 1 ; veille après inactivité : jamais / jamais.
+Changement prévu (accord de l'utilisateur, sur secteur seulement) : capot 0, bouton d'alimentation 0, bouton de veille 0.
+Rétablissement : powercfg /setacvalueindex SCHEME_CURRENT SUB_BUTTONS LIDACTION 1 ; PBUTTONACTION 1 ; SBUTTONACTION 1 ; powercfg /setactive SCHEME_CURRENT

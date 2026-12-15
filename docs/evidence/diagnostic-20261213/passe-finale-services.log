@@ -1,0 +1,20 @@
+........................................................................ [ 13%]
+........................................................................ [ 27%]
+........................................................................ [ 40%]
+........................................................................ [ 54%]
+........................................................................ [ 67%]
+........................................................................ [ 81%]
+........................................................................ [ 94%]
+..................ssssssssss                                             [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:75: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:89: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:98: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:105: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:112: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:120: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:130: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:140: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:146: faux serveur Stripe absent (profil stripe-stub)
+SKIPPED [1] tests\integration\services\test_stripe_flow.py:165: faux serveur Stripe absent (profil stripe-stub)
+522 passed, 10 skipped in 1989.63s (0:33:09)

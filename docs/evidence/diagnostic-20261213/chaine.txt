@@ -1,0 +1,23 @@
+=== db début 13:39:11Z
+=== db fin 13:40:30Z code=0 : 151 passed in 77.70s (0:01:17)
+=== services début 13:40:30Z
+=== services fin 14:13:42Z code=0 : 522 passed, 10 skipped in 1989.63s (0:33:09)
+=== repairs début 14:13:42Z
+=== repairs fin 14:28:22Z code=0 : 81 passed in 877.03s (0:14:37)
+=== data début 14:28:22Z
+=== data (relance sur 68a0254) début 14:38:32Z ; l'essai précédent (a2b230d) a été arrêté volontairement après 8 min (19 tests passés) pour intégrer le plafond de wait_until
+=== data fin 01:31:49Z code=0 : 2 failed, 108 passed, 1 warning in 39195.59s (10:53:15)
+=== data (passe sur 68a0254 : 2 échecs, dont une veille de 9 h 52 du poste à 16:38 locale ; voir passe-data-68a0254-2-echecs-apres-veille.log) ; relance complète sur 3ddacd3 début 01:35Z le 2026-12-14
+=== data sur 3ddacd3 (début 01:35Z le 2026-12-14) : INTERROMPUE par un arrêt brutal du poste après 88 tests (86 réussis, 2 échecs sans détail conservé) ; pas de résultat de passe
+=== ciblés après redémarrage (http_checks, wait_until, saturation) : 13 passed
+=== data (passe complète maîtrisée) sur 2e932b3 début 2026-12-14T23:41Z
+=== data fin 2026-12-15T11:24Z code=1 : =========== 2 failed, 111 passed, 1 warning in 42194.64s (11:43:14) ===========
+=== data sur 2e932b3 (début 2026-12-14T23:41Z, fin 2026-12-15T11:24Z) : 2 failed, 111 passed ; INVALIDÉE par une veille du poste de 10 h 32 (00:48 -> 11:20 locale, capot/bouton : réglages = veille). Journaux : passe-data-2e932b3-invalidee-par-veille*.log
+=== reproduction 401 jeton expiré : HTTP 401 « jeton invalide ou expiré » 45 s après l'expiration (expiration-jeton-401.log)
+=== réglages capot/boutons mis sur « ne rien faire » (secteur) le 2026-12-15T12:58Z ; valeurs initiales conservées ; à restaurer à la fin des scénarios navigateur
+=== data (passe maîtrisée) sur 2eb6999 début 2026-12-15T12:58Z
+=== data fin 2026-12-15T14:04Z code=0 : ================= 116 passed, 1 warning in 3908.32s (1:05:08) =================
+=== navigateur (customer-cart-activity, customer-offers ; admin-alerts, admin-weekly-report) sur 2eb6999, bundles web du 2026-12-12 (sources Frontend inchangées depuis 3b97c25) début 2026-12-15T14:04Z
+=== navigateur customer fin 2026-12-15T14:06Z code=0 :   5 passed (2.2m) 
+=== navigateur admin fin 2026-12-15T14:10Z code=0 :   11 passed (3.1m) 
+=== réglages capot/boutons restaurés (1/1/1 sur secteur) le 2026-12-15T14:10Z ; aucune restauration en attente

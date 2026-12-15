@@ -1,0 +1,3 @@
+durée de vie du jeton : 900 s
+avant expiration : HTTP 200 ; jeton valable encore 898 s ; www-authenticate=- ; corps={"items":[{"id":13742,"reference":"ALERT-13742","alert_key":"LOW_STOCK:13724:3","type":"LOW_STOCK","severity":"CRITICAL","subject":"13724/3","message":"Référence 13724, entrepôt 3 : 0 unité(s) disponi
+après expiration : HTTP 401 ; jeton expiré depuis 45 s ; www-authenticate=Bearer <masqué>"invalid_token" ; corps={"status":401,"code":"UNAUTHENTICATED","title":"jeton invalide ou expiré","correlation_id":"9bd87e42-de5c-4674-b266-c40cd27a5f99"}

@@ -1,0 +1,24 @@
+
+> reloop-market@1.0.0 e2e
+> npm test --workspace @reloop/e2e admin-alerts admin-weekly-report --project=admin
+
+
+> @reloop/e2e@1.0.0 test
+> node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test admin-alerts admin-weekly-report
+
+
+Running 11 tests using 1 worker
+
+  ok  1 [admin] › specs\admin-alerts.spec.ts:25:1 › la logistique traite une alerte de stock : acquitter ne répare rien, affecter, commenter, différer ; la résolution du moteur conserve tout (8.6s)
+  ok  2 [admin] › specs\admin-alerts.spec.ts:63:1 › l'administration écarte une alerte dont la condition est active : elle reste visible, marquée, avec son motif ; abonnement d'équipe créé depuis l'écran (5.4s)
+  ok  3 [admin] › specs\admin-alerts.spec.ts:89:1 › droits : l'analyste lit sans agir, la logistique ne voit pas les paiements, le commercial n'a pas le centre d'alertes (12.3s)
+  ok  4 [admin] › specs\admin-alerts.spec.ts:111:1 › téléphone : le centre d'alertes reste utilisable sans débordement (4.8s)
+  ok  5 [admin] › specs\admin-alerts.spec.ts:122:1 › « panier abandonné » (ADR-039) : l'administration voit le type, aucun lien d'objet inventé, acquitter ne répare rien ; la logistique ne le voit pas (8.2s)
+  ok  6 [admin] › specs\admin-weekly-report.spec.ts:18:1 › l'administration consulte un rapport hebdomadaire : chiffres, comparaison, qualité, conventions, notifications et exports (3.3s)
+  ok  7 [admin] › specs\admin-weekly-report.spec.ts:40:1 › l'écran affiche exactement les montants stockés (il ne calcule rien) (4.4s)
+  ok  8 [admin] › specs\admin-weekly-report.spec.ts:52:1 › l'analyse lit et télécharge mais ne relance pas et ne voit ni adresses ni états d'envoi (3.1s)
+  ok  9 [admin] › specs\admin-weekly-report.spec.ts:61:1 › les autres rôles n'ont pas l'onglet du chiffre d'affaires (2.7s)
+  ok 10 [admin] › specs\admin-weekly-report.spec.ts:66:1 › une relance autorisée est enregistrée, suivie, puis résolue sans doublon ni révision inutile (1.5m)
+  ok 11 [admin] › specs\admin-weekly-report.spec.ts:83:1 › téléphone : le rapport hebdomadaire reste lisible sans débordement horizontal (3.7s)
+
+  11 passed (3.1m)
