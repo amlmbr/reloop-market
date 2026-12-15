@@ -2,7 +2,8 @@
 
   - un contrôleur / routeur / résolveur GraphQL ne contient aucune requête SQL et n'importe pas le dépôt de données ;
   - un service métier Python n'importe pas le cadre HTTP (FastAPI, Starlette) ;
-  - en Java, controller/ et service/ n'utilisent pas JdbcClient (le SQL est dans repository/) ; le module partagé reloop-common (infrastructure d'idempotence et d'outbox) en est exempté ;
+  - en Java, controller/ et service/ n'utilisent pas JdbcClient (le SQL est dans repository/) ; depuis l'ADR-040 aucun module Java ne l'utilise plus (JPA / Hibernate) ;
+  - en Java, une entité JPA (@Entity) vit dans entity/ et n'est jamais importée par un contrôleur (l'API ne renvoie que des DTO) ; Hibernate ne modifie jamais le schéma (ddl-auto = none) ;
   - le nom du paquet Java suit le chemin du fichier (com.reloop.<domaine>…) et plus aucune trace de l'ancien paquet fr.efrei.reloop.
 Le test lit les sources : aucun service n'a besoin de tourner.
 """
@@ -66,6 +67,34 @@ def test_java_controllers_and_services_hold_no_sql(module):
             if "JdbcClient" in text or "jdbc.sql(" in text or "import com.reloop." in text and ".repository." in text and layer == "controller":
                 bad.append(f.relative_to(ROOT).as_posix())
     assert not bad, f"SQL ou dépôt dans la mauvaise couche : {bad}"
+
+
+@pytest.mark.parametrize("module", JAVA_MODULES)
+def test_java_controllers_never_see_a_jpa_entity(module):
+    base = ROOT / "Backend" / "services" / module / "src" / "main" / "java"
+    bad = [f.relative_to(ROOT).as_posix() for f in sorted(base.rglob("controller/*.java")) if re.search(r"^import com\.reloop\.[\w.]*\.entity\.", f.read_text(encoding="utf-8"), re.M)]
+    assert not bad, f"un contrôleur importe une entité JPA (il ne doit voir que des DTO) : {bad}"
+
+
+@pytest.mark.parametrize("module", ["reloop-common"] + JAVA_MODULES)
+def test_java_entities_live_in_the_entity_package_and_jdbc_is_gone(module):
+    base = ROOT / "Backend" / "services" / module / "src" / "main" / "java"
+    misplaced, jdbc = [], []
+    for f in sorted(base.rglob("*.java")):
+        text = f.read_text(encoding="utf-8")
+        if re.search(r"^@Entity\b", text, re.M) and f.parent.name != "entity":
+            misplaced.append(f.relative_to(ROOT).as_posix())
+        if "JdbcClient" in text or "JdbcTemplate" in text:
+            jdbc.append(f.relative_to(ROOT).as_posix())
+    assert not misplaced, f"@Entity hors du paquet entity : {misplaced}"
+    assert not jdbc, f"accès JDBC direct : l'accès aux données passe par les dépôts Spring Data JPA (ADR-040) : {jdbc}"
+
+
+@pytest.mark.parametrize("module", JAVA_MODULES)
+def test_hibernate_never_changes_the_schema(module):
+    yml = (ROOT / "Backend" / "services" / module / "src" / "main" / "resources" / "application.yml").read_text(encoding="utf-8")
+    assert re.search(r"ddl-auto:\s*none\b", yml), "spring.jpa.hibernate.ddl-auto doit rester « none » : le schéma appartient aux migrations Flyway"
+    assert re.search(r"open-in-view:\s*false\b", yml), "spring.jpa.open-in-view doit rester « false » : une session par transaction, jamais par requête"
 
 
 @pytest.mark.parametrize("module", ["reloop-common"] + JAVA_MODULES)

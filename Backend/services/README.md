@@ -9,7 +9,7 @@ Tous les services sont ici, **y compris les services innovants** (`repairs-servi
 | [`orders-service`](orders-service/README.md) | Java 21, Spring Boot | schéma `orders` | commandes, saga (réserver, payer, compenser), annulation, **livraisons et livreurs**, idempotence, outbox |
 | [`stock-service`](stock-service/README.md) | Java 21, Spring Boot | schéma `inventory` | stock, entrepôts (capacité, saturation), réservations atomiques, exemplaires traçables (**A2**), gRPC |
 | [`payment-service`](payment-service/README.md) | Java 21, Spring Boot | schéma `payments` | paiement et remboursement **simulés ou Stripe en mode test** (aucun paiement réel) |
-| [`reloop-common`](reloop-common/README.md) | Java (bibliothèque) | aucune | erreurs Problem, corrélation, sécurité JWT, idempotence, outbox |
+| [`reloop-common`](reloop-common/README.md) | Java (bibliothèque) | aucune (entités `OutboxEvent` et `IdempotencyKey` mappées sur les tables de chaque schéma) | erreurs Problem, corrélation, sécurité JWT, idempotence, outbox |
 | [`catalog-service`](catalog-service/README.md) | Python, FastAPI + GraphQL | MongoDB `reloop_catalog` | catalogue et CRUD GraphQL |
 | [`insights-service`](insights-service/README.md) | Python, FastAPI + worker | schéma `analytics` | indicateurs, **centre d'alertes**, abonnements et e-mails d'équipe, **rapport hebdomadaire** |
 | [`repairs-service`](repairs-service/README.md) | Python 3.12, FastAPI | schéma `repairs` | **innovation** : **A1** demandes de réparation (besoin par pièce) · **A3** rapprochement expliqué · **A4** recommandations · **A5** plan d'achats · **A8** prévision |
@@ -20,6 +20,6 @@ Composants de données (README dans chaque dossier de `Backend/data/`) : [`airfl
 Les fiches A1 à A10 (besoin, statut réel, preuves, limites) sont dans [`docs/innovations/`](../../docs/innovations/README.md). **A7 et A10 sont prévus, non développés.** Azure Foundry (A6) n'a jamais été exécuté.
 
 Structure d'un service Python : `app/` (`main.py`, `routers/`, `schemas/`, `services/`, `clients/`, `repositories/`, `models/`, `security/`, `core/`, `exceptions/`), `alembic/` ou `db/migration/`, `tests/`, `requirements.txt`, `Dockerfile`, `.env.example`.
-Structure d'un service Java : `src/main/java/.../` (`controller/`, `dto/`, `service/`, `client/`, `repository/`, `entity/`, `mapper/`, `security/`, `config/`, `exception/`), `src/main/resources/` (`application.yml`, `db/migration/`), `src/test/java/`.
+Structure d'un service Java (Spring Data JPA + Lombok, [ADR-040](../../docs/adr/ADR-040-couches-jpa-et-lombok.md), [détail](../../docs/architecture/structure-java-jpa.md)) : `src/main/java/.../` (`controller/`, `dto/`, `service/` = interface + `…Impl`, `client/`, `repository/` = `JpaRepository`, `entity/` = `@Entity`, `mapper/`, `security/`, `config/`, `exception/` — seulement ceux qui contiennent du code), `src/main/resources/` (`application.yml`, `db/migration/`), `src/test/java/`.
 Règles : un service ne lit jamais les tables d'un autre (il appelle son API) ; migrations jamais modifiées après application ; rôle SQL dédié.
 Tests d'un service seul : `cd Backend/services/repairs-service && ../../../.venv/Scripts/python -m pytest -q`. Liens entre services : `docs/architecture/services-overview.md`.

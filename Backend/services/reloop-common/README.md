@@ -20,3 +20,6 @@ python scripts/maven_test.py reloop-common      # tests de la bibliothèque seul
 ```
 
 Voir ADR-006 (idempotence, outbox), ADR-012 (structure des services).
+
+## Structure du code (JPA, ADR-040)
+`entity/` (`OutboxEvent`, `IdempotencyKey` : tables présentes dans le schéma de chaque service), `repository/` (`OutboxEventRepository`, `IdempotencyKeyRepository` ; l'insertion de clé d'idempotence reste `INSERT … ON CONFLICT DO NOTHING`, arbitre atomique), `event/OutboxWriter`, `service/IdempotencyService`. Chaque service déclare le scan (`@EntityScan("com.reloop")`, `@EnableJpaRepositories("com.reloop")`). Tests d'intégration sur base jetable : `src/test/java/com/reloop/common/persistence`.

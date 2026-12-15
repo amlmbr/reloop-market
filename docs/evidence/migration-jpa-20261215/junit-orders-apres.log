@@ -1,0 +1,259 @@
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+CREATE DATABASE
+CREATE DATABASE
+ALTER DATABASE
+ALTER DATABASE
+REVOKE
+REVOKE
+GRANT
+GRANT
+You are now connected to database "reloop" as user "postgres".
+REVOKE
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+REVOKE
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+GRANT
+GRANT
+GRANT
+REVOKE
+[sandbox] supprimée
+[sandbox] migrations orders appliquées
+[sandbox] migrations inventory appliquées
+[sandbox] migrations payments appliquées
+[sandbox] prête : jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop (réseau reloop-jpa-sandbox, rôles *_svc, mot de passe jetable)
+[java] docker run --network reloop-jpa-sandbox -e RELOOP_IT_DB_URL=jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop --rm -v … mvn test
+Certificate was added to keystore
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] ReLoop Market - services Java                                      [pom]
+[INFO] reloop-common (sécurité OIDC, erreurs, idempotence, outbox)        [jar]
+[INFO] orders-service                                                     [jar]
+[INFO] 
+[INFO] ---------------------< com.reloop:reloop-services >---------------------
+[INFO] Building ReLoop Market - services Java 1.0.0                       [1/3]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] ----------------------< com.reloop:reloop-common >----------------------
+[INFO] Building reloop-common (sécurité OIDC, erreurs, idempotence, outbox) 1.0.0 [2/3]
+[INFO]   from reloop-common/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ reloop-common ---
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/main/resources
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ reloop-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ reloop-common ---
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ reloop-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ reloop-common ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.common.exception.ProblemsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.447 s -- in com.reloop.common.exception.ProblemsTest
+[INFO] Running com.reloop.common.persistence.OutboxAndIdempotencyIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-15T12:30:52.577Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : Starting OutboxAndIdempotencyIntegrationTest using Java 21.0.12.1 with PID 121 (started by root in /w/reloop-common)
+2026-12-15T12:30:52.587Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-15T12:30:54.382Z  INFO 121 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-15T12:30:55.014Z  INFO 121 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 590 ms. Found 2 JPA repository interfaces.
+2026-12-15T12:30:57.885Z  INFO 121 --- [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-15T12:30:58.319Z  INFO 121 --- [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-15T12:31:01.111Z  INFO 121 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-15T12:31:01.272Z  INFO 121 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-15T12:31:01.764Z  INFO 121 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@6d5de79a
+2026-12-15T12:31:01.775Z  INFO 121 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-15T12:31:02.121Z  INFO 121 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 16.6
+	Default catalog/schema: reloop/payments
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-15T12:31:06.945Z  INFO 121 --- [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-15T12:31:07.127Z  INFO 121 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-15T12:31:07.381Z  INFO 121 --- [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-15T12:31:13.629Z  INFO 121 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-15T12:31:13.973Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : Started OutboxAndIdempotencyIntegrationTest in 22.281 seconds (process running for 25.53)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.52 s -- in com.reloop.common.persistence.OutboxAndIdempotencyIntegrationTest
+[INFO] Running com.reloop.common.security.ProblemAuthHandlersTest
+2026-12-15T12:31:15.945Z  WARN 121 --- [           main] reloop.audit                             : refus 403 GET /v1/payments sub=? roles=[]
+2026-12-15T12:31:15.979Z  WARN 121 --- [           main] reloop.audit                             : refus 403 POST /v1/orders sub=user-42 roles=[ROLE_analyst]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.053 s -- in com.reloop.common.security.ProblemAuthHandlersTest
+[INFO] Running com.reloop.common.security.ReloopSecurityPropertiesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.reloop.common.security.ReloopSecurityPropertiesTest
+[INFO] Running com.reloop.common.service.IdempotencyServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.019 s -- in com.reloop.common.service.IdempotencyServiceTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] ---------------------< com.reloop:orders-service >----------------------
+[INFO] Building orders-service 1.0.0                                      [3/3]
+[INFO]   from orders-service/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ orders-service ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 4 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ orders-service ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 101 source files with javac [debug parameters release 21] to target/classes
+[INFO] /w/orders-service/src/main/java/com/reloop/orders/mapper/DeliveryMapper.java: /w/orders-service/src/main/java/com/reloop/orders/mapper/DeliveryMapper.java uses or overrides a deprecated API.
+[INFO] /w/orders-service/src/main/java/com/reloop/orders/mapper/DeliveryMapper.java: Recompile with -Xlint:deprecation for details.
+[INFO] /w/orders-service/src/main/java/com/reloop/orders/service/DeliveryServiceImpl.java: /w/orders-service/src/main/java/com/reloop/orders/service/DeliveryServiceImpl.java uses unchecked or unsafe operations.
+[INFO] /w/orders-service/src/main/java/com/reloop/orders/service/DeliveryServiceImpl.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ orders-service ---
+[INFO] skip non existing resourceDirectory /w/orders-service/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ orders-service ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 8 source files with javac [debug parameters release 21] to target/test-classes
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ orders-service ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.orders.mapper.OrderMapperTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in com.reloop.orders.mapper.OrderMapperTest
+[INFO] Running com.reloop.orders.persistence.OrdersServiceIntegrationTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 57.14 s -- in com.reloop.orders.persistence.OrdersServiceIntegrationTest
+[INFO] Running com.reloop.orders.security.CallerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in com.reloop.orders.security.CallerTest
+[INFO] Running com.reloop.orders.service.CartServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in com.reloop.orders.service.CartServiceTest
+[INFO] Running com.reloop.orders.service.DeliveryStateMachineTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.reloop.orders.service.DeliveryStateMachineTest
+[INFO] Running com.reloop.orders.service.OfferPricingTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.012 s -- in com.reloop.orders.service.OfferPricingTest
+[INFO] Running com.reloop.orders.service.ShipmentTrackingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.034 s -- in com.reloop.orders.service.ShipmentTrackingTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for ReLoop Market - services Java 1.0.0:
+[INFO] 
+[INFO] ReLoop Market - services Java ...................... SUCCESS [  0.002 s]
+[INFO] reloop-common (sécurité OIDC, erreurs, idempotence, outbox) SUCCESS [ 30.499 s]
+[INFO] orders-service ..................................... SUCCESS [01:30 min]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:01 min
+[INFO] Finished at: 2026-12-15T12:32:46Z
+[INFO] ------------------------------------------------------------------------
+EXIT 0

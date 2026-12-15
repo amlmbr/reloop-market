@@ -1,6 +1,6 @@
 # ADR-012 — Structure des services : paquets `com.reloop.<domaine>` et couches explicites
 
-**Statut** : acceptée — **implémentée et vérifiée le 2026-11-20** — **Volet** : 3 (plateforme et API) — **Sources** : supports `Market_decoupage_microservices` (diapositives 4 à 7), dépôt de référence `amlmbr/GestionSurveillance` (arborescence observée : `controllers`, `dto`, `entity`, `repo`, `sec`, `services`)
+**Statut** : acceptée — **implémentée et vérifiée le 2026-11-20** — **option C remplacée en partie par l'[ADR-040](ADR-040-couches-jpa-et-lombok.md) (2026-12-15) : JPA, interfaces de service, `entity/` et `mapper/` généralisés ; le reste (paquets, couches, Python) reste valable** — **Volet** : 3 (plateforme et API) — **Sources** : supports `Market_decoupage_microservices` (diapositives 4 à 7), dépôt de référence `amlmbr/GestionSurveillance` (arborescence observée : `controllers`, `dto`, `entity`, `repo`, `sec`, `services`)
 
 ## Contexte
 Avant la refonte, chaque service Java était plat (`fr.efrei.reloop.orders` : un `Dto.java` de 12 enregistrements imbriqués, un `OrderService` mêlant règles métier et SQL, des classes `Routes`) et chaque service Python regroupait tout dans `main.py` (467 lignes de cas d'usage et de SQL dans `service.py`). Un lecteur (ou le jury) ne retrouvait pas facilement « où est le code qui s'exécute ». Le sujet demande des responsabilités visibles : controller, service, repository, dto.

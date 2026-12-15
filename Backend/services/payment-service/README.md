@@ -31,3 +31,7 @@ python scripts/maven_test.py payment-service
 
 ## Voir aussi
 ADR-030 (Stripe, mode test), `docs/runbooks/paiement-stripe-test.md`.
+
+## Structure du code (JPA, ADR-040)
+`com.reloop.payment` : `controller/` → `service/` (`PaymentService` + `PaymentServiceImpl`) → `repository/` (`PaymentRepository`, verrou de ligne par commande) → `entity/` (`Payment` racine d'agrégat, `PaymentAttempt`) ; `client/` (`StripeGateway`, mode test), `security/` (signature des webhooks, droits), `mapper/`, `dto/`, `config/`.
+Un paiement par commande (`UNIQUE order_id`), une seule tentative réussie par paiement (index unique), événement d'outbox dans la même transaction. Tests d'intégration sur base jetable : `src/test/java/com/reloop/payment/persistence` (succès, refus puis nouvelle tentative explicite, résultat inconnu résolu, remboursement rejouable, 6 demandes simultanées = un seul paiement). Détail : `docs/architecture/structure-java-jpa.md`.

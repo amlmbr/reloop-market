@@ -41,3 +41,7 @@ python scripts/maven_test.py orders-service                        # tests Java,
 
 ## Voir aussi
 ADR-006 (saga, idempotence, outbox), ADR-028 et ADR-031 (livraison), ADR-026 (remises), `docs/runbooks/services.md`.
+
+## Structure du code (JPA, ADR-040)
+`com.reloop.orders` : `controller/` (5 contrôleurs minces) → `service/` (interfaces `OrderService`, `OrderSagaService`, `DeliveryService`, `CustomerService`, `OfferService`, `CartService`, `PricingService` + `…Impl`) → `repository/` (12 `JpaRepository`) → `entity/` (11 `@Entity`) ; `client/` (stock, paiement, catalogue : jeton de service, délais, corrélation, résilience) ; `mapper/`, `dto/` (33 `record`), `security/`, `exception/`.
+Les écritures atomiques restent du SQL explicite dans les dépôts : saga en compare-and-set sur la version (échéances sur l'horloge de la base), transitions de livraison gardées par l'état attendu, évènements `ON CONFLICT DO NOTHING`, ticket par `INSERT … SELECT`, publication d'offres sous verrou de table. Transactions : programmatiques autour de la saga (aucune transaction ouverte pendant un appel HTTP), `@Transactional` ailleurs. Tests d'intégration sur base jetable : `Backend/services/orders-service/src/test/java/com/reloop/orders/persistence`. Détail : `docs/architecture/structure-java-jpa.md`.

@@ -33,3 +33,7 @@ python scripts/maven_test.py stock-service
 
 ## Voir aussi
 ADR-017 (réceptions), ADR-021 (gRPC), ADR-036 (saturation), `docs/runbooks/services.md`.
+
+## Structure du code (JPA, ADR-040)
+`com.reloop.stock` : `controller/` (REST) et `grpc/` (point d'entrée gRPC, instrumentation conservée) → `service/` (`InventoryService`, `UnitService` + `…Impl`, `StockMovementRecorder`, `ReservationSweeper`) → `repository/` (`JpaRepository` : stock, vues `stock_availability` et `warehouse_occupancy`, mouvements, réservations, exemplaires, contrôles, historique) → `entity/` ; `mapper/`, `dto/`, `security/`, `config/`.
+Écritures atomiques gardées en SQL explicite : réserver seulement si le disponible suffit, libération et consommation « une seule fois » (UPDATE conditionnel au statut), `FOR UPDATE` ordonné des lignes de stock, upsert de réception, balayeur `SKIP LOCKED`, flux gRPC par curseur. Le déclencheur SQL qui remet un exemplaire en stock à la libération de sa réservation est conservé (l'état renvoyé est relu en base). Tests d'intégration sur base jetable : `src/test/java/com/reloop/stock/persistence` (réservations concurrentes, capacité, libération unique, expiration, exemplaires). Détail : `docs/architecture/structure-java-jpa.md`.

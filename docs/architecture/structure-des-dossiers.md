@@ -75,10 +75,10 @@ Paquet racine `com.reloop.<domaine>` (avant : `fr.efrei.reloop.<domaine>`, tout 
 |---|---|---|---|---|
 | Entrées HTTP | controller | `controllers` | `controller` | reçoit, valide, traduit en HTTP ; aucune logique métier |
 | Objets d'API | dto | `dto` | `dto` | un fichier par objet : `…Request` en entrée, `…Response` en sortie ; jamais d'entité |
-| Règles métier | service | `services` | `service` | transactions locales, Saga, idempotence |
-| Accès aux données | repository | `repo` | `repository` | **SQL explicite** via `JdbcClient` ; aucune règle métier |
-| Entités | entity | `entity` | `entity` | **seulement** quand la ligne en base n'a pas la forme d'un objet d'API (payment, `SagaInstance`, `ReservationHead`) |
-| Conversion | mapper | — | `mapper` | là où il y a assemblage (commandes, payment, réservations, exemplaires) |
+| Règles métier | service | `services` | `service` | **interface + `…Impl`** : transactions locales, Saga, idempotence |
+| Accès aux données | repository | `repo` | `repository` | **Spring Data JPA** (`JpaRepository`) ; SQL explicite (`@Query`) pour les écritures atomiques ; aucune règle métier |
+| Entités | entity | `entity` | `entity` | `@Entity` JPA (mappage explicite, jamais exposées par l'API) ; vues SQL en lecture seule |
+| Conversion | mapper | — | `mapper` | entité ou projection → DTO (commandes, livraisons, paiements, réservations, exemplaires) |
 | Appels aux autres services | client | — | `client` (orders) | catalogue, stock, paiement + jeton technique + résilience |
 | Sécurité | security | `sec` | `security` | droits par route (`RouteRules`), identité (`Caller`) |
 | Paramètres | config | — | `config` | `@ConfigurationProperties`, filtres techniques |
@@ -86,7 +86,7 @@ Paquet racine `com.reloop.<domaine>` (avant : `fr.efrei.reloop.<domaine>`, tout 
 | Événements | events | — | `event` (dans `reloop-common`) | `OutboxWriter` : événement écrit dans la même transaction que la donnée |
 | gRPC | grpc | — | `grpc` (stock) | serveur gRPC de stock-service ; clients : repairs (`app/clients/inventory_grpc.py`) et catalog (`app/clients/stock_grpc.py`) ([ADR-021](../adr/ADR-021-grpc-inventaire.md)) |
 
-**Pas de JPA.** Les services écrivent du SQL explicite sur des tables créées par des migrations Flyway (le schéma est la référence, jamais `ddl-auto`). C'est pourquoi `entity` et `mapper` sont rares : les lectures de vues et de tables projettent directement des objets d'API. Le dépôt de référence (JPA, MySQL) n'est donc suivi que pour l'ossature des paquets, pas pour la persistance.
+**JPA depuis l'[ADR-040](../adr/ADR-040-couches-jpa-et-lombok.md)** (2026-12-15, remplace le « pas de JPA » de l'[ADR-012](../adr/ADR-012-structure-des-services.md)) : entités `@Entity`, dépôts `JpaRepository`, interfaces de service, Lombok. Le schéma reste celui des migrations Flyway (jamais `ddl-auto` : `none` en exécution, `validate` dans les tests), les écritures atomiques gardent du SQL explicite écrit dans les dépôts. Détail, arborescence réelle, parcours Controller → Service → Repository et liste du SQL conservé : [structure-java-jpa.md](structure-java-jpa.md).
 
 ### Fichiers déplacés (Java)
 
@@ -182,7 +182,7 @@ Aucune clé étrangère entre schémas : `product_id`, `order_id` sont des réf�
 
 ## 5. Garde d'architecture
 
-`tests/contract/test_layering.py` (18 tests, sans réseau) vérifie à chaque exécution du niveau `contract` que : aucun routeur ou résolveur ne contient de SQL ni n'importe un dépôt ou un pilote ; aucun service Python n'importe FastAPI ou Starlette ; aucun contrôleur ou service Java n'utilise `JdbcClient` (le module `reloop-common`, infrastructure d'idempotence et d'outbox, en est exempté) ; chaque paquet Java suit son chemin sous `com.reloop` ; la classe `…Application` est à la racine du paquet de chaque service.
+`tests/contract/test_layering.py` (28 cas, sans réseau) vérifie à chaque exécution du niveau `contract` que : aucun routeur ou résolveur ne contient de SQL ni n'importe un dépôt ou un pilote ; aucun service Python n'importe FastAPI ou Starlette ; aucun module Java n'utilise plus `JdbcClient` (ADR-040), aucun contrôleur n'importe une entité JPA, `@Entity` seulement dans `entity/`, `ddl-auto: none` et `open-in-view: false` ; chaque paquet Java suit son chemin sous `com.reloop` ; la classe `…Application` est à la racine du paquet de chaque service.
 
 ## Orchestration (2026-12-09)
 `Backend/data/airflow/` : `Dockerfile` (image officielle d'Airflow + client Kafka), `dags/` (`pipeline_monitor.py`, `event_contract_check.py` et `reloop_checks.py`, logique pure),
