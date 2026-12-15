@@ -10,6 +10,7 @@ c'est donc aussi le test « base neuve » de la migration.
     python scripts/java_sandbox.py reset     # la détruit puis la recrée (base neuve)
     python scripts/java_sandbox.py down      # la détruit
     python scripts/java_sandbox.py status
+    python scripts/java_sandbox.py copy-of-stack   # « base EXISTANTE » : copie des 3 schémas Java de la pile réelle (pg_dump en LECTURE SEULE) dans la base jetable
 
 Les tests JUnit d'intégration (classes `*IntegrationTest`) lisent RELOOP_IT_DB_URL ; scripts/maven_test.py le fournit et rattache le conteneur Maven au réseau.
 """
@@ -109,6 +110,31 @@ def up() -> None:
     print(f"[sandbox] prête : {DB_URL} (réseau {NETWORK}, rôles *_svc, mot de passe jetable)")
 
 
+def up_from_stack(source: str | None = None) -> None:
+    """Base jetable dont les schémas orders / inventory / payments sont la COPIE de ceux de la pile réelle (données et historique Flyway compris).
+
+    Lecture seule côté pile : `pg_dump` ne prend que des verrous de lecture. Rôles et schémas viennent du bootstrap habituel ; la restauration remplace les tables vides.
+    Sert à vérifier qu'Hibernate (validate) et les requêtes fonctionnent sur une base déjà utilisée, pas seulement sur une base neuve.
+    """
+    source = source or os.environ.get("RELOOP_POSTGRES_CONTAINER", "reloop-market-postgres-1")
+    if running():
+        down()
+    docker("network", "create", NETWORK, check=False, capture=True)
+    docker("run", "-d", "--name", DB_HOST, "--network", NETWORK, "-e", f"POSTGRES_PASSWORD={PASSWORD}", PG_IMAGE, capture=True)
+    _wait_ready()
+    names = ["ORDERS_OWNER", "ORDERS_SVC", "INVENTORY_OWNER", "INVENTORY_SVC", "PAYMENTS_OWNER", "PAYMENTS_SVC", "KEYCLOAK", "ANALYTICS_OWNER",
+             "ANALYTICS_WRITER", "INSIGHTS_SVC", "REPAIRS_OWNER", "REPAIRS_SVC", "ASSISTANT_OWNER", "ASSISTANT_SVC"]
+    _psql({f"PG_{n}_PASSWORD": PASSWORD for n in names}, "psql", "-v", "ON_ERROR_STOP=1", "-f", "/bootstrap/01-roles-and-schemas.sql", volumes=[f"{BOOTSTRAP}:/bootstrap:ro"])
+    dump = subprocess.run(["docker", "exec", source, "pg_dump", "-U", "postgres", "-Fc", "-n", "orders", "-n", "inventory", "-n", "payments", "reloop"],
+                          env=ENV, check=True, capture_output=True).stdout
+    subprocess.run(["docker", "exec", "-i", DB_HOST, "sh", "-c", "cat > /tmp/stack.dump"], input=dump, env=ENV, check=True)
+    r = subprocess.run(["docker", "exec", DB_HOST, "pg_restore", "-U", "postgres", "-d", "reloop", "--clean", "--if-exists", "/tmp/stack.dump"], env=ENV, text=True, capture_output=True)
+    if r.returncode != 0:
+        print(r.stderr[-2000:])
+        raise SystemExit("[sandbox] restauration de la copie incomplète")
+    print(f"[sandbox] copie de la pile ({len(dump) // 1024} Ko) restaurée : {DB_URL}")
+
+
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "status"
     if cmd == "up":
@@ -116,6 +142,8 @@ def main() -> int:
     elif cmd == "reset":
         down()
         up()
+    elif cmd == "copy-of-stack":
+        up_from_stack()
     elif cmd == "down":
         down()
     elif cmd == "status":

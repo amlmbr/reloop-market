@@ -21,6 +21,8 @@ Base jetable (`scripts/java_sandbox.py`, recréée à chaque passage) : rôles, 
 
 Dernière passe complète : `junit-orders-apres.log` (reloop-common 17 + orders 39, `BUILD SUCCESS`) ; chaque commit a de plus rejoué toute la chaîne du crochet `ci/hooks/pre-commit` : secrets, en-têtes, types TypeScript, unitaires Python et JavaScript, contrats OpenAPI / événements, JUnit de tous les modules (« 14/14 étapes réussies »).
 
+**Base EXISTANTE** (`junit-base-existante-copie.log`) : les mêmes 103 tests, rejoués avec `python scripts/maven_test.py --existing-db` sur une **copie** des schémas `orders`, `inventory` et `payments` de la pile réelle (`pg_dump` en lecture seule : 70 commandes, 386 mouvements, 62 paiements, historique Flyway jusqu'à V4 de chaque schéma ; la pile n'a ni été modifiée ni redémarrée) : **103 passés, 0 échec**, mappage Hibernate `validate` accepté par le schéma réellement en service. Cela prouve la compatibilité avec une base déjà utilisée ; ce n'est pas encore le démarrage des images sur la pile (voir §4).
+
 Garde d'architecture : `pytest tests/contract/test_layering.py` → **28 passés** (pas de SQL ni d'entité dans un contrôleur, `@Entity` seulement dans `entity/`, plus de `JdbcClient`, `ddl-auto: none`, `open-in-view: false`).
 
 Défauts attrapés par la vérification contre le schéma réel pendant la migration (corrigés, aucune assertion métier modifiée) : colonnes `SMALLINT` mappées en entier (`discount_percent`, 2 entités) ; `@Immutable` incompatible avec les colonnes remplies par la base ; recherche de livraison par numéro de commande (conversion de type) ; un test de ma propre écriture avec une inégalité fausse (`is_low`) corrigé dans le test, pas dans le code.

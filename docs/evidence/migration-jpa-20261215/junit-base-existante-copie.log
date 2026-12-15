@@ -1,0 +1,476 @@
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+CREATE ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+CREATE DATABASE
+CREATE DATABASE
+ALTER DATABASE
+ALTER DATABASE
+REVOKE
+REVOKE
+GRANT
+GRANT
+You are now connected to database "reloop" as user "postgres".
+REVOKE
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+CREATE SCHEMA
+REVOKE
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+GRANT
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER ROLE
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+ALTER DEFAULT PRIVILEGES
+[sandbox] supprimée
+[sandbox] copie de la pile (248 Ko) restaurée : jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop
+[java] docker run --network reloop-jpa-sandbox -e RELOOP_IT_DB_URL=jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop --rm -v … mvn test
+Certificate was added to keystore
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] ReLoop Market - services Java                                      [pom]
+[INFO] reloop-common (sécurité OIDC, erreurs, idempotence, outbox)        [jar]
+[INFO] stock-service                                                      [jar]
+[INFO] payment-service                                                    [jar]
+[INFO] orders-service                                                     [jar]
+[INFO] 
+[INFO] ---------------------< com.reloop:reloop-services >---------------------
+[INFO] Building ReLoop Market - services Java 1.0.0                       [1/5]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] ----------------------< com.reloop:reloop-common >----------------------
+[INFO] Building reloop-common (sécurité OIDC, erreurs, idempotence, outbox) 1.0.0 [2/5]
+[INFO]   from reloop-common/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ reloop-common ---
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/main/resources
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ reloop-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ reloop-common ---
+[INFO] skip non existing resourceDirectory /w/reloop-common/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ reloop-common ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ reloop-common ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.common.exception.ProblemsTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.471 s -- in com.reloop.common.exception.ProblemsTest
+[INFO] Running com.reloop.common.persistence.OutboxAndIdempotencyIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.1.2)
+
+2026-12-15T12:49:54.715Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : Starting OutboxAndIdempotencyIntegrationTest using Java 21.0.12.1 with PID 121 (started by root in /w/reloop-common)
+2026-12-15T12:49:54.725Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-15T12:49:56.657Z  INFO 121 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-15T12:49:57.136Z  INFO 121 --- [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 446 ms. Found 2 JPA repository interfaces.
+2026-12-15T12:49:59.495Z  INFO 121 --- [           main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-15T12:49:59.890Z  INFO 121 --- [           main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.13.Final
+2026-12-15T12:50:02.972Z  INFO 121 --- [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-15T12:50:03.140Z  INFO 121 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-15T12:50:03.606Z  INFO 121 --- [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@4eb73cc8
+2026-12-15T12:50:03.617Z  INFO 121 --- [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-15T12:50:03.938Z  INFO 121 --- [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://reloop-jpa-sandbox-pg:5432/reloop]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 16.6
+	Default catalog/schema: reloop/payments
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-15T12:50:07.865Z  INFO 121 --- [           main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-15T12:50:08.031Z  INFO 121 --- [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-15T12:50:08.254Z  INFO 121 --- [           main] o.s.d.j.r.query.QueryEnhancerFactories   : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-15T12:50:13.302Z  INFO 121 --- [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-15T12:50:13.630Z  INFO 121 --- [           main] .c.p.OutboxAndIdempotencyIntegrationTest : Started OutboxAndIdempotencyIntegrationTest in 19.683 seconds (process running for 22.817)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 22.85 s -- in com.reloop.common.persistence.OutboxAndIdempotencyIntegrationTest
+[INFO] Running com.reloop.common.security.ProblemAuthHandlersTest
+2026-12-15T12:50:15.614Z  WARN 121 --- [           main] reloop.audit                             : refus 403 GET /v1/payments sub=? roles=[]
+2026-12-15T12:50:15.644Z  WARN 121 --- [           main] reloop.audit                             : refus 403 POST /v1/orders sub=user-42 roles=[ROLE_analyst]
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.036 s -- in com.reloop.common.security.ProblemAuthHandlersTest
+[INFO] Running com.reloop.common.security.ReloopSecurityPropertiesTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.016 s -- in com.reloop.common.security.ReloopSecurityPropertiesTest
+[INFO] Running com.reloop.common.service.IdempotencyServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in com.reloop.common.service.IdempotencyServiceTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 17, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] ----------------------< com.reloop:stock-service >----------------------
+[INFO] Building stock-service 1.0.0                                       [3/5]
+[INFO]   from stock-service/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- protobuf:5.1.11:generate (generate) @ stock-service ---
+[INFO] Registering "/w/stock-service/target/generated-sources/protobuf" as a Maven main source root for compiler plugins
+[INFO] Found 1 proto source file and 0 descriptor files to compile, but all are up-to-date so none will be built this time
+[INFO] NOTHING TO DO: There is nothing to do. If this is unexpected, review the above logs for more details.
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ stock-service ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 4 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ stock-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ stock-service ---
+[INFO] skip non existing resourceDirectory /w/stock-service/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ stock-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ stock-service ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.stock.grpc.InventoryGrpcServiceTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+12:50:35.835 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits sub=null rôles=null correlation_id=null
+12:50:35.959 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=133 correlation_id=null
+12:50:36.016 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits sub=null rôles=null correlation_id=null
+12:50:36.016 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.017 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus UNAVAILABLE méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits sub=null rôles=null correlation_id=null
+12:50:36.018 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC UNAVAILABLE méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.207 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits sub=sub-customer rôles=[FACTOR_BEARER, ROLE_customer] correlation_id=null
+12:50:36.207 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=188 correlation_id=null
+12:50:36.223 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchGetAvailability sub=sub-visiteur rôles=[ROLE_visiteur, FACTOR_BEARER] correlation_id=null
+12:50:36.224 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchGetAvailability durée_ms=1 correlation_id=null
+12:50:36.225 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits sub=sub-sales rôles=[FACTOR_BEARER, ROLE_sales] correlation_id=null
+12:50:36.225 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.804 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC INVALID_ARGUMENT méthode=reloop.inventory.v1.InventoryAvailability/BatchGetAvailability durée_ms=0 correlation_id=req-bad-2
+12:50:36.826 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC INVALID_ARGUMENT méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.827 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC INVALID_ARGUMENT méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.828 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC INVALID_ARGUMENT méthode=reloop.inventory.v1.InventoryAvailability/BatchListCertifiedUnits durée_ms=0 correlation_id=null
+12:50:36.829 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC INVALID_ARGUMENT méthode=reloop.inventory.v1.InventoryAvailability/BatchGetAvailability durée_ms=0 correlation_id=null
+12:50:36.868 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements sub=sub-customer rôles=[FACTOR_BEARER, ROLE_customer] correlation_id=null
+12:50:36.869 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements durée_ms=0 correlation_id=null
+12:50:36.870 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements sub=sub-sales rôles=[ROLE_sales, FACTOR_BEARER] correlation_id=null
+12:50:36.870 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC PERMISSION_DENIED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements durée_ms=0 correlation_id=null
+12:50:36.871 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC refus UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements sub=null rôles=null correlation_id=null
+12:50:36.871 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC UNAUTHENTICATED méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements durée_ms=0 correlation_id=null
+12:50:36.954 [main] ERROR com.reloop.stock.grpc.InventoryGrpcService -- gRPC : base de données indisponible pendant un flux
+org.springframework.dao.DataAccessResourceFailureException: base arrêtée
+	at com.reloop.stock.grpc.InventoryGrpcService$MovementStream.drain(InventoryGrpcService.java:105)
+	at io.grpc.stub.ServerCalls$UnaryServerCallHandler$UnaryServerCallListener.onReady(ServerCalls.java:206)
+	at io.grpc.PartialForwardingServerCallListener.onReady(PartialForwardingServerCallListener.java:50)
+	at io.grpc.ForwardingServerCallListener.onReady(ForwardingServerCallListener.java:23)
+	at io.grpc.ForwardingServerCallListener$SimpleForwardingServerCallListener.onReady(ForwardingServerCallListener.java:40)
+	at io.grpc.internal.ServerCallImpl$ServerStreamListenerImpl.onReady(ServerCallImpl.java:395)
+	at io.grpc.internal.ServerImpl$JumpToApplicationThreadServerStreamListener$1OnReady.runInContext(ServerImpl.java:952)
+	at io.grpc.internal.ContextRunnable.run(ContextRunnable.java:37)
+	at io.grpc.internal.SerializeReentrantCallsDirectExecutor.execute(SerializeReentrantCallsDirectExecutor.java:49)
+	at io.grpc.internal.ServerImpl$JumpToApplicationThreadServerStreamListener.onReady(ServerImpl.java:960)
+	at io.grpc.inprocess.InProcessTransport$InProcessStream$InProcessClientStream.lambda$request$0(InProcessTransport.java:741)
+	at io.grpc.SynchronizationContext.drain(SynchronizationContext.java:96)
+	at io.grpc.inprocess.InProcessTransport$InProcessStream$InProcessClientStream.request(InProcessTransport.java:744)
+	at io.grpc.internal.ForwardingClientStream.request(ForwardingClientStream.java:32)
+	at io.grpc.internal.ClientCallImpl.request(ClientCallImpl.java:447)
+	at io.grpc.PartialForwardingClientCall.request(PartialForwardingClientCall.java:34)
+	at io.grpc.ForwardingClientCall.request(ForwardingClientCall.java:22)
+	at io.grpc.ForwardingClientCall$SimpleForwardingClientCall.request(ForwardingClientCall.java:44)
+	at io.grpc.stub.ClientCalls$BlockingResponseStream.next(ClientCalls.java:743)
+	at java.base/java.util.Iterator.forEachRemaining(Iterator.java:133)
+	at com.reloop.stock.grpc.InventoryGrpcServiceTest.lambda$theStreamIsRefusedToCustomersAndFailsLoudlyWhenTheDatabaseDoes$18(InventoryGrpcServiceTest.java:192)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:54)
+	at org.junit.jupiter.api.AssertThrows.assertThrows(AssertThrows.java:35)
+	at org.junit.jupiter.api.Assertions.assertThrows(Assertions.java:3223)
+	at com.reloop.stock.grpc.InventoryGrpcServiceTest.code(InventoryGrpcServiceTest.java:105)
+	at com.reloop.stock.grpc.InventoryGrpcServiceTest.theStreamIsRefusedToCustomersAndFailsLoudlyWhenTheDatabaseDoes(InventoryGrpcServiceTest.java:192)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.junit.platform.commons.util.ReflectionUtils.invokeMethod(ReflectionUtils.java:701)
+	at org.junit.platform.commons.support.ReflectionSupport.invokeMethod(ReflectionSupport.java:502)
+	at org.junit.jupiter.engine.support.MethodReflectionUtils.invoke(MethodReflectionUtils.java:45)
+	at org.junit.jupiter.engine.execution.MethodInvocation.proceed(MethodInvocation.java:61)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$ValidatingInvocation.proceed(InvocationInterceptorChain.java:124)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.intercept(TimeoutExtension.java:163)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestableMethod(TimeoutExtension.java:148)
+	at org.junit.jupiter.engine.extension.TimeoutExtension.interceptTestMethod(TimeoutExtension.java:86)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker$ReflectiveInterceptorCall.lambda$ofVoidMethod$0(InterceptingExecutableInvoker.java:123)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.lambda$invoke$0(InterceptingExecutableInvoker.java:105)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain$InterceptedInvocation.proceed(InvocationInterceptorChain.java:99)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.proceed(InvocationInterceptorChain.java:66)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.chainAndInvoke(InvocationInterceptorChain.java:47)
+	at org.junit.jupiter.engine.execution.InvocationInterceptorChain.invoke(InvocationInterceptorChain.java:39)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:104)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invoke(InterceptingExecutableInvoker.java:98)
+	at org.junit.jupiter.engine.execution.InterceptingExecutableInvoker.invokeVoid(InterceptingExecutableInvoker.java:71)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.lambda$invokeTestMethod$0(TestMethodTestDescriptor.java:219)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.invokeTestMethod(TestMethodTestDescriptor.java:215)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:157)
+	at org.junit.jupiter.engine.descriptor.TestMethodTestDescriptor.execute(TestMethodTestDescriptor.java:70)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:176)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at java.base/java.util.ArrayList.forEach(ArrayList.java:1596)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.invokeAll(SameThreadHierarchicalTestExecutorService.java:42)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$2(NodeTestTask.java:180)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$1(NodeTestTask.java:166)
+	at org.junit.platform.engine.support.hierarchical.Node.around(Node.java:138)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.lambda$executeRecursively$0(NodeTestTask.java:164)
+	at org.junit.platform.engine.support.hierarchical.ThrowableCollector.execute(ThrowableCollector.java:74)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.executeRecursively(NodeTestTask.java:163)
+	at org.junit.platform.engine.support.hierarchical.NodeTestTask.execute(NodeTestTask.java:116)
+	at org.junit.platform.engine.support.hierarchical.SameThreadHierarchicalTestExecutorService.submit(SameThreadHierarchicalTestExecutorService.java:36)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestExecutor.execute(HierarchicalTestExecutor.java:52)
+	at org.junit.platform.engine.support.hierarchical.HierarchicalTestEngine.execute(HierarchicalTestEngine.java:58)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.executeEngine(EngineExecutionOrchestrator.java:246)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.failOrExecuteEngine(EngineExecutionOrchestrator.java:218)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:179)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:108)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.lambda$execute$0(EngineExecutionOrchestrator.java:66)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.withInterceptedStreams(EngineExecutionOrchestrator.java:157)
+	at org.junit.platform.launcher.core.EngineExecutionOrchestrator.execute(EngineExecutionOrchestrator.java:65)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:125)
+	at org.junit.platform.launcher.core.DefaultLauncher.execute(DefaultLauncher.java:114)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at org.junit.platform.launcher.core.InterceptingLauncher.lambda$execute$2(InterceptingLauncher.java:57)
+	at org.junit.platform.launcher.core.ClasspathAlignmentCheckingLauncherInterceptor.intercept(ClasspathAlignmentCheckingLauncherInterceptor.java:25)
+	at org.junit.platform.launcher.core.InterceptingLauncher.execute(InterceptingLauncher.java:56)
+	at org.junit.platform.launcher.core.DelegatingLauncher.execute(DelegatingLauncher.java:58)
+	at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)
+	at java.base/java.lang.reflect.Method.invoke(Method.java:580)
+	at org.apache.maven.surefire.api.util.ReflectionUtils.invokeMethodWithArray(ReflectionUtils.java:125)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.executeWithCancellationToken(LauncherAdapter.java:68)
+	at org.apache.maven.surefire.junitplatform.LauncherAdapter.execute(LauncherAdapter.java:54)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.execute(JUnitPlatformProvider.java:203)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invokeAllTests(JUnitPlatformProvider.java:168)
+	at org.apache.maven.surefire.junitplatform.JUnitPlatformProvider.invoke(JUnitPlatformProvider.java:136)
+	at org.apache.maven.surefire.booter.ForkedBooter.runSuitesInProcess(ForkedBooter.java:385)
+	at org.apache.maven.surefire.booter.ForkedBooter.execute(ForkedBooter.java:162)
+	at org.apache.maven.surefire.booter.ForkedBooter.run(ForkedBooter.java:507)
+	at org.apache.maven.surefire.booter.ForkedBooter.main(ForkedBooter.java:495)
+12:50:36.965 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC UNAVAILABLE méthode=reloop.inventory.v1.InventoryAvailability/StreamStockMovements durée_ms=68 correlation_id=null
+12:50:38.212 [main] WARN com.reloop.stock.grpc.GrpcAuthInterceptor -- gRPC OK méthode=reloop.inventory.v1.InventoryAvailability/BatchGetAvailability durée_ms=1151 correlation_id=req-slow-3
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.87 s -- in com.reloop.stock.grpc.InventoryGrpcServiceTest
+[INFO] Running com.reloop.stock.mapper.ReservationMapperTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.030 s -- in com.reloop.stock.mapper.ReservationMapperTest
+[INFO] Running com.reloop.stock.persistence.StockServiceIntegrationTest
+[INFO] Tests run: 16, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 49.97 s -- in com.reloop.stock.persistence.StockServiceIntegrationTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] ---------------------< com.reloop:payment-service >---------------------
+[INFO] Building payment-service 1.0.0                                     [4/5]
+[INFO]   from payment-service/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ payment-service ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 3 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ payment-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ payment-service ---
+[INFO] skip non existing resourceDirectory /w/payment-service/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ payment-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ payment-service ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.payment.client.StripeGatewayTest
+12:51:34.794 [main] WARN com.reloop.payment.client.StripeGateway -- Stripe GET /v1/checkout/sessions/cs_test_1 -> HTTP 402 card_declined
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.463 s -- in com.reloop.payment.client.StripeGatewayTest
+[INFO] Running com.reloop.payment.mapper.PaymentMapperTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.052 s -- in com.reloop.payment.mapper.PaymentMapperTest
+[INFO] Running com.reloop.payment.persistence.PaymentServiceIntegrationTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 47.01 s -- in com.reloop.payment.persistence.PaymentServiceIntegrationTest
+[INFO] Running com.reloop.payment.security.StripeSignatureTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.024 s -- in com.reloop.payment.security.StripeSignatureTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 21, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] ---------------------< com.reloop:orders-service >----------------------
+[INFO] Building orders-service 1.0.0                                      [5/5]
+[INFO]   from orders-service/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ orders-service ---
+[INFO] Copying 1 resource from src/main/resources to target/classes
+[INFO] Copying 4 resources from src/main/resources to target/classes
+[INFO] 
+[INFO] --- compiler:3.15.0:compile (default-compile) @ orders-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ orders-service ---
+[INFO] skip non existing resourceDirectory /w/orders-service/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.15.0:testCompile (default-testCompile) @ orders-service ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.6:test (default-test) @ orders-service ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running com.reloop.orders.mapper.OrderMapperTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s -- in com.reloop.orders.mapper.OrderMapperTest
+[INFO] Running com.reloop.orders.persistence.OrdersServiceIntegrationTest
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/root/.m2/repository/net/bytebuddy/byte-buddy-agent/1.18.15/byte-buddy-agent-1.18.15.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 57.53 s -- in com.reloop.orders.persistence.OrdersServiceIntegrationTest
+[INFO] Running com.reloop.orders.security.CallerTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.003 s -- in com.reloop.orders.security.CallerTest
+[INFO] Running com.reloop.orders.service.CartServiceTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in com.reloop.orders.service.CartServiceTest
+[INFO] Running com.reloop.orders.service.DeliveryStateMachineTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.010 s -- in com.reloop.orders.service.DeliveryStateMachineTest
+[INFO] Running com.reloop.orders.service.OfferPricingTest
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in com.reloop.orders.service.OfferPricingTest
+[INFO] Running com.reloop.orders.service.ShipmentTrackingTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.021 s -- in com.reloop.orders.service.ShipmentTrackingTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 39, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for ReLoop Market - services Java 1.0.0:
+[INFO] 
+[INFO] ReLoop Market - services Java ...................... SUCCESS [  0.004 s]
+[INFO] reloop-common (sécurité OIDC, erreurs, idempotence, outbox) SUCCESS [ 27.706 s]
+[INFO] stock-service ...................................... SUCCESS [01:12 min]
+[INFO] payment-service .................................... SUCCESS [ 53.811 s]
+[INFO] orders-service ..................................... SUCCESS [01:05 min]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  03:40 min
+[INFO] Finished at: 2026-12-15T12:53:28Z
+[INFO] ------------------------------------------------------------------------
+EXIT 0

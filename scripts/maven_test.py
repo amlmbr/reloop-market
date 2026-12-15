@@ -11,7 +11,7 @@ Derrière un intermédiaire TLS (antivirus, proxy d'entreprise), déposer le PEM
     python scripts/maven_test.py flink-alerts     # le job Flink (module autonome, Java 17 cible)
 
 Les modules Java qui utilisent JPA ont aussi des tests d'intégration sur un VRAI PostgreSQL : le conteneur Maven rejoint le réseau de la base JETABLE
-de scripts/java_sandbox.py (créée au besoin ; jamais la pile Compose du projet). `--no-sandbox` les ignore (ils sont alors « skipped », jamais verts à tort).
+de scripts/java_sandbox.py (créée au besoin ; jamais la pile Compose du projet). `--existing-db` les rejoue sur une COPIE de la base de la pile réelle (pg_dump en lecture seule) au lieu d'une base neuve ; `--no-sandbox` les ignore (ils sont alors « skipped », jamais verts à tort).
 """
 from __future__ import annotations
 
@@ -33,7 +33,8 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 def main() -> int:
-    args = [a for a in sys.argv[1:] if a != "--no-sandbox"]
+    args = [a for a in sys.argv[1:] if a not in ("--no-sandbox", "--existing-db")]
+    existing = "--existing-db" in sys.argv[1:]
     sandbox = "--no-sandbox" not in sys.argv[1:]
     module = args[0] if args else None
     pem = SERVICES / "corporate-ca.pem"
@@ -46,8 +47,11 @@ def main() -> int:
     if pem.exists():
         cmd += ["-v", f"{pem}:/tmp/corporate-ca.pem:ro"]
     if sandbox:
-        java_sandbox.down()   # base NEUVE à chaque passage : les migrations des services sont rejouées depuis zéro
-        java_sandbox.up()
+        if existing:
+            java_sandbox.up_from_stack()   # base EXISTANTE : copie des schémas de la pile réelle (lecture seule côté pile)
+        else:
+            java_sandbox.down()   # base NEUVE à chaque passage : les migrations des services sont rejouées depuis zéro
+            java_sandbox.up()
         cmd[2:2] = ["--network", java_sandbox.NETWORK, "-e", f"RELOOP_IT_DB_URL={java_sandbox.DB_URL}"]
     cmd += [IMAGE, "sh", "-c", f"{trust}mvn -B -ntp {scope} test"]
     print("[java] " + " ".join(cmd[:8]) + " … mvn test", flush=True)
