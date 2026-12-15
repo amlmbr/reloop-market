@@ -30,14 +30,46 @@ Défauts attrapés par la vérification contre le schéma réel pendant la migra
 ## 3. Garanties métier vérifiées (sur PostgreSQL réel)
 Pas de double réservation et pas de réservation au-delà du disponible (test concurrent) ; idempotence des commandes, réservations, paiements (rejeu, corps différent → 409) ; saga et compensations (refus de stock, paiement refusé, annulation après paiement : remboursement **une** fois, libération **une** fois) ; cohérence donnée métier / outbox (même transaction, retour arrière commun) ; transitions des commandes, livraisons (états gardés, perdants concurrents) et exemplaires ; mouvements de stock (deltas, correlation, occupation de l'entrepôt dans l'événement) ; propriété des ressources (404 sur la commande d'un autre client, livreur limité à ses missions).
 
-## 4. Pas encore vérifié (statut honnête)
-| Point | Statut | Commande reproductible / raison |
-|---|---|---|
-| Images Docker reconstruites et démarrées (`orders-service`, `stock-service`, `payment-service`) sur la **base existante** de la pile réelle | **non exécuté** | demande l'accord de la session qui exécute la passe data : `docker compose --profile core build orders-service stock-service payment-service` puis redémarrage |
-| `pytest tests/integration/services -q` (~5 min) et `tests/integration/repairs` sur la pile réelle (contrats REST, droits Keycloak, saga, concurrence, pannes) | **non exécuté** | idem |
-| Parcours navigateur (Playwright `customer` / `admin`) | **non exécuté** | idem |
-| Comparaison avant/après de requêtes critiques (`EXPLAIN`) sur données réelles | **non exécuté** | à faire après démarrage de la pile : requêtes de liste de commandes / livraisons, flux de mouvements |
-| Contrats GraphQL / gRPC / événements | **vérifiés par construction** (aucun DTO ni schéma modifié, tests de contrat verts), **non rejoués de bout en bout** | suites `tests/contract` (vertes au commit) ; bout en bout avec la pile |
-| Démarrage de l'application complète avec ses 3 beans Hibernate sur la vraie pile | **non exécuté** | les tests d'intégration démarrent le contexte Spring réel de chaque service sur la base jetable, mais pas l'image |
+## 4. Pile Docker réelle : images JPA effectivement exécutées
+Images construites depuis la révision **`27c221a`** (branche `refonte-java-jpa`, dossier de travail propre) avec `docker compose -p reloop-market --profile core build orders-service stock-service payment-service`, puis `up -d --no-deps` sur la **base existante** de la pile (révision de la pile côté session d'origine : `2eb6999`, images précédentes construites depuis `a2b230d`, **conservées** sous les étiquettes `reloop-backup-{orders,stock,payment}-service:pre-jpa-2eb6999` pour un retour arrière) :
 
-Limites connues : les timestamps `refunded_at`, `completed_at` (tentative), `certified_at`, `installed_at` viennent désormais de l'horloge applicative (avant : `now()` de la base) ; les verrous JPA sont des `FOR NO KEY UPDATE` ; le démarrage d'un service est plus long (Hibernate) — à mesurer sur la pile ; DTO conservés en `record` (écart assumé, ADR-040 §9).
+| Service | Étiquette | Identifiant d'image |
+|---|---|---|
+| orders-service | `reloop-orders-service:dev` | `e303234630b7` |
+| stock-service | `reloop-stock-service:dev` | `ab149bf99907` |
+| payment-service | `reloop-payment-service:dev` | `6460e5231c5f` |
+
+Démarrage : les trois services sont `healthy`, Hibernate 7.4.13 initialisé, **0 journal ERROR/WARN**. Les trois autres modules ne sont pas des images (reloop-common est dans les trois jars). Aucun volume, aucune donnée, aucune migration de la pile n'a été touché ; seuls ces 3 conteneurs ont été recréés.
+
+| Suite (une à la fois, pile réservée) | Référence avant (session d'origine) | Images JPA | Fichier |
+|---|---|---|---|
+| `tests/integration/services` (**passe complète**, 34 min 12 s) | 522 réussis, 10 ignorés | **522 réussis, 10 ignorés, 0 échec** | `pile-services-images-jpa.log` |
+| `tests/integration/repairs` (**passe complète**, 16 min 18 s) | 81 réussis | **81 réussis, 0 échec** | `pile-repairs-images-jpa.log` |
+| `tests/integration/data/test_pipeline.py` + `test_cart_abandonment.py` (**relance CIBLÉE de 22 tests**, 10 min 40 s : outbox → relais → Kafka → Spark → alertes avec les événements écrits par les images JPA) | — | 22 réussis | `pile-data-ciblee-images-jpa.log` |
+
+Les 10 « ignorés » sont les mêmes qu'avant (tests Stripe : pas de clé de test dans l'environnement). La relance ciblée de `data` **n'est pas** une passe complète de la suite `data` (référence : 116 réussis) et ne doit pas être présentée comme telle.
+
+## 5. Bilan demandé
+
+**1. Migré / laissé en l'état.** Migrés : `reloop-common` (bibliothèque : outbox et idempotence), `payment-service`, `stock-service`, `orders-service`. Laissés en l'état, raisons : services Python (`catalog-service` + Strawberry GraphQL, `insights-service`, `repairs-service`, `assistant-service`, `auth-service`, `gateway-auth-service`) : ils ne sont pas Java et gardent leur ORM / SQL / Alembic ; NGINX + validateur JWT, Keycloak, MongoDB : responsabilités inchangées (consigne) ; `Backend/data/flink-alerts` : module Maven autonome Java 17 hors Spring, sans accès SQL relationnel ; composants de données (Spark, Kafka, outbox-relay) : hors périmètre. Le serveur gRPC de stock-service est migré côté accès aux données seulement ; son code gRPC et l'instrumentation de `a2b230d` sont **inchangés**.
+
+**2. Entités et dépôts réellement utilisés** (24 entités, 24 dépôts) : *reloop-common* : `OutboxEvent`, `IdempotencyKey` / `OutboxEventRepository`, `IdempotencyKeyRepository`. *payment* : `Payment`, `PaymentAttempt` / `PaymentRepository`. *stock* : `StockLevel`, `StockAvailability` (vue), `WarehouseOccupancy` (vue), `StockMovement`, `Reservation`, `ReservationItem`, `Unit`, `QualityCheck`, `UnitEvent` / un dépôt par entité. *orders* : `Customer`, `Order` (nom JPQL `CustomerOrder`), `OrderItem`, `OrderStatusHistory`, `SagaInstance`, `CrossSellOffer`, `Shipment`, `ShipmentLine`, `ShipmentEvent`, `DeliveryIncident`, `Courier` / `CustomerRepository`, `OrderRepository`, `OrderItemRepository`, `OrderStatusHistoryRepository`, `SagaRepository`, `OfferRepository`, `ShipmentRepository`, `DeliveryRepository` (2ᵉ dépôt sur `Shipment`), `ShipmentLineRepository`, `ShipmentEventRepository`, `DeliveryIncidentRepository`, `CourierRepository`.
+
+**3. SQL explicite conservé, avec raison de chaque opération** : tableau du §5 de [structure-java-jpa.md](../../architecture/structure-java-jpa.md) (idempotence `ON CONFLICT`, upsert de réception, `FOR UPDATE` ordonné, UPDATE conditionnels de réservation et de stock, balayeur `SKIP LOCKED`, flux gRPC par comparaison de lignes, fonction de fenêtre, compare-and-set de la saga avec horloge de la base, bail, verrous de statut et de livraison, transitions gardées, évènements `ON CONFLICT DO NOTHING`, ticket `INSERT … SELECT`, verrou de table des offres). Aucune de ces opérations n'est remplacée par `save()`.
+
+**4. Préservation, avec preuve.**
+| Garantie | Preuve |
+|---|---|
+| Pas de double réservation, pas de réservation au-delà du disponible | JUnit sur PostgreSQL réel : 8 réservations simultanées sur 10 unités = 3 réussies exactement, 1 unité restante, retour arrière complet sur refus ; suite `services` sur les images JPA (tests de concurrence et de rafale, 522 réussis) |
+| Idempotence des commandes, réservations, paiements | JUnit (rejeu, corps différent → 409, annulation de la clé sur échec) ; suite `services` (`test_idempotency_purge`, rejeux de commandes, paiement, cart) |
+| Saga et compensations | JUnit : saga complète, refus de stock, paiement refusé → stock libéré, inconnu → réconcilié + bail unique, annulation = un remboursement et une libération ; suite `services` (`test_orders_service`, `test_payment_service`, `test_stripe_flow`, pannes) et `repairs` |
+| Cohérence donnée métier / outbox | JUnit : l'événement disparaît avec le retour arrière de la transaction ; les suites `services` et `repairs` assertent les lignes d'outbox ; relance ciblée `data` (22) : les événements écrits par les images JPA traversent relais, Kafka, Spark et déclenchent les alertes |
+| Transitions des commandes, livraisons, réparations, exemplaires | JUnit (états gardés, perdants concurrents, déclencheur SQL de libération des exemplaires) ; suites `services` (`test_delivery`, `test_deliveries`) et `repairs` (`test_units`) |
+| Mouvements de stock tracés | JUnit (deltas, corrélation, occupation de l'entrepôt dans l'événement) ; `test_stock_service`, `test_replay_stock` |
+| Contrats REST / gRPC | aucun DTO, schéma ni route modifié ; `tests/contract` verts à chaque commit ; `test_contract_conformance`, gRPC (`repairs`) verts sur les images JPA |
+| Droits et propriété des ressources | `test_role_matrix_new_routes`, `test_orders_service` verts sur les images JPA ; JUnit (404 sur la commande d'un autre client, livreur limité à ses missions) |
+| Transactions | `open-in-view: false`, transactions programmatiques autour des appels HTTP de la saga, `@Transactional` ailleurs (ADR-040 §6) ; vérifiées indirectement par les tests de retour arrière ci-dessus |
+
+**5. Résultats sur les images exécutées.** Révision de la branche : `27c221a` (puis la révision du commit de ce dossier de preuves). Images : voir le tableau ci-dessus. Passes complètes : `services` 522 réussis / 10 ignorés / 0 échec ; `repairs` 81 réussis / 0 échec. Relance **ciblée** : `data` 22 réussis (pipeline + panier abandonné). **Non rejouées** : suite `data` complète (référence 116), suite `db` (151 : le schéma et les migrations n'ont pas changé, aucune migration modifiée), suite `auth`, parcours navigateur Playwright (`customer` / `admin` : les routes, JSON et droits n'ont pas changé et passent par les mêmes contrôleurs, couverts par `services` via NGINX ; non rejoués dans le navigateur), comparaison `EXPLAIN` sur données réelles (jeu de données de 70 commandes : plans sans intérêt, non faite ; les requêtes de liste gardent la même forme `ORDER BY … OFFSET … FETCH` sur les mêmes index).
+
+**Limites.** Les 503 intermittents `repairs-service → stock-service` (premier appel après redémarrage de stock-service) restent **non résolus** : cette migration ne les corrige pas et la passe `repairs` verte ne le prouve pas (l'anomalie est intermittente, une passe sans occurrence n'est pas une correction). Quatre horodatages (`refunded_at`, `completed_at` de tentative, `certified_at`, `installed_at`) viennent maintenant de l'horloge applicative ; les verrous JPA sont des `FOR NO KEY UPDATE` ; le démarrage de chaque service est plus long à cause d'Hibernate (non mesuré avec précision) ; DTO conservés en `record` (écart assumé, ADR-040 §9). Rien n'est fusionné dans `structure-backend-frontend-android`, rien n'est poussé.
