@@ -5,8 +5,10 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.reloop.common.config.CorrelationFilter;
+import com.reloop.common.entity.OutboxEvent;
+import com.reloop.common.repository.OutboxEventRepository;
+import lombok.RequiredArgsConstructor;
 import org.slf4j.MDC;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -16,24 +18,15 @@ import tools.jackson.databind.json.JsonMapper;
  * Enveloppe : Backend/contracts/events/envelope.v1.json. Aucun secret ni donnée personnelle dans le payload.
  */
 @Component
+@RequiredArgsConstructor
 public class OutboxWriter {
-    private final JdbcClient jdbc;
+    private final OutboxEventRepository repository;
     private final JsonMapper mapper;
-
-    public OutboxWriter(JdbcClient jdbc, JsonMapper mapper) {
-        this.jdbc = jdbc;
-        this.mapper = mapper;
-    }
 
     public UUID write(String eventType, String aggregateType, String aggregateId, Map<String, Object> payload) {
         UUID id = UUID.randomUUID();
         String corr = MDC.get(CorrelationFilter.MDC_KEY);
-        jdbc.sql("""
-                INSERT INTO outbox_events (event_id, event_type, schema_version, aggregate_type, aggregate_id, correlation_id,
-                                           occurred_at, payload)
-                VALUES (?, ?, 1, ?, ?, ?, ?, ?::jsonb)""")
-                .params(id, eventType, aggregateType, aggregateId, corr == null ? "n/a" : corr, OffsetDateTime.now(), mapper.writeValueAsString(payload))
-                .update();
+        repository.save(new OutboxEvent(id, eventType, aggregateType, aggregateId, corr == null ? "n/a" : corr, OffsetDateTime.now(), mapper.writeValueAsString(payload)));
         return id;
     }
 }

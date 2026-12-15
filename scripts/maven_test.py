@@ -9,6 +9,9 @@ Derrière un intermédiaire TLS (antivirus, proxy d'entreprise), déposer le PEM
     python scripts/maven_test.py                  # tous les modules
     python scripts/maven_test.py orders-service   # un module (et ceux dont il dépend)
     python scripts/maven_test.py flink-alerts     # le job Flink (module autonome, Java 17 cible)
+
+Les modules Java qui utilisent JPA ont aussi des tests d'intégration sur un VRAI PostgreSQL : le conteneur Maven rejoint le réseau de la base JETABLE
+de scripts/java_sandbox.py (créée au besoin ; jamais la pile Compose du projet). `--no-sandbox` les ignore (ils sont alors « skipped », jamais verts à tort).
 """
 from __future__ import annotations
 
@@ -16,6 +19,9 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import java_sandbox  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVICES = ROOT / "Backend" / "services"
@@ -27,15 +33,22 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 def main() -> int:
-    module = sys.argv[1] if len(sys.argv) > 1 else None
+    args = [a for a in sys.argv[1:] if a != "--no-sandbox"]
+    sandbox = "--no-sandbox" not in sys.argv[1:]
+    module = args[0] if args else None
     pem = SERVICES / "corporate-ca.pem"
     trust = ("keytool -importcert -noprompt -trustcacerts -cacerts -storepass changeit -alias corporate-ca -file /tmp/corporate-ca.pem >/dev/null; "
              if pem.exists() else "")
     standalone = module == "flink-alerts"
+    sandbox = sandbox and not standalone
     scope = "" if standalone or not module else f"-pl {module} -am"
     cmd = ["docker", "run", "--rm", "-v", f"{FLINK if standalone else SERVICES}:/w", "-v", f"{ROOT / 'Backend' / 'contracts'}:/contracts:ro", "-v", "reloop-m2:/root/.m2", "-w", "/w"]
     if pem.exists():
         cmd += ["-v", f"{pem}:/tmp/corporate-ca.pem:ro"]
+    if sandbox:
+        java_sandbox.down()   # base NEUVE à chaque passage : les migrations des services sont rejouées depuis zéro
+        java_sandbox.up()
+        cmd[2:2] = ["--network", java_sandbox.NETWORK, "-e", f"RELOOP_IT_DB_URL={java_sandbox.DB_URL}"]
     cmd += [IMAGE, "sh", "-c", f"{trust}mvn -B -ntp {scope} test"]
     print("[java] " + " ".join(cmd[:8]) + " … mvn test", flush=True)
     return subprocess.run(cmd, env={**os.environ, "MSYS_NO_PATHCONV": "1"}).returncode

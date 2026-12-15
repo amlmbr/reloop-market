@@ -14,6 +14,10 @@ spring:
     default-schema: orders
   jackson:
     property-naming-strategy: SNAKE_CASE
+  jpa:
+    open-in-view: false        # session ouverte seulement dans les transactions des services : pas de lecture paresseuse ni de cache périmé entre deux transactions d'une même requête
+    hibernate:
+      ddl-auto: none           # le schéma appartient aux migrations Flyway (AGENTS.md) : Hibernate ne le modifie jamais
 
 reloop:
   security:
