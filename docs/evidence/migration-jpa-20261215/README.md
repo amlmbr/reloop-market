@@ -86,3 +86,17 @@ Les 10 « ignorés » sont les mêmes qu'avant (tests Stripe : pas de clé de te
 
 **Totaux harmonisés** : 24 entités et 24 `JpaRepository` (reloop-common 2/2, payment 2/1, stock 9/9, orders 11/12).
 
+## 7. Passes sur les images construites depuis `4416498` (branche de validation) — journaux dans `validation/`
+Images : orders `a3011df17a2a`, stock `efda23a7354e`, payment `d42b70d8ef18`, conteneurs en marche = exactement ces identifiants, jars embarqués contenant `DatabaseClock` (voir [`validation/images-4416498.txt`](validation/images-4416498.txt)). Chaque journal commence par la révision exécutée, les images et l'heure de début, et finit par l'heure de fin et la durée.
+
+| Suite | Début → fin (UTC) | Durée | Résultat | Statut |
+|---|---|---|---|---|
+| `integration/services` (complète) | 16:03:09 → 16:37:25 | 2056 s | **522 réussis, 10 ignorés** (tests Stripe), 0 échec | valable |
+| `integration/repairs` (complète) | 16:38:00 → 16:53:02 | 902 s | **81 réussis** | valable |
+| `integration/db` (complète) | 16:53:13 → 16:54:47 | 94 s | **151 réussis** | valable |
+| `integration/auth` (complète) | 16:54:51 → 16:58:35 | 224 s | **77 réussis** | valable |
+| `integration/data` (complète) | 16:58:47 → 18:35:15 | 5788 s | 115 réussis, **1 échec** (lecture Delta/MinIO) | **interrompue par une veille de 28 min 22 s : non retenue** ([détail](validation/data-interrompue-par-veille.md)) |
+| parcours navigateur | 18:35:27 → arrêté | — | aucun test exécuté | **suspendu** à la demande de la session d'origine |
+
+Le 503 intermittent `repairs-service → stock-service` reste non résolu ; ces passes vertes ne le corrigent pas. Scénarios navigateur existants (à jouer après la décision sur l'alimentation) : 28 fichiers `tests/e2e/specs/*.spec.ts`, projets `customer` (14 fichiers dont commande/panier, offres, livraison, réparations, Stripe) et `admin` (14 fichiers dont livraisons, réparations, produits, alertes, rapports) ; la liste exacte, test par test, sera produite par le rapport `list` de Playwright. Les scénarios « absents » ne seront établis qu'à la lecture du rapport complet (aucune affirmation avant exécution) ; la réservation de stock n'a pas de scénario navigateur dédié (couverte côté API par `services`).
+

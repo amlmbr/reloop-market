@@ -1,0 +1,8 @@
+révision de la branche: 44164989d639efa524606e291215e12afc2dc5cd (validation-jpa-20261215)
+construction: docker compose -p reloop-market --profile core build orders-service stock-service payment-service (depuis ce dossier de travail, arbre propre : 0 fichier modifié hors le fichier généré api.d.ts (fin de ligne))
+orders: sha256 du jar=d798a4d2bf739221 ; reloop-common embarqué contient DatabaseClock (4416498 seulement)=True
+   conteneur=a3011df17a2a = image :dev=a3011df17a2a ; conteneur démarré 2026-12-15T16:02:25.243347536Z ; image créée 2026-12-15T16:01:36.750465273Z
+stock: sha256 du jar=d7a6e853b10939d0 ; reloop-common embarqué contient DatabaseClock (4416498 seulement)=True
+   conteneur=efda23a7354e = image :dev=efda23a7354e ; conteneur démarré 2026-12-15T16:01:59.282661237Z ; image créée 2026-12-15T16:01:38.611269391Z
+payment: sha256 du jar=17be1cf9387e14c3 ; reloop-common embarqué contient DatabaseClock (4416498 seulement)=True
+   conteneur=d42b70d8ef18 = image :dev=d42b70d8ef18 ; conteneur démarré 2026-12-15T16:01:59.53124486Z ; image créée 2026-12-15T16:01:35.499246714Z

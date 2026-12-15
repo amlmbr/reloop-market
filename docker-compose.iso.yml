@@ -1,0 +1,29 @@
+# Pile ISOLÉE pour l'inspection des requêtes (docs/runbooks/pile-isolee-inspection.md). NE SE LANCE JAMAIS sur le projet `reloop-market` :
+#   docker compose -p reloop-iso -f docker-compose.yml -f docker-compose.iso.yml --env-file .env.iso --profile core up -d --no-deps <services listés dans le runbook>
+# Le nom de projet `reloop-iso` donne ses propres volumes (reloop-iso_pgdata, …), son réseau et ses conteneurs ; ce fichier ne change QUE les ports publiés
+# (décalés de +20000 pour les services Java, ports du .env.iso pour le reste) et, au choix, l'image Java exécutée (JPA ou référence JdbcClient).
+services:
+  postgres:
+    ports: !override
+      - "127.0.0.1:${ISO_POSTGRES_PORT:-45432}:5432"
+  mongo:
+    ports: !override
+      - "127.0.0.1:${ISO_MONGO_PORT:-47017}:27017"
+  keycloak:
+    ports: !override
+      - "127.0.0.1:${ISO_KEYCLOAK_PORT:-28080}:8080"
+  catalog-service:
+    ports: !override
+      - "127.0.0.1:${ISO_CATALOG_PORT:-28004}:8004"
+  stock-service:
+    image: ${ISO_STOCK_IMAGE:-reloop-stock-service:dev}
+    ports: !override
+      - "127.0.0.1:${ISO_STOCK_PORT:-28002}:8002"
+  payment-service:
+    image: ${ISO_PAYMENT_IMAGE:-reloop-payment-service:dev}
+    ports: !override
+      - "127.0.0.1:${ISO_PAYMENT_PORT:-28003}:8003"
+  orders-service:
+    image: ${ISO_ORDERS_IMAGE:-reloop-orders-service:dev}
+    ports: !override
+      - "127.0.0.1:${ISO_ORDERS_PORT:-28001}:8001"

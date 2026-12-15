@@ -1,0 +1,9 @@
+Veille du poste pendant la passe « data » (relevé en lecture seule dans le journal Système Windows ; aucun réglage d'alimentation n'a été modifié)
+
+  17:34:52Z  entrée en veille (Kernel-Power 42)
+  18:03:17Z  sortie de veille (Kernel-Power 107) ; horloge système resynchronisée : saut de 1 702 010 ms = 28 min 22 s
+  source de sortie de veille : bouton d'alimentation (powercfg /lastwake)
+
+Suite concernée : data, démarrée à 16:58:47Z. Elle a donc traversé une veille de 28 min 22 s : sa durée et ses attentes temporisées ne sont pas celles d'une passe continue.
+Statut : passe data NON valable comme « passe complète sans interruption » ; à rejouer une fois la cause traitée (réglages d'alimentation, décision de l'utilisateur), pas avant.
+Les suites repairs (16:38-16:53Z), db (16:53-16:54Z), auth (16:54-16:58Z) et services (16:03-16:37Z) se sont terminées avant la veille.

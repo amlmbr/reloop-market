@@ -1,0 +1,90 @@
+=== suite: navigateur
+=== révision exécutée: 44164989d639efa524606e291215e12afc2dc5cd (validation-jpa-20261215)
+=== image orders: a3011df17a2a conteneur démarré 2026-12-15T16:25:54.207919755Z
+=== image stock: efda23a7354e conteneur démarré 2026-12-15T16:50:03.582645088Z
+=== image payment: d42b70d8ef18 conteneur démarré 2026-12-15T17:29:57.79095794Z
+=== début: 2026-12-15T18:35:27Z
+
+> @reloop/customer@1.0.0 export:web
+> expo export --platform web
+
+Expo Autolinking module resolution enabled
+Starting Metro Bundler
+
+Web Bundled 17195ms ..\reloop-market\node_modules\expo-router\entry.js (1393 modules)
+
+› Assets (42):
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\AntDesign.3f78af31cca60105799838a1a7a59fbd.ttf (130KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Entypo.31b5ffea3daddc69dd01a1f3d6cf63c5.ttf (66KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\EvilIcons.140c53a7643ea949007aa9a282153849.ttf (13KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Feather.ca4b48e04dc1ce10bfbddb262c8b835f.ttf (56KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome.b06871f281fee6b241d60582ae9369b9.ttf (166KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome5_Brands.3b89dd103490708d19a95adcae52210e.ttf (134KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome5_Regular.1f77739ca9ff2188b539c36f30ffa2be.ttf (34KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome5_Solid.605ed7926cf39a2ad5ec2d1f9d391d3d.ttf (203KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome6_Brands.56c8d80832e37783f12c05db7c8849e2.ttf (209KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome6_Regular.370dd5af19f8364907b6e2c41f45dbbf.ttf (68KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\FontAwesome6_Solid.adec7d6f310bc577f05e8fe06a5daccf.ttf (424KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Fontisto.b49ae8ab2dbccb02c4d11caaacf09eab.ttf (314KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Foundation.e20945d7c929279ef7a6f1db184a4470.ttf (57KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Ionicons.b4eb097d35f44ed943676fd56f6bdc51.ttf (390KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\MaterialCommunityIcons.6e435534bd35da5fef04168860a9b8fa.ttf (1.3MB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\MaterialIcons.4e85bc9ebe07e0340c9c4fc2f6c38908.ttf (357KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Octicons.871378c6eab492a3e689a9385dc45a12.ttf (69KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\SimpleLineIcons.d2285965fe34b05465047401b8595dd0.ttf (54KB)
+..\..\..\..\reloop-market\node_modules\@expo\vector-icons\build\vendor\react-native-vector-icons\Fonts\Zocial.1681f34aaca71b8dfb70756bca331eb2.ttf (26KB)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png (9.5KB)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\error.d1ea1496f9057eb392d5bbf3732a61b7.png (469B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\file.19eeb73b9593a38f8e9f418337fc7d10.png (138B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\forward.d8b800c443b8972542883e0b9de2bdc6.png (188B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\pkg.ab19f4cbc543357183a20571f68380a3.png (364B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\react-navigation\elements\back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png (653B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\react-navigation\elements\back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png (207B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\react-navigation\elements\clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png (4 variations | 425B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\react-navigation\elements\close-icon.808e1b1b9b53114ec2838071a7e6daa7.png (4 variations | 235B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\react-navigation\elements\search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png (928B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png (465B)
+..\..\..\..\reloop-market\node_modules\expo-router\assets\unmatched.20e71bdf79e3a97bf55fd9e164041578.png (4.8KB)
+assets\repairs\board.1e37375662e6cd05c97cc6722cdea4d9.png (192KB)
+assets\repairs\machine.1a15a3dc2321025ade339285817ad09f.png (103KB)
+assets\repairs\motor.20e33b0f5f57b21a460a7b00b7cf9028.png (141KB)
+assets\repairs\pump.64d059c4700fd5ce5a0ee6c9b0f3b6fa.png (137KB)
+assets\repairs\sensor.eb9948bbbbf2954b28b05d891f90ac5e.png (100KB)
+
+› web bundles (19):
+_expo/static/js/web/__common-fd00ebcc7af484b24be3ac36bec852b1.js (1.6MB)
+_expo/static/js/web/__expo-metro-runtime-97703ae02682710149335928b974f18d.js (10KB)
+_expo/static/js/web/_layout-4729f7543c31abd8060f528591973780.js (256B)
+_expo/static/js/web/_layout-f4e6d91507a3b86a4b6e749c0b8bab07.js (3.7KB)
+_expo/static/js/web/[id]-bbc313ae14669de076507f3c699175dd.js (8.6KB)
+_expo/static/js/web/[id]-c6ad897a8078da5b2e85e017cd5ce75d.js (12KB)
+_expo/static/js/web/[id]-eaa198c7a9a3b1984a9805d76d5e14fb.js (12KB)
+_expo/static/js/web/account-f305ef50a62bb965fc7d1ef2ae1459da.js (2.5KB)
+_expo/static/js/web/callback-8038d8a2498f69390f3148ec1e572b77.js (1.5KB)
+_expo/static/js/web/cart-3395d3c15c871c6cd74a94bb3cc1bb45.js (5.6KB)
+_expo/static/js/web/catalog-442b42ede92064aa0b871291954333fb.js (5KB)
+_expo/static/js/web/checkout-9b1c8d8d01810b9b06d185722d4988b3.js (6.2KB)
+_expo/static/js/web/entry-4b100e1a91080ec92c4b1c1bec731415.js (1.1MB)
+_expo/static/js/web/favorites-73f959cd0fa516166e6605b57bbaf5a3.js (2.7KB)
+_expo/static/js/web/help-105e0171d2404cb5b942a5569dc23bc1.js (2.1KB)
+_expo/static/js/web/index-31a6346bc0bfd2b273bd32815b13072c.js (28KB)
+_expo/static/js/web/index-cb91fea5e2ef1d3f98b7022ea75dca82.js (34KB)
+_expo/static/js/web/orders-aa6833bb54b807894cf0151478612793.js (2.9KB)
+_expo/static/js/web/return-ef530f3f01f82426722a61117ceabd3a.js (2.3KB)
+
+› Files (2):
+index.html (1.4KB)
+metadata.json (49B)
+
+Exported: dist
+
+> @reloop/admin@1.0.0 export:web
+> expo export --platform web
+
+Expo Autolinking module resolution enabled
+Starting Metro Bundler
+
+npm ERR! Lifecycle script `export:web` failed with error: 
+npm ERR! Error: command failed 
+npm ERR!   in workspace: @reloop/admin@1.0.0 
+npm ERR!   at location: C:\efrei\Data use case\reloop-market-validation\Frontend\apps\admin 
