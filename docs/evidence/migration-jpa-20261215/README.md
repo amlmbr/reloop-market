@@ -95,8 +95,9 @@ Images : orders `a3011df17a2a`, stock `efda23a7354e`, payment `d42b70d8ef18`, co
 | `integration/repairs` (complète) | 16:38:00 → 16:53:02 | 902 s | **81 réussis** | valable |
 | `integration/db` (complète) | 16:53:13 → 16:54:47 | 94 s | **151 réussis** | valable |
 | `integration/auth` (complète) | 16:54:51 → 16:58:35 | 224 s | **77 réussis** | valable |
-| `integration/data` (complète) | 16:58:47 → 18:35:15 | 5788 s | 115 réussis, **1 échec** (lecture Delta/MinIO) | **interrompue par une veille de 28 min 22 s : non retenue** ([détail](validation/data-interrompue-par-veille.md)) |
-| parcours navigateur | 18:35:27 → arrêté | — | aucun test exécuté | **suspendu** à la demande de la session d'origine |
+| `integration/data` (complète, 1ʳᵉ passe) | 16:58:47 → 18:35:15 | 5788 s | 115 réussis, 1 échec (lecture Delta/MinIO) | **interrompue par une veille de 28 min 22 s : non retenue** ([détail](validation/data-interrompue-par-veille.md)) |
+| `integration/data` (complète, **continue**, sur secteur, aucune veille) | 18:58:28 → 20:11:05 | 4357 s | **116 réussis, 0 échec** | **valable** (`validation/data-continue.log`) |
+| parcours navigateur (Playwright, complète) | 20:11:08 → 20:50:46 | 2378 s | **211 réussis, 2 ignorés (Stripe), 1 échec** (photo produit dans la boutique : catalog-service + MinIO, aucun service Java) | valable ; échec non reproduit par une **relance ciblée** du seul fichier (6/6, `validation/navigateur-cible-photo.log`) — le résultat de la passe complète reste « 1 échec » ([scénarios et résultats](validation/navigateur-scenarios.md)) |
 
-Le 503 intermittent `repairs-service → stock-service` reste non résolu ; ces passes vertes ne le corrigent pas. Scénarios navigateur existants (à jouer après la décision sur l'alimentation) : 28 fichiers `tests/e2e/specs/*.spec.ts`, projets `customer` (14 fichiers dont commande/panier, offres, livraison, réparations, Stripe) et `admin` (14 fichiers dont livraisons, réparations, produits, alertes, rapports) ; la liste exacte, test par test, sera produite par le rapport `list` de Playwright. Les scénarios « absents » ne seront établis qu'à la lecture du rapport complet (aucune affirmation avant exécution) ; la réservation de stock n'a pas de scénario navigateur dédié (couverte côté API par `services`).
+Le 503 intermittent `repairs-service → stock-service` reste non résolu ; ces passes vertes ne le corrigent pas (aucun 503 observé pendant ces passes, ce qui ne prouve pas sa correction : il est intermittent et lié au premier appel après redémarrage de stock-service).
 
