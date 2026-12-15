@@ -12,6 +12,7 @@ import httpx
 import pytest
 
 from conftest import GATEWAY, kc, pg_connect, pg_superuser, services
+from http_checks import TokenBook
 
 auth = services.auth
 
@@ -23,10 +24,11 @@ PREFIX = "LOW_STOCK:99______:"     # EXACTEMENT les produits à 8 chiffres (99 0
 @pytest.fixture(scope="module")
 def tokens():
     pw = kc.seed_password()
-    return {name: kc.login(client, user, pw).access_token for name, client, user in (
+    login = lambda client, user: (lambda: kc.login(client, user, pw).access_token)      # redemandé par TokenBook si le jeton est expiré
+    return TokenBook({name: login(client, user) for name, client, user in (
         ("admin", "reloop-admin-web", "admin.demo"), ("logistics", "reloop-admin-web", "logistics.demo"), ("analyst", "reloop-admin-web", "analyst.demo"),
         ("sales", "reloop-admin-web", "sales.demo"), ("catalog_manager", "reloop-admin-web", "catalog.demo"), ("customer", "reloop-customer-web", "customer.a"),
-        ("courier", "reloop-admin-web", "courier.a"))}
+        ("courier", "reloop-admin-web", "courier.a"))})
 
 
 def purge():

@@ -6,7 +6,7 @@ import time
 import httpx
 import pytest
 
-from http_checks import read_json
+from http_checks import TokenBook, read_json
 
 
 def fake_token(expires_in: int) -> str:
@@ -37,3 +37,35 @@ def test_a_403_fails_and_shows_a_still_valid_token():
         read_json(answer(403, fake_token(600), json={"detail": "droit manquant", "password": "dummy-p4ss-du-test"}), 200, 202)
     message = str(failure.value)
     assert "HTTP 403" in message and "attendu 200 ou 202" in message and "valable encore" in message and "droit manquant" in message and "dummy-p4ss-du-test" not in message
+
+
+def book(*lifetimes: int):
+    """Un TokenBook dont le fabricant délivre, dans l'ordre, des jetons de ces durées de vie (secondes) ; renvoie aussi le compteur d'appels."""
+    issued = iter(fake_token(n) for n in lifetimes)
+    calls = []
+    def maker():
+        calls.append(1)
+        return next(issued)
+    return TokenBook({"admin": maker}), calls
+
+
+def test_a_token_already_expired_is_asked_again_before_it_is_read():
+    tokens, calls = book(-30, 900)
+    assert len(calls) == 1
+    fresh = tokens["admin"]
+    assert len(calls) == 2 and fresh == dict.__getitem__(tokens, "admin"), "le jeton expiré a été remplacé"
+    assert tokens["admin"] == fresh and len(calls) == 2, "le jeton valable n'est plus redemandé"
+
+
+def test_a_token_still_valid_is_never_asked_again():
+    tokens, calls = book(900)
+    assert tokens["admin"] == tokens["admin"] and len(calls) == 1
+
+
+def test_a_refusal_never_renews_a_token():
+    """Le renouvellement ne dépend que de la date d'expiration : lire une réponse 401 ou 403 ne redemande rien, le test échoue."""
+    tokens, calls = book(900)
+    for status in (401, 403):
+        with pytest.raises(AssertionError):
+            read_json(answer(status, tokens["admin"], json={"detail": "refusé"}))
+    assert len(calls) == 1

@@ -16,6 +16,7 @@ import pytest
 from confluent_kafka import Producer
 
 from conftest import GATEWAY, GENERATOR, KAFKA, analytics, generate, kc, pg_superuser, table, wait_until
+from http_checks import TokenBook
 
 sys.path.insert(0, str(GENERATOR.parents[1] / "streaming"))
 sys.path.insert(0, str(GENERATOR.parent))
@@ -29,9 +30,10 @@ KEY = "cart-abandoned-test"
 @pytest.fixture(scope="module")
 def tokens():
     pw = kc.seed_password()
-    return {name: kc.login(client, user, pw).access_token for name, client, user in (
+    login = lambda client, user: (lambda: kc.login(client, user, pw).access_token)      # redemandé par TokenBook si le jeton est expiré
+    return TokenBook({name: login(client, user) for name, client, user in (
         ("admin", "reloop-admin-web", "admin.demo"), ("analyst", "reloop-admin-web", "analyst.demo"), ("logistics", "reloop-admin-web", "logistics.demo"),
-        ("customer", "reloop-customer-web", "customer.a"))}
+        ("customer", "reloop-customer-web", "customer.a"))})
 
 
 def incidents(token, **params):

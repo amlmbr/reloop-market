@@ -20,6 +20,7 @@ for p in (ROOT / "tests" / "integration" / "auth", ROOT / "Backend" / "data" / "
 
 import kc  # noqa: E402
 from common import pg_connect, pg_superuser  # noqa: E402
+from http_checks import TokenBook
 from run_guard import new_sku  # noqa: E402  (SKU marqué par l'identité de l'exécution : voir tests/run_guard.py)
 
 GENERATOR = ROOT / "Backend" / "data" / "event-generator" / "generate.py"
@@ -102,12 +103,10 @@ def quarantine_for(run_id: str) -> list[dict]:
 @pytest.fixture()  # fonction : le jeton du compte de service ne vit que 5 min et ce module dure plus de 10 min
 def tokens():
     pw = kc.seed_password()
-    return {"admin": kc.login("reloop-admin-web", "admin.demo", pw).access_token,
-            "analyst": kc.login("reloop-admin-web", "analyst.demo", pw).access_token,
-            "sales": kc.login("reloop-admin-web", "sales.demo", pw).access_token,
-            "customer": kc.login("reloop-customer-web", "customer.a", pw).access_token,
-            "catalog_manager": kc.login("reloop-admin-web", "catalog.demo", pw).access_token,
-            "service_account": kc.service_token()["access_token"]}
+    login = lambda client, user: (lambda: kc.login(client, user, pw).access_token)      # redemandé par TokenBook si le jeton est expiré
+    return TokenBook({"admin": login("reloop-admin-web", "admin.demo"), "analyst": login("reloop-admin-web", "analyst.demo"), "sales": login("reloop-admin-web", "sales.demo"),
+                      "customer": login("reloop-customer-web", "customer.a"), "catalog_manager": login("reloop-admin-web", "catalog.demo"),
+                      "service_account": lambda: kc.service_token()["access_token"]})
 
 
 @pytest.fixture(scope="session")

@@ -18,6 +18,7 @@ import pytest
 from confluent_kafka import Producer
 
 from conftest import GENERATOR, KAFKA, analytics, kc, make_product, pg_superuser, services, wait_until
+from http_checks import TokenBook
 
 sys.path.insert(0, str(GENERATOR.parent))
 import generate as gen_module  # noqa: E402
@@ -31,10 +32,11 @@ BASE = 9_000_000 + random.randint(0, 900_000) * 10          # entrepôts synthé
 @pytest.fixture(scope="module")
 def tokens():
     pw = kc.seed_password()
-    return {name: kc.login(client, user, pw).access_token for name, client, user in (
+    login = lambda client, user: (lambda: kc.login(client, user, pw).access_token)      # redemandé par TokenBook si le jeton est expiré
+    return TokenBook({name: login(client, user) for name, client, user in (
         ("admin", "reloop-admin-web", "admin.demo"), ("logistics", "reloop-admin-web", "logistics.demo"), ("analyst", "reloop-admin-web", "analyst.demo"),
         ("sales", "reloop-admin-web", "sales.demo"), ("catalog_manager", "reloop-admin-web", "catalog.demo"), ("customer", "reloop-customer-web", "customer.a"),
-        ("courier", "reloop-admin-web", "courier.a"))} | {"service_account": kc.service_token()["access_token"]}
+        ("courier", "reloop-admin-web", "courier.a"))} | {"service_account": lambda: kc.service_token()["access_token"]})
 
 
 def api(method, path, token, **kw):

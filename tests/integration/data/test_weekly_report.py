@@ -23,7 +23,7 @@ import httpx
 import pytest
 
 from conftest import GATEWAY, ROOT, delta, kc, pg_connect, pg_superuser, wait_until
-from http_checks import read_json
+from http_checks import TokenBook, read_json
 
 sys.path.insert(0, str(ROOT / "Backend" / "data" / "airflow" / "dags"))
 from reloop_reporting import definitions, exports, notify, store  # noqa: E402
@@ -63,9 +63,10 @@ def reporting_stack():
 @pytest.fixture()
 def tokens():
     pw = kc.seed_password()
-    return {r: kc.login("reloop-admin-web", u, pw).access_token for r, u in (("admin", "admin.demo"), ("analyst", "analyst.demo"), ("sales", "sales.demo"),
-                                                                              ("logistics", "logistics.demo"), ("catalog_manager", "catalog.demo"))} \
-        | {"customer": kc.login("reloop-customer-web", "customer.a", pw).access_token}
+    login = lambda client, user: (lambda: kc.login(client, user, pw).access_token)      # redemandé par TokenBook si le jeton est expiré
+    return TokenBook({r: login("reloop-admin-web", u) for r, u in (("admin", "admin.demo"), ("analyst", "analyst.demo"), ("sales", "sales.demo"),
+                                                                   ("logistics", "logistics.demo"), ("catalog_manager", "catalog.demo"))}
+                     | {"customer": login("reloop-customer-web", "customer.a")})
 
 
 def api(method, path, token=None, base=INSIGHTS, **kw):
