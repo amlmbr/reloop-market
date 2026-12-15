@@ -1,4 +1,4 @@
-package com.reloop.payment.service;
+package com.reloop.payment.client;
 
 import java.io.IOException;
 import java.net.URI;

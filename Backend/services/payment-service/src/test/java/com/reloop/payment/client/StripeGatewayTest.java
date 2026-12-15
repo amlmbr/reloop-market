@@ -1,4 +1,4 @@
-package com.reloop.payment.service;
+package com.reloop.payment.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

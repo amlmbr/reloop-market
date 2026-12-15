@@ -1,4 +1,4 @@
-package com.reloop.payment.service;
+package com.reloop.payment.security;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
