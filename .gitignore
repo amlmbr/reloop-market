@@ -53,3 +53,6 @@ corporate-ca*.pem
 # Projets natifs générés par `expo prebuild` / `expo run:android` (reproductibles, jamais versionnés)
 Frontend/apps/*/android/
 Frontend/apps/*/ios/
+
+# configuration locale de la pile isolée d inspection (copie de .env avec ports décalés ; contient des secrets)
+.env.iso
