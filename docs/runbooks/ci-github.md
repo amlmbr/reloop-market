@@ -3,7 +3,7 @@
 ## Constat (vérifié sur ce poste)
 | Élément | État |
 |---|---|
-| Dépôt Git du projet | **aucun** : pas de dossier `.git` dans `reloop-market` ni dans ses parents (recherche jusqu'à 3 niveaux sous `C:\efrei`) ; pas de remote, pas d'historique |
+| Dépôt Git du projet | **aucun** : pas de dossier `.git` dans `reloop-market` ni dans ses parents (recherche jusqu'à 3 niveaux au-dessus du dossier du projet) ; pas de remote, pas d'historique |
 | Configuration Git globale | présente (identité, LFS). **`http.sslverify=false` est défini globalement** : Git ne vérifie plus aucun certificat. Non modifié (configuration personnelle) ; à remplacer par `git config --global http.sslCAInfo <fichier .pem de l'autorité d'entreprise>` puis `git config --global --unset http.sslverify` |
 | Accès GitHub | **aucun accès utilisable** : pas de CLI `gh`, aucun assistant d'identifiants GitHub dans la configuration Git (seul un fournisseur Hugging Face), GitHub Desktop installé mais aucun dépôt enregistré et aucune session constatée |
 | Fichier de pipeline | `.github/workflows/ci.yml` : 4 jobs sur `ubuntu-latest`, **aucune référence à `secrets.`** (rien à configurer côté GitHub) ; vérifié par **actionlint 1.7.7 : aucune erreur** (`docs/evidence/validation-20261123/41-actionlint.txt`) et par `scripts/run_ci_locally.py` (job `fast` rejoué dans un dossier neuf, 218 s) |
@@ -18,7 +18,7 @@
 
 ## Procédure (à exécuter par vous, une fois les prérequis réunis)
 ```powershell
-cd "C:\efrei\Data use case\reloop-market"
+cd <racine-du-dépôt>     # le dossier qui contient docker-compose.yml, quel que soit son emplacement sur votre poste
 git init -b main
 git status --short | Select-String -Pattern "\.env$|corporate-ca|backups|\.dump"   # doit ne rien afficher
 git add -A
