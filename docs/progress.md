@@ -420,7 +420,8 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 
 ## Application Android compilée et essayée (2026-12-09)
 - **Réalisé** : build debug d'Android (`expo run:android`) installé dans l'émulateur ; connexion Keycloak de bout en bout avec le compte de démonstration ; catalogue (47 références) et assistant (commandes livrées avec leur ticket) lus depuis la pile réelle. Preuve : `docs/evidence/tests-plateforme-complete-20261209.txt`.
-- **Contournements Windows (hors dépôt)** : chemins courts (copie sous `D:l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
+- **Contournements Windows (hors dépôt)** : chemins courts (copie sous `D:
+l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
 - **Non vérifié** : passage et annulation d'une commande sur Android, back-office sur Android, iOS (impossible sous Windows).
 
 ## Photos, film et parcours complet sur Android (2026-12-09)
@@ -509,3 +510,18 @@ Demande : même organisation que le dépôt de référence `amlmbr/GestionSurvei
 - **Panne et reprise** : l'échec venait d'une veille du poste (9 h 53) ; phases mesurées séparément (arrêt ≈ 1 s, détection Prometheus ≈ 15 s, alerte Grafana ≈ 50 s, service prêt ≈ 8 s, alerte résolue ≈ 30 s après le démarrage). `wait_until` ne compte pas la veille mais garde ses deux limites (délai strict, crédit plafonné à 14 h).
 - **Vérifié (pile réelle)** : db 151 réussis, services 522 réussis (10 ignorés), repairs 81 réussis (révision a2b230d) ; data **116 réussis** en une passe maîtrisée sans veille (révision 2eb6999) ; navigateur ciblé : client 5 réussis, back-office 11 réussis. Trois passes data antérieures ont été invalidées par le poste (deux veilles de 9 h 52 et 10 h 32, un arrêt brutal), leurs journaux sont conservés.
 - **Non vérifié / limites** : 503 non résolu ; clés de l'incident initial perdues ; cause de l'erreur réseau orders → payment du 15/12 (réconciliation correcte, un seul paiement) non établie ; cause des deux arrêts brutaux du poste inconnue ; cause du 401 du rapport hebdomadaire du 13/12 non établie (statut non capturé) ; suite navigateur complète non rejouée ; pas de `EXPLAIN`.
+
+## Migration des services Java vers JPA / Hibernate + Lombok (2026-12-15)
+- **Demande** : architecture en couches (controller, service interface + Impl, repository JPA, entités, mappers, clients), **comportement conservé** ([ADR-040](adr/ADR-040-couches-jpa-et-lombok.md), [structure-java-jpa.md](architecture/structure-java-jpa.md)).
+- **Réalisé (code, branche `refonte-java-jpa` depuis `2e932b3`, 5 commits locaux, rien poussé)** : `reloop-common`, `payment-service`, `stock-service`, `orders-service` ; plus aucun `JdbcClient` ; schéma et migrations Flyway **inchangés**.
+- **Vérifié (PostgreSQL jetable, schéma Flyway réel, Hibernate en `validate`)** : JUnit 60 → **103** tests verts (43 d'intégration : réservation concurrente sans survente, idempotence, saga et compensations, annulation remboursée une fois, livraison de bout en bout, outbox dans la transaction) ; contrats `test_layering` 28 verts.
+- **Vérifié sur la pile réelle (images JPA depuis `27c221a`)** : `services` **522 réussis / 10 ignorés**, `repairs` **81 réussis** (passes complètes, égales aux références) ; relance ciblée `data` 22 réussis (pas la suite complète).
+- **Non vérifié** : suite `data` complète, `db`, `auth`, parcours navigateur, EXPLAIN (détail dans `docs/evidence/migration-jpa-20261215/README.md`) ; le 503 intermittent repairs-service → stock-service reste **non résolu** (instrumentation a2b230d conservée).
+
+## Migration JPA : validation et inspection des requêtes (2026-12-15)
+- **Branche de validation** `validation-jpa-20261215` (réunit `structure-backend-frontend-android` `91c33a4` et la migration) ; code figé `4416498` ; images orders `a3011df17a2a`, stock `efda23a7354e`, payment `d42b70d8ef18`.
+- **Vérifié sur la pile réelle** : services 522 réussis / 10 ignorés, repairs 81, db 151, auth 77, data complète continue 116, navigateur 211 réussis / 2 ignorés / 1 échec (photo produit). Détail et journaux : `docs/evidence/migration-jpa-20261215/` (README §7, `validation/`).
+- **Inspection des requêtes** (pile isolée, données fictives de 60 000 commandes et 500 000 mouvements, avant/après sur le même cliché) : `docs/architecture/inspection-requetes-resultats.md`. Deux N+1 d'origine supprimés (livreurs, réservations), plans de même forme, aucun défaut de migration révélé.
+- **Anomalies ouvertes** : 503 intermittent repairs → stock (non résolu) ; échec intermittent de la photo produit (cause non établie ; passe complète et relance ciblée séparées).
+- **Non fait** : intégration dans `structure-backend-frontend-android` (préparée : `BILAN-INTEGRATION-LOCALE.md`), aucun push.
+
