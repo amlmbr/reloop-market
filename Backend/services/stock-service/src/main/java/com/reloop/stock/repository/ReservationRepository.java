@@ -1,87 +1,49 @@
 package com.reloop.stock.repository;
 
-import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import com.reloop.stock.dto.ReservationItemResponse;
-import com.reloop.stock.entity.ReservationHead;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import com.reloop.stock.entity.Reservation;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-/** Accès SQL aux réservations (tables reservations et reservation_items). Les transitions sont des UPDATE conditionnels sur le statut. */
-@Repository
-public class ReservationRepository {
-    private final JdbcClient jdbc;
+/**
+ * Réservations. Les TRANSITIONS sont des UPDATE conditionnels au statut courant : le nombre de lignes modifiées désigne le gagnant, donc une libération ou une
+ * consommation ne s'applique qu'UNE fois, même si l'appel est rejoué ou simultané. Les lectures sont des projections (toujours relues en base).
+ */
+public interface ReservationRepository extends JpaRepository<Reservation, UUID>, JpaSpecificationExecutor<Reservation> {
 
-    public ReservationRepository(JdbcClient jdbc) { this.jdbc = jdbc; }
+    @Query("SELECT r.orderId AS orderId, r.repairId AS repairId, r.status AS status, r.expiresAt AS expiresAt FROM Reservation r WHERE r.id = :id")
+    Optional<ReservationHead> findHead(@Param("id") UUID id);
 
-    public List<UUID> ids(Long orderId, String status) {
-        StringBuilder sql = new StringBuilder("SELECT id FROM reservations WHERE 1=1");
-        List<Object> p = new ArrayList<>();
-        if (orderId != null) { sql.append(" AND order_id = ?"); p.add(orderId); }
-        if (status != null) { sql.append(" AND status = ?"); p.add(status); }
-        sql.append(" ORDER BY created_at DESC LIMIT 200");
-        return jdbc.sql(sql.toString()).params(p).query(UUID.class).list();
-    }
+    @Query("SELECT r.repairId FROM Reservation r WHERE r.id = :id")
+    Optional<UUID> findRepairId(@Param("id") UUID id);
 
-    public Optional<ReservationHead> head(UUID id) {
-        return jdbc.sql("SELECT order_id, repair_id, status, expires_at FROM reservations WHERE id = ?").param(id)
-                .query((rs, n) -> new ReservationHead(rs.getObject(1, Long.class), rs.getObject(2, UUID.class), rs.getString(3), rs.getObject(4, OffsetDateTime.class)))
-                .optional();
-    }
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Reservation r SET r.status = 'CONFIRMED', r.confirmedAt = CURRENT_TIMESTAMP, r.version = r.version + 1 "
+            + "WHERE r.id = :id AND r.status = 'ACTIVE' AND r.expiresAt > CURRENT_TIMESTAMP")
+    int confirm(@Param("id") UUID id);
 
-    public List<ReservationItemResponse> items(UUID id) {
-        return jdbc.sql("SELECT product_id, warehouse_id, quantity FROM reservation_items WHERE reservation_id = ? ORDER BY product_id, warehouse_id").param(id)
-                .query((rs, n) -> new ReservationItemResponse(rs.getInt(1), rs.getLong(2), rs.getInt(3))).list();
-    }
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Reservation r SET r.status = 'RELEASED', r.releasedAt = CURRENT_TIMESTAMP, r.releaseReason = :reason, r.version = r.version + 1 "
+            + "WHERE r.id = :id AND r.status IN ('ACTIVE', 'CONFIRMED')")
+    int release(@Param("id") UUID id, @Param("reason") String reason);
 
-    public Optional<UUID> repairIdOf(UUID reservationId) {
-        return jdbc.sql("SELECT repair_id FROM reservations WHERE id = ?").param(reservationId).query(UUID.class).optional();
-    }
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Reservation r SET r.status = 'CONSUMED', r.consumedAt = CURRENT_TIMESTAMP, r.version = r.version + 1 WHERE r.id = :id AND r.status = 'CONFIRMED'")
+    int consume(@Param("id") UUID id);
 
-    /** Réservation d'une commande. Une violation d'unicité (idempotency_ref, une réservation retenue par commande) remonte en DataIntegrityViolationException. */
-    public void insertForOrder(UUID id, long orderId, String idempotencyRef, OffsetDateTime expiresAt) {
-        jdbc.sql("INSERT INTO reservations (id, order_id, idempotency_ref, status, expires_at) VALUES (?, ?, ?, 'ACTIVE', ?)")
-                .params(id, orderId, idempotencyRef, expiresAt).update();
-    }
-
-    /** Réservation d'un exemplaire pour une réparation. */
-    public void insertForRepair(UUID id, UUID repairId, String idempotencyRef, OffsetDateTime expiresAt) {
-        jdbc.sql("INSERT INTO reservations (id, order_id, repair_id, idempotency_ref, status, expires_at) VALUES (?, NULL, ?, ?, 'ACTIVE', ?)")
-                .params(id, repairId, idempotencyRef, expiresAt).update();
-    }
-
-    public void insertItem(UUID reservationId, int productId, long warehouseId, long quantity) {
-        jdbc.sql("INSERT INTO reservation_items (reservation_id, product_id, warehouse_id, quantity) VALUES (?, ?, ?, ?)")
-                .params(reservationId, productId, warehouseId, quantity).update();
-    }
-
-    public int confirm(UUID id) {
-        return jdbc.sql("""
-                UPDATE reservations SET status = 'CONFIRMED', confirmed_at = now(), version = version + 1
-                WHERE id = ? AND status = 'ACTIVE' AND expires_at > now()""").param(id).update();
-    }
-
-    public int release(UUID id, String reason) {
-        return jdbc.sql("""
-                UPDATE reservations SET status = 'RELEASED', released_at = now(), release_reason = ?, version = version + 1
-                WHERE id = ? AND status IN ('ACTIVE', 'CONFIRMED')""").params(reason, id).update();
-    }
-
-    public int consume(UUID id) {
-        return jdbc.sql("UPDATE reservations SET status = 'CONSUMED', consumed_at = now(), version = version + 1 WHERE id = ? AND status = 'CONFIRMED'")
-                .param(id).update();
-    }
-
-    /** Passe à EXPIRED (50 au plus, sans bloquer les autres exécutants) les réservations ACTIVE échues et renvoie leurs identifiants. */
-    public List<UUID> expireDue() {
-        return jdbc.sql("""
-                UPDATE reservations SET status = 'EXPIRED', released_at = now(), release_reason = 'EXPIRED', version = version + 1
-                WHERE id IN (SELECT id FROM reservations WHERE status = 'ACTIVE' AND expires_at < now()
-                             ORDER BY expires_at LIMIT 50 FOR UPDATE SKIP LOCKED)
-                RETURNING id""").query(UUID.class).list();
-    }
+    /**
+     * SQL explicite conservé : passe à EXPIRED (50 au plus) les réservations ACTIVE échues et renvoie leurs identifiants EN UNE instruction. `FOR UPDATE SKIP LOCKED`
+     * laisse à un autre exécutant (autre instance, autre passage du balayeur) celles qu'un premier tient déjà : aucune n'est traitée deux fois, personne n'attend.
+     */
+    @Query(value = """
+            UPDATE reservations SET status = 'EXPIRED', released_at = now(), release_reason = 'EXPIRED', version = version + 1
+            WHERE id IN (SELECT id FROM reservations WHERE status = 'ACTIVE' AND expires_at < now() ORDER BY expires_at LIMIT 50 FOR UPDATE SKIP LOCKED)
+            RETURNING id""", nativeQuery = true)
+    List<UUID> expireDue();
 }

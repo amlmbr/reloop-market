@@ -5,13 +5,13 @@ import java.util.UUID;
 
 import com.reloop.stock.dto.ReservationItemResponse;
 import com.reloop.stock.dto.ReservationResponse;
-import com.reloop.stock.entity.ReservationHead;
+import com.reloop.stock.repository.ReservationHead;
 
-/** En-tête de réservation (entité) + lignes -> objet d'API. */
+/** En-tête de réservation + lignes -> objet d'API. */
 public final class ReservationMapper {
     private ReservationMapper() {}
 
     public static ReservationResponse toResponse(UUID id, ReservationHead head, List<ReservationItemResponse> items) {
-        return new ReservationResponse(id, head.orderId(), head.repairId(), head.status(), head.expiresAt(), items);
+        return new ReservationResponse(id, head.getOrderId(), head.getRepairId(), head.getStatus(), head.getExpiresAt(), items);
     }
 }

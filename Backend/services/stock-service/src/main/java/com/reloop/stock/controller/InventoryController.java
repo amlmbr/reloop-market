@@ -18,6 +18,7 @@ import com.reloop.stock.dto.StockPageResponse;
 import com.reloop.stock.dto.WarehouseResponse;
 import com.reloop.stock.service.InventoryService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -26,15 +27,11 @@ import org.springframework.web.bind.annotation.*;
 
 /** API REST /v1 de stock-service : stock, mouvements, réservations, entrepôts ; droits vérifiés sur chaque route. */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1")
 public class InventoryController {
     private final InventoryService service;
     private final IdempotencyService idem;
-
-    public InventoryController(InventoryService service, IdempotencyService idem) {
-        this.service = service;
-        this.idem = idem;
-    }
 
     @GetMapping("/warehouses")
     @PreAuthorize("hasAnyRole('admin','analyst','logistics')")

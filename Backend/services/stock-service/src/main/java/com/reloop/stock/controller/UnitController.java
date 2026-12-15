@@ -17,6 +17,7 @@ import com.reloop.stock.dto.UnitReserveRequest;
 import com.reloop.stock.dto.UnitResponse;
 import com.reloop.stock.service.UnitService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,15 +26,11 @@ import org.springframework.web.bind.annotation.*;
 
 /** API REST /v1/inventory/units : exemplaires et traçabilité (extension A2). */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1/inventory/units")
 public class UnitController {
     private final UnitService units;
     private final IdempotencyService idem;
-
-    public UnitController(UnitService units, IdempotencyService idem) {
-        this.units = units;
-        this.idem = idem;
-    }
 
     private static String actor(Jwt jwt) {
         String name = jwt.getClaimAsString("preferred_username");
