@@ -1,73 +1,20 @@
 package com.reloop.orders.service;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
-import com.reloop.common.exception.ApiException;
-import com.reloop.orders.dto.OfferRequest;
 import com.reloop.orders.dto.OfferResponse;
-import com.reloop.orders.dto.OrderLineRequest;
 import com.reloop.orders.dto.PublishOffersRequest;
 import com.reloop.orders.dto.QuoteResponse;
-import com.reloop.orders.repository.OfferRepository;
-import com.reloop.orders.security.Caller;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** Offres « acheté avec » : lecture, publication par l'administration, devis d'un panier. */
-@Service
-public class OfferService {
-    private static final int MAX_LINES = 50;
+public interface OfferService {
 
-    private final OfferRepository offers;
-    private final OrderService orders;
-    private final TransactionTemplate tx;
+    List<OfferResponse> activeFor(List<Integer> productIds);
 
-    public OfferService(OfferRepository offers, OrderService orders, TransactionTemplate tx) {
-        this.offers = offers;
-        this.orders = orders;
-        this.tx = tx;
-    }
-
-    public List<OfferResponse> activeFor(List<Integer> productIds) {
-        if (productIds.isEmpty() || productIds.size() > MAX_LINES) throw invalid("product_ids : 1 à " + MAX_LINES + " produits");
-        return offers.activeFor(productIds);
-    }
-
-    public int publish(PublishOffersRequest in, String actor) {
-        Set<String> pairs = new HashSet<>();
-        for (OfferRequest o : in.items()) {
-            if (o.triggerProductId().equals(o.offeredProductId())) throw invalid("un produit ne peut pas se remiser lui-même");
-            if (!Double.isFinite(o.score())) throw invalid("score invalide");
-            if (!pairs.add(o.triggerProductId() + ":" + o.offeredProductId())) throw invalid("paire en double : " + o.triggerProductId() + " → " + o.offeredProductId());
-        }
-        tx.executeWithoutResult(st -> offers.replaceAll(in.modelVersion(), in.items(), actor));
-        return in.items().size();
-    }
+    /** Remplace l'ensemble publié (l'ancien est désactivé, jamais supprimé) ; rejouer la même requête donne le même état. Renvoie le nombre d'offres publiées. */
+    int publish(PublishOffersRequest in, String actor);
 
     /** `items` : « produit:quantité ». Les prix viennent du catalogue, jamais de l'appelant. */
-    public QuoteResponse quote(List<String> items, Jwt jwt) {
-        if (items.isEmpty() || items.size() > MAX_LINES) throw invalid("items : 1 à " + MAX_LINES + " lignes");
-        List<OrderLineRequest> lines = items.stream().map(OfferService::parse).toList();
-        Long customerId = Caller.hasRole(jwt, "admin") || Caller.hasRole(jwt, "sales") ? null : orders.linkedCustomerId(jwt).orElse(null);
-        List<OfferPricing.Priced> priced = orders.price(lines, orders.loadProducts(lines), customerId);
-        long list = priced.stream().mapToLong(p -> p.quantity() * p.listPriceCents()).sum();
-        long total = priced.stream().mapToLong(OfferPricing.Priced::totalCents).sum();
-        return new QuoteResponse(priced.stream().map(p -> new QuoteResponse.Line(p.productId(), p.quantity(), p.listPriceCents(), p.unitPriceCents(),
-                p.discountPercent(), p.withProductId(), p.totalCents())).toList(), list, list - total, total, "EUR");
-    }
-
-    static OrderLineRequest parse(String item) {
-        if (!item.matches("[1-9][0-9]{0,8}:[1-9][0-9]{0,4}")) throw invalid("items : format « produit:quantité »");
-        String[] parts = item.split(":");
-        int quantity = Integer.parseInt(parts[1]);
-        if (quantity > 10000) throw invalid("quantité maximale : 10000");
-        return new OrderLineRequest(Integer.parseInt(parts[0]), quantity);
-    }
-
-    private static ApiException invalid(String detail) {
-        return new ApiException(422, "VALIDATION_ERROR", detail);
-    }
+    QuoteResponse quote(List<String> items, Jwt jwt);
 }

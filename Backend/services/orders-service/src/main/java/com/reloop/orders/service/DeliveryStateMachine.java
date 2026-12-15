@@ -20,6 +20,9 @@ public final class DeliveryStateMachine {
 
     public static final int MAX_ATTEMPTS = 3;
 
+    /** Tous les états d'une livraison, dans l'ordre d'affichage des compteurs (tous présents, même à zéro). */
+    public static final java.util.List<String> STATES = java.util.List.of("TICKET_ISSUED", "READY", "ASSIGNED", "PICKED_UP", "IN_DELIVERY", "DELIVERED", "FAILED_ATTEMPT", "RETURNING", "RETURNED", "CANCELLED");
+
     private static final Map<String, Set<String>> NEXT = Map.of(
             "TICKET_ISSUED", Set.of("READY", "PICKED_UP", "CANCELLED"),
             "READY", Set.of("ASSIGNED", "PICKED_UP", "CANCELLED"),

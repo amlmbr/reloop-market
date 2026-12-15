@@ -4,6 +4,7 @@ import com.reloop.common.exception.ApiException;
 import com.reloop.orders.dto.CartActivityRequest;
 import com.reloop.orders.service.CartService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,13 +13,10 @@ import org.springframework.web.bind.annotation.*;
 
 /** API REST /v1/carts : activité du panier du client connecté (source de l'alerte « panier abandonné », ADR-039). */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1/carts")
 public class CartController {
     private final CartService carts;
-
-    public CartController(CartService carts) {
-        this.carts = carts;
-    }
 
     /** Signale l'état courant du panier. Réservé aux clients : le personnel n'a pas de panier. */
     @PostMapping("/activity")

@@ -16,6 +16,7 @@ import com.reloop.orders.dto.ReceiveReturnRequest;
 import com.reloop.orders.dto.SuggestionResponse;
 import com.reloop.orders.service.DeliveryService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -26,13 +27,10 @@ import org.springframework.web.bind.annotation.*;
  * DeliveryService. L'en-tête Idempotency-Key est facultatif sur les actions : rejouée, une action ne produit jamais un second effet.
  */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1")
 public class DeliveryController {
     private final DeliveryService service;
-
-    public DeliveryController(DeliveryService service) {
-        this.service = service;
-    }
 
     private static String key(String k) {
         if (k != null && (k.length() < 8 || k.length() > 128)) throw new ApiException(422, "VALIDATION_ERROR", "Idempotency-Key : 8 à 128 caractères");

@@ -83,10 +83,10 @@ class OfferPricingTest {
 
     @Test
     void quoteLinesAreStrictlyParsed() {
-        assertEquals(12, OfferService.parse("12:3").productId());
-        assertEquals(3, OfferService.parse("12:3").quantity());
+        assertEquals(12, OfferServiceImpl.parse("12:3").productId());
+        assertEquals(3, OfferServiceImpl.parse("12:3").quantity());
         for (String bad : List.of("12", "0:1", "1:0", "1:10001", "a:1", "1:1:1", "-1:1")) {
-            assertThrows(ApiException.class, () -> OfferService.parse(bad), bad);
+            assertThrows(ApiException.class, () -> OfferServiceImpl.parse(bad), bad);
         }
     }
 }

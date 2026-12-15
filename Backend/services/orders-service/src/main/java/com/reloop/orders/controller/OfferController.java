@@ -7,6 +7,7 @@ import com.reloop.orders.dto.PublishOffersRequest;
 import com.reloop.orders.dto.QuoteResponse;
 import com.reloop.orders.service.OfferService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -14,13 +15,10 @@ import org.springframework.web.bind.annotation.*;
 
 /** API REST /v1/offers : offres « acheté avec » et devis d'un panier avec remises. */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1/offers")
 public class OfferController {
     private final OfferService offers;
-
-    public OfferController(OfferService offers) {
-        this.offers = offers;
-    }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','service_account','customer')")

@@ -1,6 +1,7 @@
 package com.reloop.orders.service;
 
 import com.reloop.orders.repository.SagaRepository;
+import org.springframework.data.domain.PageRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -25,8 +26,8 @@ public class SagaReconciler {
 
     @Scheduled(fixedDelayString = "${reloop.saga.reconcile-delay-ms:3000}")
     public void reconcile() {
-        for (long orderId : sagas.dueOrderIds()) {
-            if (!sagas.lease(orderId)) continue;
+        for (long orderId : sagas.findDueOrderIds(PageRequest.of(0, 10))) {
+            if (sagas.lease(orderId) != 1) continue;
             try {
                 saga.advance(orderId);
             } catch (RuntimeException e) {

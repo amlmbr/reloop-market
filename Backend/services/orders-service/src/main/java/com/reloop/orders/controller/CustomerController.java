@@ -7,17 +7,17 @@ import com.reloop.orders.dto.CustomerPageResponse;
 import com.reloop.orders.dto.CustomerResponse;
 import com.reloop.orders.service.CustomerService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /** API REST /v1/customers : clients commerciaux (entreprises de réparation). */
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/v1/customers")
 public class CustomerController {
     private final CustomerService customers;
-
-    public CustomerController(CustomerService customers) { this.customers = customers; }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('admin','sales','analyst')")

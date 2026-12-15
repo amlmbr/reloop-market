@@ -1,82 +1,70 @@
 package com.reloop.orders.repository;
 
-import java.time.OffsetDateTime;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import com.reloop.orders.entity.Shipment;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
-/** Accès SQL à `shipments` (ticket de livraison, prise en charge, livraison, annulation). Les transactions sont ouvertes par la couche services. */
-@Repository
-public class ShipmentRepository {
-    private static final String COLS = "order_id, ticket_number, carrier, status, issued_at, picked_up_at, delivered_at, cancel_reason_code, cancel_reason_text, "
-            + "cancel_requested_by, cancel_requested_at, cancelled_at";
+/**
+ * Envoi d'une commande payée, côté COMMANDE : ticket, prise en charge, livraison, annulation. Chaque transition est un UPDATE conditionnel à l'état attendu : le nombre de
+ * lignes modifiées désigne le gagnant. Le ticket naît par `INSERT … SELECT … ON CONFLICT DO NOTHING` (SQL explicite : une commande n'a jamais deux tickets, une collision de
+ * numéro ne fait pas échouer la transaction).
+ */
+public interface ShipmentRepository extends JpaRepository<Shipment, Long> {
 
-    private final JdbcClient jdbc;
+    @Query("SELECT s.order.id AS orderId, s.ticketNumber AS ticketNumber, s.carrier AS carrier, s.status AS status, s.issuedAt AS issuedAt, s.pickedUpAt AS pickedUpAt, "
+            + "s.deliveredAt AS deliveredAt, s.cancelReasonCode AS cancelReasonCode, s.cancelReasonText AS cancelReasonText, s.cancelRequestedBy AS cancelRequestedBy, "
+            + "s.cancelRequestedAt AS cancelRequestedAt, s.cancelledAt AS cancelledAt FROM Shipment s WHERE s.order.id = :orderId")
+    Optional<ShipmentSummary> findSummary(@Param("orderId") long orderId);
 
-    public ShipmentRepository(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
+    @Query("SELECT s.cancelReasonCode FROM Shipment s WHERE s.order.id = :orderId")
+    Optional<String> findCancelReasonCode(@Param("orderId") long orderId);
 
-    private static Shipment row(java.sql.ResultSet rs, int n) throws java.sql.SQLException {
-        return new Shipment(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, OffsetDateTime.class), rs.getObject(6, OffsetDateTime.class),
-                rs.getObject(7, OffsetDateTime.class), rs.getString(8), rs.getString(9), rs.getString(10), rs.getObject(11, OffsetDateTime.class), rs.getObject(12, OffsetDateTime.class));
-    }
+    @Query("SELECT COUNT(s) > 0 FROM Shipment s WHERE s.order.id = :orderId")
+    boolean existsForOrder(@Param("orderId") long orderId);
 
-    public Optional<Shipment> find(long orderId) {
-        return jdbc.sql("SELECT " + COLS + " FROM shipments WHERE order_id = ?").param(orderId).query(ShipmentRepository::row).optional();
-    }
+    /** Émet le ticket d'une commande qui vient d'être payée ; 0 si elle en a déjà un ou si le numéro est déjà pris. */
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO shipments (order_id, ticket_number)
+            SELECT :orderId, :ticket WHERE NOT EXISTS (SELECT 1 FROM shipments WHERE order_id = :orderId)
+            ON CONFLICT (ticket_number) DO NOTHING""", nativeQuery = true)
+    int issueTicket(@Param("orderId") long orderId, @Param("ticket") String ticket);
 
-    /**
-     * Émet le ticket d'une commande qui vient d'être payée ; sans effet si elle en a déjà un. Une collision de numéro (rarissime) fait tirer un autre numéro :
-     * `ON CONFLICT DO NOTHING` évite de faire échouer la transaction.
-     */
-    public void issue(long orderId, Supplier<String> tickets) {
-        for (int attempt = 0; attempt < 8; attempt++) {
-            int inserted = jdbc.sql("""
-                            INSERT INTO shipments (order_id, ticket_number)
-                            SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM shipments WHERE order_id = ?)
-                            ON CONFLICT (ticket_number) DO NOTHING""").params(orderId, tickets.get(), orderId).update();
-            if (inserted == 1) {
-                jdbc.sql("""
-                        INSERT INTO shipment_lines (shipment_id, order_item_id, quantity)
-                        SELECT s.id, i.id, i.quantity FROM shipments s JOIN order_items i ON i.order_id = s.order_id WHERE s.order_id = ?
-                        ON CONFLICT DO NOTHING""").param(orderId).update();
-                return;
-            }
-            if (find(orderId).isPresent()) return;
-        }
-        throw new IllegalStateException("commande " + orderId + " : aucun numéro de ticket libre après 8 tirages");
-    }
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            INSERT INTO shipment_lines (shipment_id, order_item_id, quantity)
+            SELECT s.id, i.id, i.quantity FROM shipments s JOIN order_items i ON i.order_id = s.order_id WHERE s.order_id = :orderId
+            ON CONFLICT DO NOTHING""", nativeQuery = true)
+    int issueLines(@Param("orderId") long orderId);
 
-    public int markPickedUp(long orderId) {
-        return jdbc.sql("UPDATE shipments SET status = 'PICKED_UP', picked_up_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED')").param(orderId).update();
-    }
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Shipment s SET s.status = 'PICKED_UP', s.pickedUpAt = CURRENT_TIMESTAMP, s.version = s.version + 1 "
+            + "WHERE s.order.id = :orderId AND s.status IN ('TICKET_ISSUED','READY','ASSIGNED')")
+    int markPickedUp(@Param("orderId") long orderId);
 
-    public int markDelivered(long orderId) {
-        return jdbc.sql("UPDATE shipments SET status = 'DELIVERED', delivered_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('PICKED_UP','IN_DELIVERY')").param(orderId).update();
-    }
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Shipment s SET s.status = 'DELIVERED', s.deliveredAt = CURRENT_TIMESTAMP, s.version = s.version + 1 WHERE s.order.id = :orderId AND s.status IN ('PICKED_UP','IN_DELIVERY')")
+    int markDelivered(@Param("orderId") long orderId);
 
     /** Enregistre la demande d'annulation et son motif (une seule fois, et seulement avant la prise en charge). */
-    public int requestCancel(long orderId, String code, String text, String actor) {
-        return jdbc.sql("""
-                UPDATE shipments SET cancel_reason_code = ?, cancel_reason_text = ?, cancel_requested_by = ?, cancel_requested_at = now()
-                WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED') AND cancel_requested_at IS NULL""").params(code, text, actor, orderId).update();
-    }
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Shipment s SET s.cancelReasonCode = :code, s.cancelReasonText = :text, s.cancelRequestedBy = :actor, s.cancelRequestedAt = CURRENT_TIMESTAMP "
+            + "WHERE s.order.id = :orderId AND s.status IN ('TICKET_ISSUED','READY','ASSIGNED') AND s.cancelRequestedAt IS NULL")
+    int requestCancel(@Param("orderId") long orderId, @Param("code") String code, @Param("text") String text, @Param("actor") String actor);
 
-    public int completeCancel(long orderId) {
-        int n = jdbc.sql("UPDATE shipments SET status = 'CANCELLED', cancelled_at = now(), version = version + 1 WHERE order_id = ? AND status IN ('TICKET_ISSUED','READY','ASSIGNED') AND cancel_requested_at IS NOT NULL")
-                .param(orderId).update();
-        if (n == 1) recordEvent(orderId, "CANCELLED", null, "CANCELLED", "system", "system", null, null);
-        return n;
-    }
-
-    /** Événement de livraison pour le chemin historique (expédition directe par la logistique) et l'annulation, sans passer par le service de livraison. */
-    public void recordEvent(long orderId, String type, String from, String to, String actor, String role, Long courierId, String reason) {
-        jdbc.sql("""
-                INSERT INTO shipment_events (shipment_id, event_type, from_status, to_status, actor, actor_role, courier_id, reason)
-                SELECT s.id, ?, ?, ?, ?, ?, ?, ? FROM shipments s WHERE s.order_id = ?""").params(type, from, to, actor, role, courierId, reason, orderId).update();
-    }
+    @Transactional
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE Shipment s SET s.status = 'CANCELLED', s.cancelledAt = CURRENT_TIMESTAMP, s.version = s.version + 1 "
+            + "WHERE s.order.id = :orderId AND s.status IN ('TICKET_ISSUED','READY','ASSIGNED') AND s.cancelRequestedAt IS NOT NULL")
+    int completeCancel(@Param("orderId") long orderId);
 }

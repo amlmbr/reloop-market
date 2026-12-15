@@ -11,15 +11,28 @@ import java.util.Random;
 import java.util.regex.Pattern;
 
 import com.reloop.orders.dto.OrderHistoryResponse;
-import com.reloop.orders.entity.Shipment;
+import com.reloop.orders.repository.ShipmentSummary;
 import org.junit.jupiter.api.Test;
 
 /** Ticket de livraison, droit d'annuler et étapes du suivi : fonctions pures, sans base. */
 class ShipmentTrackingTest {
     private static final OffsetDateTime T0 = OffsetDateTime.parse("2026-12-09T09:00:00Z");
 
-    private static Shipment shipment(String status, OffsetDateTime pickedUp, OffsetDateTime requested) {
-        return new Shipment(1, "LIV-20261209-ABC234", "Transporteur simulé", status, T0, pickedUp, null, requested == null ? null : "CHANGED_MIND", null, null, requested, null);
+    private static ShipmentSummary shipment(String status, OffsetDateTime pickedUp, OffsetDateTime requested) {
+        return new ShipmentSummary() {
+            public long getOrderId() { return 1; }
+            public String getTicketNumber() { return "LIV-20261209-ABC234"; }
+            public String getCarrier() { return "Transporteur simulé"; }
+            public String getStatus() { return status; }
+            public OffsetDateTime getIssuedAt() { return T0; }
+            public OffsetDateTime getPickedUpAt() { return pickedUp; }
+            public OffsetDateTime getDeliveredAt() { return null; }
+            public String getCancelReasonCode() { return requested == null ? null : "CHANGED_MIND"; }
+            public String getCancelReasonText() { return null; }
+            public String getCancelRequestedBy() { return null; }
+            public OffsetDateTime getCancelRequestedAt() { return requested; }
+            public OffsetDateTime getCancelledAt() { return null; }
+        };
     }
 
     @Test
