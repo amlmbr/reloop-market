@@ -21,6 +21,8 @@ import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.reloop.common.entity.DatabaseClock;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -69,6 +71,8 @@ public class Payment {
     @Column(name = "checkout_expires_at")
     private Instant checkoutExpiresAt;
 
+    /** Horloge de la BASE (DatabaseClock) : valeur Java = marqueur seulement. */
+    @ColumnTransformer(write = DatabaseClock.WRITE)
     @Column(name = "refunded_at")
     private OffsetDateTime refundedAt;
 
@@ -141,10 +145,10 @@ public class Payment {
     }
 
     /** SUCCEEDED -> REFUNDED, une seule fois. Faux (rien n'est modifié) si le paiement n'était pas à l'état SUCCEEDED. */
-    public boolean refund(String reference, String reason, OffsetDateTime now) {
+    public boolean refund(String reference, String reason) {
         if (!"SUCCEEDED".equals(status)) return false;
         this.status = "REFUNDED";
-        this.refundedAt = now;
+        this.refundedAt = OffsetDateTime.now();   // marqueur : la base écrit now()
         this.refundReference = reference;
         this.refundReason = reason;
         return true;

@@ -1,6 +1,5 @@
 package com.reloop.orders.repository;
 
-import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -20,15 +19,15 @@ public interface OfferRepository extends JpaRepository<CrossSellOffer, CrossSell
             + "WHERE o.active = true AND o.triggerProductId IN :triggerProductIds ORDER BY o.triggerProductId, o.offeredProductId")
     List<OfferResponse> findActiveFor(@Param("triggerProductIds") Collection<Integer> triggerProductIds);
 
-    /** Produits payés par ce client depuis `since` : {identifiant, quantité, prix catalogue}. */
+    /** Produits payés par ce client dans les 30 derniers jours (fenêtre sur l'horloge de la BASE, comme `created_at`) : {identifiant, quantité, prix catalogue}. */
     @Query("SELECT i.productId AS productId, SUM(i.quantity) AS quantity, MAX(COALESCE(i.listUnitPriceCents, i.unitPriceCents)) AS listPriceCents "
-            + "FROM OrderItem i JOIN i.order o WHERE o.customer.id = :customerId AND o.status IN ('PAID','PREPARING','SHIPPED','DELIVERED') AND o.createdAt >= :since "
+            + "FROM OrderItem i JOIN i.order o WHERE o.customer.id = :customerId AND o.status IN ('PAID','PREPARING','SHIPPED','DELIVERED') AND o.createdAt >= CURRENT_TIMESTAMP - 30 day "
             + "GROUP BY i.productId")
-    List<BoughtProduct> findRecentlyBought(@Param("customerId") long customerId, @Param("since") OffsetDateTime since);
+    List<BoughtProduct> findRecentlyBought(@Param("customerId") long customerId);
 
-    /** Produits déjà commandés depuis `since` (commandes non échouées) : plus de remise « après achat » pour eux. */
-    @Query("SELECT DISTINCT i.productId FROM OrderItem i JOIN i.order o WHERE o.customer.id = :customerId AND o.status NOT IN ('CANCELLED','PAYMENT_FAILED') AND o.createdAt >= :since")
-    List<Integer> findRecentlyOrdered(@Param("customerId") long customerId, @Param("since") OffsetDateTime since);
+    /** Produits déjà commandés dans les 30 derniers jours (commandes non échouées ; horloge de la base) : plus de remise « après achat » pour eux. */
+    @Query("SELECT DISTINCT i.productId FROM OrderItem i JOIN i.order o WHERE o.customer.id = :customerId AND o.status NOT IN ('CANCELLED','PAYMENT_FAILED') AND o.createdAt >= CURRENT_TIMESTAMP - 30 day")
+    List<Integer> findRecentlyOrdered(@Param("customerId") long customerId);
 
     /** SQL explicite conservé : le verrou de table sérialise deux publications simultanées (l'ensemble publié est REMPLACÉ, pas fusionné). */
     @Transactional

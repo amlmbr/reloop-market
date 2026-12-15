@@ -14,6 +14,8 @@ import lombok.AccessLevel;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import com.reloop.common.entity.DatabaseClock;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.DynamicUpdate;
 
 /**
@@ -54,6 +56,8 @@ public class PaymentAttempt {
     @Column(name = "decline_reason")
     private String declineReason;
 
+    /** Horloge de la BASE (DatabaseClock) : valeur Java = marqueur seulement. */
+    @ColumnTransformer(write = DatabaseClock.WRITE)
     @Column(name = "completed_at")
     private OffsetDateTime completedAt;
 
@@ -68,10 +72,10 @@ public class PaymentAttempt {
     }
 
     /** Clôt la tentative ; un résultat UNKNOWN (réponse perdue) n'est pas terminé : `completed_at` reste vide. */
-    public void complete(String outcome, String providerReference, String declineReason, OffsetDateTime now) {
+    public void complete(String outcome, String providerReference, String declineReason) {
         this.status = outcome;
         this.providerReference = providerReference;
         this.declineReason = declineReason;
-        this.completedAt = "UNKNOWN".equals(outcome) ? null : now;
+        this.completedAt = "UNKNOWN".equals(outcome) ? null : OffsetDateTime.now();   // marqueur : la base écrit now()
     }
 }

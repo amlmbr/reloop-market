@@ -1,6 +1,5 @@
 package com.reloop.orders.service;
 
-import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -24,8 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class PricingServiceImpl implements PricingService {
-    private static final long HISTORY_DAYS = 30;
-
     private final CatalogueClient catalogue;
     private final OfferRepository offers;
 
@@ -53,10 +50,9 @@ public class PricingServiceImpl implements PricingService {
     @Override
     @Transactional(readOnly = true)
     public List<OfferPricing.Priced> price(List<OrderLineRequest> lines, Map<Integer, Product> products, Long customerId) {
-        OffsetDateTime since = OffsetDateTime.now().minusDays(HISTORY_DAYS);
         List<OfferPricing.Line> bought = customerId == null ? List.of()
-                : offers.findRecentlyBought(customerId, since).stream().map(r -> new OfferPricing.Line(r.getProductId(), (int) r.getQuantity(), (int) r.getListPriceCents())).toList();
-        Set<Integer> used = customerId == null ? Set.of() : new HashSet<>(offers.findRecentlyOrdered(customerId, since));
+                : offers.findRecentlyBought(customerId).stream().map(r -> new OfferPricing.Line(r.getProductId(), (int) r.getQuantity(), (int) r.getListPriceCents())).toList();
+        Set<Integer> used = customerId == null ? Set.of() : new HashSet<>(offers.findRecentlyOrdered(customerId));
         List<Integer> triggers = Stream.concat(products.keySet().stream(), bought.stream().map(OfferPricing.Line::productId)).distinct().toList();
         List<OfferPricing.Offer> active = offers.findActiveFor(triggers).stream()
                 .map(o -> new OfferPricing.Offer(o.triggerProductId(), o.offeredProductId(), o.discountPercent())).toList();

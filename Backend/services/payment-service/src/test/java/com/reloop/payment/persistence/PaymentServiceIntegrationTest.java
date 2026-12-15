@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -193,5 +194,31 @@ class PaymentServiceIntegrationTest {
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM payments WHERE order_id = ?", Integer.class, o));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM payment_attempts a JOIN payments p ON p.id = a.payment_id WHERE p.order_id = ?", Integer.class, o));
         assertEquals(List.of("payment.succeeded"), events(o));
+    }
+
+    /**
+     * Les horodatages d'un changement d'état viennent de l'horloge de la BASE (now() = début de la transaction), la même que created_at, updated_at et requested_at :
+     * une seule horloge pour toutes les instances du service, aucun décalage possible entre l'application et la base. Preuve sans décalage à fabriquer : dans une même
+     * transaction, completed_at et refunded_at sont EXACTEMENT égaux aux colonnes que la base remplit elle-même (requested_at, updated_at) ; une horloge applicative,
+     * même juste, donnerait quelques microsecondes de plus.
+     */
+    @Test
+    void statusTimestampsComeFromTheDatabaseClock() {
+        long o = order();
+        PaymentResponse paid = service.create(request(o, 4_500, null), "clk-" + o, null);
+        var attempt = jdbc.queryForMap("SELECT requested_at, completed_at FROM payment_attempts a JOIN payments p ON p.id = a.payment_id WHERE p.order_id = ?", o);
+        assertNotNull(attempt.get("completed_at"));
+        assertEquals(attempt.get("requested_at"), attempt.get("completed_at"), "completed_at doit être le now() de la transaction, comme requested_at");
+        service.refund(paid.id(), "ORDER_CANCELLED");
+        var refunded = jdbc.queryForMap("SELECT refunded_at, updated_at FROM payments WHERE order_id = ?", o);
+        assertNotNull(refunded.get("refunded_at"));
+        assertEquals(refunded.get("updated_at"), refunded.get("refunded_at"), "refunded_at doit être le now() de la transaction, comme updated_at (déclencheur)");
+        // un résultat inconnu n'est pas terminé : completed_at reste vide, puis la consultation le renseigne avec l'horloge de la base
+        long u = order();
+        service.create(request(u, 3_100, null), "clk-u-" + u, "unknown");
+        assertNull(jdbc.queryForObject("SELECT a.completed_at FROM payment_attempts a JOIN payments p ON p.id = a.payment_id WHERE p.order_id = ?", OffsetDateTime.class, u));
+        service.byOrder(u);
+        var resolved = jdbc.queryForMap("SELECT a.completed_at, p.updated_at FROM payment_attempts a JOIN payments p ON p.id = a.payment_id WHERE p.order_id = ?", u);
+        assertEquals(resolved.get("updated_at"), resolved.get("completed_at"));
     }
 }

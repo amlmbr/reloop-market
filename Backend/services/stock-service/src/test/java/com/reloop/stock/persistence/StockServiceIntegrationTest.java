@@ -244,21 +244,28 @@ class StockServiceIntegrationTest {
         assertEquals(1, count("SELECT count(*) FROM stock_movements WHERE reservation_id = ?::uuid AND movement_type = 'RELEASE'", r.id().toString()));
     }
 
+    /**
+     * Huit commandes demandent chacune 3 unités d'une référence dont le disponible de départ est 10 (un seul entrepôt, réception de 10) : au plus 3 réussissent
+     * (3 × 3 = 9 ≤ 10), les 5 autres sont refusées en INSUFFICIENT_STOCK. Stock final attendu : 10 en main, 9 réservés, 1 disponible. Un refus ne laisse AUCUN effet
+     * partiel : ni réservation, ni ligne, ni mouvement RESERVE, ni événement d'outbox, ni quantité réservée ; les trois réussites en ont chacune exactement un.
+     */
     @Test
     void concurrentReservationsNeverOversell() throws Exception {
+        final int onHand = 10, perReservation = 3, callers = 8, expectedSuccesses = onHand / perReservation;
         long w = warehouse(100);
         int p = product();
-        stockOf(p, w, 10);
-        int callers = 8;
+        stockOf(p, w, onHand);
         ExecutorService pool = Executors.newFixedThreadPool(callers);
         CountDownLatch start = new CountDownLatch(1);
+        List<Long> orderIds = new ArrayList<>();
         List<Future<String>> results = new ArrayList<>();
         for (int i = 0; i < callers; i++) {
             long o = order();
+            orderIds.add(o);
             results.add(pool.submit(() -> {
                 start.await();
                 try {
-                    inventory.reserve(reserve(o, p, 3), "c-" + o);
+                    inventory.reserve(reserve(o, p, perReservation), "c-" + o);
                     return "OK";
                 } catch (ApiException e) {
                     return e.code();
@@ -266,18 +273,49 @@ class StockServiceIntegrationTest {
             }));
         }
         start.countDown();
-        int ok = 0;
-        for (Future<String> f : results) {
-            String r = f.get();
-            if (r.equals("OK")) ok++;
-            else assertEquals("INSUFFICIENT_STOCK", r);
+        List<Long> accepted = new ArrayList<>();
+        List<Long> refused = new ArrayList<>();
+        for (int i = 0; i < callers; i++) {
+            String r = results.get(i).get();
+            if (r.equals("OK")) accepted.add(orderIds.get(i));
+            else {
+                assertEquals("INSUFFICIENT_STOCK", r);
+                refused.add(orderIds.get(i));
+            }
         }
         pool.shutdown();
-        assertEquals(3, ok, "10 unités / 3 par commande : exactement 3 réservations");
+        assertEquals(expectedSuccesses, accepted.size(), "10 unités / 3 par commande : exactement 3 réservations");
+        assertEquals(callers - expectedSuccesses, refused.size());
+
+        // stock final : 10 en main, 9 réservés, 1 disponible
         StockLineResponse line = inventory.stockLine(p, w);
-        assertEquals(9, line.quantityReserved());
-        assertEquals(1, line.quantityAvailable());
-        assertEquals(3, count("SELECT count(*) FROM reservations r JOIN reservation_items i ON i.reservation_id = r.id WHERE i.product_id = ? AND r.status = 'ACTIVE'", p));
+        assertEquals(onHand, line.quantityOnHand());
+        assertEquals(expectedSuccesses * perReservation, line.quantityReserved());
+        assertEquals(onHand - expectedSuccesses * perReservation, line.quantityAvailable());
+        assertEquals(9, count("SELECT quantity_reserved FROM stock WHERE product_id = ? AND warehouse_id = ?", p, w));
+
+        // les trois réussies : une réservation ACTIVE, une ligne de 3, un mouvement RESERVE (+3 réservés), un événement reservation.created
+        for (long o : accepted) {
+            assertEquals(1, count("SELECT count(*) FROM reservations WHERE order_id = ? AND status = 'ACTIVE'", o));
+            assertEquals(perReservation, count("SELECT sum(i.quantity) FROM reservation_items i JOIN reservations r ON r.id = i.reservation_id WHERE r.order_id = ?", o));
+            assertEquals(1, count("SELECT count(*) FROM stock_movements WHERE reference = ? AND movement_type = 'RESERVE' AND reserved_delta = ? AND quantity_delta = 0", "order-" + o, perReservation));
+            assertEquals(1, count("SELECT count(*) FROM outbox_events WHERE event_type = 'reservation.created' AND payload->>'order_id' = ?", String.valueOf(o)));
+        }
+        // les cinq refusées : AUCUNE trace (retour arrière complet)
+        for (long o : refused) {
+            assertEquals(0, count("SELECT count(*) FROM reservations WHERE order_id = ?", o), "réservation de la commande refusée " + o);
+            assertEquals(0, count("SELECT count(*) FROM reservation_items i JOIN reservations r ON r.id = i.reservation_id WHERE r.order_id = ?", o));
+            assertEquals(0, count("SELECT count(*) FROM stock_movements WHERE reference = ?", "order-" + o), "mouvement de la commande refusée " + o);
+            assertEquals(0, count("SELECT count(*) FROM outbox_events WHERE payload->>'order_id' = ?", String.valueOf(o)), "événement de la commande refusée " + o);
+        }
+        // totaux : 3 lignes pour 9 unités, 4 mouvements (1 réception + 3 réservations), 4 événements de mouvement + 3 de réservation pour cette référence
+        assertEquals(accepted.size(), count("SELECT count(*) FROM reservations r JOIN reservation_items i ON i.reservation_id = r.id WHERE i.product_id = ?", p));
+        assertEquals(9, count("SELECT sum(i.quantity) FROM reservation_items i WHERE i.product_id = ?", p));
+        assertEquals(1 + expectedSuccesses, count("SELECT count(*) FROM stock_movements WHERE product_id = ?", p));
+        assertEquals(9, count("SELECT sum(reserved_delta) FROM stock_movements WHERE product_id = ?", p));
+        assertEquals(onHand, count("SELECT sum(quantity_delta) FROM stock_movements WHERE product_id = ?", p));
+        assertEquals(1 + expectedSuccesses, count("SELECT count(*) FROM outbox_events WHERE event_type = 'stock.movement' AND payload->>'product_id' = ?", String.valueOf(p)));
+        assertEquals(expectedSuccesses, count("SELECT count(*) FROM outbox_events WHERE event_type = 'reservation.created' AND payload->'items'->0->>'product_id' = ?", String.valueOf(p)));
     }
 
     // ---- lectures paginées, flux ---------------------------------------------------------------------------------
@@ -421,5 +459,59 @@ class StockServiceIntegrationTest {
         assertEquals("INSTALLED", units.install(u.id(), new UnitInstallRequest(repair, "Lave-linge X"), "tech").status());   // rejeu
         assertEquals(1, count("SELECT count(*) FROM stock_movements WHERE product_id = ? AND movement_type = 'CONSUME'", p));
         assertEquals(List.of("RECEIVED", "QUALITY_CHECK", "RESERVED", "INSTALLED"), units.detail(u.id()).history().stream().map(h -> h.eventType()).toList());
+    }
+
+    /**
+     * certified_at et installed_at viennent de l'horloge de la BASE : dans la transaction du contrôle (ou de l'installation), ils sont exactement égaux à l'horodatage
+     * que la base donne à l'évènement d'historique écrit dans la même transaction (DEFAULT now()). Une horloge applicative donnerait quelques microsecondes de plus,
+     * et, avec plusieurs instances, un ordre de certification (utilisé par repairs-service pour départager des exemplaires de même grade) dépendant de leurs horloges.
+     */
+    @Test
+    void certificationAndInstallationTimestampsComeFromTheDatabaseClock() {
+        long w = warehouse(100);
+        int p = product();
+        UnitResponse u = newUnit(p, w, "SN-" + SEQ.incrementAndGet());
+        certify(u.id());
+        var cert = jdbc.queryForMap("SELECT u.certified_at, e.occurred_at FROM units u JOIN unit_events e ON e.unit_id = u.id AND e.event_type = 'QUALITY_CHECK' WHERE u.id = ?::uuid", u.id().toString());
+        assertNotNull(cert.get("certified_at"));
+        assertEquals(cert.get("occurred_at"), cert.get("certified_at"));
+        UUID repair = UUID.randomUUID();
+        units.reserve(u.id(), new UnitReserveRequest(repair, 60), "clk-" + SEQ.incrementAndGet(), "svc");
+        units.install(u.id(), new UnitInstallRequest(repair, "Machine Y"), "tech");
+        var inst = jdbc.queryForMap("SELECT u.installed_at, e.occurred_at FROM units u JOIN unit_events e ON e.unit_id = u.id AND e.event_type = 'INSTALLED' WHERE u.id = ?::uuid", u.id().toString());
+        assertNotNull(inst.get("installed_at"));
+        assertEquals(inst.get("occurred_at"), inst.get("installed_at"));
+    }
+
+    /** Deux réparations réservent EN MÊME TEMPS le même exemplaire : le verrou de l'exemplaire les sérialise, une seule gagne, l'autre reçoit UNIT_NOT_AVAILABLE. */
+    @Test
+    void twoRepairsReservingTheSameUnitAtOnceHaveExactlyOneWinner() throws Exception {
+        long w = warehouse(100);
+        int p = product();
+        UnitResponse u = newUnit(p, w, "SN-" + SEQ.incrementAndGet());
+        certify(u.id());
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<String>> results = new ArrayList<>();
+        for (int i = 0; i < 2; i++) {
+            UUID repair = UUID.randomUUID();
+            String key = "dup-" + SEQ.incrementAndGet();
+            results.add(pool.submit(() -> {
+                start.await();
+                try {
+                    units.reserve(u.id(), new UnitReserveRequest(repair, 60), key, "svc");
+                    return "OK";
+                } catch (ApiException e) {
+                    return e.code();
+                }
+            }));
+        }
+        start.countDown();
+        List<String> outcomes = List.of(results.get(0).get(), results.get(1).get());
+        pool.shutdown();
+        assertEquals(1, outcomes.stream().filter("OK"::equals).count(), outcomes.toString());
+        assertEquals(1, outcomes.stream().filter("UNIT_NOT_AVAILABLE"::equals).count(), outcomes.toString());
+        assertEquals(1, inventory.stockLine(p, w).quantityReserved());
+        assertEquals(1, count("SELECT count(*) FROM reservations r JOIN reservation_items i ON i.reservation_id = r.id WHERE i.product_id = ?", p));
     }
 }

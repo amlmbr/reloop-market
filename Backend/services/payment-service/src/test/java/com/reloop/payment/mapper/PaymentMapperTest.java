@@ -3,7 +3,6 @@ package com.reloop.payment.mapper;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.time.OffsetDateTime;
 import java.util.List;
 
 import com.reloop.payment.dto.PaymentResponse;
@@ -18,9 +17,9 @@ class PaymentMapperTest {
     void mapsPaymentAndAttemptsToTheApiObject() {
         Payment p = Payment.pending(42, 12_500, "EUR", "SIMULATED");
         PaymentAttempt first = p.addAttempt(1, "key-1");
-        first.complete("DECLINED", null, "SIMULATED_DECLINE", OffsetDateTime.now());
+        first.complete("DECLINED", null, "SIMULATED_DECLINE");
         PaymentAttempt second = p.addAttempt(2, "key-2");
-        second.complete("SUCCEEDED", "SIM-AB12CD34", null, OffsetDateTime.now());
+        second.complete("SUCCEEDED", "SIM-AB12CD34", null);
         p.recordOutcome("SUCCEEDED", "SIM-AB12CD34");
         PaymentResponse r = PaymentMapper.toResponse(p, p.getAttempts());
         assertEquals(p.getId(), r.id());

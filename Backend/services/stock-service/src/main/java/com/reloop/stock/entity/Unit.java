@@ -14,6 +14,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
+import com.reloop.common.entity.DatabaseClock;
+import org.hibernate.annotations.ColumnTransformer;
 import org.hibernate.annotations.DynamicUpdate;
 
 /**
@@ -62,9 +64,13 @@ public class Unit {
     @Column(name = "received_at", insertable = false, updatable = false)
     private OffsetDateTime receivedAt;
 
+    /** Horloge de la BASE (DatabaseClock) : valeur Java = marqueur seulement. */
+    @ColumnTransformer(write = DatabaseClock.WRITE)
     @Column(name = "certified_at")
     private OffsetDateTime certifiedAt;
 
+    /** Horloge de la BASE (DatabaseClock) : valeur Java = marqueur seulement. */
+    @ColumnTransformer(write = DatabaseClock.WRITE)
     @Column(name = "installed_at")
     private OffsetDateTime installedAt;
 
@@ -86,10 +92,10 @@ public class Unit {
     }
 
     /** Contrôle réussi d'un exemplaire en attente : il entre au stock avec son grade. */
-    public void certify(String grade, OffsetDateTime now) {
+    public void certify(String grade) {
         this.status = "IN_STOCK";
         this.grade = grade;
-        this.certifiedAt = now;
+        this.certifiedAt = OffsetDateTime.now();   // marqueur : la base écrit now()
     }
 
     /** Nouveau grade d'un exemplaire déjà en stock. */
@@ -106,9 +112,9 @@ public class Unit {
         this.reservationId = reservationId;
     }
 
-    public void install(String installedOn, OffsetDateTime now) {
+    public void install(String installedOn) {
         this.status = "INSTALLED";
         this.installedOn = installedOn;
-        this.installedAt = now;
+        this.installedAt = OffsetDateTime.now();   // marqueur : la base écrit now()
     }
 }

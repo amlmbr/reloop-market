@@ -482,4 +482,58 @@ class OrdersServiceIntegrationTest {
         assertEquals(1, count("SELECT count(*) FROM outbox_events WHERE event_type = 'cart.updated' AND aggregate_id = ?", "cart:" + c));
         assertEquals("CUSTOMER_NOT_LINKED", assertThrows(ApiException.class, () -> carts.record(in, key("other"), jwt("sans-client", "customer"))).code());
     }
+
+    /**
+     * La fenêtre « achat récent » (30 jours) se mesure sur l'horloge de la BASE, comme created_at : une commande payée il y a 30 jours moins une minute remise,
+     * il y a 30 jours plus une minute ne remise plus. Les dates sont fabriquées par la base (now() ± intervalle), aucune horloge applicative n'intervient.
+     */
+    @Test
+    void recentPurchaseWindowIsMeasuredOnTheDatabaseClock() throws Exception {
+        int trigger = (int) SEQ.incrementAndGet();
+        int offered = (int) SEQ.incrementAndGet();      // prix catalogue égaux : l'article principal est le plus petit identifiant
+        offers.publish(new PublishOffersRequest("win-" + trigger, List.of(new OfferRequest(trigger, offered, 10, 0.9))), "admin-sub");
+        long c = customer("75014");
+        jdbc.update("UPDATE customers SET auth_issuer = 'http://issuer', auth_subject = ? WHERE id = ?", "win-sub-" + c, c);
+        Jwt client = jwt("win-sub-" + c, "customer");
+        long id = create(c, key("win"), null, trigger);                      // 2 × principal, payé maintenant
+        assertEquals("PAID", status(id));
+        assertEquals(10, offers.quote(List.of(offered + ":1"), client).lines().get(0).discountPercent());
+        jdbc.update("UPDATE orders SET created_at = now() - interval '30 days' + interval '1 minute' WHERE id = ?", id);
+        assertEquals(10, offers.quote(List.of(offered + ":1"), client).lines().get(0).discountPercent(), "encore dans la fenêtre de 30 jours");
+        jdbc.update("UPDATE orders SET created_at = now() - interval '30 days' - interval '1 minute' WHERE id = ?", id);
+        assertEquals(0, offers.quote(List.of(offered + ":1"), client).lines().get(0).discountPercent(), "hors de la fenêtre de 30 jours");
+    }
+
+    /** Deux affectations SIMULTANÉES sur un livreur de capacité 1 : le verrou du livreur les sérialise, une seule réussit, l'autre reçoit COURIER_AT_CAPACITY. */
+    @Test
+    void twoSimultaneousAssignmentsOnACourierOfCapacityOneHaveExactlyOneWinner() throws Exception {
+        long c = customer("75015");
+        long n = SEQ.incrementAndGet();
+        Jwt logistics = jwt("log-" + n, "logistics");
+        Jwt courier = jwt("courier-" + n, "courier");
+        var created = deliveries.createCourier(new CreateCourierRequest("Unique " + n, null, List.of("75"), 1, "courier-" + n), staff);
+        deliveries.setAvailability(courier, true);
+        long s1 = ready(paidOrder(c, 95), logistics);
+        long s2 = ready(paidOrder(c, 96), logistics);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        List<java.util.concurrent.Future<String>> results = new java.util.ArrayList<>();
+        for (long shipment : new long[] {s1, s2}) {
+            results.add(pool.submit(() -> {
+                start.await();
+                try {
+                    deliveries.assign(shipment, new AssignRequest(created.id(), null), logistics, null);
+                    return "OK";
+                } catch (ApiException e) {
+                    return e.code();
+                }
+            }));
+        }
+        start.countDown();
+        List<String> outcomes = List.of(results.get(0).get(), results.get(1).get());
+        pool.shutdown();
+        assertEquals(1, outcomes.stream().filter("OK"::equals).count(), outcomes.toString());
+        assertEquals(1, outcomes.stream().filter("COURIER_AT_CAPACITY"::equals).count(), outcomes.toString());
+        assertEquals(1, count("SELECT count(*) FROM shipments WHERE courier_id = ? AND status = 'ASSIGNED'", created.id()));
+    }
 }

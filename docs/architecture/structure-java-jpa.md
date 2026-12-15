@@ -23,6 +23,8 @@ Composants inactifs ou partagés : `reloop-common` est une **bibliothèque** (pa
 
 ## 2. Arborescence réelle après migration
 
+**Totaux réels (comptés dans le code, vérifiables par `grep -rl "^@Entity"` et `grep -rl "extends JpaRepository"`) : 24 entités et 24 `JpaRepository`** — reloop-common 2 / 2, payment-service 2 / 1, stock-service 9 / 9, orders-service 11 / 12 (le dépôt `DeliveryRepository` est un second dépôt sur l'entité `Shipment`). Les classes de clé composite (`IdempotencyKeyId`, `StockLevelId`, `CrossSellOfferId`, `ShipmentLineId`) et les interfaces de projection (`ReservationHead`, `SagaView`, `ShipmentSummary`) ne sont comptées ni comme entités ni comme dépôts.
+
 ```
 Backend/services/
   pom.xml                       parent : Spring Boot 4.1.2, Lombok (provided), processeur d'annotations déclaré
@@ -39,7 +41,7 @@ Backend/services/
     controller/  InventoryController, UnitController
     dto/         22 Request/Response
     service/     InventoryService(+Impl), UnitService(+Impl), StockMovementRecorder, ReservationSweeper
-    repository/  StockLevel, StockAvailability (vue), WarehouseOccupancy (vue), StockMovement, Reservation, ReservationItem, Unit, QualityCheck, UnitEvent (+ ReservationHead)
+    repository/  9 JpaRepository : StockLevel, StockAvailability (vue), WarehouseOccupancy (vue), StockMovement, Reservation, ReservationItem, Unit, QualityCheck, UnitEvent (+ la projection ReservationHead, qui n'est pas un dépôt)
     entity/      9 entités (dont 2 vues en lecture seule) + la clé de stock
     mapper/      StockMapper, ReservationMapper, UnitMapper
     grpc/        GrpcServer, InventoryGrpcService, GrpcAuthInterceptor, GrpcRevocationInterceptor   (point d'entrée gRPC = « contrôleur » ; instrumentation a2b230d conservée)
@@ -55,7 +57,7 @@ Backend/services/
     service/     OrderService, OrderSagaService, DeliveryService, CustomerService, OfferService, CartService, PricingService (chacun + Impl)
                  + logique pure : DeliveryStateMachine, OfferPricing, ShipmentTracking, CourierSuggestion, TicketNumbers, SagaState ; SagaReconciler (planifié)
     client/      InventoryClient, PaymentClient, CatalogueClient, ResilientHttpClient, ServiceTokenProvider, DownstreamResponse
-    repository/  Customer, Order, OrderItem, OrderStatusHistory, Saga, Offer, Shipment, Delivery, ShipmentLine, ShipmentEvent, DeliveryIncident, Courier (+ SagaView, ShipmentSummary)
+    repository/  12 JpaRepository : Customer, Order, OrderItem, OrderStatusHistory, Saga, Offer, Shipment, Delivery (2ᵉ dépôt sur l'entité Shipment), ShipmentLine, ShipmentEvent, DeliveryIncident, Courier (+ les projections SagaView, ShipmentSummary, qui ne sont pas des dépôts)
     entity/      11 entités + 2 classes de clé     mapper/ OrderMapper, CustomerMapper, SagaMapper, DeliveryMapper     exception/ TransientFailure     security/ Caller, RouteRules
 ```
 
@@ -123,3 +125,19 @@ Autorité unique par schéma : les fichiers `V<n>__*.sql` du service propriétai
 ## 8. Révisions
 
 Départ : `2e932b3`. Sauvegarde : étiquette `sauvegarde-avant-refonte-java-20261215` (même révision) ; fichiers non commités du dossier principal copiés hors dépôt. Migration faite dans un espace isolé (`git worktree`, branche `refonte-java-jpa`). Étapes : (1) reloop-common + base jetable, (2) payment-service, (3) stock-service, (4) orders-service, (5) garde d'architecture et documentation. Révision d'arrivée : `git log 2e932b3..refonte-java-jpa`.
+
+## 9. Verrous : ce qui change, ce qui ne change pas
+
+Un verrou demandé par JPA (`@Lock(PESSIMISTIC_WRITE)`) est émis par Hibernate sur PostgreSQL en **`FOR NO KEY UPDATE`** (constaté dans les journaux SQL) ; l'ancien SQL écrivait `FOR UPDATE`. Les verrous écrits en SQL natif (`… FOR UPDATE`, `FOR UPDATE SKIP LOCKED`) sont **inchangés**.
+
+| Opération | Avant | Après | Même exclusion entre les écrivains ? | Preuve |
+|---|---|---|---|---|
+| Paiement : lecture avant écriture par commande / par identifiant (`PaymentRepository.lockByOrderId`, `lockById`) | `FOR UPDATE` | `FOR NO KEY UPDATE` (JPA) | oui : deux demandes pour la même commande s'attendent | test des 6 demandes simultanées = 1 paiement |
+| Exemplaire : `UnitRepository.lockById` | `FOR UPDATE` | `FOR NO KEY UPDATE` (JPA) | oui | test de 2 réservations simultanées du même exemplaire (un seul gagnant) |
+| Livreur : `CourierRepository.lockById` (capacité) | `FOR UPDATE` | `FOR NO KEY UPDATE` (JPA) | oui | test de 2 affectations simultanées sur un livreur de capacité 1 (une seule réussit) |
+| Lignes de stock d'une référence (`lockAvailability`) | `FOR UPDATE` | **`FOR UPDATE`** (SQL natif) | identique | 8 réservations simultanées |
+| Statut de commande (`OrderRepository.lockStatus`), livraison (`DeliveryRepository.lock`) | `FOR UPDATE` | **`FOR UPDATE`** (SQL natif) | identique | saga, annulations simultanées, livraison |
+| Balayeur de réservations, bail de saga | `SKIP LOCKED`, compare-and-set | identiques (SQL natif) | identique | test d'expiration, test du bail |
+
+Différence réelle : `FOR UPDATE` bloque aussi les contrôles de clé étrangère (`FOR KEY SHARE`) d'une autre transaction qui insérerait une ligne FILLE de la ligne verrouillée ; `FOR NO KEY UPDATE` ne les bloque pas. `FOR NO KEY UPDATE` reste en conflit avec lui-même et avec `FOR UPDATE` : **deux transactions qui verrouillent la même ligne par cette voie s'attendent toujours** (c'est ce que prouvent les tests de concurrence ci-dessus). Aucune des trois lignes concernées ne change de clé : un verrou « de clé » n'a donc aucun rôle métier ici. Effet : un peu moins d'attente (une transaction qui ajoute un évènement de livraison ou un historique pour une ligne déjà verrouillée n'attend plus). Aucune garantie métier n'en dépend : capacité d'un livreur, exclusivité d'un exemplaire, un seul paiement par commande, tous obtenus par l'exclusion entre verrouilleurs, inchangée.
+

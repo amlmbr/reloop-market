@@ -154,7 +154,7 @@ public class UnitServiceImpl implements UnitService {
         if (result.equals("PASS")) {
             if (before.equals("PENDING_QC")) {
                 inventory.receive(new ReceiptRequest(u.getProductId(), u.getWarehouseId(), 1, "unit:" + u.getSerialNumber())); // +1 au stock (409 si capacité dépassée)
-                u.certify(grade, OffsetDateTime.now());
+                u.certify(grade);
                 after = "IN_STOCK";
             } else {
                 u.regrade(grade);
@@ -230,7 +230,7 @@ public class UnitServiceImpl implements UnitService {
         UUID reservationId = u.getReservationId();
         inventory.confirm(reservationId);   // 409 RESERVATION_EXPIRED si la réservation a expiré
         inventory.consume(reservationId);   // sort la pièce du stock (CONSUME : −1 physique, −1 réservé)
-        u.install(in.installedOn(), OffsetDateTime.now());
+        u.install(in.installedOn());
         history(u, "INSTALLED", "RESERVED", "INSTALLED", actor, Map.of("repair_id", in.repairId().toString(), "installed_on", in.installedOn()));
         event("unit.installed", u, Map.of("repair_id", in.repairId().toString(), "installed_on", in.installedOn()));
         units.flush();

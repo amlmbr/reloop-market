@@ -2,7 +2,6 @@ package com.reloop.payment.service;
 
 import java.sql.SQLException;
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -102,7 +101,7 @@ public class PaymentServiceImpl implements PaymentService {
         }
         String reference = "STRIPE".equals(payment.getProvider()) ? stripe.refund(payment.getProviderReference(), "refund-" + id)
                 : "SIM-REFUND-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        if (!payment.refund(reference, reason, OffsetDateTime.now())) throw new ApiException(409, "NOT_REFUNDABLE", "le paiement a changé d'état pendant le remboursement");
+        if (!payment.refund(reference, reason)) throw new ApiException(409, "NOT_REFUNDABLE", "le paiement a changé d'état pendant le remboursement");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("payment_id", id.toString());
         payload.put("order_id", payment.getOrderId());
@@ -181,7 +180,7 @@ public class PaymentServiceImpl implements PaymentService {
 
     /** Clôt la tentative, fixe le résultat du paiement et écrit l'événement d'outbox dans la même transaction (jamais l'un sans l'autre). */
     private void finish(Payment payment, PaymentAttempt attempt, String outcome, String ref, String reason) {
-        attempt.complete(outcome, ref, reason, OffsetDateTime.now());
+        attempt.complete(outcome, ref, reason);
         payment.recordOutcome(outcome, ref);
         if (outcome.equals("SUCCEEDED") || outcome.equals("DECLINED")) {
             Map<String, Object> payload = new LinkedHashMap<>();
