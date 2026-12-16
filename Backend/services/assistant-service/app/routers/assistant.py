@@ -10,6 +10,7 @@ from typing import Callable
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
 from ..core import metrics as M
+from ..services.language import normalize_ui
 from ..schemas.assistant import AckBody, ChatBody
 from ..security.dependencies import Caller
 from ..services import ui_routes
@@ -70,8 +71,9 @@ def build_assistant_router(require: Callable) -> APIRouter:
     # ------------------------------------------------------------------ conversations et tâches
     @router.post("/v1/assistant/chat", status_code=202)
     async def chat(body: ChatBody, idem: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=100),
+                   accept_language: str | None = Header(default=None, alias="Accept-Language"),
                    c: Caller = Depends(require(*ASSISTANT_ROLES)), s: ConversationService = Depends(conversations_service)):
-        return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem)
+        return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem, body.ui_language or normalize_ui(accept_language))
 
     @router.get("/v1/assistant/tasks/{tid}")
     async def get_task(tid: uuid.UUID, c: Caller = Depends(require(*ASSISTANT_ROLES)), s: ConversationService = Depends(conversations_service)):

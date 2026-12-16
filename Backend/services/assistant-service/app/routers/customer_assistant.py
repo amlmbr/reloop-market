@@ -13,6 +13,7 @@ from typing import Callable
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 
+from ..services.language import normalize_ui
 from ..schemas.assistant import AckBody, ChatBody
 from ..security.dependencies import Caller
 from ..services import ui_routes
@@ -47,8 +48,9 @@ def build_customer_router(require: Callable) -> APIRouter:
 
     @router.post(f"{P}/chat", status_code=202)
     async def chat(body: ChatBody, idem: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=100),
+                   accept_language: str | None = Header(default=None, alias="Accept-Language"),
                    c: Caller = Depends(require(*CUSTOMER_ROLES)), s: ConversationService = Depends(customer_conversations)):
-        return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem)
+        return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem, body.ui_language or normalize_ui(accept_language))
 
     @router.get(f"{P}/tasks/{{tid}}")
     async def get_task(tid: uuid.UUID, c: Caller = Depends(require(*CUSTOMER_ROLES)), s: ConversationService = Depends(customer_conversations)):

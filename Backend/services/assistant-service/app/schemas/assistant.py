@@ -12,6 +12,7 @@ class ChatBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=4000)
     conversation_id: uuid.UUID | None = None
+    ui_language: Literal["fr", "en"] | None = None      # langue de l'interface : sert seulement à départager un message court ou ambigu (services/language.py)
 
     @field_validator("message")
     @classmethod

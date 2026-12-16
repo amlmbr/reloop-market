@@ -20,9 +20,9 @@ class ConversationService:
     def __init__(self, repo: Repository, runner: TaskRunner, agent: Agent, audience: str = "staff"):
         self.repo, self.runner, self.agent, self.audience = repo, runner, agent, audience       # public : « staff » ou « customer » (jamais mélangés)
 
-    async def chat(self, c: Caller, message: str, conversation_id: str | None, idem: str | None) -> dict:
+    async def chat(self, c: Caller, message: str, conversation_id: str | None, idem: str | None, ui_language: str | None = None) -> dict:
         if not idem:
-            return await self._start(c, message, conversation_id)
+            return await self._start(c, message, conversation_id, ui_language)
         request_hash = hashlib.sha256(json.dumps([message, conversation_id], ensure_ascii=False).encode("utf-8")).hexdigest()
         existing = await self.repo.claim_submission(c.sub, self.audience, idem, request_hash)
         if existing is not None:
@@ -32,14 +32,14 @@ class ConversationService:
                 raise Conflict("REQUEST_IN_PROGRESS", "une demande avec cette clé est en cours de prise en charge")
             return {"task_id": existing["task_id"], "conversation_id": existing["conversation_id"], "replayed": True}   # un rejeu ne relance rien
         try:
-            started = await self._start(c, message, conversation_id)
+            started = await self._start(c, message, conversation_id, ui_language)
         except BaseException:
             await self.repo.release_submission(c.sub, self.audience, idem)
             raise
         await self.repo.complete_submission(c.sub, self.audience, idem, started["task_id"], started["conversation_id"])
         return started
 
-    async def _start(self, c: Caller, message: str, conversation_id: str | None) -> dict:
+    async def _start(self, c: Caller, message: str, conversation_id: str | None, ui_language: str | None = None) -> dict:
         if conversation_id:
             conv = await self.repo.get_conversation(c.sub, conversation_id, self.audience)
             if conv is None:
@@ -51,7 +51,7 @@ class ConversationService:
             conv_id = await self.repo.create_conversation(c.sub, message[:60], self.audience)
         await self.repo.add_message(conv_id, "user", message)
         task_id = await self.repo.create_task(conv_id, c.sub, self.audience)
-        self.runner.running[task_id] = asyncio.create_task(self.runner.run_task(task_id, conv_id, User(c.sub, c.username, c.roles, c.token), self.repo, self.agent))
+        self.runner.running[task_id] = asyncio.create_task(self.runner.run_task(task_id, conv_id, User(c.sub, c.username, c.roles, c.token, ui_language), self.repo, self.agent))
         return {"task_id": task_id, "conversation_id": conv_id, "replayed": False}
 
     async def get_task(self, c: Caller, tid: str) -> dict:
