@@ -152,13 +152,15 @@ def test_the_only_public_catalog_route_is_the_read_of_an_exact_image_identifier(
     assert httpx.delete(GATEWAY + body["path"], timeout=30).status_code in (405, 401)
 
 
-def test_removing_a_photo_removes_the_reference_and_the_file(tokens, product):
+def test_removing_a_photo_removes_the_reference_and_keeps_the_shared_library_image(tokens, product):
     p, made = product
     body = sent(product, upload(tokens["catalog_manager"], p["productId"], jpeg((90, 90, 90))))
     assert gw(tokens["catalog_manager"], "DELETE", f"/v1/catalog/products/{p['productId']}/images/{body['id']}").status_code == 204
     made.clear()
-    assert httpx.get(GATEWAY + body["path"], timeout=30).status_code == 404 and images_of(tokens, p["sku"]) == []
+    assert images_of(tokens, p["sku"]) == [] and httpx.get(GATEWAY + body["path"], timeout=30).status_code == 200          # réutilisable depuis la bibliothèque
     assert gw(tokens["catalog_manager"], "DELETE", f"/v1/catalog/products/{p['productId']}/images/{body['id']}").status_code == 404
+    assert gw(tokens["catalog_manager"], "DELETE", f"/v1/catalog/library/{body['id']}").status_code == 204                  # plus aucun produit ne l'affiche
+    assert httpx.get(GATEWAY + body["path"], timeout=30).status_code == 404
 
 
 def test_a_product_created_without_any_photo_works_and_shows_no_image(tokens, product):

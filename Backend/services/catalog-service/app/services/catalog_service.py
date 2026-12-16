@@ -10,6 +10,7 @@ from typing import Any
 from ..exceptions import Conflict, NotDeletable, NotFound
 from ..repositories.catalog_repository import CatalogRepository
 from .ports import ReferenceChecker
+from .referentials import Referentials
 from .validation import validate_attributes, validate_name, validate_optional_text, validate_price, validate_sku
 
 
@@ -18,9 +19,10 @@ def now() -> datetime:
 
 
 class CatalogService:
-    def __init__(self, repo: CatalogRepository, checker: ReferenceChecker | None):
+    def __init__(self, repo: CatalogRepository, checker: ReferenceChecker | None, referentials: Referentials | None = None):
         self.repo = repo
         self.checker = checker
+        self.referentials = referentials or Referentials()
 
     # -- lecture ------------------------------------------------------------------------------------------
     async def list(self, flt: dict, sort: str, page: int, page_size: int, customer_view: bool) -> tuple[list[dict], int]:
@@ -41,16 +43,23 @@ class CatalogService:
         shared = [(d, {c["equipment_model"] for c in d.get("compatibility", []) if c["validated"]}) for d in found]
         return [[d for d, theirs in shared if d["product_id"] != product_id and theirs.intersection(own)][:limit] for product_id, own in wanted]
 
+    async def published_by_sector(self) -> dict[str, int]:
+        """Nombre de références publiées et actives par secteur : ce qui est réellement PRÉSENT au catalogue."""
+        return await self.repo.published_by_sector()
+
     # -- écriture -------------------------------------------------------------------------------------------
     async def create(self, data: dict) -> dict:
         sku = validate_sku(data["sku"])
         name = validate_name(data["name"])
         price = validate_price(data["price_cents"])
-        attrs = validate_attributes(data["category"], data["attributes"])
+        category = await self.referentials.require("category", data["category"])
+        sector = await self.referentials.require("sector", data["sector"]) if data.get("sector") else None
+        nature = await self.referentials.require("nature", data.get("nature") or ("motor" if category == "motor" else "part"))
+        attrs = validate_attributes(category, data["attributes"], referenced=True)
         ts = now()
         publish = data.get("publish", False)
         doc = {
-            "product_id": await self.repo.next_product_id(), "sku": sku, "name": name, "category": data["category"],
+            "product_id": await self.repo.next_product_id(), "sku": sku, "name": name, "category": category, "nature": nature,
             "description": data.get("description", ""), "tags": sorted(set(data.get("tags", []))), "price_cents": price,
             "currency": "EUR", "status": "active", "lifecycle": "published" if publish else "draft",
             "attributes": attrs, "compatibility": data.get("compatibility", []), "images": data.get("images", []),
@@ -59,10 +68,14 @@ class CatalogService:
         }
         if data.get("condition"):
             doc["condition"] = data["condition"]
-        for k in ("sector", "equipment_family", "brand", "manufacturer_ref"):
+        if sector:
+            doc["sector"] = sector
+        for k in ("equipment_family", "brand", "manufacturer_ref"):
             v = validate_optional_text(k, data.get(k))
             if v is not None:
                 doc[k] = v
+        if doc["images"]:
+            doc["images_curated"] = True                # images choisies à la création : le réensemencement ne les remplace pas
         await self.repo.insert(doc)
         return doc
 
@@ -81,14 +94,19 @@ class CatalogService:
             sets["price_cents"] = validate_price(data["price_cents"])
         if data.get("condition") is not None:
             sets["condition"] = data["condition"]
-        for k in ("sector", "equipment_family", "brand", "manufacturer_ref"):
+        for kind in ("sector", "nature"):
+            if data.get(kind):
+                sets[kind] = await self.referentials.require(kind, data[kind])
+        for k in ("equipment_family", "brand", "manufacturer_ref"):
             if data.get(k) is not None:
                 sets[k] = validate_optional_text(k, data[k])
         if data.get("attributes") is not None:
-            sets["attributes"] = validate_attributes(current["category"], data["attributes"])
+            sets["attributes"] = validate_attributes(current["category"], data["attributes"], referenced=True)
         for k in ("compatibility", "images", "documents"):
             if data.get(k) is not None:
                 sets[k] = data[k]
+        if data.get("images") is not None:
+            sets["images_curated"] = True
         if data.get("publish") and current["lifecycle"] == "draft":
             sets["lifecycle"], sets["published_at"] = "published", now()
         sets["updated_at"] = now()

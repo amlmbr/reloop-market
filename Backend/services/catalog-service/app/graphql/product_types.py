@@ -3,22 +3,31 @@ from __future__ import annotations
 
 import enum
 from datetime import datetime
-from typing import Optional
+from typing import NewType, Optional
 
 import strawberry
 from strawberry.scalars import JSON
 
 
+# ---- codes de référentiel : secteur, catégorie, nature (données, pas du code) -------------------------------------
+# Scalaires et non énumérations : un administrateur ajoute une valeur sans redéployer. Les requêtes existantes restent valides : un littéral (AUTOMOTIVE) ou une chaîne sont acceptés.
+Category = NewType("Category", str)
+Sector = NewType("Sector", str)
+Nature = NewType("Nature", str)
+
+
+def _code(name: str, description: str):
+    return strawberry.scalar(name=name, description=description, serialize=lambda v: str(v).upper(), parse_value=lambda v: str(v).strip().lower())
+
+
+SCALAR_MAP = {
+    Category: _code("Category", "Code d'une catégorie du référentiel, en majuscules (PUMP, MOTOR…)."),
+    Sector: _code("Sector", "Code d'un secteur du référentiel, en majuscules (AUTOMOTIVE, AERONAUTICS…)."),
+    Nature: _code("Nature", "Code d'une nature de produit du référentiel (PART, MOTOR, EQUIPMENT, MATERIAL)."),
+}
+
+
 # ---- enums (nom GraphQL en MAJUSCULES, valeur stockée en minuscules) ---------------------------------------------
-@strawberry.enum
-class Category(enum.Enum):
-    PUMP = "pump"
-    ELECTRONIC_BOARD = "electronic_board"
-    MOTOR = "motor"
-    SENSOR = "sensor"
-    ACCESSORY = "accessory"
-
-
 @strawberry.enum
 class ProductStatus(enum.Enum):
     ACTIVE = "active"
@@ -36,14 +45,7 @@ class Condition(enum.Enum):
     REFURBISHED = "refurbished"
     REUSED_TESTED = "reused_tested"
     NEW_SURPLUS = "new_surplus"
-
-
-@strawberry.enum
-class Sector(enum.Enum):
-    """Secteur d'usage de la pièce : un même modèle de données décrit plusieurs secteurs (le café du premier jeu de démonstration est « industriel »)."""
-    AUTOMOTIVE = "automotive"
-    AERONAUTICS = "aeronautics"
-    INDUSTRIAL = "industrial"
+    USED = "used"                       # occasion
 
 
 @strawberry.enum
@@ -116,6 +118,7 @@ class Product:
     lifecycle: Lifecycle
     condition: Optional[Condition]
     sector: Optional[Sector]
+    nature: Optional[Nature]
     equipment_family: Optional[str]
     brand: Optional[str]
     manufacturer_ref: Optional[str]
@@ -157,10 +160,10 @@ class DeleteResult:
 def to_product(d: dict) -> Product:
     """Document MongoDB -> type GraphQL."""
     return Product(
-        product_id=d["product_id"], sku=d["sku"], name=d["name"], category=Category(d["category"]), description=d["description"],
+        product_id=d["product_id"], sku=d["sku"], name=d["name"], category=d["category"], description=d["description"],
         tags=d["tags"], price_cents=d["price_cents"], currency=d["currency"], status=ProductStatus(d["status"]),
         lifecycle=Lifecycle(d["lifecycle"]), condition=Condition(d["condition"]) if d.get("condition") else None,
-        sector=Sector(d["sector"]) if d.get("sector") else None, equipment_family=d.get("equipment_family"), brand=d.get("brand"),
+        sector=d.get("sector"), nature=d.get("nature"), equipment_family=d.get("equipment_family"), brand=d.get("brand"),
         manufacturer_ref=d.get("manufacturer_ref"), attributes=d["attributes"],
         compatibility=[Compatibility(equipment_model=c["equipment_model"], validated=c["validated"], source=c.get("source"),
                                      verified_at=c.get("verified_at")) for c in d.get("compatibility", [])],

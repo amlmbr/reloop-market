@@ -1,6 +1,7 @@
 """catalog-service : API GraphQL du catalogue (FastAPI + Strawberry). Contrat : Backend/contracts/graphql/catalog.graphql."""
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from urllib.parse import quote
 
@@ -15,11 +16,14 @@ from .core.middleware import CorrelationMiddleware
 from .graphql.context import make_context_getter
 from .graphql.schema import build_schema
 from .repositories.catalog_repository import CatalogRepository
-from .routers import health, images
+from .repositories.media_repository import MediaRepository
+from .repositories.referential_repository import ReferentialRepository
+from .routers import health, images, library
 from .routers.catalog_graphql import GRAPHQL_PREFIX, build_graphql_router
 from .security import TokenValidator
 from .services.catalog_service import CatalogService
 from .services.ports import ReferenceChecker
+from .services.referentials import Referentials
 
 
 def create_app(settings: Settings | None = None, validator: TokenValidator | None = None,
@@ -35,7 +39,13 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
                f"{settings.mongo_port}/{settings.mongo_db}?authSource={settings.mongo_db}")
         client = AsyncMongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000)
         app.state.mongo = client
-        app.state.service = CatalogService(CatalogRepository(client[settings.mongo_db]), checker)
+        referentials = Referentials(ReferentialRepository(client[settings.mongo_db]))
+        try:
+            await referentials.ensure_defaults()            # amorçage : ne réécrit jamais une entrée existante
+        except Exception:  # noqa: BLE001 : base pas encore joignable ; l'amorçage sera refait à la première lecture
+            logging.getLogger("reloop.catalog").warning("référentiels non amorcés au démarrage")
+        app.state.service = CatalogService(CatalogRepository(client[settings.mongo_db]), checker, referentials)
+        app.state.media = MediaRepository(client[settings.mongo_db])
         app.state.images = image_store if image_store is not None else (
             MinioImageStore(settings.minio_endpoint, settings.minio_access_key, settings.minio_secret_key, settings.images_bucket, settings.minio_secure)
             if settings.minio_endpoint and settings.minio_access_key and settings.minio_secret_key else None)   # ADR-038 : absent => l'envoi d'image répond 503
@@ -55,6 +65,7 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
     app.include_router(build_graphql_router(schema, make_context_getter(validator, settings), settings.enable_graphiql), prefix=GRAPHQL_PREFIX)
     app.include_router(health.router)
     images.install(app)                                  # routes des photographies (ADR-038) et leur format d'erreur
+    app.include_router(library.router)                   # bibliothèque d'images et référentiels (même format d'erreur)
     return app
 
 

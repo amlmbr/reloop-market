@@ -10,31 +10,27 @@ import { Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
 import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, ProductPhoto, Text, TextField, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
-import { colors, sectorLabel, spacing } from '@reloop/design-tokens';
-import { UPLOADED_PREFIX, isUploaded } from '@reloop/ui';
+import { colors, spacing } from '@reloop/design-tokens';
+import { UPLOADED_PREFIX } from '@reloop/ui';
 import type { ProductImageMeta } from '@reloop/api-client';
-import type { Availability, Category, Lifecycle, Product, ProductSort, ProductStatus, Sector } from '@reloop/shared-types';
+import type { Availability, Category, Lifecycle, LibraryImage, Nature, Product, ProductImage, ProductSort, ProductStatus, Sector } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useAllowed } from '../services/queries';
+import { useReferentials } from '../services/referentials';
+import { ImageLibraryPicker, NATURE_OF_PHOTO, asProductImage } from '../components/ImageLibraryPicker';
 
-const CATEGORIES: { id: Category; label: string }[] = [
-  { id: 'PUMP', label: 'Pompes' }, { id: 'ELECTRONIC_BOARD', label: 'Cartes électroniques' }, { id: 'MOTOR', label: 'Moteurs' },
-  { id: 'SENSOR', label: 'Capteurs' }, { id: 'ACCESSORY', label: 'Accessoires' },
-];
-const SECTORS: { id: Sector; label: string }[] = (Object.keys(sectorLabel) as Sector[]).map((id) => ({ id, label: sectorLabel[id] }));
 const SORTS: { id: ProductSort; label: string }[] = [
   { id: 'NAME_ASC', label: 'Nom A→Z' }, { id: 'SKU_ASC', label: 'Référence A→Z' }, { id: 'PRICE_ASC', label: 'Prix croissant' }, { id: 'PRICE_DESC', label: 'Prix décroissant' }, { id: 'UPDATED_DESC', label: 'Modifiés récemment' },
 ];
-const CONDITIONS = [['REFURBISHED', 'Reconditionné'], ['REUSED_TESTED', 'Réemploi testé'], ['NEW_SURPLUS', 'Neuf (surplus)']] as const;
+const CONDITIONS = [['REFURBISHED', 'Reconditionné'], ['REUSED_TESTED', 'Réemploi testé'], ['USED', 'Occasion'], ['NEW_SURPLUS', 'Neuf (surplus)']] as const;
 const NOT_SET = 'Non renseigné';
 const TABLE_MIN_WIDTH = 1100;
-const categoryName = (c: Category) => CATEGORIES.find((x) => x.id === c)?.label ?? c;
 
 type FieldKind = 'int' | 'text' | 'list' | 'dims';
 interface FieldSpec { key: string; label: string; kind: FieldKind }
-/** Champs d'attributs par catégorie : calqués sur la validation du service catalogue (qui reste l'autorité). */
-const FIELDS: Record<Category, FieldSpec[]> = {
+/** Champs d'attributs des catégories qui en imposent (validation du service catalogue, seule autorité). Une catégorie ajoutée au référentiel n'en impose aucun. */
+const FIELDS: Record<string, FieldSpec[]> = {
   PUMP: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'flow_rate', label: 'Débit (L/h)', kind: 'int' }, { key: 'pressure', label: 'Pression (kPa)', kind: 'int' }, { key: 'dimensions', label: 'Dimensions L×l×h (mm), ex. 120x80x60', kind: 'dims' }],
   ELECTRONIC_BOARD: [{ key: 'manufacturer_reference', label: 'Référence fabricant', kind: 'text' }, { key: 'connectors', label: 'Connecteurs (séparés par des virgules)', kind: 'list' }, { key: 'revision', label: 'Révision', kind: 'text' }],
   MOTOR: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'power_w', label: 'Puissance (W)', kind: 'int' }, { key: 'rotation_speed_rpm', label: 'Vitesse (tr/min)', kind: 'int' }],
@@ -44,7 +40,7 @@ const FIELDS: Record<Category, FieldSpec[]> = {
 
 function toForm(category: Category, attrs: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const f of FIELDS[category]) {
+  for (const f of FIELDS[category] ?? []) {
     const v = attrs[f.key];
     if (v === undefined || v === null) out[f.key] = '';
     else if (f.kind === 'list') out[f.key] = (v as string[]).join(', ');
@@ -66,7 +62,7 @@ function attributeText(spec: FieldSpec, v: unknown): string {
 function fromForm(category: Category, form: Record<string, string>): { attrs?: Record<string, unknown>; errors: string[] } {
   const attrs: Record<string, unknown> = {};
   const errors: string[] = [];
-  for (const f of FIELDS[category]) {
+  for (const f of FIELDS[category] ?? []) {
     const raw = (form[f.key] ?? '').trim();
     if (!raw) { errors.push(`${f.label} : obligatoire`); continue; }
     if (f.kind === 'int') { const n = Number(raw); if (!Number.isInteger(n) || n <= 0) errors.push(`${f.label} : entier strictement positif attendu`); else attrs[f.key] = n; }
@@ -104,8 +100,12 @@ function pickPhoto(): Promise<File | null> {
   });
 }
 
+/** Identifiant de bibliothèque d'une image portée par une fiche (envoi récent « UP-… » ou image du jeu de démonstration). */
+const imageIdOf = (i: ProductImage): string => (i.assetId?.startsWith('UP-') ? i.assetId.slice(3) : i.assetId ?? i.path.slice(UPLOADED_PREFIX.length).replace(/\.jpg$/, ''));
+
 function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone: (p: Product, warning?: string) => void; onCancel: () => void }) {
   const api = useApi();
+  const ref = useReferentials();
   const qc = useQueryClient();
   const [sku, setSku] = useState(product?.sku ?? '');
   const [name, setName] = useState(product?.name ?? '');
@@ -114,6 +114,14 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
   const [price, setPrice] = useState(product ? (product.priceCents / 100).toFixed(2).replace('.', ',') : '');
   const [condition, setCondition] = useState<string | null>(product?.condition ?? null);
   const [sector, setSector] = useState<Sector | null>(product?.sector ?? null);
+  const [nature, setNature] = useState<Nature | null>(product?.nature ?? null);
+  // Image : trois choix (bibliothèque, import, aucune) ; en modification, « conserver » est le choix par défaut.
+  const [fromLibrary, setFromLibrary] = useState<LibraryImage | null>(null);
+  const [removeAll, setRemoveAll] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [title, setTitle] = useState('');
+  const [manufacturer, setManufacturer] = useState('');
+  const [model, setModel] = useState('');
   const [family, setFamily] = useState(product?.equipmentFamily ?? '');
   const [brand, setBrand] = useState(product?.brand ?? '');
   const [mfr, setMfr] = useState(product?.manufacturerRef ?? '');
@@ -135,11 +143,32 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
     if (!PHOTO_TYPES.includes(f.type)) { setProblems(['Photographie : JPEG, PNG ou WebP uniquement']); return; }
     if (f.size > PHOTO_MAX) { setProblems(['Photographie : 5 Mo au plus']); return; }
     setProblems([]);
+    setFromLibrary(null);
+    setRemoveAll(false);
     setPhoto(f);
     setPreview(URL.createObjectURL(f));
     setAlt((a) => a || `Photographie de ${name.trim() || 'la pièce'}`);
   };
   const clearPhoto = () => { setPhoto(null); setPreview(null); };
+  const chooseNone = () => { clearPhoto(); setFromLibrary(null); setRemoveAll(true); };
+  const keep = () => { clearPhoto(); setFromLibrary(null); setRemoveAll(false); };
+  const picked = (i: LibraryImage) => { clearPhoto(); setRemoveAll(false); setFromLibrary(i); setPicking(false); };
+
+  /** Applique le choix d'image à une fiche existante ; les anciennes associations sont retirées (les images restent dans la bibliothèque). */
+  const applyImage = async (saved: Product): Promise<string | undefined> => {
+    const previous = product ? product.images.filter((i) => !i.isPlaceholder).map(imageIdOf) : [];
+    try {
+      if (fromLibrary) await api.attachLibraryImage(saved.productId, fromLibrary.id, true);
+      else if (photo) {
+        const sent = await api.uploadProductImage(saved.productId, photo, { representation, alt: alt.trim(), credit: credit.trim(), license: license.trim(), source: photoSource.trim(),
+          title: title.trim(), manufacturer: manufacturer.trim(), model: model.trim() });
+        for (const id of previous.filter((p) => p !== sent.id)) await api.removeProductImage(saved.productId, id);
+      } else if (removeAll) for (const id of previous) await api.removeProductImage(saved.productId, id);
+      return undefined;
+    } catch (e) {
+      return `${product ? 'Fiche enregistrée' : 'Produit créé'}, mais l'image n'a pas pu être ${photo ? 'envoyée' : 'mise à jour'} : ${describeError(e)} La fiche garde son état précédent pour l'image ; vous pouvez recommencer.`;
+    }
+  };
 
   const save = useMutation({
     mutationFn: async () => {
@@ -151,7 +180,7 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       if (brand.length > 80) errs.push('Marque : 80 caractères au plus');
       if (family.length > 120) errs.push("Famille d'équipement : 120 caractères au plus");
       if (mfr.length > 80) errs.push('Référence fabricant : 80 caractères au plus');
-      if (photo && !product) {
+      if (photo) {
         if (!alt.trim()) errs.push('Photographie : description (texte alternatif) obligatoire');
         if (!credit.trim()) errs.push('Photographie : crédit (auteur) obligatoire');
         if (!license.trim()) errs.push('Photographie : licence ou droit d\'usage obligatoire');
@@ -161,21 +190,14 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       if (errs.length) { setProblems(errs); throw new Error('VALIDATION_LOCALE'); }
       setProblems([]);
       const priceCents = Math.round(euros * 100);
-      const descriptors = { sector: sector ?? undefined, equipmentFamily: family.trim() || undefined, brand: brand.trim() || undefined, manufacturerRef: mfr.trim() || undefined };
-      if (product) {
-        return { product: await api.updateProduct(product.productId, { name: name.trim(), description, priceCents, condition, ...descriptors, attributes: attrs, publish, expectedVersion: product.version }) };
-      }
-      const created = await api.createProduct({ sku, name: name.trim(), category, description, priceCents, condition, ...descriptors, attributes: attrs, publish });
-      if (!photo) return { product: created };
-      // La fiche existe déjà : un échec d'envoi ne la défait pas, il est annoncé clairement (la photo se renvoie ensuite).
-      try {
-        await api.uploadProductImage(created.productId, photo, { representation, alt: alt.trim(), credit: credit.trim(), license: license.trim(), source: photoSource.trim() });
-        return { product: created };
-      } catch (e) {
-        return { product: created, warning: `Produit créé, mais la photographie n'a pas pu être envoyée : ${describeError(e)} La fiche reste sans photo ; vous pouvez la renvoyer.` };
-      }
+      const descriptors = { sector: sector ?? undefined, nature: nature ?? undefined, equipmentFamily: family.trim() || undefined, brand: brand.trim() || undefined, manufacturerRef: mfr.trim() || undefined };
+      const saved = product
+        ? await api.updateProduct(product.productId, { name: name.trim(), description, priceCents, condition, ...descriptors, attributes: attrs, publish, expectedVersion: product.version })
+        : await api.createProduct({ sku, name: name.trim(), category, description, priceCents, condition, ...descriptors, attributes: attrs, publish });
+      // La fiche existe : un échec sur l'image ne la défait pas, il est annoncé clairement.
+      return { product: saved, warning: await applyImage(saved) };
     },
-    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); onDone(r.product, r.warning); },
+    onSuccess: (r) => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); void qc.invalidateQueries({ queryKey: ['image-library'] }); onDone(r.product, r.warning); },
   });
 
   const serverError = save.isError && (save.error as Error).message !== 'VALIDATION_LOCALE' ? save.error : null;
@@ -189,15 +211,21 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
         <View style={{ gap: spacing.xs }}>
           <Text variant="small" muted>Catégorie</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
-            {CATEGORIES.map((c) => <Choice key={c.id} testID={`f-cat-${c.id}`} label={c.label} selected={category === c.id} onPress={() => { setCategory(c.id); setForm({}); }} />)}
+            {ref.categories.map((c) => <Choice key={c.code} testID={`f-cat-${c.code}`} label={c.label} selected={category === c.code} onPress={() => { setCategory(c.code); setForm({}); }} />)}
           </View>
         </View>
-      ) : <Badge label={categoryName(category)} tone="info" />}
+      ) : <Badge label={ref.categoryName(category) ?? category} tone="info" />}
       <View style={{ gap: spacing.xs }}>
         <Text variant="small" muted>Secteur</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           <Choice testID="f-sector-NONE" label={NOT_SET} selected={sector === null} onPress={() => setSector(null)} />
-          {SECTORS.map((s) => <Choice key={s.id} testID={`f-sector-${s.id}`} label={s.label} selected={sector === s.id} onPress={() => setSector(s.id)} />)}
+          {ref.sectors.map((s) => <Choice key={s.code} testID={`f-sector-${s.code}`} label={s.label} selected={sector === s.code} onPress={() => setSector(s.code)} />)}
+        </View>
+      </View>
+      <View style={{ gap: spacing.xs }}>
+        <Text variant="small" muted>Nature du produit</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {ref.natures.map((n) => <Choice key={n.code} testID={`f-nature-${n.code}`} label={n.label} selected={(nature ?? (category === 'MOTOR' ? 'MOTOR' : 'PART')) === n.code} onPress={() => setNature(n.code)} />)}
         </View>
       </View>
       <TextField label="Famille d'équipement (ex. véhicule léger, aviation légère)" value={family} onChangeText={setFamily} testID="f-family" />
@@ -212,15 +240,28 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
           {CONDITIONS.map(([id, l]) => <Choice key={id} label={l} selected={condition === id} onPress={() => setCondition(id)} />)}
         </View>
       </View>
-      <Text variant="heading" accessibilityRole="header">Attributs — {categoryName(category)}</Text>
-      {FIELDS[category].map((f) => (
+      <Text variant="heading" accessibilityRole="header">Attributs — {ref.categoryName(category) ?? category}</Text>
+      {(FIELDS[category] ?? []).length === 0 ? <Text variant="caption" muted>Cette catégorie n'impose aucun attribut.</Text> : null}
+      {(FIELDS[category] ?? []).map((f) => (
         <TextField key={`${category}-${f.key}`} label={f.label} value={form[f.key] ?? ''} testID={`f-attr-${f.key}`}
           keyboardType={f.kind === 'int' ? 'number-pad' : 'default'} onChangeText={(v) => setForm((c) => ({ ...c, [f.key]: v }))} />
       ))}
-      {product ? <Text variant="caption" muted>Photographies : elles sont rattachées à la référence dans le catalogue. Ce formulaire de modification ne les change pas.</Text> : (
-        <View testID="photo-section" style={{ gap: spacing.sm }}>
+      <View testID="photo-section" style={{ gap: spacing.sm }}>
           <Text variant="heading" accessibilityRole="header">Photographie (facultative)</Text>
-          <Text variant="caption" muted>Laissez vide si vous n'avez pas de photographie autorisée : la fiche affichera « Photo indisponible ». JPEG, PNG ou WebP, 5 Mo au plus ; l'image est réduite et nettoyée de ses métadonnées (position GPS comprise) par le serveur.</Text>
+          <Text variant="caption" muted>Choisissez une image de la bibliothèque, importez-en une nouvelle (elle y sera ajoutée) ou n'en mettez aucune : la fiche affichera « Photo indisponible ». JPEG, PNG ou WebP, 5 Mo au plus ; l'image est réduite et nettoyée de ses métadonnées (position GPS comprise) par le serveur.</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Choix de l'image">
+            {product ? <Choice testID="f-photo-keep" label="Conserver l'image actuelle" selected={!fromLibrary && !photo && !removeAll} onPress={keep} /> : null}
+            <Choice testID="f-photo-library" label="Choisir dans la bibliothèque" selected={!!fromLibrary} onPress={() => setPicking(true)} />
+            <Choice testID="f-photo-none" label="Aucune image" selected={product ? removeAll : !fromLibrary && !photo} onPress={chooseNone} />
+          </View>
+          {fromLibrary ? (
+            <View testID="photo-from-library" style={{ gap: spacing.xs, maxWidth: 220 }}>
+              <ProductPhoto image={asProductImage(fromLibrary)} name={fromLibrary.title} variant="card" />
+              <Text variant="small">{fromLibrary.title}</Text>
+              <Text variant="caption" muted>{NATURE_OF_PHOTO[fromLibrary.representation]} · {fromLibrary.credit} · {fromLibrary.license}</Text>
+            </View>
+          ) : null}
+          <ImageLibraryPicker visible={picking} onClose={() => setPicking(false)} onSelect={picked} />
           {preview ? (
             <View style={{ gap: spacing.sm }}>
               <View testID="photo-preview" style={{ width: 160, height: 120, borderRadius: 8, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
@@ -238,14 +279,17 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
               <TextField label="Crédit (auteur de la photo)" value={credit} onChangeText={setCredit} testID="f-photo-credit" />
               <TextField label="Licence ou droit d'usage" value={license} onChangeText={setLicense} testID="f-photo-license" />
               <TextField label="Source (facultatif)" value={photoSource} onChangeText={setPhotoSource} testID="f-photo-source" />
+              <TextField label="Titre dans la bibliothèque (facultatif)" value={title} onChangeText={setTitle} testID="f-photo-title" />
+              <TextField label="Fabricant (facultatif, si connu)" value={manufacturer} onChangeText={setManufacturer} testID="f-photo-manufacturer" />
+              <TextField label="Modèle (facultatif, si connu)" value={model} onChangeText={setModel} testID="f-photo-model" />
+              <Text variant="caption" muted>En important cette image, vous déclarez avoir le droit de l'utiliser.</Text>
               <View style={{ flexDirection: 'row', gap: spacing.md }}>
                 <Button testID="f-photo-change" label="Changer d'image" variant="secondary" onPress={() => void choosePhoto()} />
                 <Button testID="f-photo-clear" label="Retirer l'image" variant="ghost" onPress={clearPhoto} />
               </View>
             </View>
-          ) : <Button testID="f-photo-choose" label="Choisir une image" variant="secondary" onPress={() => void choosePhoto()} />}
+          ) : <Button testID="f-photo-choose" label="Importer une image" variant="secondary" onPress={() => void choosePhoto()} />}
         </View>
-      )}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
         <Button testID="f-publish" label={publish ? 'Publié (visible des clients)' : 'Brouillon (invisible des clients)'} variant="secondary" selected={publish} onPress={() => setPublish((p) => !p)} />
       </View>
@@ -279,15 +323,16 @@ const statusBadges = (p: Product) => (
 /** Détail d'une référence : descripteurs, attributs propres à la catégorie, compatibilités avec leur source et leur état de validation, provenance des visuels. */
 function Detail({ p }: { p: Product }) {
   const imgs = p.images;
+  const ref = useReferentials();
   const api = useApi();
   const qc = useQueryClient();
   const canWrite = useAllowed('catalog.write');
-  // Retrait d'une photographie ENVOYÉE depuis le back-office (les photographies historiques du dépôt ne se retirent pas d'ici).
+  // Retrait d'une ASSOCIATION : l'image reste dans la bibliothèque et sur les autres produits qui l'utilisent.
   const removePhoto = useMutation({
     mutationFn: (imageId: string) => api.removeProductImage(p.productId, imageId),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
   });
-  const uploaded = imgs.filter((i) => isUploaded(i));
+  const removable = imgs.filter((i) => !i.isPlaceholder);
   return (
     <View testID={`detail-panel-${p.sku}`} style={{ gap: spacing.md, paddingTop: spacing.sm, borderTopWidth: 1, borderColor: colors.border }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
@@ -296,14 +341,15 @@ function Detail({ p }: { p: Product }) {
           <Text variant="small">Référence ReLoop : {p.sku} (n° {p.productId})</Text>
           <Text variant="small">Référence fabricant : {p.manufacturerRef ?? NOT_SET}</Text>
           <Text variant="small">Marque : {p.brand ?? NOT_SET}</Text>
-          <Text variant="small">Secteur : {p.sector ? sectorLabel[p.sector] : NOT_SET}</Text>
+          <Text variant="small">Secteur : {ref.sectorName(p.sector) ?? NOT_SET}</Text>
+          <Text variant="small">Nature : {ref.natureName(p.nature) ?? NOT_SET}</Text>
           <Text variant="small">Famille d'équipement : {p.equipmentFamily ?? NOT_SET}</Text>
           <Text variant="small">État : {CONDITIONS.find(([id]) => id === p.condition)?.[1] ?? NOT_SET}</Text>
           <Text variant="small" muted>Créée {formatDateTime(p.createdAt)} · mise à jour {formatDateTime(p.updatedAt)} · version {p.version}</Text>
         </View>
         <View style={{ flexGrow: 1, flexBasis: 260, gap: 2 }}>
-          <Text variant="small" style={{ fontWeight: '700' }}>Attributs — {categoryName(p.category)}</Text>
-          {FIELDS[p.category].map((f) => <Text key={f.key} variant="small">{f.label.split(' (')[0].split(',')[0]} : {attributeText(f, p.attributes[f.key])}</Text>)}
+          <Text variant="small" style={{ fontWeight: '700' }}>Attributs — {ref.categoryName(p.category) ?? p.category}</Text>
+          {(FIELDS[p.category] ?? []).map((f) => <Text key={f.key} variant="small">{f.label.split(' (')[0].split(',')[0]} : {attributeText(f, p.attributes[f.key])}</Text>)}
         </View>
         <View style={{ flexGrow: 1, flexBasis: 260, gap: 2 }}>
           <Text variant="small" style={{ fontWeight: '700' }}>Compatibilités</Text>
@@ -315,11 +361,10 @@ function Detail({ p }: { p: Product }) {
       <Text variant="caption" muted>
         {imgs.length === 0 ? 'Aucune photographie enregistrée : « Photo indisponible » est affiché.' : imgs.map((i) => `${i.isPlaceholder ? 'Illustration' : i.representation === 'family' ? 'Photo illustrative de la famille (ne montre pas la pièce vendue)' : i.representation === 'model' ? 'Photo du modèle' : i.representation === 'instance' ? "Photo de l'exemplaire" : 'Photographie'} — ${i.credit ?? i.source ?? 'source non renseignée'}${i.license ? ` (licence : ${i.license})` : ''}`).join(' · ')}
       </Text>
-      {canWrite ? uploaded.map((i) => {
-        const id = i.path.slice(UPLOADED_PREFIX.length).replace(/\.jpg$/, '');
-        return <Button key={id} testID={`photo-remove-${p.sku}`} label="Retirer la photo envoyée" variant="ghost" loading={removePhoto.isPending}
-          accessibilityLabel={`Retirer la photographie de ${p.sku}`} onPress={() => removePhoto.mutate(id)} />;
-      }) : null}
+      {canWrite ? removable.map((i) => (
+        <Button key={i.path} testID={`photo-remove-${p.sku}`} label="Retirer la photo de ce produit" variant="ghost" loading={removePhoto.isPending}
+          accessibilityLabel={`Retirer la photographie de ${p.sku}`} onPress={() => removePhoto.mutate(imageIdOf(i))} />
+      )) : null}
       {removePhoto.isError ? <Notice tone="danger" testID="photo-remove-error">{describeError(removePhoto.error)}</Notice> : null}
     </View>
   );
@@ -335,9 +380,10 @@ export default function CatalogPage() {
   const params = useLocalSearchParams<{ q?: string; category?: string }>();
   const [search, setSearch] = useState(params.q ?? '');
   useEffect(() => { if (params.q !== undefined) { setSearch(params.q); setPage(1); } }, [params.q]);
-  const CATS = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
-  const [category, setCategory] = useState<Category | undefined>(CATS.includes(params.category as never) ? (params.category as Category) : undefined);
-  useEffect(() => { if (params.category !== undefined) { setCategory(CATS.includes(params.category as never) ? (params.category as Category) : undefined); setPage(1); } }, [params.category]);
+  const ref = useReferentials(canRead);
+  const asCategory = (value?: string) => (value && /^[A-Z][A-Z0-9_]{1,39}$/.test(value) ? value : undefined);
+  const [category, setCategory] = useState<Category | undefined>(asCategory(params.category));
+  useEffect(() => { if (params.category !== undefined) { setCategory(asCategory(params.category)); setPage(1); } }, [params.category]);
   const [sector, setSector] = useState<Sector | undefined>();
   const [status, setStatus] = useState<ProductStatus | undefined>();
   const [lifecycle, setLifecycle] = useState<Lifecycle | undefined>();
@@ -394,11 +440,11 @@ export default function CatalogPage() {
       <CollapsibleFilters activeCount={activeFilters - (search.trim() ? 1 : 0)}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par catégorie">
           <Choice testID="cat-all" label="Toutes catégories" selected={!category} onPress={() => change(setCategory)(undefined)} />
-          {CATEGORIES.map((c) => <Choice key={c.id} testID={`cat-${c.id}`} label={c.label} selected={category === c.id} onPress={() => change(setCategory)(c.id)} />)}
+          {ref.categories.map((c) => <Choice key={c.code} testID={`cat-${c.code}`} label={c.label} selected={category === c.code} onPress={() => change(setCategory)(c.code)} />)}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par secteur">
           <Choice testID="sector-all" label="Tous secteurs" selected={!sector} onPress={() => change(setSector)(undefined)} />
-          {SECTORS.map((s) => <Choice key={s.id} testID={`sector-${s.id}`} label={s.label} selected={sector === s.id} onPress={() => change(setSector)(s.id)} />)}
+          {ref.sectors.map((s) => <Choice key={s.code} testID={`sector-${s.code}`} label={s.label} selected={sector === s.code} onPress={() => change(setSector)(s.code)} />)}
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par statut">
           <Choice testID="status-all" label="Tous statuts" selected={!status} onPress={() => change(setStatus)(undefined)} />
@@ -431,8 +477,8 @@ export default function CatalogPage() {
                     <View role="cell" style={{ width: COL.thumb }}><ProductPhoto image={p.images.find((i) => !i.isPlaceholder) ?? null} name={p.name} variant="thumb" /></View>
                     <View role="cell" style={{ width: COL.sku }}><Text variant="small" style={{ fontWeight: '700' }}>{p.sku}</Text><Text variant="caption" muted>{p.manufacturerRef ? `Fab. ${p.manufacturerRef}` : `n° ${p.productId}`}</Text></View>
                     <View role="cell" style={{ flex: 1, minWidth: 140 }}><Text variant="small" numberOfLines={2}>{p.name}</Text><Text variant="caption" muted numberOfLines={1}>{p.brand ?? NOT_SET}</Text></View>
-                    <View role="cell" style={{ width: COL.cat }}><Text variant="small">{categoryName(p.category)}</Text></View>
-                    <View role="cell" style={{ width: COL.sector }}><Text variant="small">{p.sector ? sectorLabel[p.sector] : NOT_SET}</Text></View>
+                    <View role="cell" style={{ width: COL.cat }}><Text variant="small">{ref.categoryName(p.category) ?? p.category}</Text></View>
+                    <View role="cell" style={{ width: COL.sector }}><Text variant="small">{ref.sectorName(p.sector) ?? NOT_SET}</Text></View>
                     <View role="cell" style={{ width: COL.price }}><Text variant="small" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{formatMoney(p.priceCents, p.currency)}</Text></View>
                     <View role="cell" style={{ width: COL.stock }}>{stockCell(p)}</View>
                     <View role="cell" style={{ width: COL.status }}>{statusBadges(p)}</View>
@@ -448,14 +494,14 @@ export default function CatalogPage() {
                 <View style={{ width: 72 }}><ProductPhoto image={p.images.find((i) => !i.isPlaceholder) ?? null} name={p.name} variant="thumb" /></View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text variant="heading" numberOfLines={2}>{p.name}</Text>
-                  <Text variant="small" muted>{p.sku} · {categoryName(p.category)}</Text>
+                  <Text variant="small" muted>{p.sku} · {ref.categoryName(p.category) ?? p.category}</Text>
                 </View>
               </View>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Text variant="heading">{formatMoney(p.priceCents, p.currency)}</Text>
                 {stockCell(p)}
               </View>
-              <Text variant="small" muted>{p.sector ? sectorLabel[p.sector] : NOT_SET} · {p.brand ?? NOT_SET} · mis à jour {formatDateTime(p.updatedAt)}</Text>
+              <Text variant="small" muted>{ref.sectorName(p.sector) ?? NOT_SET} · {p.brand ?? NOT_SET} · mis à jour {formatDateTime(p.updatedAt)}</Text>
               {statusBadges(p)}
               {actions(p)}
               {open === p.sku ? <Detail p={p} /> : null}

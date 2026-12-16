@@ -110,7 +110,7 @@ def test_the_paths_open_without_a_token_are_exactly_the_public_ones_of_the_contr
     photo = SERVER.split(f'location ~ "{image}" {{', 1)[1].split("\n    }\n", 1)[0]
     assert "limit_req zone=reloop_ip" in photo and "$request_method !~ ^(GET|HEAD)$" in photo and "return 405" in photo, "lecture publique : GET et HEAD seulement, limitée par adresse"
     assert "auth_request" not in photo and "client_max_body_size" not in photo
-    upload = SERVER.split('location ~ "^/v1/catalog/products/[0-9]+/images$" {', 1)[1].split("\n    }\n", 1)[0]
+    upload = SERVER.split('location ~ "^/v1/catalog/(products/[0-9]+/images|library)$" {', 1)[1].split("\n    }\n", 1)[0]
     assert "auth-gate.conf" in upload and "client_max_body_size 6m;" in upload, "l'envoi exige un jeton ; la taille relevée ne concerne que ce chemin"
     assert "@routed_upload" in upload and "@routed;" not in upload, "l'envoi passe par la copie à 6 Mo, jamais par @routed"
     def body(name):                      # directives seules : commentaires de fin de ligne et lignes vides ignorés

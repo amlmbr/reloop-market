@@ -151,16 +151,173 @@ paths:
         '415': { description: "Format non pris en charge (JPEG, PNG ou WebP)" }
         '422': { $ref: '#/components/responses/Invalid' }
         '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/catalog/referentials:
+    get:
+      tags: [catalog]
+      operationId: listReferentials
+      x-implemented: true
+      summary: "Secteurs, catégories et natures (données administrables) ; productCount = références publiées présentes dans le secteur"
+      x-roles: [admin, catalog_manager, analyst, logistics, sales, customer, service_account, courier]
+      responses:
+        '200': { description: "Référentiels", content: { application/json: { schema: { $ref: '#/components/schemas/Referentials' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /v1/catalog/referentials/{kind}:
+    post:
+      tags: [catalog]
+      operationId: addReferential
+      x-implemented: true
+      summary: "Ajoute un secteur, une catégorie ou une nature, sans redéploiement"
+      x-roles: [admin]
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [sector, category, nature] } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [code, label], properties: { code: { type: string }, label: { type: string }, label_en: { type: string }, priority: { type: integer } } } } }
+      responses:
+        '201': { description: "Entrée ajoutée", content: { application/json: { schema: { $ref: '#/components/schemas/ReferentialEntry' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/catalog/referentials/{kind}/{code}:
+    patch:
+      tags: [catalog]
+      operationId: changeReferential
+      x-implemented: true
+      summary: "Libellé, priorité ou activation d'une entrée de référentiel"
+      x-roles: [admin]
+      parameters:
+        - { name: kind, in: path, required: true, schema: { type: string, enum: [sector, category, nature] } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, properties: { label: { type: string }, label_en: { type: string }, priority: { type: integer }, active: { type: boolean } } } } }
+      responses:
+        '200': { description: "Entrée modifiée", content: { application/json: { schema: { $ref: '#/components/schemas/ReferentialEntry' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/catalog/library:
+    get:
+      tags: [catalog]
+      operationId: browseImageLibrary
+      x-implemented: true
+      summary: "Bibliothèque d'images : filtres (secteur, catégorie, nature de la photo, fabricant, modèle, texte) et pagination"
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: sector, in: query, required: false, schema: { type: string } }
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: representation, in: query, required: false, schema: { type: string, enum: [instance, model, family] } }
+        - { name: manufacturer, in: query, required: false, schema: { type: string } }
+        - { name: model, in: query, required: false, schema: { type: string } }
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 80 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: page_size, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 48 } }
+      responses:
+        '200': { description: "Page d'images", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    post:
+      tags: [catalog]
+      operationId: importLibraryImage
+      x-implemented: true
+      summary: "Importe une image dans la bibliothèque (multipart) ; une même image n'existe qu'une fois ; provenance et déclaration de droits obligatoires"
+      x-roles: [admin, catalog_manager]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, title, alt, representation, license, credit, rights_declared]
+              properties:
+                file: { type: string, format: binary }
+                title: { type: string, maxLength: 120 }
+                description: { type: string, maxLength: 600 }
+                alt: { type: string, maxLength: 300 }
+                representation: { type: string, enum: [instance, model, family] }
+                license: { type: string, maxLength: 200 }
+                credit: { type: string, maxLength: 200 }
+                source: { type: string, maxLength: 300 }
+                author: { type: string, maxLength: 120 }
+                manufacturer: { type: string, maxLength: 80 }
+                model: { type: string, maxLength: 80 }
+                sectors: { type: string, description: "codes séparés par des virgules" }
+                categories: { type: string, description: "codes séparés par des virgules" }
+                rights_declared: { type: boolean }
+      responses:
+        '201': { description: "Image ajoutée", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryImage' } } } }
+        '200': { description: "Image déjà présente", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryImage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { description: "Fichier trop volumineux" }
+        '415': { description: "Format non pris en charge (JPEG, PNG ou WebP)" }
+        '422': { $ref: '#/components/responses/Invalid' }
+        '503': { $ref: '#/components/responses/Unavailable' }
+  /v1/catalog/library/{image_id}:
+    patch:
+      tags: [catalog]
+      operationId: changeLibraryImage
+      x-implemented: true
+      summary: "Métadonnées d'une image de la bibliothèque"
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: image_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        '200': { description: "Image modifiée", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryImage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Invalid' }
+    delete:
+      tags: [catalog]
+      operationId: deleteLibraryImage
+      x-implemented: true
+      summary: "Supprime une image importée qu'AUCUN produit n'affiche"
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: image_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: "Image supprimée" }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /v1/catalog/products/{product_id}/images/library:
+    post:
+      tags: [catalog]
+      operationId: attachLibraryImage
+      x-implemented: true
+      summary: "Associe une image de la bibliothèque à une fiche (replace : remplace les images de la fiche)"
+      x-roles: [admin, catalog_manager]
+      parameters:
+        - { name: product_id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [image_id], properties: { image_id: { type: string }, replace: { type: boolean } } } } }
+      responses:
+        '201': { description: "Image associée", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryImage' } } } }
+        '200': { description: "Déjà associée", content: { application/json: { schema: { $ref: '#/components/schemas/LibraryImage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /v1/catalog/products/{product_id}/images/{image_id}:
     delete:
       tags: [catalog]
       operationId: deleteProductImage
       x-implemented: true
-      summary: "Retire une photographie envoyée depuis le back-office (la référence et le fichier)"
+      summary: "Retire une photographie de la fiche (l'image de la bibliothèque et son fichier sont conservés)"
       x-roles: [admin, catalog_manager]
       parameters:
         - { name: product_id, in: path, required: true, schema: { type: integer } }
-        - { name: image_id, in: path, required: true, schema: { type: string, pattern: '^[0-9a-f]{32}$' } }
+        - { name: image_id, in: path, required: true, schema: { type: string, pattern: '^([0-9a-f]{32}|RL-PH-[0-9]{2,3})$' } }
       responses:
         '204': { description: "Photographie retirée" }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -2232,6 +2389,48 @@ components:
       description: "Date d'arrêt prévue (RFC 8594), ajoutée avec Deprecation."
       schema: { type: string }
   schemas:
+    ReferentialEntry:
+      type: object
+      required: [code, label, priority, active]
+      properties: { code: { type: string }, label: { type: string }, labelEn: { type: string }, priority: { type: integer }, active: { type: boolean }, productCount: { type: integer } }
+    Referentials:
+      type: object
+      required: [sectors, categories, natures]
+      properties:
+        sectors: { type: array, items: { $ref: '#/components/schemas/ReferentialEntry' } }
+        categories: { type: array, items: { $ref: '#/components/schemas/ReferentialEntry' } }
+        natures: { type: array, items: { $ref: '#/components/schemas/ReferentialEntry' } }
+    LibraryImage:
+      type: object
+      required: [id, path, title, alt, representation, license, credit, usedBy]
+      properties:
+        id: { type: string }
+        path: { type: string }
+        title: { type: string }
+        description: { type: string }
+        alt: { type: string }
+        representation: { type: string, enum: [instance, model, family] }
+        license: { type: string }
+        credit: { type: string }
+        source: { type: string }
+        author: { type: string }
+        sectors: { type: array, items: { type: string } }
+        categories: { type: array, items: { type: string } }
+        manufacturer: { type: string }
+        model: { type: string }
+        origin: { type: string, enum: [seed, upload] }
+        width: { type: integer, nullable: true }
+        height: { type: integer, nullable: true }
+        usedBy: { type: array, items: { type: integer } }
+    LibraryPage:
+      type: object
+      required: [total, page, page_size, items]
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+        facets: { type: object, properties: { manufacturers: { type: array, items: { type: string } }, models: { type: array, items: { type: string } } } }
+        items: { type: array, items: { $ref: '#/components/schemas/LibraryImage' } }
     CatalogImage:
       type: object
       description: "Photographie d'une fiche produit, avec sa provenance"

@@ -86,7 +86,7 @@ server {
     }
 
     # --- Envoi d'une photographie (ADR-038) : même chaîne que /v1/ (jeton exigé), corps relevé à 6 Mo (5 Mo de fichier + champs du formulaire) pour CE chemin seulement ---
-    location ~ "^/v1/catalog/products/[0-9]+/images$" {
+    location ~ "^/v1/catalog/(products/[0-9]+/images|library)$" {
         client_max_body_size 6m;
         include /etc/nginx/snippets/cors-preflight.conf;
         limit_conn reloop_conn ${RELOOP_CONN_IP};

@@ -7,10 +7,15 @@ from ..exceptions import ValidationFailure
 from ..schemas.product import ATTR_MODELS, Sku
 
 
-def validate_attributes(category: str, attributes: dict) -> dict:
+def validate_attributes(category: str, attributes: dict, referenced: bool = False) -> dict:
+    """`referenced` : la catégorie a été confirmée au référentiel ; sans schéma propre, ses attributs sont alors libres. Sinon une catégorie inconnue est refusée."""
     model = ATTR_MODELS.get(category)
     if model is None:
-        raise ValidationFailure([f"catégorie inconnue : {category}"])
+        if not referenced:
+            raise ValidationFailure([f"catégorie inconnue : {category}"])
+        if not isinstance(attributes, dict):          # catégorie ajoutée au référentiel : aucun champ inventé n'est exigé
+            raise ValidationFailure(["attributes : un objet est attendu"])
+        return attributes
     try:
         return model.model_validate(attributes).model_dump()
     except ValidationError as e:
@@ -30,19 +35,14 @@ def validate_price(price_cents: int) -> int:
     return price_cents
 
 
-SECTORS = ("automotive", "aeronautics", "industrial")
 _TEXT_LIMITS = {"equipment_family": 120, "brand": 80, "manufacturer_ref": 80}
 
 
 def validate_optional_text(field: str, value: str | None) -> str | None:
-    """Secteur (énumération), famille d'équipement, marque, référence fabricant : texte court facultatif ; une chaîne vide efface la valeur."""
+    """Famille d'équipement, marque, référence fabricant : texte court facultatif ; une chaîne vide efface la valeur. (Secteur, catégorie et nature sont des codes de référentiel.)"""
     if value is None:
         return None
     v = value.strip()
-    if field == "sector":
-        if v not in SECTORS:
-            raise ValidationFailure([f"sector : une valeur parmi {', '.join(SECTORS)}"])
-        return v
     if len(v) > _TEXT_LIMITS[field]:
         raise ValidationFailure([f"{field} : {_TEXT_LIMITS[field]} caractères au plus"])
     return v

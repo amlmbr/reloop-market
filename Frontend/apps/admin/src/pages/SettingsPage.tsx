@@ -5,6 +5,7 @@ import { useAuth } from '@reloop/auth';
 import { Badge, Button, Card, Text, Unavailable } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { PageHeader } from '../components/Shell';
+import { ReferentialsPanel } from '../components/ReferentialsPanel';
 import { roleLabel } from '../contexte/permissions';
 import { config } from '../api/config';
 
@@ -28,6 +29,7 @@ export default function SettingsPage() {
         <Text variant="small" muted>Client OIDC : {config.clientIdWeb} (Authorization Code + PKCE S256, sans secret)</Text>
         <Text variant="small" muted>API : {config.apiUrl}</Text>
       </Card>
+      {user?.roles.includes('admin') ? <ReferentialsPanel /> : null}
       <Unavailable testID="na-users" what="Administration des utilisateurs et des rôles" why="Elle se fait dans la console Keycloak (realm reloop) ; aucun écran de gestion n'est implémenté dans cette application." />
     </ScrollView>
   );

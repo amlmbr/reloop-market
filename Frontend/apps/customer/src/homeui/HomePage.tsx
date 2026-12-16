@@ -24,7 +24,7 @@ const ON_HERO = '#FFFFFF';
 const FAMILY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { PUMP: 'water-outline', ELECTRONIC_BOARD: 'hardware-chip-outline', MOTOR: 'cog-outline', SENSOR: 'pulse-outline', ACCESSORY: 'link-outline' };
 
 /** Entrée de secteur : photo illustrative (légendée), nom du secteur, nombre de références RÉEL du catalogue, accès au catalogue filtré. */
-function SectorEntry({ sector, count, row, large }: { sector: Sector; count?: number; row: boolean; large?: boolean }) {
+function SectorEntry({ sector, count, row, large }: { sector: keyof typeof SECTOR_PHOTOS; count?: number; row: boolean; large?: boolean }) {
   const { image, caption } = SECTOR_PHOTOS[sector];
   return (
     <View testID={`home-sector-${sector}`} style={{ ...(row ? { flex: large ? 1.25 : 1, flexBasis: 0 } : { width: '100%' }), minWidth: 0, backgroundColor: colors.surface, borderRadius: radii.xl, borderWidth: borders.strong, borderColor: colors.borderStrong, overflow: 'hidden' }}>

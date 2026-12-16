@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.middleware import CorrelationMiddleware
 from app.exceptions import Conflict
 from app.routers import images
+from app.services.referentials import Referentials
 from app.security import AuthError, Principal
 
 ROLES = {"admin-token": {"admin"}, "manager-token": {"catalog_manager"}, "sales-token": {"sales"}, "customer-token": {"customer"}}
@@ -73,6 +74,52 @@ def jpeg(size=(320, 240)) -> bytes:
     return out.getvalue()
 
 
+class FakeMedia:
+    """Bibliothèque en mémoire : mêmes opérations que repositories/media_repository.py."""
+
+    def __init__(self, service):
+        self.docs: dict[str, dict] = {}
+        self.service = service
+
+    async def get(self, image_id):
+        return self.docs.get(image_id)
+
+    async def insert(self, doc):
+        if doc["_id"] in self.docs:
+            return False
+        self.docs[doc["_id"]] = dict(doc)
+        return True
+
+    async def update(self, image_id, sets):
+        self.docs[image_id].update(sets)
+        return self.docs[image_id]
+
+    async def delete(self, image_id):
+        self.docs.pop(image_id, None)
+
+    async def find(self, filters, page, page_size):
+        from app.repositories.media_repository import query_of
+        query = query_of(filters)
+
+        def matches(d):
+            for key, wanted in query.items():
+                if key == "$or":
+                    continue
+                value = d.get(key)
+                if wanted not in (value if isinstance(value, list) else [value]):
+                    return False
+            return not filters.get("q") or filters["q"].lower() in (d.get("title", "") + d.get("description", "") + d.get("manufacturer", "") + d.get("model", "")).lower()
+
+        found = [d for d in self.docs.values() if matches(d)]
+        return found[(page - 1) * page_size: page * page_size], len(found)
+
+    async def facets(self):
+        return {"manufacturers": sorted({d["manufacturer"] for d in self.docs.values() if d.get("manufacturer")}), "models": sorted({d["model"] for d in self.docs.values() if d.get("model")})}
+
+    async def used_by(self, image_id, path):
+        return sorted(pid for pid, p in self.service.products.items() if any(i.get("library_id") == image_id or i.get("path") == path for i in p["images"]))
+
+
 FORM = {"representation": "model", "alt": "Vanne papillon en acier", "credit": "ReLoop Market", "license": "Photo propre", "source": ""}
 
 
@@ -83,6 +130,8 @@ def env():
     images.install(app)
     app.state.validator, app.state.settings = FakeValidator(), Settings(image_max_bytes=200_000)
     app.state.service, app.state.images = FakeService(), FakeStore()
+    app.state.service.referentials = Referentials()
+    app.state.media = FakeMedia(app.state.service)
     return app, TestClient(app)
 
 
@@ -193,7 +242,9 @@ def test_a_concurrent_edit_leaves_no_orphan_file(env):
     app, client = env
     app.state.service.conflict = True
     r = post(client)
-    assert r.status_code == 409 and r.json()["code"] == "product_changed" and app.state.images.objects == {}
+    assert r.status_code == 409 and r.json()["code"] == "product_changed" and app.state.service.products[7]["images"] == []
+    # le fichier n'est pas orphelin : il est référencé par la bibliothèque et peut être réutilisé
+    assert list(app.state.images.objects) == [f"{i}.jpg" for i in app.state.media.docs]
 
 
 @pytest.mark.parametrize("path", ["/v1/catalog/images/not-an-id.jpg", "/v1/catalog/images/" + "f" * 32 + ".jpg", "/v1/catalog/images/..%2f..%2fetc%2fpasswd.jpg"])
@@ -201,12 +252,12 @@ def test_reading_an_unknown_or_malformed_identifier_is_404(env, path):
     assert env[1].get(path).status_code == 404
 
 
-def test_a_photo_can_be_removed_and_its_file_goes_with_it(env):
+def test_removing_a_photo_from_a_product_keeps_the_shared_file_in_the_library(env):
     app, client = env
     image = post(client).json()
     r = client.delete(f"/v1/catalog/products/7/images/{image['id']}", headers={"Authorization": "Bearer manager-token"})
-    assert r.status_code == 204 and app.state.service.products[7]["images"] == [] and app.state.images.objects == {}
-    assert client.get(image["path"]).status_code == 404
+    assert r.status_code == 204 and app.state.service.products[7]["images"] == []
+    assert client.get(image["path"]).status_code == 200 and image["id"] in app.state.media.docs          # réutilisable
 
 
 def test_removal_needs_the_right_role_and_cannot_touch_the_catalog_photos_of_the_repository(env):
@@ -226,12 +277,13 @@ def test_the_same_photo_sent_twice_exists_once_and_the_second_answer_says_so(env
     assert app.state.service.products[7]["version"] == 4 and len(app.state.images.objects) == 1          # une seule mise à jour, un seul fichier
 
 
-def test_the_same_file_on_two_products_gets_two_distinct_identifiers(env):
+def test_the_same_file_on_two_products_is_stored_once_and_removing_it_from_one_never_breaks_the_other(env):
     app, client = env
     app.state.service.products[10] = {"product_id": 10, "version": 1, "images": [], "archived_at": None}
     a, b = post(client, product=7).json(), post(client, product=10).json()
-    assert a["id"] != b["id"], "retirer la photo d'un produit ne doit jamais casser celle d'un autre"
-    assert len(app.state.images.objects) == 2
+    assert a["id"] == b["id"] and len(app.state.images.objects) == 1 and len(app.state.media.docs) == 1      # aucun doublon d'import
+    assert client.delete(f"/v1/catalog/products/7/images/{a['id']}", headers={"Authorization": "Bearer manager-token"}).status_code == 204
+    assert [i["library_id"] for i in app.state.service.products[10]["images"]] == [b["id"]] and client.get(b["path"]).status_code == 200
 
 
 def test_two_identical_uploads_at_once_end_with_one_image_and_both_succeed(env):

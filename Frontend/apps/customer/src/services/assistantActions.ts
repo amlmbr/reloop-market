@@ -9,6 +9,11 @@ export type Resolved = { ok: true; dest: Destination; label: string } | { ok: fa
 
 const CATEGORIES = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
 const SECTORS = ['AUTOMOTIVE', 'AERONAUTICS', 'INDUSTRIAL'];
+/** Ajoute les codes du référentiel (chargé par la boutique) à ceux connus d'origine : un code inconnu reste refusé. */
+export function knowReferentials(codes: { categories: string[]; sectors: string[] }): void {
+  for (const c of codes.categories) if (!CATEGORIES.includes(c)) CATEGORIES.push(c);
+  for (const s of codes.sectors) if (!SECTORS.includes(s)) SECTORS.push(s);
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INT = /^[0-9]{1,12}$/;
 

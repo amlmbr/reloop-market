@@ -19,6 +19,9 @@ WR = "tests/integration/data/test_weekly_report.py"
 COVERED = {
     "/v1/carts/activity": (S + "test_cart_activity.py", "test_the_same_cart_signal_sent_twice_writes_one_event"),
     "/v1/catalog/products/{product_id}/images": (S + "test_product_images.py", "test_the_same_photo_sent_twice_is_stored_once"),
+    "/v1/catalog/library": (S + "test_image_library.py", "test_the_same_image_imported_twice_exists_once"),
+    "/v1/catalog/products/{product_id}/images/library": (S + "test_image_library.py", "test_an_image_is_reused_on_two_products_and_removing_it_from_one_keeps_it"),
+    "/v1/catalog/referentials/{kind}": (S + "test_image_library.py", "test_a_sector_added_without_redeploying_is_usable_on_a_product_and_an_image"),
     "/v1/customers": (ORDERS, "test_customers_api"),
     "/v1/orders": (ORDERS, "test_same_key_same_body_returns_the_same_order_and_does_not_reserve_twice"),
     "/v1/orders/{id}/transitions": (ORDERS, "test_logistics_flow_ships_and_consumes_stock_once"),
@@ -84,6 +87,9 @@ DRAFT = (BA, "test_a_purchase_draft_created_decided_and_executed_at_once_counts_
 CONCURRENT = {
     "/v1/carts/activity": (S + "test_cart_activity.py", "test_the_same_cart_signal_sent_at_once_writes_one_event"),
     "/v1/catalog/products/{product_id}/images": (S + "test_product_images.py", "test_the_same_photo_sent_at_once_is_stored_once"),
+    "/v1/catalog/library": (S + "test_image_library.py", "test_the_same_image_imported_at_once_exists_once"),
+    "/v1/catalog/products/{product_id}/images/library": (S + "test_image_library.py", "test_attaching_the_same_image_at_once_associates_it_once"),
+    "/v1/catalog/referentials/{kind}": (S + "test_image_library.py", "test_the_same_sector_added_at_once_creates_one"),
     "/v1/customers": (BS, "test_the_same_customer_sent_at_once_is_created_once"),
     "/v1/orders": (ORDERS, "test_same_key_sent_concurrently_creates_a_single_order"),
     "/v1/orders/{id}/transitions": (BS, "test_order_transitions_sent_at_once_move_the_order_and_the_stock_once"),

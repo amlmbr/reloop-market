@@ -4,7 +4,8 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Screen, Text, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
-import { categoryLabel, colors, sectorLabel, spacing } from '@reloop/design-tokens';
+import { colors, spacing } from '@reloop/design-tokens';
+import { useReferentials } from '../services/referentials';
 import { AddToCart, AddedNotice, AvailabilityBadge, SignInGate, conditionLabel, humanAttribute } from '../components/Common';
 import { FavoriteButton, ProductCard, ProductGallery, STICKY_BAR_SPACE, StickyPurchaseBar } from '../components/CatalogUi';
 import { useAuth } from '@reloop/auth';
@@ -17,6 +18,7 @@ export default function ProductPage() {
   const productId = Number(id);
   const { status } = useAuth();
   const bp = useBreakpoint();
+  const { categoryName, sectorName } = useReferentials();
   const q = useShopProduct(productId);
   const [quantity, setQuantity] = useState(() => { const n = Number(qty); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : 1; });   // quantité préremplie par l'assistant : le client confirme lui-même l'ajout
   const [added, setAdded] = useState<number | null>(null);
@@ -47,7 +49,7 @@ export default function ProductPage() {
     <View style={{ flex: 1, minWidth: 0, gap: spacing.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md }}>
         <View style={{ flex: 1, gap: spacing.xs }}>
-          <Text variant="caption" style={{ color: colors.secondaryStrong, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 }}>{categoryLabel[p.category]}</Text>
+          <Text variant="caption" style={{ color: colors.secondaryStrong, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 }}>{categoryName(p.category)}</Text>
           <Text variant="title" testID="product-name">{p.name}</Text>
           <Text muted>Référence {p.sku}</Text>
           <AskAssistantButton testID="ask-assistant-product" prompt={`La référence ${p.sku} est-elle compatible avec mon équipement ? Quelle est sa disponibilité ?`} context={`${p.name} (${p.sku})`} />
@@ -80,7 +82,7 @@ export default function ProductPage() {
         <View style={{ flexDirection: bp === 'desktop' ? 'row' : 'column', gap: spacing.lg, alignItems: 'stretch' }}>
           <Card testID="product-identity" style={{ gap: spacing.sm, flex: 1 }}>
             <Text variant="heading">Identité de la référence</Text>
-            {([['Secteur', p.sector ? sectorLabel[p.sector] : null], ["Famille d'équipement", p.equipmentFamily], ['Marque', p.brand], ['Référence fabricant', p.manufacturerRef]] as const).map(([label, value]) => (
+            {([['Secteur', sectorName(p.sector)], ["Famille d'équipement", p.equipmentFamily], ['Marque', p.brand], ['Référence fabricant', p.manufacturerRef]] as const).map(([label, value]) => (
               <View key={label} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.lg }}><Text muted>{label}</Text><Text style={{ flexShrink: 1, textAlign: 'right' }}>{value ?? 'Non renseigné'}</Text></View>
             ))}
             <Text variant="caption" muted>Cette fiche décrit la RÉFÉRENCE. L'exemplaire livré est contrôlé et noté (grade A, B ou C) avant d'être proposé ; son numéro de série, sa provenance et son contrôle sont suivis par le service Stock et visibles du personnel, pas de l'acheteur.</Text>

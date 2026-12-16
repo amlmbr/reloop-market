@@ -21,13 +21,14 @@ schema {
 
 scalar DateTime
 scalar JSON
+"Codes de RÉFÉRENTIEL (données administrables, GET /v1/catalog/referentials), rendus en MAJUSCULES. En entrée : un littéral ou une chaîne."
+scalar Category
+scalar Sector
+scalar Nature
 
-enum Category { PUMP ELECTRONIC_BOARD MOTOR SENSOR ACCESSORY }
 enum ProductStatus { ACTIVE INACTIVE }
 enum Lifecycle { DRAFT PUBLISHED }
-enum Condition { REFURBISHED REUSED_TESTED NEW_SURPLUS }
-"Secteur d'usage : un même modèle décrit plusieurs secteurs (le café du jeu historique est INDUSTRIAL)."
-enum Sector { AUTOMOTIVE AERONAUTICS INDUSTRIAL }
+enum Condition { REFURBISHED REUSED_TESTED NEW_SURPLUS USED }
 enum ProductSort { NAME_ASC NAME_DESC PRICE_ASC PRICE_DESC UPDATED_DESC SKU_ASC }
 
 enum AvailabilityStatus { IN_STOCK LOW OUT_OF_STOCK }
@@ -53,6 +54,8 @@ type Product {
   condition: Condition
   "Descripteurs commerciaux facultatifs (null si non renseignés : l'interface affiche « Non renseigné »)."
   sector: Sector
+  "Nature du produit : pièce, moteur, équipement ou matériel."
+  nature: Nature
   equipmentFamily: String
   brand: String
   "Référence du fabricant, si connue (distincte du SKU ReLoop)."
@@ -88,6 +91,7 @@ input ProductFilter {
   status: ProductStatus
   lifecycle: Lifecycle
   sector: Sector
+  nature: Nature
   brand: String
   tag: String
   minPriceCents: Int
@@ -107,6 +111,7 @@ input CreateProductInput {
   priceCents: Int!
   condition: Condition
   sector: Sector
+  nature: Nature
   equipmentFamily: String
   brand: String
   manufacturerRef: String
@@ -125,6 +130,7 @@ input UpdateProductInput {
   priceCents: Int
   condition: Condition
   sector: Sector
+  nature: Nature
   equipmentFamily: String
   brand: String
   manufacturerRef: String

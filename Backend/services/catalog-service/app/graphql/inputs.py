@@ -8,7 +8,7 @@ from typing import Any, Optional
 import strawberry
 from strawberry.scalars import JSON
 
-from .product_types import Category, Condition, Lifecycle, ProductStatus, Sector
+from .product_types import Category, Condition, Lifecycle, Nature, ProductStatus, Sector
 
 
 @strawberry.input
@@ -18,6 +18,7 @@ class ProductFilter:
     status: Optional[ProductStatus] = None
     lifecycle: Optional[Lifecycle] = None
     sector: Optional[Sector] = None
+    nature: Optional[Nature] = None
     brand: Optional[str] = None
     tag: Optional[str] = None
     min_price_cents: Optional[int] = None
@@ -65,6 +66,7 @@ class CreateProductInput:
     tags: list[str] = strawberry.field(default_factory=list)
     condition: Optional[Condition] = None
     sector: Optional[Sector] = None
+    nature: Optional[Nature] = None
     equipment_family: Optional[str] = None
     brand: Optional[str] = None
     manufacturer_ref: Optional[str] = None
@@ -83,6 +85,7 @@ class UpdateProductInput:
     price_cents: Optional[int] = None
     condition: Optional[Condition] = None
     sector: Optional[Sector] = None
+    nature: Optional[Nature] = None
     equipment_family: Optional[str] = None
     brand: Optional[str] = None
     manufacturer_ref: Optional[str] = None

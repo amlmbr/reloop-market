@@ -28,7 +28,7 @@ class CatalogRepository:
     # -- lecture ------------------------------------------------------------------------------------------
     async def find_page(self, flt: dict, sort: str, page: int, page_size: int, customer_view: bool) -> tuple[list[dict], int]:
         query: dict[str, Any] = {}
-        for src, dst in (("category", "category"), ("status", "status"), ("lifecycle", "lifecycle"), ("sector", "sector"), ("brand", "brand")):
+        for src, dst in (("category", "category"), ("status", "status"), ("lifecycle", "lifecycle"), ("sector", "sector"), ("nature", "nature"), ("brand", "brand")):
             if flt.get(src):
                 query[dst] = flt[src]
         if flt.get("tag"):
@@ -57,6 +57,10 @@ class CatalogRepository:
         total = await self.catalog.count_documents(query)
         cursor = self.catalog.find(query).sort(SORTS[sort]).skip((page - 1) * page_size).limit(page_size)
         return [d async for d in cursor], total
+
+    async def published_by_sector(self) -> dict[str, int]:
+        cursor = await self.catalog.aggregate([{"$match": {"lifecycle": "published", "status": "active", "sector": {"$exists": True}}}, {"$group": {"_id": "$sector", "n": {"$sum": 1}}}])
+        return {row["_id"]: row["n"] async for row in cursor}
 
     async def get(self, product_id: int) -> dict | None:
         return await self.catalog.find_one({"product_id": product_id})

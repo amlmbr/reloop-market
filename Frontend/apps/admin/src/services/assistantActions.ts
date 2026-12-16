@@ -12,6 +12,10 @@ export type Resolved = { ok: true; dest: Destination; label: string } | { ok: fa
 export const ORDER_STATUSES = ['PENDING', 'PAYMENT_PENDING', 'PAID', 'PREPARING', 'SHIPPED', 'DELIVERED', 'PAYMENT_FAILED', 'CANCELLED'];
 const REPAIR_STATUSES = ['SUBMITTED', 'MATCHED', 'NO_MATCH', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
 const CATEGORIES = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
+/** Ajoute les catégories du référentiel (chargé par l'application) à celles connues d'origine : une catégorie inconnue reste refusée. */
+export function knowReferentials(codes: { categories: string[] }): void {
+  for (const c of codes.categories) if (!CATEGORIES.includes(c)) CATEGORIES.push(c);
+}
 export const PERIODS = ['today', 'yesterday', '7d', '30d'] as const;
 export type Period = (typeof PERIODS)[number];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

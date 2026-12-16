@@ -1,4 +1,5 @@
 /** Mes réparations : nouvelle demande en trois étapes (Équipement, Pièces, Détails), rail « Pour votre atelier » et liste des demandes (extension A1, refonte d'après les maquettes). */
+import type { Category as RepairCategory } from '../services/repairsRules';   // le dépôt de réparation ne traite que les cinq catégories appariées
 import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -25,7 +26,7 @@ export default function Repairs() {
   // Préremplissage proposé par l'assistant (action « prefill_draft ») : revalidé ici, relu et envoyé par le client lui-même ; rien n'est créé tant qu'il n'a pas validé le formulaire.
   const CATS = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
   const prefill = params.new === '1' ? {
-    model: params.equipment_model ? params.equipment_model.slice(0, 80) : null, category: (params.category && CATS.includes(params.category) ? params.category : null) as Category | null,
+    model: params.equipment_model ? params.equipment_model.slice(0, 80) : null, category: (params.category && CATS.includes(params.category) ? params.category : null) as RepairCategory | null,
     symptom: (params.symptom ?? '').slice(0, 300), budget: params.budget && /^\d{1,6}$/.test(params.budget) ? params.budget : '',
   } : undefined;
   const list = useQuery({ queryKey: ['repairs'], enabled, refetchInterval: 15_000, queryFn: () => api.repairs({ pageSize: 50 }) });

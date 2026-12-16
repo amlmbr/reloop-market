@@ -8,11 +8,7 @@
  *    en cas de nouvelle tentative, jamais une clé neuve ;
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
-import type {
-  Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage,
-  Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage,
-  PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction,
-} from '@reloop/shared-types';
+import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
 export interface DashboardSummary { indicators: Indicator[]; low_stock_products?: { product_id: number; warehouse_id: number; quantity_on_hand: number; quantity_reserved: number; quantity_available: number }[] }
@@ -88,7 +84,7 @@ export interface LlmObservability {
 }
 
 /** Provenance exigée pour chaque photographie : le type de représentation est celui du dossier de design (instance | model | family). */
-export interface ProductImageMeta { representation: 'instance' | 'model' | 'family'; alt: string; credit: string; license: string; source?: string }
+export interface ProductImageMeta { representation: 'instance' | 'model' | 'family'; alt: string; credit: string; license: string; source?: string; title?: string; description?: string; author?: string; manufacturer?: string; model?: string }
 export interface UploadedImage { id: string; path: string; assetId: string; alt: string; source: string; license: string; credit: string; representation: string; isPlaceholder: boolean; width: number; height: number }
 const isForm = (b: unknown): boolean => typeof FormData !== 'undefined' && b instanceof FormData;
 
@@ -128,7 +124,7 @@ export interface ClientOptions {
   fetchImpl?: typeof fetch;
 }
 
-const PRODUCT_FIELDS = `productId sku name category description tags priceCents currency status lifecycle condition sector equipmentFamily brand manufacturerRef attributes
+const PRODUCT_FIELDS = `productId sku name category description tags priceCents currency status lifecycle condition sector nature equipmentFamily brand manufacturerRef attributes
   compatibility { equipmentModel validated source verifiedAt } images { path alt source license credit assetId representation width height isPlaceholder }
   documents { path title docType source } publishedAt archivedAt createdAt updatedAt version isSynthetic`;
 
@@ -245,6 +241,15 @@ export function createApiClient(opts: ClientOptions) {
       return request<UploadedImage>('POST', `/v1/catalog/products/${productId}/images`, form);
     },
     removeProductImage: (productId: number, imageId: string) => request<void>('DELETE', `/v1/catalog/products/${productId}/images/${imageId}`),
+    /** Secteurs, catégories et natures : données du référentiel. */
+    referentials: () => request<Referentials>('GET', '/v1/catalog/referentials'),
+    addReferential: (kind: 'sector' | 'category' | 'nature', body: { code: string; label: string; priority?: number }) => request<ReferentialEntry>('POST', `/v1/catalog/referentials/${kind}`, body),
+    changeReferential: (kind: 'sector' | 'category' | 'nature', code: string, body: { label?: string; priority?: number; active?: boolean }) =>
+      request<ReferentialEntry>('PATCH', `/v1/catalog/referentials/${kind}/${code.toLowerCase()}`, body),
+    /** Bibliothèque d'images partagée (personnel du catalogue). */
+    imageLibrary: (f: { sector?: string; category?: string; representation?: string; manufacturer?: string; model?: string; q?: string; page?: number; pageSize?: number } = {}) =>
+      request<LibraryPage>('GET', `/v1/catalog/library${qs({ sector: f.sector, category: f.category, representation: f.representation, manufacturer: f.manufacturer, model: f.model, q: f.q, page: f.page, page_size: f.pageSize })}`),
+    attachLibraryImage: (productId: number, imageId: string, replace = false) => request<LibraryImage>('POST', `/v1/catalog/products/${productId}/images/library`, { image_id: imageId, replace }),
     deleteDraftProduct: (productId: number) =>
       graphql<{ deleteDraftProduct: { productId: number; deleted: boolean } }>(`mutation($id:Int!){ deleteDraftProduct(productId:$id){ productId deleted } }`, { id: productId }).then((d) => d.deleteDraftProduct),
 

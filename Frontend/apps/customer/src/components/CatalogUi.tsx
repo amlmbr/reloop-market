@@ -5,7 +5,8 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSeque
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { AccessibleDialog, Badge, Button, Card, ProductPhoto, Text, formatMoney, representationLabel, useBreakpoint } from '@reloop/ui';
-import { borders, categoryLabel, colors, iconSizes, layout, motion, radii, sectorLabel, shadows, spacing, zIndex } from '@reloop/design-tokens';
+import { borders, colors, iconSizes, layout, motion, radii, shadows, spacing, zIndex } from '@reloop/design-tokens';
+import { useReferentials } from '../services/referentials';
 import type { Availability, Category, Product, ProductImage, ProductSort, Sector } from '@reloop/shared-types';
 import { useFavorites } from '../contexte/FavoritesProvider';
 import { AvailabilityBadge, conditionLabel } from './Common';
@@ -42,16 +43,17 @@ export function FavoriteButton({ product, size = layout.touchTarget }: { product
  * sans photographie autorisée : « Photo indisponible » (jamais l'image d'une autre référence).
  */
 export function ProductCard({ product: p, availability, eager = false, stockTestPrefix }: { product: Product; availability?: Availability | null; eager?: boolean; imageHeight?: number; stockTestPrefix?: string }) {
+  const { categoryName, sectorName } = useReferentials();
   const photo = p.images.find((i) => !i.isPlaceholder) ?? null;
   return (
     <View style={{ position: 'relative' }}>
       <Card testID={`product-${p.productId}`} accessibilityLabel={`${p.name}, ${formatMoney(p.priceCents, p.currency)}`} onPress={() => router.push(`/product/${p.productId}`)} style={{ padding: 0, overflow: 'hidden' }}>
         <ProductPhoto image={photo} name={p.name} variant="card" eager={eager} testID={`product-photo-${p.productId}`} />
         <View style={{ padding: spacing.md, gap: spacing.xs }}>
-          <Text variant="caption" style={{ color: colors.secondaryStrong, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 }}>{categoryLabel[p.category]}</Text>
+          <Text variant="caption" style={{ color: colors.secondaryStrong, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 }}>{categoryName(p.category)}</Text>
           <Text variant="heading" numberOfLines={2}>{p.name}</Text>
           <Text variant="small" muted>Réf. {p.sku}{p.brand ? ` · ${p.brand}` : ''}</Text>
-          {p.sector ? <Text variant="caption" muted testID={`product-sector-${p.productId}`}>{sectorLabel[p.sector]}</Text> : null}
+          {p.sector ? <Text variant="caption" muted testID={`product-sector-${p.productId}`}>{sectorName(p.sector)}</Text> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' }}>
             <Text variant="heading" testID={`product-price-${p.productId}`} style={{ color: colors.accentStrong, fontVariant: ['tabular-nums'] }}>{formatMoney(p.priceCents, p.currency)}</Text>
             {p.condition ? <Badge label={conditionLabel[p.condition] ?? p.condition} tone="info" /> : null}
@@ -83,20 +85,21 @@ function FilterOption({ label, selected, onPress, testID }: { label: string; sel
 
 /** Même contenu en panneau latéral (bureau) et dans la feuille modale (tablette / téléphone). Les filtres sont exécutés par l'API. */
 export function ProductFilters({ category, sector, sort, onCategory, onSector, onSort, onReset, active }: { category?: Category; sector?: Sector; sort: ProductSort; onCategory: (c?: Category) => void; onSector: (s?: Sector) => void; onSort: (s: ProductSort) => void; onReset: () => void; active: number }) {
+  const { categories, sectorsWithProducts } = useReferentials();
   return (
     <View style={{ gap: spacing.lg }}>
       <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par catégorie">
         <Text variant="small" style={{ fontWeight: '700' }}>Catégorie</Text>
         <FilterOption testID="cat-all" label="Toutes" selected={!category} onPress={() => onCategory(undefined)} />
-        {(Object.keys(categoryLabel) as Category[]).map((c) => (
-          <FilterOption key={c} testID={`cat-${c}`} label={categoryLabel[c]} selected={category === c} onPress={() => onCategory(c)} />
+        {categories.map((c) => (
+          <FilterOption key={c.code} testID={`cat-${c.code}`} label={c.label} selected={category === c.code} onPress={() => onCategory(c.code)} />
         ))}
       </View>
       <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par secteur">
         <Text variant="small" style={{ fontWeight: '700' }}>Secteur</Text>
         <FilterOption testID="sector-all" label="Tous secteurs" selected={!sector} onPress={() => onSector(undefined)} />
-        {(Object.keys(sectorLabel) as Sector[]).map((s) => (
-          <FilterOption key={s} testID={`sector-${s}`} label={sectorLabel[s]} selected={sector === s} onPress={() => onSector(s)} />
+        {sectorsWithProducts.map((s) => (
+          <FilterOption key={s.code} testID={`sector-${s.code}`} label={s.label} selected={sector === s.code} onPress={() => onSector(s.code)} />
         ))}
       </View>
       <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Trier">

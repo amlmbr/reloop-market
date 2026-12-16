@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import mongo_client, pg_connect  # noqa: E402
+import photos  # noqa: E402
 from dataset import ANCHOR, RESERVATION_TTL, World, build_world, uid  # noqa: E402
 
 
@@ -28,15 +29,22 @@ def seed_mongo(w: World) -> dict:
     inserted = 0
     for p in w.products:
         doc = {k: v for k, v in p.items()}
+        doc.setdefault("nature", "motor" if doc["category"] == "motor" else "part")
         res = db.catalog.update_one({"product_id": doc["product_id"]}, {"$setOnInsert": doc}, upsert=True)
         inserted += 1 if res.upserted_id else 0
         # Rattrapage des références créées avant l'ajout des descripteurs commerciaux (2026-11-20) : seuls les champs ABSENTS sont posés, rien n'est écrasé.
-        for field in ("sector", "equipment_family", "brand", "manufacturer_ref"):
+        for field in ("sector", "nature", "equipment_family", "brand", "manufacturer_ref"):
             if field in doc:
                 db.catalog.update_one({"product_id": doc["product_id"], field: {"$exists": False}}, {"$set": {field: doc[field]}})
         # Photos (2026-11-23) : les illustrations dessinées d'origine sont remplacées par une photo illustrative de FAMILLE, ou par aucune image (« Photo indisponible »).
         # Une référence qui porte déjà une VRAIE image qui n'est pas une photo de famille gérée par ce script (photo de l'exemplaire ou du modèle déposée par un utilisateur) n'est jamais touchée ; les photos de famille sont rafraîchies depuis le manifest.
-        db.catalog.update_one({"product_id": doc["product_id"], "images": {"$not": {"$elemMatch": {"is_placeholder": False, "representation": {"$ne": "family"}}}}}, {"$set": {"images": doc["images"]}})
+        # `images_curated` : les images ont été choisies au back-office (ajout, choix dans la bibliothèque ou retrait) : le réensemencement ne les touche plus jamais.
+        db.catalog.update_one({"product_id": doc["product_id"], "images_curated": {"$ne": True},
+                               "images": {"$not": {"$elemMatch": {"is_placeholder": False, "representation": {"$ne": "family"}}}}}, {"$set": {"images": doc["images"]}})
+    for image in photos.library_documents():
+        # bibliothèque : créée si absente, métadonnées du manifeste rafraîchies ; la date d'entrée est conservée
+        key = image.pop("_id")
+        db.media.update_one({"_id": key}, {"$set": image, "$setOnInsert": {"created_at": ANCHOR, "updated_at": ANCHOR}}, upsert=True)
     top = max(p["product_id"] for p in w.products)
     # Compteur monotone : jamais en dessous du plus grand product_id existant, donc aucune réutilisation.
     db.counters.update_one({"_id": "product_id"}, {"$max": {"seq": Int64(top)}}, upsert=True)

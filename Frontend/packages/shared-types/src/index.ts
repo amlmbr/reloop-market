@@ -74,12 +74,24 @@ export interface CustomerAssistantTask {
 }
 
 // --- Catalogue (GraphQL) ---------------------------------------------------------------------------
-export type Category = 'PUMP' | 'ELECTRONIC_BOARD' | 'MOTOR' | 'SENSOR' | 'ACCESSORY';
+/** Codes de RÉFÉRENTIEL (données administrables) : les valeurs connues sont suggérées, toute autre valeur du référentiel est valide. */
+export type Category = 'PUMP' | 'ELECTRONIC_BOARD' | 'MOTOR' | 'SENSOR' | 'ACCESSORY' | (string & {});
+export type Nature = 'PART' | 'MOTOR' | 'EQUIPMENT' | 'MATERIAL' | (string & {});
 export type ProductStatus = 'ACTIVE' | 'INACTIVE';
 export type Lifecycle = 'DRAFT' | 'PUBLISHED';
 export type ProductSort = 'NAME_ASC' | 'NAME_DESC' | 'PRICE_ASC' | 'PRICE_DESC' | 'UPDATED_DESC' | 'SKU_ASC';
 /** Secteur d'usage de la pièce (facultatif sur une référence ancienne : null = non renseigné). */
-export type Sector = 'AUTOMOTIVE' | 'AERONAUTICS' | 'INDUSTRIAL';
+export type Sector = 'AUTOMOTIVE' | 'AERONAUTICS' | 'INDUSTRIAL' | (string & {});
+
+export interface ReferentialEntry { code: string; label: string; labelEn: string; priority: number; active: boolean; productCount?: number }
+export interface Referentials { sectors: ReferentialEntry[]; categories: ReferentialEntry[]; natures: ReferentialEntry[] }
+
+/** Image de la bibliothèque partagée du catalogue. `usedBy` : identifiants des produits qui l'affichent. */
+export interface LibraryImage {
+  id: string; path: string; title: string; description: string; alt: string; representation: 'instance' | 'model' | 'family'; license: string; credit: string; source: string; author: string;
+  sectors: string[]; categories: string[]; manufacturer: string; model: string; origin: 'seed' | 'upload'; width: number | null; height: number | null; usedBy: number[];
+}
+export interface LibraryPage { total: number; page: number; page_size: number; facets: { manufacturers: string[]; models: string[] }; items: LibraryImage[] }
 
 /** Image d'une référence. `representation` : « instance » (photo de l'exemplaire), « model » (photo du modèle exact), « family » (photo ILLUSTRATIVE d'une famille de pièces : ne montre pas la pièce vendue) ; null = illustration ou non précisé. */
 export interface ProductImage {
@@ -106,8 +118,9 @@ export interface Product {
   currency: string;
   status: ProductStatus;
   lifecycle: Lifecycle;
-  condition: 'REFURBISHED' | 'REUSED_TESTED' | 'NEW_SURPLUS' | null;
+  condition: 'REFURBISHED' | 'REUSED_TESTED' | 'NEW_SURPLUS' | 'USED' | null;
   sector: Sector | null;
+  nature: Nature | null;
   equipmentFamily: string | null;
   brand: string | null;
   /** Référence du fabricant, si connue (distincte du SKU ReLoop). */

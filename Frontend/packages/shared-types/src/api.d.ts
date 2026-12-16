@@ -101,6 +101,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/referentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Secteurs, catégories et natures (données administrables) ; productCount = références publiées présentes dans le secteur */
+        get: operations["listReferentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/referentials/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ajoute un secteur, une catégorie ou une nature, sans redéploiement */
+        post: operations["addReferential"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/referentials/{kind}/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Libellé, priorité ou activation d'une entrée de référentiel */
+        patch: operations["changeReferential"];
+        trace?: never;
+    };
+    "/v1/catalog/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bibliothèque d'images : filtres (secteur, catégorie, nature de la photo, fabricant, modèle, texte) et pagination */
+        get: operations["browseImageLibrary"];
+        put?: never;
+        /** Importe une image dans la bibliothèque (multipart) ; une même image n'existe qu'une fois ; provenance et déclaration de droits obligatoires */
+        post: operations["importLibraryImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/library/{image_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Supprime une image importée qu'AUCUN produit n'affiche */
+        delete: operations["deleteLibraryImage"];
+        options?: never;
+        head?: never;
+        /** Métadonnées d'une image de la bibliothèque */
+        patch: operations["changeLibraryImage"];
+        trace?: never;
+    };
+    "/v1/catalog/products/{product_id}/images/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Associe une image de la bibliothèque à une fiche (replace : remplace les images de la fiche) */
+        post: operations["attachLibraryImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/products/{product_id}/images/{image_id}": {
         parameters: {
             query?: never;
@@ -111,7 +215,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Retire une photographie envoyée depuis le back-office (la référence et le fichier) */
+        /** Retire une photographie de la fiche (l'image de la bibliothèque et son fichier sont conservés) */
         delete: operations["deleteProductImage"];
         options?: never;
         head?: never;
@@ -2344,6 +2448,51 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReferentialEntry: {
+            code: string;
+            label: string;
+            labelEn?: string;
+            priority: number;
+            active: boolean;
+            productCount?: number;
+        };
+        Referentials: {
+            sectors: components["schemas"]["ReferentialEntry"][];
+            categories: components["schemas"]["ReferentialEntry"][];
+            natures: components["schemas"]["ReferentialEntry"][];
+        };
+        LibraryImage: {
+            id: string;
+            path: string;
+            title: string;
+            description?: string;
+            alt: string;
+            /** @enum {string} */
+            representation: "instance" | "model" | "family";
+            license: string;
+            credit: string;
+            source?: string;
+            author?: string;
+            sectors?: string[];
+            categories?: string[];
+            manufacturer?: string;
+            model?: string;
+            /** @enum {string} */
+            origin?: "seed" | "upload";
+            width?: number | null;
+            height?: number | null;
+            usedBy: number[];
+        };
+        LibraryPage: {
+            total: number;
+            page: number;
+            page_size: number;
+            facets?: {
+                manufacturers?: string[];
+                models?: string[];
+            };
+            items: components["schemas"]["LibraryImage"][];
+        };
         /** @description Photographie d'une fiche produit, avec sa provenance */
         CatalogImage: {
             id: string;
@@ -4200,6 +4349,297 @@ export interface operations {
             };
             422: components["responses"]["Invalid"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    listReferentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Référentiels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referentials"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    addReferential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sector" | "category" | "nature";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                    label: string;
+                    label_en?: string;
+                    priority?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Entrée ajoutée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferentialEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    changeReferential: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "sector" | "category" | "nature";
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    label?: string;
+                    label_en?: string;
+                    priority?: number;
+                    active?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Entrée modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReferentialEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    browseImageLibrary: {
+        parameters: {
+            query?: {
+                sector?: string;
+                category?: string;
+                representation?: "instance" | "model" | "family";
+                manufacturer?: string;
+                model?: string;
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page d'images */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    importLibraryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    title: string;
+                    description?: string;
+                    alt: string;
+                    /** @enum {string} */
+                    representation: "instance" | "model" | "family";
+                    license: string;
+                    credit: string;
+                    source?: string;
+                    author?: string;
+                    manufacturer?: string;
+                    model?: string;
+                    /** @description codes séparés par des virgules */
+                    sectors?: string;
+                    /** @description codes séparés par des virgules */
+                    categories?: string;
+                    rights_declared: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Image déjà présente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImage"];
+                };
+            };
+            /** @description Image ajoutée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description Fichier trop volumineux */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Format non pris en charge (JPEG, PNG ou WebP) */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Invalid"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    deleteLibraryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Image supprimée */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    changeLibraryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                image_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Image modifiée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    attachLibraryImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    image_id: string;
+                    replace?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Déjà associée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImage"];
+                };
+            };
+            /** @description Image associée */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryImage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
         };
     };
     deleteProductImage: {

@@ -59,12 +59,38 @@ def test_optional_descriptors_are_trimmed_and_bounded():
     from app.services.validation import validate_optional_text
     assert validate_optional_text("brand", None) is None
     assert validate_optional_text("brand", "  Aerolis  ") == "Aerolis"
-    assert validate_optional_text("sector", "aeronautics") == "aeronautics"
-    with pytest.raises(ValidationFailure):
-        validate_optional_text("sector", "space")
     with pytest.raises(ValidationFailure):
         validate_optional_text("brand", "m" * 81)
     with pytest.raises(ValidationFailure):
         validate_optional_text("equipment_family", "f" * 121)
     with pytest.raises(ValidationFailure):
         validate_optional_text("manufacturer_ref", "r" * 81)
+
+
+# ---- référentiels : secteurs, catégories et natures sont des données ----------------------------------------------------------------
+def test_sectors_are_data_an_unknown_one_is_refused_and_a_new_one_needs_no_code_change():
+    import asyncio
+
+    from app.exceptions import ValidationFailure
+    from app.services.referentials import Referentials
+
+    async def scenario():
+        refs = Referentials()
+        assert await refs.require("sector", "AERONAUTICS") == "aeronautics"
+        with pytest.raises(ValidationFailure):
+            await refs.require("sector", "space")
+        await refs.create("sector", "space", "Spatial", "Space", 60)
+        assert await refs.require("sector", "SPACE") == "space"
+        await refs.change("sector", "space", {"active": False})
+        with pytest.raises(ValidationFailure):
+            await refs.require("sector", "space")                       # désactivé : plus proposé ni accepté
+        order = [e["code"] for e in await refs.entries("sector")]
+        assert order[:2] == ["automotive", "aeronautics"] and {"home_appliances", "agriculture", "construction"} <= set(order)
+
+    asyncio.run(scenario())
+
+
+def test_a_category_added_to_the_referential_accepts_free_attributes_without_inventing_requirements():
+    from app.services.validation import validate_attributes
+    assert validate_attributes("hydraulic_cylinder", {"stroke_mm": 250}, referenced=True) == {"stroke_mm": 250}
+
