@@ -1,0 +1,35 @@
+fr OUI 0.829 écart=0.166 PROC-QC-001 « Que faire après un contrôle non confor » <- Que faire après un contrôle non conforme ?
+fr OUI 0.733 écart=0.061 PROC-ACH-003 « Approbation » <- Quelle est la procédure d'approbation d'un achat ?
+fr OUI 0.774 écart=0.024 PROC-REC-002 « Correspondance avec les réparations » <- Que faire à la réception d'un exemplaire ?
+fr OUI 0.665 écart=0.084 PROC-REC-002 « Certification » <- Quelle est la procédure de certification ?
+fr OUI 0.698 écart=0.034 PROC-QC-001 « Principe » <- Comment traiter un exemplaire rejeté ?
+fr OUI 0.737 écart=0.045 PROC-LOG-005 « Annulation en échec » <- Que faire si l'annulation échoue après le remboursem
+fr non 0.462 écart=0.012 PROC-LOG-005 « Annulation d'une commande payée » <- Quelle est la procédure pour poser des congés ?
+fr non 0.458 écart=0.025 PROC-QC-001 « Que faire après un contrôle non confor » <- Que faire en cas d'incendie ?
+fr non 0.496 écart=0.004 PROC-LOG-005 « Annulation d'une commande payée » <- Quelle est la procédure de paie ?
+fr non 0.533 écart=0.086 PROC-QC-001 « Que faire après un contrôle non confor » <- Que faire après un accident du travail ?
+fr non 0.493 écart=0.004 PROC-QC-001 « Que faire après un contrôle non confor » <- Comment gérer une fuite de données personnelles ?
+fr non 0.358 écart=0.006 PROC-REC-002 « Correspondance avec les réparations » <- Quelle est la consigne pour le télétravail ?
+en OUI 0.805 écart=0.125 PROC-QC-001 « What to do after a non-compliant inspe » <- What should we do after a non-compliant inspection?
+en OUI 0.705 écart=0.019 PROC-ACH-003 « Approval » <- What is the procedure for approving a purchase?
+en OUI 0.732 écart=0.035 PROC-REC-002 « Receiving » <- What should we do when receiving an item?
+en OUI 0.645 écart=0.011 PROC-QC-001 « Principle » <- How should we handle a rejected item?
+en OUI 0.675 écart=0.101 PROC-REC-002 « Certification » <- What is the certification procedure?
+en non 0.485 écart=0.006 PROC-LOG-005 « Cancellation of a paid order » <- What is the procedure to request a holiday?
+en non 0.462 écart=0.025 PROC-QC-001 « What to do after a non-compliant inspe » <- What should we do in case of fire?
+en non 0.454 écart=0.019 PROC-ACH-003 « Draft » <- What is the payroll procedure?
+en non 0.491 écart=0.064 PROC-QC-001 « What to do after a non-compliant inspe » <- What should we do after a workplace accident?
+en non 0.405 écart=0.003 PROC-LOG-005 « Cancellation of a paid order » <- What is the remote work procedure?
+--- voisines non couvertes (hors calibration) ; seuil 0.58
+fr PRÉSENTÉ 0.767 PROC-QC-001 « Que faire après un contrôle no » <- Que faire après un contrôle conforme ?
+fr PRÉSENTÉ 0.618 PROC-LOG-005 « Annulation d'une commande payé » <- Quelle est la procédure pour annuler une réparation ?
+fr PRÉSENTÉ 0.648 PROC-REC-002 « Correspondance avec les répara » <- Quelle est la procédure de retour d'une pièce par le client ?
+fr PRÉSENTÉ 0.584 PROC-QC-001 « Que faire après un contrôle no » <- Comment traiter une réclamation d'un fournisseur ?
+fr refusé   0.532 PROC-ACH-003 « Approbation » <- Quelle est la procédure d'approbation d'un congé ?
+fr PRÉSENTÉ 0.671 PROC-LOG-005 « Annulation en échec » <- Que faire si le colis est perdu par le livreur ?
+en PRÉSENTÉ 0.744 PROC-QC-001 « What to do after a non-complia » <- What should we do after a compliant inspection?
+en PRÉSENTÉ 0.623 PROC-LOG-005 « Cancellation of a paid order » <- What is the procedure to cancel a repair?
+en PRÉSENTÉ 0.619 PROC-QC-001 « What to do after a non-complia » <- What is the procedure for a customer to return a part?
+en PRÉSENTÉ 0.607 PROC-QC-001 « What to do after a non-complia » <- How should we handle a supplier complaint?
+en refusé   0.548 PROC-ACH-003 « Expiry » <- What is the procedure for approving a holiday?
+en PRÉSENTÉ 0.658 PROC-LOG-005 « Failed cancellation » <- What should we do if the courier loses a parcel?

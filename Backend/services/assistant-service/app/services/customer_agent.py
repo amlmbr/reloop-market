@@ -14,7 +14,9 @@ from .. import prompts
 from . import ui_routes
 from .i18n import FR, t
 from .customer_tools import PAID_STATUSES
+from .docs import answers
 from .rag_answer import cited, present
+from .rag_prompt import REFUSAL
 
 CUSTOMER_PROMPT = prompts.render("client")       # instructions versionnées : app/prompts/blocks (règles communes + profil client) ; la langue est ajoutée par requête (services/language.py)
 
@@ -287,7 +289,7 @@ async def _overview(agent: Any, st: Any, base: dict, limits: list, lang: str) ->
         return None
     await agent._step(st.task_id, "doc", "guide public présenté tel quel : " + ", ".join(sorted({x["document_id"] for x in sources})))
     st.sources.extend(sources)
-    return {**base, "text": "\n\n".join(blocks), "sources": st.sources, "actions": [], "limits": limits, "tool_outputs": st.outputs}
+    return {**base, "text": "\n\n".join(blocks), "sources": st.sources, "actions": [], "limits": limits + ([t("translated", lang)] if t("translated", lang) else []), "tool_outputs": st.outputs}
 
 
 async def _search_parts(agent: Any, st: Any, args: dict) -> dict:
@@ -378,6 +380,10 @@ async def customer_pre_hook(agent: Any, st: Any, last_user: str, messages: list)
         st.sources.append({"type": "document", "document_id": h["document_id"], "version": h["version"], "section": h["section"], "corpus_version": h["corpus_version"]})     # source documentaire citée (public)
         text = f"{h['excerpt']}\n" + t("help_source", lang, doc=h["document_id"], version=h["version"], section=h["section"])
         written = await agent.writer.write(args["query"], hits[:3]) if agent.writer is not None and lang == "fr" else None     # modèle de rédaction entraîné en français seulement
+        if written == REFUSAL:                                                                             # le modèle dit ne rien trouver : la recherche tranche, pas lui
+            if not answers(h, args["query"]):
+                return {**base, "text": t("help_none", lang), "sources": [x for x in st.sources if "tool" in x], "actions": [], "limits": limits + ["aucun document public ne traite cette question"]}
+            written = None                                                                                 # la source répond : l'extrait et sa citation, sans message d'absence
         if written:
             used = cited(written, hits[:3])
             st.sources[-1].update({k: used[k] for k in ("document_id", "version", "section")})     # la source affichée est celle que la réponse cite

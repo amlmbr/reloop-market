@@ -40,6 +40,37 @@ STOP = {"les", "des", "une", "est", "pas", "que", "qui", "dans", "pour", "par", 
         "the", "and", "for", "are", "what", "how", "should", "does", "with", "that", "this", "can", "you", "our", "after"}                      # mots vides anglais (éditions traduites)
 
 
+# Seuils pour « cette source traite la question ». Sémantique (bge-m3), mesurés le 2026-12-16 sur 11 questions couvertes (score >= 0,645) et 11 hors sujet (<= 0,533).
+ANSWER_SIMILARITY = 0.58
+ANSWER_COVERAGE = 0.6                      # repli par mots-clés : part des mots porteurs de la question présents dans le passage
+_GENERIC = {"que", "quoi", "faire", "fait", "quel", "quelle", "quelles", "quels", "procedure", "consigne", "comment", "apres", "avant", "quand", "lorsque", "cas", "doit", "dois", "devons", "traiter", "gerer", "proceder", "reponds",
+            "anglais", "francais", "resume", "resumer", "disent", "dit", "document", "documents", "explique", "summarize", "summary", "tell", "about", "what", "should", "would", "must", "when", "case", "after", "before", "handle", "deal", "process", "proceed", "instructions", "answer", "english", "french"}
+
+
+def _stems(s: str) -> set[str]:
+    return {t[:6] for t in _tokens(s) if t not in _GENERIC}
+
+
+_NEGATED = re.compile(r"\bnon[- ]([a-z]{5,})")
+
+
+def _opposite(hit: dict, question: str) -> bool:
+    """Le titre du document dit « non X » et la question demande « X » : c'est le cas contraire (contrôle conforme contre contrôle non conforme)."""
+    asked = _fold(question)
+    return any(re.search(rf"\b{w[:6]}", _NEGATED.sub(" ", asked)) for w in _NEGATED.findall(_fold(f"{hit['title']} {hit['section']}")))
+
+
+def answers(hit: dict, question: str) -> bool:
+    """Vrai si le passage retrouvé est assez proche de la question pour être présenté (sinon on dit qu'on n'a rien trouvé). La similarité ne PROUVE pas qu'il répond : des questions voisines non
+    couvertes passent le seuil (voir docs/evidence/recette-interfaces-et-assistants/calibration-seuil). Le titre du document est donc toujours montré."""
+    if _opposite(hit, question):
+        return False
+    if hit.get("retrieval") == "semantique":
+        return hit["score"] >= ANSWER_SIMILARITY
+    asked = _stems(question)
+    return bool(asked) and len(asked & _stems(f"{hit['title']} {hit['section']} {hit['excerpt']}")) / len(asked) >= ANSWER_COVERAGE
+
+
 def _parse(path: Path) -> list[Chunk]:
     raw = path.read_text(encoding="utf-8")
     m = re.match(r"^---\n(.*?)\n---\n(.*)$", raw, re.S)

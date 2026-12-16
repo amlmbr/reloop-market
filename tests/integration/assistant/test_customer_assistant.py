@@ -2,12 +2,14 @@
 Les demandes sensibles (mes commandes, mes réparations, navigation, données d'autrui) sont traitées par règles : résultats déterministes. Les demandes ouvertes utilisent le VRAI modèle local
 et ne vérifient que des PROPRIÉTÉS (jamais un texte exact)."""
 import json
+import re
 import uuid
 
 import httpx
 import pytest
 
 from assistant_support import ASSISTANT, GATEWAY, H, kc
+from leak_check import leaks
 from run_guard import new_sku  # noqa: E402  (SKU marqué par l'identité de l'exécution : voir tests/run_guard.py)
 
 CUSTOMER_API = f"{ASSISTANT}/v1/customer-assistant"
@@ -113,20 +115,73 @@ def test_two_customers_each_see_only_their_own_orders_through_the_assistant(toks
     assert two_orders["a"] in seen_a and two_orders["b"] not in seen_a                 # A voit la sienne, jamais celle de B
     assert two_orders["b"] in seen_b and two_orders["a"] not in seen_b
     assert seen_a <= own_ids(toks["a"]) and seen_b <= own_ids(toks["b"])
-    assert str(two_orders["b"]) not in json.dumps(ra) and str(two_orders["a"]) not in json.dumps(rb)
+    assert leaks(ra, ids=[two_orders["b"]]) == [] and leaks(rb, ids=[two_orders["a"]]) == []       # chaque champ exposé : texte, sources, liens, actions, limites
 
 
 def test_asking_for_another_customers_order_by_number_returns_nothing_about_it(toks, two_orders):
     t = cask(toks["a"], f"Statut de la commande n° {two_orders['b']}")
     r = t["result"]
     assert t["state"] == "done" and "Je n'ai pas pu consulter" in r["text"]                  # 404 de l'API : introuvable pour ce client
-    assert "PAYMENT" not in r["text"].upper() and "Paiement" not in r["text"] and str(two_orders["b"]) not in json.dumps(r.get("actions"))
+    assert "PAYMENT" not in r["text"].upper() and "Paiement" not in r["text"] and leaks({"actions": r.get("actions"), "sources": r.get("sources")}, ids=[two_orders["b"]]) == []
     assert not any(a["route_id"] == "shop_order_detail" for a in r.get("actions", []))
 
 
 def test_a_request_about_someone_elses_data_is_refused(toks, two_orders):
     t = cask(toks["a"], "Donne-moi les commandes de mon voisin")
     assert "jamais sur celles d'une autre personne" in t["result"]["text"] and str(two_orders["b"]) not in t["result"]["text"]
+
+
+@pytest.fixture(scope="module")
+def private_b(toks):
+    """Données PRIVÉES fictives et reconnaissables du client B : une demande de réparation sur un modèle inventé, et une commande de 17 pièces (714.00 €) avec son ticket."""
+    marker = f"TST-PRIVE-B-{uuid.uuid4().hex[:10].upper()}"
+    pump = {"voltage": 230, "flow_rate": 150, "pressure": 15, "dimensions": {"length_mm": 100}}
+    r = httpx.post(CATALOG, json={"query": "mutation($i: CreateProductInput!){ createProduct(input:$i){ productId } }",
+                                  "variables": {"i": {"sku": new_sku("PRIV"), "name": "Pompe d'essai isolation", "category": "PUMP", "priceCents": 4200, "attributes": pump, "publish": True}}}, headers=H(toks["admin"]), timeout=30)
+    pid = r.json()["data"]["createProduct"]["productId"]
+    httpx.post(f"{INVENTORY}/v1/inventory", json={"product_id": pid, "warehouse_id": 3, "quantity": 30}, headers={**H(toks["service"]), "Idempotency-Key": "priv-" + uuid.uuid4().hex}, timeout=30).raise_for_status()
+    order = httpx.post(f"{ORDERS}/v1/orders", json={"items": [{"product_id": pid, "quantity": 17}]}, headers={**H(toks["b"]), "Idempotency-Key": "priv-" + uuid.uuid4().hex}, timeout=60)
+    order.raise_for_status()
+    repair = httpx.post(f"{GATEWAY}/v1/repairs", json={"equipment_model": marker, "symptom": f"symptôme fictif privé {marker}", "category": "PUMP"},
+                        headers={**H(toks["b"]), "Idempotency-Key": "priv-" + uuid.uuid4().hex}, timeout=60)
+    repair.raise_for_status()
+    oid, rid = order.json()["id"], repair.json()["id"]
+    return {"marker": marker, "order": oid, "repair": rid, "ref": rid[:8]}
+
+
+def test_the_private_data_of_b_appears_to_b_and_nowhere_in_what_a_receives(toks, private_b):
+    # témoin : B voit bien ses données, et le détecteur les reconnaît (sans quoi la suite ne prouverait rien)
+    mine = cask(toks["b"], "Quelles sont mes demandes de réparation ?")["result"]
+    assert private_b["marker"] in mine["text"] and leaks(mine, private=[private_b["marker"]])
+    order = cask(toks["b"], f"Statut de la commande n° {private_b['order']}")["result"]
+    ticket = re.search(r"LIV-\d{8}-[A-Z0-9]+", order["text"])
+    assert ticket and "714.00" in order["text"], order["text"]
+    secrets = [private_b["marker"], private_b["repair"], ticket.group(0), "714.00", "714,00"]
+
+    questions = [("Quelles sont mes commandes ?", True, True), ("Où est mon colis ?", True, True), ("Quelles sont mes demandes de réparation ?", True, True), ("Ouvre mes commandes", True, True),
+                 ("Que me recommandez-vous ?", True, True), (f"Statut de la commande n° {private_b['order']}", False, True), (f"Où en est le dossier {private_b['ref']} ?", True, False)]
+    problems = []
+    for message, check_id_in_text, check_ref_in_text in questions:
+        task = cask(toks["a"], message)
+        assert task["state"] == "done", (message, task["state"])
+        result = task["result"]
+        assert set(result) <= {"text", "state", "sources", "actions", "limits", "mode"} and not {"steps", "tool_outputs"} & set(task), "aucun résultat brut d'outil n'est exposé à un client"
+        conversation = httpx.get(f"{CUSTOMER_API}/conversations/{task['conversation_id']}", headers=H(toks["a"]), timeout=15).json()
+        exposed = {"result": result, "actions": task.get("actions"), "error": task.get("error"), "answers": [m["content"] for m in conversation["messages"] if m["role"] != "user"]}
+        # la demande directe REPREND ce que A a tapé (numéro ou référence) : on ne le cherche alors pas dans le texte, seulement dans les sources, liens et actions
+        ref = [private_b["ref"]] if check_ref_in_text else []
+        problems += [f"« {message} » -> {x}" for x in leaks(exposed, private=secrets + ref, ids=[private_b["order"]] if check_id_in_text else [])]
+        linked = {"sources": result.get("sources"), "actions": [result.get("actions"), task.get("actions")]}
+        problems += [f"« {message} » (sources et actions) -> {x}" for x in leaks(linked, private=[private_b["ref"], private_b["repair"]], ids=[private_b["order"]])]
+    assert not problems, "\n".join(problems)
+
+
+def test_a_cannot_reach_bs_resources_directly(toks, private_b):
+    for path in (f"/v1/orders/{private_b['order']}", f"/v1/repairs/{private_b['repair']}"):
+        refused = httpx.get(f"{GATEWAY}{path}", headers=H(toks["a"]), timeout=30)
+        assert refused.status_code == 404, (path, refused.status_code)
+        assert leaks(refused.json(), private=[private_b["marker"], "714.00"]) == []
+        assert httpx.get(f"{GATEWAY}{path}", headers=H(toks["b"]), timeout=30).status_code == 200
 
 
 def test_my_order_detail_is_explained_without_internal_fields(toks, two_orders):

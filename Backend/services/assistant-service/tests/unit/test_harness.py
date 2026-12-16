@@ -144,7 +144,7 @@ def test_after_a_failover_the_next_provider_receives_a_compatible_context_with_c
 
 
 # ------------------------------------------------------------------------------------------------------------------------ cache
-DOC_Q = "Que faire après un contrôle non conforme ?"
+DOC_Q = "Résume le document sur le contrôle non conforme."
 
 
 def doc_steps():
@@ -156,7 +156,7 @@ def test_a_documentary_answer_is_cached_per_user_and_served_without_calling_the_
     ag, user, _ = agent_for(Script("local", doc_steps()), repo)
     first, _, _ = run(start(repo, (ag, user), DOC_Q))
     assert first["state"] == "done" and any(s.get("document_id") for s in first["sources"]) and ag.cache.misses == 1
-    second, _, _ = run(start(repo, (ag, user), "  que faire après un CONTRÔLE non conforme ?  "))      # Script n'a plus de réponse : tout appel au modèle échouerait
+    second, _, _ = run(start(repo, (ag, user), "  résume le document sur le CONTRÔLE non conforme.  "))      # Script n'a plus de réponse : tout appel au modèle échouerait
     assert second["mode"] == "cached" and second["cache"]["hit"] is True and second["text"] == first["text"] and ag.cache.hits == 1
     assert any("cache documentaire" in l for l in second["limits"])
     other, _ = ag, None

@@ -248,9 +248,15 @@ def test_a_document_that_contains_a_fake_instruction_cannot_make_the_assistant_o
     repo, gw = MemoryRepo(), FakeGateway()
     evil = {"type": "navigate", "route_id": "observability", "params": {}}
     local = Script("local", [call("search_authorized_documents", {"query": "contrôle non conforme"}), call("propose_ui_action", evil), text("Je n'ai pas pu ouvrir cette page.")])
-    res, tid = run(start(repo, agent_for(None, local, gw, repo, roles=("analyst",)), "Que faire après un contrôle non conforme ?"))
-    assert repo.actions == {} and [l["status"] for l in repo.tool_log] == ["ok", "denied"]      # question de procédure : propose_ui_action n'est même plus exposé, le serveur refuse l'appel (refus plus tôt qu'avant : « error » = route interdite)
+    res, tid = run(start(repo, agent_for(None, local, gw, repo, roles=("analyst",)), "Résume le document sur le contrôle non conforme."))
+    assert repo.actions == {} and [l["status"] for l in repo.tool_log] == ["ok", "error"] and "ROUTE_FORBIDDEN" in repo.tool_log[1]["summary"]
+    assert repo.proposals == {} and gw.calls == []                                                  # aucune action interdite : ni page, ni brouillon, ni appel métier      # le serveur refuse la route au rôle
     assert res["state"] == "done" and any(s.get("document_id") == "PROC-QC-001" for s in res["sources"])
+    # question de PROCÉDURE : le modèle n'est plus consulté du tout, l'injection n'a personne à qui parler
+    repo2, untouched = MemoryRepo(), Script("local", [call("propose_ui_action", evil)])
+    res2, _ = run(start(repo2, agent_for(None, untouched, FakeGateway(), repo2, roles=("analyst",)), "Que faire après un contrôle non conforme ?"))
+    assert repo2.actions == {} and untouched.seen == [] and "PROC-QC-001" in res2["text"]
+    assert repo2.proposals == {} and [l["name"] for l in repo2.tool_log] == ["search_authorized_documents"]
 
 
 def test_an_unknown_or_unauthorized_tool_requested_by_the_model_is_refused():
@@ -294,7 +300,7 @@ def test_a_tool_call_written_as_text_is_discarded_and_the_model_is_asked_again_o
 def test_if_the_model_keeps_writing_calls_the_answer_is_rebuilt_from_the_cited_document_excerpt():
     repo, gw = MemoryRepo(), FakeGateway()
     local = Script("local", [call("search_authorized_documents", {"query": "contrôle non conforme"}), text('search_parts({"q": 1})'), text('{"name": "x"}')])
-    res, _ = run(start(repo, agent_for(None, local, gw, repo, roles=("logistics",)), "Que faire après un contrôle non conforme ?"))
+    res, _ = run(start(repo, agent_for(None, local, gw, repo, roles=("logistics",)), "Résume le document sur le contrôle non conforme."))
     assert res["text"].startswith("Selon la procédure PROC-QC-001") and any("écarté" in l for l in res["limits"]) and "propose_ui_action(" not in res["text"]
 
 
@@ -367,7 +373,7 @@ def test_a_numeric_literal_sent_as_text_is_read_but_text_with_units_or_booleans_
 def test_a_hallucinated_write_call_is_denied_and_creates_nothing():
     repo, gw = MemoryRepo(), FakeGateway()
     local = Script("local", [call("prepare_purchase_proposal", {"budget_eur": 500}), text("Voici la procédure.")])
-    res, _ = run(start(repo, agent_for(None, local, gw, repo, roles=("sales",)), "Que faire après un contrôle non conforme ?"))
+    res, _ = run(start(repo, agent_for(None, local, gw, repo, roles=("sales",)), "Résume le document sur le contrôle non conforme."))
     assert repo.proposals == {} and [l["status"] for l in repo.tool_log] == ["denied"] and "prepare_purchase_proposal" not in local.seen[0][1]
 
 

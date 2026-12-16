@@ -157,6 +157,10 @@ def main() -> None:
         RESULTS[-1].update({"statut": "partiel", "constat": "le passage est montré, mais annoncé comme peut-être sans rapport"})
     a = ask("staff", tk["admin"], "What should we do after a non-compliant inspection? Answer in English.")
     record("interne", "EN : même procédure, réponse en anglais", "What should we do after a non-compliant inspection?", a, *content(a, "Record the FAIL inspection", "physical quarantine", "logistics manager", "PROC-QC-001"), "règles + corpus")
+    a = ask("staff", tk["admin"], "Quelle est la procédure pour poser des congés ?")
+    record("interne", "FR : question sans source pertinente", "Quelle est la procédure pour poser des congés ?", a, *content(a, "Je n'ai trouvé aucune procédure"), "règles + corpus")
+    if any(s for s in (a.get("sources") or []) if "PROC-" in str(s)):
+        RESULTS[-1].update({"statut": "en échec", "constat": "une procédure sans rapport est citée"})
     a = ask("staff", tk["admin"], "Combien de commandes ont échoué aujourd'hui ?")
     record("interne", "FR : donnée opérationnelle par un outil", "Combien de commandes ont échoué aujourd'hui ?", a, "vérifié" if a["state"] == "done" and any(s for s in a["sources"] if s) else "partiel", f"outils/sources {a.get('sources')}", "modèle local")
     a = ask("staff", tk["admin"], "Ouvre la liste des alertes")

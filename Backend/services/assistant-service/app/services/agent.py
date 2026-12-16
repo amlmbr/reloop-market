@@ -22,7 +22,9 @@ from .i18n import t
 from .language_guard import check_rewrite
 from ..core import metrics as M
 from .context import DOCUMENTARY_TOOLS, ResponseCache, build_messages, cacheable
+from .docs import answers
 from .rag_answer import present
+from .rag_prompt import REFUSAL
 from ..clients.providers.base import AllProvidersUnavailable, ProviderRefused
 from .router import ProviderRouter
 from .tools import ToolContext, ToolError, ToolSpec, _resolve_repair, execute
@@ -48,9 +50,30 @@ MIXED_CUE = re.compile(r"\b(commandes?|stock|r[ée]parations?|dossiers?|brouillo
 DOCUMENT_TOOL = "search_authorized_documents"
 
 
+# Demande d'ACTION (ouvrir, aller, générer, préparer…). « Montre-moi la procédure » n'en est pas une : ce que l'on montre est la procédure elle-même.
+ACTION_VERB = re.compile(r"\b(?:ouvr\w+|affiche\w*|montre\w*|liste[rz]?|va|aller|emm[eè]ne\w*|am[eè]ne\w*|g[ée]n[èe]re[rz]?|pr[ée]pare[rz]?|cr[ée]e[rz]?|open|show|list|go to|take me|navigate|generate|prepare|create)\b", re.I)
+_SHOWS_THE_PROCEDURE = re.compile(r"\b(?:montre|affiche|liste|show|list|display)\w*(?:-moi| moi| me)?\s+(?:(?:la|les|the)\s+)?(?=(?:proc[ée]dures?|consignes?|[ée]tapes?|procedures?|steps)\b)", re.I)
+_CLAUSE = re.compile(r"(?<=[.?!;])\s+|,?\s+\b(?:et|puis|and|then)\b\s+", re.I)
+_REFUSAL_SENTENCE = re.compile(r"[^.!?\n]*(?:ne trouve pas|n'ai pas trouv|couldn't find|could not find|no information|pas d'information)[^.!?\n]*[.!?]?", re.I)
+
+
+def asks_an_action(message: str) -> bool:
+    return bool(ACTION_VERB.search(_SHOWS_THE_PROCEDURE.sub("", message or "")))
+
+
 def is_procedure_question(message: str) -> bool:
     """Question de PROCÉDURE pure (sans donnée opérationnelle, navigation ni achat demandés en même temps)."""
-    return bool(PROCEDURE_INTENT.search(message or "") and not MIXED_CUE.search(message or ""))
+    text = _SHOWS_THE_PROCEDURE.sub("", message or "")
+    return bool(PROCEDURE_INTENT.search(message or "") and not MIXED_CUE.search(text) and not asks_an_action(text))
+
+
+def split_mixed(message: str) -> tuple[str | None, list[str]]:
+    """Demande MIXTE « procédure + action » : (la proposition qui demande la procédure, les autres). (None, []) si ce n'en est pas une."""
+    if not PROCEDURE_INTENT.search(message or "") or not asks_an_action(message):
+        return None, []
+    clauses = [c.strip() for c in _CLAUSE.split(message) if c.strip()]
+    procedure = next((c for c in clauses if PROCEDURE_INTENT.search(c)), None)
+    return procedure, [c for c in clauses if c != procedure]
 
 
 def exposed_tools(registry: dict[str, ToolSpec], roles: frozenset[str], last_user_message: str) -> list[ToolSpec]:
@@ -205,22 +228,48 @@ class Agent:
             return text, t("guard_kept", lang.fixed)
         return new, t("guard_rewritten", lang.fixed)
 
+    def _reference_document(self, st: "_RunState", document_id: str) -> str:
+        """Le document de référence (le corpus n'a pas de champ d'approbation), section par section, dans la langue de la réponse et dans la limite des droits du rôle ; il devient la SEULE source documentaire citée."""
+        lang = st.language.fixed
+        sections = self.corpus.sections(document_id, st.user.roles, lang)
+        st.sources[:] = [x for x in st.sources if "tool" in x]
+        st.sources.extend({"type": "document", "document_id": h["document_id"], "version": h["version"], "section": h["section"], "corpus_version": h["corpus_version"]} for h in sections)
+        first = sections[0]
+        parts = [t("doc_found", lang, doc=first["document_id"], title=first["title"], version=first["version"], section=first["section"], excerpt=first["excerpt"])]
+        parts += [t("doc_more", lang, section=h["section"], excerpt=h["excerpt"]) for h in sections[1:]]
+        return "\n\n".join(parts)
+
+    def _no_source(self, st: "_RunState") -> str:
+        st.sources[:] = [x for x in st.sources if "tool" in x]                # rien n'est cité : un passage sans rapport n'est pas une source
+        return t("doc_none", st.language.fixed)
+
     async def _procedure(self, st: "_RunState", question: str) -> dict[str, Any] | None:
-        """Procédure demandée dans une autre langue que le français : un petit modèle la reformule mal ou propose une page. Le code cherche dans les documents que CE rôle peut lire et présente
-        le passage approuvé, avec sa source, tel qu'il est écrit dans l'édition de la langue. Renvoie None si la recherche elle-même échoue (le traitement normal reprend)."""
+        """Question de PROCÉDURE pure : un petit modèle propose une page, la reformule mal ou dit à tort qu'il n'a rien trouvé. Le code cherche dans les documents que CE rôle peut lire et, si un
+        passage est assez proche, présente le document de référence avec son titre et sa source ; sinon il dit qu'il n'a rien trouvé. Renvoie None si la recherche elle-même échoue (traitement normal)."""
         await self._call_tool(st, "proc-0", DOCUMENT_TOOL, {"query": question[:200]})
         out = st.outputs.get(DOCUMENT_TOOL)
         if out is None:
             return None
         base = {"provider": None, "model": None, "route": None, "mode": "deterministic", "actions": [], "state": "done", "sources": st.sources, "tool_outputs": st.outputs}
-        hits = out.get("results") or []
-        lang = st.language.fixed
-        if not hits:
-            return {**base, "text": t("doc_none", lang), "limits": ["aucun document autorisé trouvé"]}
-        first = hits[0]
-        parts = [t("doc_fallback", lang, doc=first["document_id"], version=first["version"], section=first["section"], excerpt=first["excerpt"])]
-        parts += [t("doc_more", lang, section=h["section"], excerpt=h["excerpt"]) for h in hits[1:2] if h["document_id"] == first["document_id"]]
-        return {**base, "text": "\n\n".join(parts), "limits": [t("doc_as_is", lang)]}
+        relevant = [h for h in out.get("results") or [] if answers(h, question)]
+        if not relevant:
+            return {**base, "text": self._no_source(st), "limits": ["aucun document autorisé ne traite cette question"]}
+        return {**base, "text": self._reference_document(st, relevant[0]["document_id"]), "limits": [t("doc_as_is", st.language.fixed)]}
+
+    async def _with_procedure(self, st: "_RunState", result: dict[str, Any], clause: str) -> dict[str, Any]:
+        """Ajoute à la réponse d'une action la moitié « procédure » de la demande, avec les mêmes droits et la même règle de proximité. N'exécute aucune action."""
+        await self._call_tool(st, "proc-mix", DOCUMENT_TOOL, {"query": clause[:200]})
+        hits = (st.outputs.get(DOCUMENT_TOOL) or {}).get("results") or []
+        relevant = [h for h in hits if answers(h, clause)]
+        text = result.get("text") or ""
+        if relevant:
+            block, text = self._reference_document(st, relevant[0]["document_id"]), _REFUSAL_SENTENCE.sub("", text).strip()
+            result["limits"] = list(result.get("limits") or []) + [t("doc_as_is", st.language.fixed)]
+        else:
+            block = t("doc_none", st.language.fixed)
+        result["text"] = f"{text}\n\n{block}".strip()
+        result["sources"] = st.sources
+        return result
 
     async def _navigate(self, st: "_RunState", nav: "intents.NavIntent", messages: list[dict[str, Any]]) -> dict[str, Any] | None:
         """Demande de navigation EXPLICITE : action structurée enregistrée sans passer par le choix du modèle. Renvoie le résultat de la tâche, ou None pour laisser le modèle traiter la demande."""
@@ -300,13 +349,18 @@ class Agent:
             if done is not None:
                 await self._step(task_id, "done", "réponse prête")
                 return done
+        procedure, others = split_mixed(last_user) if self.audience == "staff" else (None, [])          # « procédure ET action » : les deux moitiés sont traitées
         nav = intents.parse(last_user, user.roles, lang.fixed) if self.audience == "staff" else None      # demande de navigation EXPLICITE : action structurée, droits et filtres validés par règles
+        if nav is None and procedure:
+            nav = next((n for n in (intents.parse(c, user.roles, lang.fixed) for c in others) if n is not None), None)
         if nav is not None:
             done = await self._navigate(st, nav, messages)
+            if done is not None and procedure:
+                done = await self._with_procedure(st, done, procedure)
             if done is not None:
                 await self._step(task_id, "done", "réponse prête")
                 return done
-        if self.audience == "staff" and lang.fixed != "fr" and DOCUMENT_TOOL in exposed_names and is_procedure_question(last_user):
+        if self.audience == "staff" and DOCUMENT_TOOL in exposed_names and is_procedure_question(last_user):
             done = await self._procedure(st, last_user)
             if done is not None:
                 await self._step(task_id, "done", "réponse prête")
@@ -391,9 +445,15 @@ class Agent:
         if route and route.failed_over:
             limits.append(f"mode dégradé : {route.provider} utilisé après indisponibilité du fournisseur principal ({route.cause})")
         used = {x["tool"] for x in sources if "tool" in x}
+        if used == {DOCUMENT_TOOL} and not doc_hits:                 # seule la recherche a tourné et n'a RIEN rendu : la prose du modèle n'aurait aucune source
+            text = self._no_source(st)
+            limits.append("aucun document autorisé ne traite cette question")
         if self.writer is not None and lang.fixed == "fr" and doc_hits and used and used <= DOCUMENTARY_TOOLS:      # réponse purement documentaire : rédigée par le modèle fine-tuné, puis vérifiée
             written = await self.writer.write(last_user, doc_hits[:3])
-            if written:
+            if written == REFUSAL:                                       # le modèle dit ne rien trouver : la recherche tranche, pas lui
+                text, truncated_answer = (self._reference_document(st, doc_hits[0]["document_id"]) if answers(doc_hits[0], last_user) else self._no_source(st)), False
+                limits.append("refus du modèle de rédaction remplacé : document de référence présenté tel quel, ou absence de source confirmée par la recherche")
+            elif written:
                 text, truncated_answer = present(written, doc_hits[:3]), False
                 limits.append(f"réponse rédigée par le modèle fine-tuné {self.writer.model} à partir des extraits, source et nombres vérifiés")
                 await self._step(task_id, "writer", "réponse documentaire rédigée par le modèle fine-tuné")
@@ -403,6 +463,8 @@ class Agent:
         if guard_note:
             limits.append(guard_note)
             await self._step(task_id, "language", guard_note)
+        if procedure:                                                  # autre action demandée avec la procédure (rapport, brouillon…) : la procédure ne doit pas se perdre
+            text = (await self._with_procedure(st, {"text": text}, procedure))["text"]
         actions = await self.repo.actions_for_task(task_id)
         await self._step(task_id, "done", "réponse prête")
         incomplete = bool(limit_hit) or truncated_answer

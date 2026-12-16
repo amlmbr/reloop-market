@@ -54,6 +54,100 @@ def test_a_pure_procedure_question_is_recognised_in_both_languages(message, expe
     assert is_procedure_question(message) is expected
 
 
+# ---- procédure demandée en français -------------------------------------------------------------------------------------------------------
+def test_the_french_procedure_question_gets_the_steps_and_citation_without_any_missing_information_message():
+    res, local = staff("Que faire après un contrôle non conforme ?")
+    answer = res["text"]
+    for expected in ("Enregistrer le contrôle FAIL", "quarantaine physique", "Prévenir le responsable logistique", "PROC-QC-001", "version 2"):
+        assert expected in answer, expected
+    assert "ne trouve pas" not in answer and "rien trouvé" not in answer and "Je n'ai trouvé aucune" not in answer
+    assert {x["document_id"] for x in res["sources"] if x.get("document_id")} == {"PROC-QC-001"} and not local.seen and res["actions"] == []
+
+
+@pytest.mark.parametrize("question,expected", [("Quelle est la procédure pour poser des congés ?", "Je n'ai trouvé aucune procédure"), ("What is the procedure to request a holiday?", "I found no procedure")])
+def test_a_question_no_document_covers_says_so_and_cites_nothing(question, expected):
+    res, local = staff(question)
+    assert res["text"].startswith(expected) and "PROC-" not in res["text"]
+    assert not [x for x in res["sources"] if x.get("document_id")] and not local.seen
+
+
+def test_a_close_but_not_sufficient_semantic_score_is_not_presented_as_an_answer():
+    from app.services.docs import answers
+    hit = {"retrieval": "semantique", "score": 0.53, "title": "t", "section": "s", "excerpt": "x"}
+    assert not answers(hit, "Que faire après un accident du travail ?") and answers({**hit, "score": 0.65}, "n'importe")
+
+
+@pytest.mark.parametrize("question,expected", [("Que faire après un contrôle non conforme ?", True), ("Quelle est la procédure pour poser des congés ?", False)])
+def test_when_the_writing_model_refuses_the_search_decides_whether_a_source_answers(question, expected):
+    """Une question documentaire traitée par le modèle : si le modèle de rédaction répond « je ne trouve pas » à tort, le document approuvé est présenté sans message d'absence."""
+    from app.services.rag_prompt import REFUSAL
+
+    class Refuses:
+        model = "redacteur"
+        async def write(self, q, hits):
+            return REFUSAL
+
+    from app.clients.providers.base import ChatResult, ToolCall
+    repo = MemoryRepo()
+    search = ChatResult("", [ToolCall("c1", "search_authorized_documents", {"query": question})], "local", "m")
+    ag, user, _ = agent_for(Script("local", [search, text("Voici ce que dit le document.")]), repo)
+    ag.writer = Refuses()
+    res, _, _ = run(start(repo, (ag, user), "Résume ce que disent les documents : " + question.replace("Que faire", "").replace("Quelle est la procédure pour", "")))
+    if expected:
+        assert "PROC-QC-001" in res["text"] and "quarantaine" in res["text"] and "ne trouve pas" not in res["text"]
+    else:
+        assert res["text"].startswith("Je n'ai trouvé aucune procédure") and "PROC-" not in res["text"]
+
+
+# ---- demandes MIXTES : procédure ET action autorisée --------------------------------------------------------------------------------------
+@pytest.mark.parametrize("message", [
+    "Que faire après un contrôle non conforme ? Ouvre les alertes.", "Ouvre les alertes et dis-moi la procédure après un contrôle non conforme",
+    "Que faire après un contrôle non conforme ? Puis va aux alertes.", "What is the procedure after a non-compliant inspection, and open the alerts page",
+    "What should we do after a non-compliant inspection? Then take me to the alerts.",
+])
+def test_a_mixed_request_gets_both_the_sourced_procedure_and_the_authorized_navigation(message):
+    repo = MemoryRepo()
+    ag, user, _ = agent_for(Script("local", [text("Très bien.")] * 3), repo)
+    res, _, _ = run(start(repo, (ag, user), message))
+    assert "PROC-QC-001" in res["text"] and ("quarantaine" in res["text"] or "quarantine" in res["text"]), res["text"]
+    assert [(a["route_id"], a["state"]) for a in repo.actions.values()] == [("alerts", "authorized")] and repo.proposals == {}
+
+
+def test_in_a_mixed_request_a_forbidden_page_is_refused_while_the_readable_procedure_is_still_given():
+    repo = MemoryRepo()
+    ag, user, _ = agent_for(Script("local", [text("Très bien.")] * 3), repo, roles=("sales",))       # les ventes lisent PROC-QC-001 mais n'ont pas la page Alertes
+    res, _, _ = run(start(repo, (ag, user), "Que faire après un contrôle non conforme ? Ouvre les alertes."))
+    assert "PROC-QC-001" in res["text"] and "Accès refusé" in res["text"]
+    assert not [a for a in repo.actions.values() if a["state"] == "authorized"] and repo.proposals == {}
+    assert [(l["name"], l["status"]) for l in repo.tool_log] == [("propose_ui_action", "denied"), ("search_authorized_documents", "ok")]      # le refus reste tracé
+
+
+def test_a_mixed_request_with_another_action_keeps_every_tool_and_still_gets_the_procedure():
+    from app.services.agent import exposed_tools, split_mixed
+    message = "Explique la procédure après un contrôle non conforme et génère le rapport hebdomadaire"
+    names = {t.name for t in exposed_tools(agent_for(Script("local", []), MemoryRepo())[0].registry, frozenset({"logistics"}), message)}
+    assert {"search_authorized_documents", "generate_report", "propose_ui_action"} <= names
+    assert split_mixed(message) == ("Explique la procédure après un contrôle non conforme", ["génère le rapport hebdomadaire"])
+    assert split_mixed("Montre-moi la procédure après un contrôle non conforme") == (None, [])
+    assert split_mixed("Quelle est la procédure de réception et de certification ?") == (None, [])
+
+
+# ---- proximité : le cas CONTRAIRE n'est pas présenté, le titre est toujours montré ---------------------------------------------------------
+def test_the_opposite_case_is_never_presented_as_the_procedure():
+    from app.services.docs import answers
+    hit = {"retrieval": "semantique", "score": 0.77, "title": "Contrôle qualité non conforme d'un exemplaire", "section": "Que faire après un contrôle non conforme", "excerpt": "x"}
+    assert answers(hit, "Que faire après un contrôle non conforme ?") and not answers(hit, "Que faire après un contrôle conforme ?")
+    en = {**hit, "title": "Non-compliant quality inspection of an item", "section": "What to do after a non-compliant inspection"}
+    assert answers(en, "What should we do after a non-compliant inspection?") and not answers(en, "What should we do after a compliant inspection?")
+
+
+def test_the_presented_document_always_shows_its_title_and_how_it_was_chosen():
+    res, _ = staff("Que faire après un contrôle non conforme ?")
+    assert "« Contrôle qualité non conforme d'un exemplaire »" in res["text"] and any("vérifiez que son titre" in l for l in res["limits"])
+    res, _ = staff("What should we do after a non-compliant inspection?")
+    assert any("not reviewed by a person" in l for l in res["limits"]) and not any("approved" in l for l in res["limits"])
+
+
 # ---- « How does ReLoop work? » ------------------------------------------------------------------------------------------------------------
 @pytest.mark.parametrize("question,expected,source_line", [
     ("How does ReLoop work?", ("reused parts", "grade A, B or C", "does not order, pay, reserve or cancel", "payment is simulated", "can change before your order"), "(Source: PUB-FAQ-001, version 2)"),

@@ -41,6 +41,19 @@ def test_an_english_procedure_question_gets_the_approved_steps_and_its_source(to
     assert "PROC-QC-001" in documents(r) and not r.get("actions")
 
 
+def test_a_french_procedure_question_gets_the_steps_without_any_missing_information_message(toks):
+    r = ask(toks["admin"], "Que faire après un contrôle non conforme ?")["result"]
+    for expected in ("Enregistrer le contrôle FAIL", "quarantaine physique", "Prévenir le responsable logistique", "PROC-QC-001", "version 2"):
+        assert expected in r["text"], (expected, r["text"])
+    assert "ne trouve pas" not in r["text"] and "Je n'ai trouvé aucune" not in r["text"] and documents(r) == {"PROC-QC-001"}
+
+
+@pytest.mark.parametrize("question,expected", [("Quelle est la procédure pour poser des congés ?", "Je n'ai trouvé aucune procédure"), ("What is the procedure to request a holiday?", "I found no procedure")])
+def test_a_question_no_procedure_covers_says_so_and_cites_nothing(toks, question, expected):
+    r = ask(toks["admin"], question)["result"]
+    assert r["text"].startswith(expected) and "PROC-" not in r["text"] and documents(r) == set(), r["text"]
+
+
 def test_a_role_without_the_right_never_receives_a_restricted_procedure(toks):
     r = ask(toks["sales"], "What is the procedure after receiving an item?")["result"]           # PROC-REC-002 : administration et logistique
     assert "PROC-REC-002" not in r["text"] and "PROC-REC-002" not in documents(r)
@@ -56,3 +69,24 @@ def test_how_reloop_works_is_explained_with_the_guide_its_limits_and_sources(tok
 def test_a_customer_cannot_obtain_a_staff_procedure(toks):
     r = customer_ask(toks["customer"], PROCEDURE)
     assert "PROC-" not in r["text"] and "quarantine" not in r["text"].lower() and all(d.startswith("PUB-") for d in documents(r))
+
+
+def authorized_routes(result: dict) -> list[str]:
+    return [a["route_id"] for a in result.get("actions") or [] if a["state"] == "authorized"]
+
+
+@pytest.mark.parametrize("message", ["Que faire après un contrôle non conforme ? Ouvre les alertes.", "What should we do after a non-compliant inspection? Then take me to the alerts."])
+def test_a_mixed_request_gets_both_the_procedure_and_the_navigation(toks, message):
+    r = ask(toks["admin"], message)["result"]
+    assert "PROC-QC-001" in r["text"] and authorized_routes(r) == ["alerts"], (r["text"], r.get("actions"))
+
+
+def test_a_mixed_request_never_opens_a_page_the_role_does_not_have(toks):
+    r = ask(toks["sales"], "Que faire après un contrôle non conforme ? Ouvre les alertes.")["result"]
+    assert "PROC-QC-001" in r["text"] and authorized_routes(r) == [], (r["text"], r.get("actions"))
+
+
+def test_the_compliant_case_is_not_answered_with_the_non_compliant_procedure(toks):
+    r = ask(toks["admin"], "Que faire après un contrôle conforme ?")["result"]
+    assert "PROC-QC-001" not in r["text"] and "quarantaine" not in r["text"], r["text"]
+
