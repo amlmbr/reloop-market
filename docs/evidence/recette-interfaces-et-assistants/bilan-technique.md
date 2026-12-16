@@ -4,6 +4,45 @@
 
 **À lire avant les chiffres.** Aucune passe complète de toutes les suites n'a été rejouée sur `092a878` : les suites backend indépendantes (db, auth, services, repairs, data) datent de révisions antérieures. Seules les suites touchées et le navigateur sont rejoués sur la version finale.
 
+## Synthèse avant publication
+
+Rapports détaillés : [front-office](rapport-front-office.md) et [back-office](rapport-back-office.md).
+
+**Correspondance source et copie de publication.** Les 10 commits `5cce73d..2c0e64a` de la source ont été reportés sur `1391129` : la source `2c0e64af61261eff4f9c45e63b893d5f298b3f1b` (dernier code : `092a878`) correspond à la copie `e5eb0b7701bf8fc8ccf5afc1848a85a6fa5c766f`. La présente synthèse est un commit documentaire ajouté ensuite ; elle ne change aucun code.
+
+### Derniers résultats
+
+| Vérification | Révision testée | Résultat | Portée |
+|---|---|---|---|
+| Intégration assistant (pile réelle) | `092a878` | **142 réussis** | image comparée au commit : aucun écart |
+| Recette avec le vrai modèle (`llama3.2`) | `092a878` | **27 vérifiés, 0 partiel, 0 échec** | même image, exécutée sur batterie ; contenu contrôlé pour les procédures, le guide et le cas sans source, forme seulement pour les autres réponses libres |
+| Navigateur complet | `092a878` | **218 réussis, 2 ignorés, 0 échec** | ignorés : Stripe ; téléphone émulé |
+
+Les suites db, auth, services, repairs et data n'ont pas été rejouées sur `092a878` (§7).
+
+### Anomalies
+
+| Anomalie | Statut | Détail |
+|---|---|---|
+| Photo d'un produit neuf absente en boutique | **corrigée et vérifiée** | recherche par référence du catalogue et test trop faible ; passe navigateur complète sans échec |
+| Alerte « panier abandonné » absente | **corrigée et vérifiée** (test) | le moteur fermait l'alerte factice |
+| Procédure et « How does ReLoop work? » sans réponse utile ; « je ne trouve pas » à tort en français ; demandes mixtes amputées | **corrigées et vérifiées pour les cas testés** | voir §3 |
+| 503 repairs → stock | **atténuation**, anomalie **non résolue** | le 503 n'a jamais été reproduit ; les latences qui le rendent possible sont réduites |
+| Document présenté pour une question qu'il ne traite pas | **ouvert** | 8 questions voisines sur 12 (§3) |
+| Ancien échec d'isolation entre clients | **ouvert** (inexpliqué) | test précisé, réussi depuis ; faux positif non prouvé |
+| Traduction anglaise du corpus | **ouvert** | non relue par une personne |
+| Noms internes dans un message de navigation ; valeurs factices `FOUNDRY_*` ; poids du modèle fine-tuné seulement dans `Téléchargements` | **ouverts** | §3 et §9 |
+
+### Différences de la copie de publication
+
+| Différence | Contenu |
+|---|---|
+| Seulement dans la source | `CLAUDE.md` et `.claude/` (consignes et méthode d'un outil d'assistance), `suivi-poste.log` et `suites/chaine.txt` (relevés d'alimentation du poste de développement) |
+| Seulement dans la copie | `docs/design/` : trois documents reprenant la méthode de design |
+| Texte différent | `README.md` (reprend les règles de `CLAUDE.md`), `AGENTS.md`, `.gitignore`, `docs/design/reloop-art-direction.md`, `docs/evidence/diagnostic-20261213/README.md` |
+
+**Aucune fonctionnalité n'est retirée** : hors ces fichiers de documentation et de journaux, les deux arbres sont identiques (code, configuration, tests, scripts, CI, Docker). Aucun code, test ou script de la copie n'utilise un fichier absent. Dans la copie : tests unitaires assistant 443, catalogue 84, réparations 109, contrats 63, en-têtes de code, tous réussis. Les tests qui demandent la pile n'y ont pas été rejoués.
+
 ## 1. CI du commit publié `13911293d755ec23afc29c1ee31a3bbdfc22079c`
 
 Exécution `ci` n° 7, événement push, **réussie** : https://github.com/amlmbr/reloop-market/actions/runs/49676119972
@@ -31,7 +70,7 @@ Aucun job manuel n'a été lancé. Un job ignoré n'est pas un job réussi.
 - **Preuve** (trace de la passe complète) : la recherche de la référence exacte a renvoyé **76 produits** ; l'index texte la découpe en mots et retient tout produit en partageant un. Triée par nom, la pièce cherchée n'était pas sur la première page.
 - **Second défaut** : le test attendait la première image venue ; il réussissait dès qu'un autre produit avec photo figurait sur la page, d'où l'intermittence.
 - **Correction** : une saisie correspondant à une référence ne renvoie que les références ; une saisie en `RL-` ne retombe jamais sur la recherche par mots. Le test attend l'image **de la référence créée** (assertion plus stricte).
-- **Après correction** : `admin-product-photo` 6/6 à deux reprises ; test d'intégration dédié réussi. L'API HTTP et les contrats sont inchangés.
+- **Après correction** : `admin-product-photo` 6/6 à deux reprises puis dans la passe complète sur `092a878` ; test d'intégration dédié réussi. L'API HTTP et les contrats sont inchangés.
 
 ### C. Alerte « panier abandonné » absente de la liste : **cause prouvée, test corrigé**
 - Spark a fermé l'alerte de test à 13:31:54.7 (`alerts_resolved: 1`) ; le test l'a cherchée à 13:31:57.4. L'alerte injectée n'avait aucun panier réel : le moteur avait raison.
@@ -63,6 +102,7 @@ Recherche sémantique `bge-m3`, rôle administrateur, 10 documents (`calibration
 | **voisines non couvertes**, mesurées après le choix | 12 | **10 au-dessus de 0,58** (jusqu'à 0,767) |
 
 - Seuil retenu : **0,58**. Il a été choisi et « validé » sur les mêmes 22 questions : pas de jeu de contrôle séparé. Questions écrites par le développeur, pas par des utilisateurs ; une seule mesure ; à refaire si le modèle d'embedding ou le corpus change.
+- **Décision finale** (seuil et règle du cas contraire, `calibration-seuil/decision.py`) : 11 questions couvertes sur 11 présentées, 0 hors sujet sur 11, **10 voisines sur 12** encore présentées. Pour deux d'entre elles (« contrôle conforme », en français et en anglais), le document présenté est désormais celui de la certification, qui répond ; **les 8 autres reçoivent un document qui ne traite pas la question** (lecture faite par le développeur).
 - **La similarité ne prouve pas que le document répond.** Une règle écarte le cas contraire (« non conforme » pour une question sur « conforme ») ; elle ne couvre que cette forme de négation. Des questions comme « annuler une réparation » ou « réclamation d'un fournisseur » peuvent encore recevoir un document qui ne les traite pas. Le titre est affiché et la réponse demande de le vérifier.
 - Le repli par mots-clés (sans embeddings, 60 % des mots porteurs) **n'est pas calibré**.
 
@@ -158,4 +198,4 @@ stock `409c04d2836a`, repairs `1b8ea774e7b5` (commits jusqu'à `dc87ae4`) ; orde
 2. Ouvertes : **503 atténué, non résolu** ; ancien échec d'isolation inexpliqué ; documents voisins présentés pour des questions non couvertes ; noms internes dans la navigation ; valeurs factices `FOUNDRY_*`.
 3. Traduction anglaise **non relue par une personne** ; à mettre à jour avec chaque changement du français.
 4. Poids du modèle fine-tuné conservés seulement hors dépôt, dans `Téléchargements`.
-5. Copie de publication non mise à jour ; rien n'est poussé. Natif et Stripe non exécutés ; aucun e-mail externe.
+5. Copie de publication préparée, rien n'est poussé. Natif et Stripe non exécutés ; aucun e-mail externe.

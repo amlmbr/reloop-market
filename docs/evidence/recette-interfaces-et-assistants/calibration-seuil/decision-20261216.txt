@@ -1,0 +1,13 @@
+fr PROC-REC-002 <- Que faire après un contrôle conforme ?
+fr PROC-LOG-005 <- Quelle est la procédure pour annuler une réparation ?
+fr PROC-REC-002 <- Quelle est la procédure de retour d'une pièce par le client ?
+fr PROC-QC-001  <- Comment traiter une réclamation d'un fournisseur ?
+fr aucun        <- Quelle est la procédure d'approbation d'un congé ?
+fr PROC-LOG-005 <- Que faire si le colis est perdu par le livreur ?
+en PROC-REC-002 <- What should we do after a compliant inspection?
+en PROC-LOG-005 <- What is the procedure to cancel a repair?
+en PROC-QC-001  <- What is the procedure for a customer to return a part?
+en PROC-QC-001  <- How should we handle a supplier complaint?
+en aucun        <- What is the procedure for approving a holiday?
+en PROC-LOG-005 <- What should we do if the courier loses a parcel?
+couvertes présentées : 11/11 ; hors sujet présentées : 0/11 ; voisines non couvertes présentées : 10/12
