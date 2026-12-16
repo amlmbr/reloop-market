@@ -41,6 +41,8 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
             if settings.minio_endpoint and settings.minio_access_key and settings.minio_secret_key else None)   # ADR-038 : absent => l'envoi d'image répond 503
         app.state.stock = StockGrpc(settings.stock_grpc_target, ca_file=settings.stock_grpc_ca,
                                     cert_file=settings.stock_grpc_cert, key_file=settings.stock_grpc_key) if settings.stock_grpc_target else None
+        if app.state.stock:
+            app.state.stock.start_warmup()                  # canal déjà joint quand la première lecture de disponibilité arrive (voir StockGrpc.start_warmup)
         yield
         if app.state.stock:
             await app.state.stock.close()

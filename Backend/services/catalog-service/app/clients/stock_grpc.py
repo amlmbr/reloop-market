@@ -5,6 +5,7 @@ stocke aucune quantité. Au-delà de l'échéance la disponibilité est INCONNUE
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from pathlib import Path
 
@@ -71,5 +72,28 @@ class StockGrpc:
             raise StockUnavailable(e.code().name) from e
         return {a.product_id: (a.quantity_available, inventory_pb2.AvailabilityStatus.Name(a.status)) for a in response.items}
 
+    def start_warmup(self) -> None:
+        """Garde le canal CONNECTÉ en arrière-plan : après un redémarrage de stock-service, la reconnexion (retard borné par les options du canal) et la poignée de main TLS ne sont plus payées
+        par la première lecture de disponibilité d'un client. N'effectue aucun appel métier, ne lève jamais, ne change ni l'échéance ni `wait_for_ready` des appels réels."""
+        if getattr(self, "_warm", None) is None:
+            self._warm = asyncio.get_running_loop().create_task(self._keep_connected())
+
+    async def _keep_connected(self) -> None:
+        while True:
+            try:
+                channel = self.channel                                       # renouvellement des certificats : on suit le canal courant
+                await asyncio.wait_for(channel.channel_ready(), timeout=5)    # déclenche la connexion
+                await asyncio.wait_for(channel.wait_for_state_change(channel.get_state()), timeout=20)
+            except asyncio.TimeoutError:
+                continue                                                      # stock injoignable (ou état inchangé) : on réessaie, sans bruit
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 : canal fermé ou erreur imprévue : pause puis reprise
+                log.debug("connexion anticipée du stock : %s", type(e).__name__)
+                await asyncio.sleep(2)
+
     async def close(self) -> None:
+        warm = getattr(self, "_warm", None)
+        if warm is not None:
+            warm.cancel()
         await self.channel.close()

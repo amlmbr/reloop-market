@@ -41,12 +41,16 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
             app.state.recommendations = RecommendationService(repository, neighbours)
         else:                                   # tests : services fournis par l'appelant
             app.state.service, app.state.recommendations = service, recommendations
+        if service is None:
+            neighbours.inventory_grpc.start_warmup()     # canal et jeton déjà prêts quand le premier appel arrive (voir InventoryGrpc.start_warmup)
         # surveillance : une pièce certifiée qui devient disponible rapproche d'elle-même les demandes en attente (sans rien réserver)
         stop = asyncio.Event()
         task = asyncio.create_task(auto_match_loop(app.state.service, settings.auto_match_interval_seconds, stop)) \
             if service is None and settings.auto_match_interval_seconds > 0 else None
         yield
         stop.set()
+        if service is None:
+            neighbours.inventory_grpc.stop_warmup()
         if task:
             await task
         if pool:

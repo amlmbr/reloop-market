@@ -1,0 +1,5 @@
+{"n": 1, "charge": 0, "prêt_après_s": 13.5, "premier_appel_total_s": 0.765, "statut": 200, "premier_appel_côté_stock_s": 0.206, "nb_appels_stock": 1.0, "max_stock_s": 0.206452397, "deuxième_appel_total_s": 0.25}
+{"n": 2, "charge": 0, "prêt_après_s": 13.3, "premier_appel_total_s": 0.719, "statut": 200, "premier_appel_côté_stock_s": 0.196, "nb_appels_stock": 1.0, "max_stock_s": 0.196057501, "deuxième_appel_total_s": 0.234}
+{"n": 3, "charge": 0, "prêt_après_s": 13.5, "premier_appel_total_s": 0.734, "statut": 200, "premier_appel_côté_stock_s": 0.227, "nb_appels_stock": 1.0, "max_stock_s": 0.227315393, "deuxième_appel_total_s": 0.266}
+{"n": 4, "charge": 0, "prêt_après_s": 13.7, "premier_appel_total_s": 1.781, "statut": 200, "premier_appel_côté_stock_s": 0.262, "nb_appels_stock": 1.0, "max_stock_s": 0.262114659, "deuxième_appel_total_s": 0.266}
+{"n": 5, "charge": 0, "prêt_après_s": 19.0, "premier_appel_total_s": 1.516, "statut": 200, "premier_appel_côté_stock_s": 0.328, "nb_appels_stock": 1.0, "max_stock_s": 0.327916924, "deuxième_appel_total_s": 0.375}

@@ -55,6 +55,8 @@ class InventoryGrpc:
         self.deadline = deadline_seconds
         self._lock = threading.Lock()
         self._previous: grpc.Channel | None = None
+        self._warm: threading.Thread | None = None
+        self._stop_warm = threading.Event()
         self._stamp = self._file_stamp()
         self.channel = _channel(target, *self.files)
         self.stub = inventory_pb2_grpc.InventoryAvailabilityStub(self.channel)
@@ -75,6 +77,48 @@ class InventoryGrpc:
                     self.stub = inventory_pb2_grpc.InventoryAvailabilityStub(channel)
                     self._stamp = stamp
         return self.stub
+
+    # ---- connexion anticipée -------------------------------------------------------------------------------------------------------------------
+    def start_warmup(self) -> None:
+        """Garde le canal CONNECTÉ et le jeton technique prêt, en arrière-plan. Mesuré le 2026-12-16 : le premier appel après un redémarrage de stock-service coûtait 0,8 à 1,3 s contre 0,3 s
+        (reconnexion, poignée de main TLS mutuelle, jeton, puis démarrage à froid du serveur) ; le canal reste maintenant joint par ce fil et se reconnecte dès que stock écoute, avec le même
+        retard borné que les appels (options du canal). N'effectue AUCUN appel métier, ne lève jamais, ne remplace pas l'échéance : un appel réel garde son échéance et `wait_for_ready`."""
+        if self._warm is None:
+            self._warm = threading.Thread(target=self._keep_connected, name="grpc-inventory-warm", daemon=True)
+            self._warm.start()
+
+    def stop_warmup(self) -> None:
+        self._stop_warm.set()
+
+    def _keep_connected(self) -> None:
+        while not self._stop_warm.is_set():
+            try:
+                self._current_stub()                                   # certificats renouvelés : nouveau canal, c'est lui qu'on garde joint
+                channel = self.channel
+                ready = grpc.channel_ready_future(channel)
+                try:
+                    ready.result(timeout=5)
+                except grpc.FutureTimeoutError:
+                    ready.cancel()                                     # stock injoignable : on réessaie (la reconnexion du canal est bornée par ses options)
+                    continue
+                try:
+                    self.bearer()                                      # jeton technique rafraîchi avant son expiration
+                except Exception:  # noqa: BLE001 : Keycloak injoignable ne doit pas arrêter la surveillance du canal
+                    pass
+                changed = threading.Event()
+                on_state = lambda state: changed.set() if state != grpc.ChannelConnectivity.READY else None
+                channel.subscribe(on_state)
+                try:
+                    while not self._stop_warm.is_set() and not changed.wait(timeout=20):
+                        try:
+                            self.bearer()
+                        except Exception:  # noqa: BLE001
+                            pass
+                finally:
+                    channel.unsubscribe(on_state)
+            except Exception as e:  # noqa: BLE001 : canal fermé ou erreur imprévue : on attend un peu puis on reprend
+                log.debug("connexion anticipée de l'inventaire : %s", type(e).__name__)
+                self._stop_warm.wait(2)
 
     def certified_units(self, product_ids: Iterable[int]) -> dict[int, list[dict]]:
         """Exemplaires IN_STOCK par produit : une clé par identifiant demandé (liste vide s'il n'y en a pas)."""

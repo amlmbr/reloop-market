@@ -1,0 +1,18 @@
+{"sc\u00e9nario": "apres-redemarrage", "param\u00e8tre": 0, "d\u00e9but_utc": "23:59:14", "ip_stock": "172.20.0.24"}
+{"heure_utc": "23:59:15", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.312, "corrélation": "repro-d8e83be70a", "journal_repairs": [], "journal_stock": []}
+{"pr\u00eat_apr\u00e8s_s": 21.3}
+{"heure_utc": "23:59:40", "étape": "appel 1 dès que stock se dit prêt", "statut": 200, "durée_s": 0.906, "corrélation": "repro-44d052e5a9", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "23:59:41", "étape": "appel 2 dès que stock se dit prêt", "statut": 200, "durée_s": 0.312, "corrélation": "repro-410ab6ab55", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "23:59:42", "étape": "appel 3 dès que stock se dit prêt", "statut": 200, "durée_s": 0.266, "corrélation": "repro-30f2883e9d", "journal_repairs": [], "journal_stock": []}
+{"sc\u00e9nario": "apres-redemarrage", "param\u00e8tre": 0, "d\u00e9but_utc": "23:59:48", "ip_stock": "172.20.0.24"}
+{"heure_utc": "23:59:50", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.703, "corrélation": "repro-652a1c6d30", "journal_repairs": [], "journal_stock": []}
+{"pr\u00eat_apr\u00e8s_s": 20.0}
+{"heure_utc": "00:00:13", "étape": "appel 1 dès que stock se dit prêt", "statut": 200, "durée_s": 1.157, "corrélation": "repro-fb80e8a299", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:00:14", "étape": "appel 2 dès que stock se dit prêt", "statut": 200, "durée_s": 0.265, "corrélation": "repro-216118d42f", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:00:16", "étape": "appel 3 dès que stock se dit prêt", "statut": 200, "durée_s": 0.359, "corrélation": "repro-17a8b13b3e", "journal_repairs": [], "journal_stock": []}
+{"sc\u00e9nario": "apres-redemarrage", "param\u00e8tre": 0, "d\u00e9but_utc": "00:00:21", "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:00:23", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.266, "corrélation": "repro-55b17d81cd", "journal_repairs": [], "journal_stock": []}
+{"pr\u00eat_apr\u00e8s_s": 17.5}
+{"heure_utc": "00:00:43", "étape": "appel 1 dès que stock se dit prêt", "statut": 200, "durée_s": 1.0, "corrélation": "repro-6fa6b4bdc7", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:00:45", "étape": "appel 2 dès que stock se dit prêt", "statut": 200, "durée_s": 0.281, "corrélation": "repro-36a6eaade9", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:00:46", "étape": "appel 3 dès que stock se dit prêt", "statut": 200, "durée_s": 0.343, "corrélation": "repro-69f6796d6b", "journal_repairs": [], "journal_stock": []}

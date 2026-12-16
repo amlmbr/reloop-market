@@ -1,0 +1,12 @@
+{"sc\u00e9nario": "arret-court", "param\u00e8tre": 10.0, "d\u00e9but_utc": "00:01:48", "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:01:49", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.281, "corrélation": "repro-fd685b5a71", "journal_repairs": [], "journal_stock": []}
+{"pr\u00eat_apr\u00e8s_s": 16.8, "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:02:19", "étape": "appel 1 après arret-court de 10 s", "statut": 200, "durée_s": 0.921, "corrélation": "repro-1527edfe4c", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:02:20", "étape": "appel 2 après arret-court de 10 s", "statut": 200, "durée_s": 0.265, "corrélation": "repro-f40ab58da5", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:02:22", "étape": "appel 3 après arret-court de 10 s", "statut": 200, "durée_s": 0.297, "corrélation": "repro-12566d6886", "journal_repairs": [], "journal_stock": []}
+{"sc\u00e9nario": "arret-court", "param\u00e8tre": 3.0, "d\u00e9but_utc": "00:02:28", "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:02:29", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.297, "corrélation": "repro-3605cdaa78", "journal_repairs": [], "journal_stock": []}
+{"pr\u00eat_apr\u00e8s_s": 20.3, "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:02:56", "étape": "appel 1 après arret-court de 3 s", "statut": 200, "durée_s": 1.313, "corrélation": "repro-e5b43ba72f", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:02:57", "étape": "appel 2 après arret-court de 3 s", "statut": 200, "durée_s": 0.297, "corrélation": "repro-1b8671ab92", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:02:59", "étape": "appel 3 après arret-court de 3 s", "statut": 200, "durée_s": 0.375, "corrélation": "repro-d51c91ba7a", "journal_repairs": [], "journal_stock": []}

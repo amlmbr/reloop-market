@@ -1,0 +1,5 @@
+{"sc\u00e9nario": "inactivite", "param\u00e8tre": 330.0, "d\u00e9but_utc": "00:03:57", "ip_stock": "172.20.0.24"}
+{"heure_utc": "00:03:58", "étape": "canal chaud, avant", "statut": 200, "durée_s": 0.297, "corrélation": "repro-7054f51e56", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:09:29", "étape": "appel 1 après 330 s d'inactivité", "statut": 200, "durée_s": 0.484, "corrélation": "repro-6016940a7a", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:09:31", "étape": "appel 2 après 330 s d'inactivité", "statut": 200, "durée_s": 0.281, "corrélation": "repro-f8c9f31a27", "journal_repairs": [], "journal_stock": []}
+{"heure_utc": "00:09:32", "étape": "appel 3 après 330 s d'inactivité", "statut": 200, "durée_s": 0.25, "corrélation": "repro-0b386301d4", "journal_repairs": [], "journal_stock": []}

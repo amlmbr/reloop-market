@@ -185,3 +185,54 @@ def test_a_slow_but_successful_call_is_logged_before_it_becomes_a_failure(fake, 
     with caplog.at_level("WARNING", logger="reloop.access"):
         client.certified_units([1])
     assert any(getattr(r, "event", "") == "inventory_grpc_slow" for r in caplog.records)
+
+
+# ---- connexion anticipée : le premier appel d'après un redémarrage de stock ne paie plus la reconnexion -------------------------------------
+def _wait_state(client, wanted: str, seconds: float = 6.0) -> bool:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        if wanted in client._channel_state():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def test_the_warmup_connects_the_channel_without_any_business_call(fake):
+    servicer, client, _ = fake
+    assert "READY" not in client._channel_state()                       # canal neuf : aucune connexion tant qu'on n'a rien demandé
+    client.start_warmup()
+    try:
+        assert _wait_state(client, "READY")
+        assert servicer.batches == [] and servicer.tokens == []          # aucun appel métier, aucun jeton envoyé au serveur
+    finally:
+        client.stop_warmup()
+
+
+def test_the_warmup_reconnects_by_itself_after_the_server_restarts_and_the_next_call_succeeds():
+    servicer = FakeInventory()
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
+    inventory_pb2_grpc.add_InventoryAvailabilityServicer_to_server(servicer, server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    server.start()
+    client = InventoryGrpc(f"127.0.0.1:{port}", lambda: "jeton", lambda: None, deadline_seconds=1.0)
+    client.start_warmup()
+    try:
+        assert _wait_state(client, "READY")
+        server.stop(None).wait()
+        again = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
+        inventory_pb2_grpc.add_InventoryAvailabilityServicer_to_server(servicer, again)
+        for _ in range(50):                                              # le port peut mettre un instant à se libérer
+            if again.add_insecure_port(f"127.0.0.1:{port}"):
+                break
+            time.sleep(0.1)
+        again.start()
+        try:
+            assert _wait_state(client, "READY", 8.0), client._channel_state()      # reconnecté SANS appel métier
+            started = time.monotonic()
+            assert client.certified_units([1])[1][0]["id"] == "u-1"
+            assert time.monotonic() - started < 0.5
+        finally:
+            again.stop(None)
+    finally:
+        client.stop_warmup()
+        client.channel.close()
