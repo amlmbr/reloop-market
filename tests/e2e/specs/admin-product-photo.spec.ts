@@ -83,11 +83,22 @@ test.describe('Back-office : photographie à la création d\'un produit', () => 
     // la boutique (autre application, autre client) montre la même photographie, lue sans jeton par la balise <img>
     const shopCtx = await browser.newContext({ baseURL: 'http://localhost:8081', viewport: { width: 1280, height: 900 } });
     const shop = await shopCtx.newPage();
+    const traffic: string[] = [];                                                                     // diagnostic seulement : de quoi comprendre un échec rare, sans jeton ni donnée personnelle
+    shop.on('response', (r) => { if (r.url().includes('/v1/catalog/')) traffic.push(`${new Date().toISOString()} ${r.status()} ${r.request().method()} ${r.url().replace(/\?.*$/, '').slice(-90)}`); });
+    shop.on('requestfailed', (r) => traffic.push(`${new Date().toISOString()} ÉCHEC ${r.method()} ${r.url().replace(/\?.*$/, '').slice(-90)} ${r.failure()?.errorText ?? ''}`));
     await login(shop, 'customer.a');
     await shop.getByTestId('tab-catalog').click();
     await shop.getByTestId('catalog-search').fill(code);
     const shopImg = shop.locator('img[src*="/v1/catalog/images/"]').first();
-    await expect(shopImg).toBeVisible({ timeout: 20_000 });
+    try {
+      await expect(shopImg).toBeVisible({ timeout: 20_000 });
+    } catch (error) {                                                                                  // l'assertion reste ENTIÈRE : on joint le constat avant de relancer l'erreur
+      const lines = await shop.locator('body').innerText().catch(() => '');
+      const rows = await shop.locator('img').evaluateAll((els) => els.map((el) => `${(el as HTMLImageElement).src.slice(-60)} complete=${(el as HTMLImageElement).complete} w=${(el as HTMLImageElement).naturalWidth}`)).catch(() => []);
+      const probe = await shop.evaluate(async (c) => (await fetch(`/v1/catalog/images/${c}`, { method: 'HEAD' }).then((r) => r.status).catch(() => -1)), 'probe-inexistante').catch(() => -2);
+      await test.info().attach('boutique-diagnostic.txt', { body: [`SKU ${code}`, `heure ${new Date().toISOString()}`, '--- trafic /v1/catalog ---', ...traffic, '--- images de la page ---', ...rows, `--- HEAD d'une image inexistante : ${probe}`, '--- texte visible (début) ---', lines.slice(0, 1500)].join('\n') });
+      throw error;
+    }
     await expect.poll(() => shopImg.evaluate((el) => (el as HTMLImageElement).naturalWidth), { timeout: 15_000 }).toBeGreaterThan(0);
     await shopImg.scrollIntoViewIfNeeded();
     await shop.screenshot({ path: path.join(SHOTS, 'produit-creation-photo-boutique.png') });

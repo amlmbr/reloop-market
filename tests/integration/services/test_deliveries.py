@@ -297,3 +297,42 @@ def test_the_counters_match_the_list_and_the_search_finds_a_delivery(tokens, mak
     assert [d["id"] for d in call("GET", "/v1/deliveries", tokens["logistics"], params={"q": ticket}).json()["items"]] == [did]
     assert call("GET", "/v1/deliveries", tokens["logistics"], params={"state": "NOPE"}).status_code == 422
     assert call("GET", "/v1/deliveries", tokens["logistics"], params={"page_size": 500}).status_code == 422
+
+
+def _load(tokens, courier_id):
+    return next(c for c in call("GET", "/v1/couriers", tokens["logistics"]).json() if c["id"] == courier_id)["load"]
+
+
+def test_two_simultaneous_assignments_of_one_delivery_never_assign_it_twice(tokens, make_product):
+    """Six affectations libérées ensemble, alternant deux livreurs : une seule réussit, la livraison n'a qu'un livreur et qu'un événement d'affectation, la charge n'augmente que d'une mission."""
+    import itertools
+
+    from burst import burst
+    _, _, did = ready_delivery(tokens, make_product)
+    before = _load(tokens, COURIER_A) + _load(tokens, COURIER_B)
+    turn = itertools.count()
+    answers, codes = burst(lambda: act(tokens, "logistics", did, "assign", {"courier_id": (COURIER_A, COURIER_B)[next(turn) % 2], "reason": "essai simultané"}))
+    assert codes.count(200) == 1 and all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    d = detail(tokens, did)
+    assert d["delivery"]["status"] == "ASSIGNED" and d["delivery"]["courier_id"] in (COURIER_A, COURIER_B)
+    assert [e["type"] for e in d["events"]].count("ASSIGNED") == 1
+    assert _load(tokens, COURIER_A) + _load(tokens, COURIER_B) == before + 1
+
+
+def test_simultaneous_assignments_to_a_courier_at_capacity_one_never_exceed_it(tokens, make_product):
+    """Livreur de capacité 1 et deux livraisons prêtes : six affectations simultanées, une seule aboutit, sa charge reste 1."""
+    import itertools
+
+    from burst import burst
+    profile = call("POST", "/v1/couriers", tokens["admin"], json={"display_name": "TST-COURIER-" + uuid.uuid4().hex[:8], "zones": ["75", "69", "59", "13", "31", "33", "35", "44", "67", "06"], "capacity": 1})
+    assert profile.status_code == 200, profile.text
+    cid = profile.json()["id"]
+    _, _, d1 = ready_delivery(tokens, make_product)
+    _, _, d2 = ready_delivery(tokens, make_product)
+    turn = itertools.count()
+    answers, codes = burst(lambda: act(tokens, "logistics", (d1, d2)[next(turn) % 2], "assign", {"courier_id": cid, "reason": "capacité simultanée"}))
+    assert codes.count(200) == 1 and all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    assert _load(tokens, cid) == 1
+    assigned = [d for d in (d1, d2) if detail(tokens, d)["delivery"]["status"] == "ASSIGNED"]
+    assert len(assigned) == 1
+
