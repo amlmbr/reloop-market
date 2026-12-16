@@ -1,0 +1,10 @@
+
+=== 2026-12-16T14:55:08Z tests/integration/assistant/test_customer_assistant.py::test_two_customers_each_see_only_their_own_orders_through_the_assistant [call]
+tests\integration\assistant\test_customer_assistant.py:116: in test_two_customers_each_see_only_their_own_orders_through_the_assistant
+    assert str(two_orders["b"]) not in json.dumps(ra) and str(two_orders["a"]) not in json.dumps(rb)
+E   assert ('554' not in '{"text": "V...erministic"}'
+E     
+E     '554' is contained here:
+E       {"text": "Vous avez 3 commande(s) : 2 livr\u00e9e(s), 1 en cours, 0 annul\u00e9e(s) ou refus\u00e9e(s).\nEn cours :\n\u2022 Commande n\u00b0 553 du 2026-12-16 \u2014 42.00 \u20ac \u2014 Paiement confirm\u00e9 ; la commande attend sa pr\u00e9paration. Ticket de livraison : LIV-20261216-T9TWNW.\nLivr\u00e9es :\n\u2022 Commande n\u00b0 16 du 2026-09-24 \u2014 240.50 \u20ac \u2014 Commande livr\u00e9e. Ticket de livraison : LIV-20260924-000010.\n\u2022 Commande n\u00b0 15 du 2026-09-23 \u2014 473.20 \u20ac \u2014 Commande livr\u00e9e. Ticket de livraison : LIV-20260923-0...
+E     
+E     ...Full output truncated (2 lines hidden), use '-vv' to show)
