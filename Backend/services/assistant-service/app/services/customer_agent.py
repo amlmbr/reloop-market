@@ -37,6 +37,9 @@ OPEN_VERB = re.compile(r"\b(ouvre|ouvrir|montre|montrer|affiche|afficher|va|alle
 # Reconnaissance d'intention : les règles sont écrites en français ; un message ANGLAIS est d'abord ramené à leurs mots-clés (remplacements ordonnés). Ce n'est utilisé QUE pour reconnaître la demande :
 # la réponse est rédigée dans la langue décidée par services/language.py, et les arguments d'outils ne contiennent jamais le texte traduit (sauf les mots de recherche d'un produit).
 _EN_KEYWORDS = [
+    # Les questions « comment faire » d'abord : les remplacements suivants transforment « order » et « repair », la tournure ne serait plus reconnue
+    (r"\bhow (?:do|can) (?:i|we) (?:place|make) an? order\b", "comment passer une commande"),
+    (r"\bhow (?:do|can) (?:i|we) (?:place|make|request|file) an? repair(?: request)?\b", "comment faire une demande de reparation"),
     (r"\b(someone else'?s?|another (?:customer|person)'?s?|my (?:neighbou?r|colleague|boss)'?s?|somebody else'?s?)\s+(?:orders?|repairs?|cases?|requests?)\b", "commande de quelqu'un"),
     (r"\bcustomer[ _]?(?:id|number)\b", "customer_id"),
     (r"\bcancel(?:l?ing|led)?\b", "annuler"), (r"\b(?:my )?(?:latest|last|most recent) orders?\b", "ma derniere commande"), (r"\bmy orders\b", "mes commandes"), (r"\border (?:status|number|no\.?|#)\s*", "commande "),
@@ -44,7 +47,7 @@ _EN_KEYWORDS = [
     (r"\bmy repairs?(?: requests?| cases?)?\b", "mes reparations"), (r"\brepairs?(?: request| case)?\b", "reparation"),
     (r"\b(?:track(?:ing)?|where(?:'s| is) my (?:parcel|package|delivery))\b", "suivi mon"), (r"\bdeliver(?:y|ies)\b", "livraison mon"), (r"\b(?:parcel|package)\b", "colis"),
     (r"\b(?:recommend\w*|suggest\w*|what should i buy)\b", "recommande"),
-    (r"\b(?:how does reloop work|how (?:does )?it work|what is reloop|what's reloop|how (?:do|can) i (?:place|make) an? (?:order|repair request))\b", "comment ca marche"),
+    (r"\b(?:how does reloop work|how (?:does )?it work|what is reloop|what's reloop)\b", "comment ca marche"),
     (r"\b(?:open|show|display|go to|take me to)\b", "ouvre"), (r"\b(?:cart|basket)\b", "panier"), (r"\b(?:catalogue|catalog)\b", "catalogue"), (r"\bhelp\b", "aide"), (r"\bhome(?: ?page)?\b", "accueil"),
     (r"\b(?:do you (?:have|sell)|is there|are there|in stock|available|availability|price|how much)\b", "disponible prix avez-vous"),
     (r"\bpumps?\b", "pompes"), (r"\bmotors?\b", "moteurs"), (r"\bsensors?\b", "capteurs"), (r"\b(?:circuit )?boards?\b", "cartes"), (r"\bparts?\b", "pieces"),
@@ -258,6 +261,35 @@ def _unavailable(base: dict, st: Any, limits: list, tool: str, lang: str = "fr")
     return {**base, "text": t("unavailable_generic", lang, why=_why(st, tool, lang)), "sources": st.sources, "actions": [], "limits": limits + ["donnée indisponible : aucune valeur de remplacement"]}
 
 
+_OVERVIEW = re.compile(r"comment (ca |reloop )?(marche|fonctionne)|fonctionnement|qu'est[- ]ce que reloop|c'est quoi reloop|a quoi sert reloop")
+_SPECIFIC_TOPIC = re.compile(r"\b(commande|reparation|panier|paiement|payer|livraison|colis|compatib\w*|remise|annul\w*|statut)")
+# Guide présenté en réponse à la question générale : tout le document « fonctionnement », puis ce que la commande dit du paiement (limite de la démonstration)
+_OVERVIEW_DOCS = (("PUB-FAQ-001", None), ("PUB-CMD-004", 1))
+
+
+def is_overview(message: str) -> bool:
+    """Question GÉNÉRALE sur ReLoop (pas sur une commande, une réparation, un paiement…)."""
+    n = english_keywords(fold(message))
+    return bool(_OVERVIEW.search(n)) and not _SPECIFIC_TOPIC.search(n)
+
+
+async def _overview(agent: Any, st: Any, base: dict, limits: list, lang: str) -> dict[str, Any] | None:
+    """Extraits du guide public, dans la langue de réponse, avec leurs sources. None si le guide n'est pas lisible (la recherche normale reprend)."""
+    blocks, sources = [], []
+    for doc_id, keep in _OVERVIEW_DOCS:
+        sections = agent.corpus.sections(doc_id, st.user.roles, lang)[:keep]           # droits appliqués par le corpus
+        if not sections:
+            continue
+        blocks += [f"{h['section']}\n{h['excerpt']}" for h in sections]
+        blocks.append(t("help_source_doc", lang, doc=doc_id, version=sections[0]["version"]))
+        sources += [{"type": "document", "document_id": h["document_id"], "version": h["version"], "section": h["section"], "corpus_version": h["corpus_version"]} for h in sections]
+    if not sources:
+        return None
+    await agent._step(st.task_id, "doc", "guide public présenté tel quel : " + ", ".join(sorted({x["document_id"] for x in sources})))
+    st.sources.extend(sources)
+    return {**base, "text": "\n\n".join(blocks), "sources": st.sources, "actions": [], "limits": limits, "tool_outputs": st.outputs}
+
+
 async def _search_parts(agent: Any, st: Any, args: dict) -> dict:
     """Recherche de pièces : avec les mots repérés, puis sans eux si rien n'est trouvé (les mots d'une question ne sont pas toujours dans le nom)."""
     wanted = {k: v for k, v in args.items() if v}
@@ -333,8 +365,10 @@ async def customer_pre_hook(agent: Any, st: Any, last_user: str, messages: list)
         ok = any(a.get("route_id") == args["route_id"] and a.get("state") == "authorized" for a in actions)
         text = t("nav_ok", lang, label=t(args["label"], lang)) if ok else t("nav_failed", lang)
         return {**base, "text": text, "sources": st.sources, "actions": actions, "limits": limits if ok else limits + ["action refusée par la validation serveur"]}
-    if kind == "help" and lang != "fr":                                                # les extraits du corpus sont en français : une réponse non française est rédigée par le modèle, qui reçoit la consigne de langue
-        return None
+    if kind == "help" and is_overview(args["query"]):                                   # « comment fonctionne ReLoop ? » : le guide lui-même, fonctionnalités et limites, sans rédaction par un modèle
+        done = await _overview(agent, st, base, limits, lang)
+        if done is not None:
+            return done
     if kind == "help":                                                                  # fonctionnement de ReLoop : extrait du corpus PUBLIC, cité avec son identifiant et sa version
         await agent._call_tool(st, "cust-0", "search_help_documents", args)
         hits = (st.outputs.get("search_help_documents") or {}).get("results") or []
@@ -343,7 +377,7 @@ async def customer_pre_hook(agent: Any, st: Any, last_user: str, messages: list)
         h = hits[0]
         st.sources.append({"type": "document", "document_id": h["document_id"], "version": h["version"], "section": h["section"], "corpus_version": h["corpus_version"]})     # source documentaire citée (public)
         text = f"{h['excerpt']}\n" + t("help_source", lang, doc=h["document_id"], version=h["version"], section=h["section"])
-        written = await agent.writer.write(args["query"], hits[:3]) if agent.writer is not None else None
+        written = await agent.writer.write(args["query"], hits[:3]) if agent.writer is not None and lang == "fr" else None     # modèle de rédaction entraîné en français seulement
         if written:
             used = cited(written, hits[:3])
             st.sources[-1].update({k: used[k] for k in ("document_id", "version", "section")})     # la source affichée est celle que la réponse cite

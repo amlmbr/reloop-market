@@ -12,7 +12,7 @@ import logging
 import math
 import re
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import httpx
@@ -36,7 +36,8 @@ def _tokens(s: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]+", _fold(s)) if len(t) > 2 and t not in STOP]
 
 
-STOP = {"les", "des", "une", "est", "pas", "que", "qui", "dans", "pour", "par", "sur", "avec", "est", "sont", "aux", "ses", "son", "leur", "ces", "cette", "plus", "tout", "toute"}
+STOP = {"les", "des", "une", "est", "pas", "que", "qui", "dans", "pour", "par", "sur", "avec", "est", "sont", "aux", "ses", "son", "leur", "ces", "cette", "plus", "tout", "toute",
+        "the", "and", "for", "are", "what", "how", "should", "does", "with", "that", "this", "can", "you", "our", "after"}                      # mots vides anglais (éditions traduites)
 
 
 def _parse(path: Path) -> list[Chunk]:
@@ -87,6 +88,16 @@ class Corpus:
             h.update(f.name.encode())
             h.update(f.read_bytes())
             self.chunks += _parse(f)
+        # Éditions traduites (corpus/<langue>/) : mêmes document_id. Une traduction ne peut ni ÉLARGIR les droits de l'original ni lui survivre (supprimer le fichier français révoque tout).
+        original: dict[str, frozenset[str]] = {}
+        for c in self.chunks:
+            original[c.document_id] = original.get(c.document_id, frozenset()) | c.roles
+        self.translations: dict[str, list[Chunk]] = {}
+        for folder in sorted(p for p in self.directory.glob("*") if p.is_dir()) if files else []:
+            for f in sorted(folder.glob("*.md")):
+                h.update(f"{folder.name}/{f.name}".encode())
+                h.update(f.read_bytes())
+                self.translations.setdefault(folder.name, []).extend(replace(c, roles=c.roles & original[c.document_id]) for c in _parse(f) if c.document_id in original)
         self.version = h.hexdigest()[:12] if files else "vide"
 
     @property
@@ -96,6 +107,18 @@ class Corpus:
     def can_read(self, document_id: str, roles: set[str] | frozenset[str]) -> bool:
         """Vrai si, dans le corpus ACTUEL, au moins une section du document est lisible par ces rôles (revérification avant de servir une réponse en cache)."""
         return any(c.document_id == document_id and (c.roles & set(roles)) for c in self.chunks)
+
+    def edition(self, lang: str) -> list[Chunk]:
+        """Sections à lire dans cette langue : la traduction de chaque document quand elle existe, sinon l'original français."""
+        translated = self.translations.get(lang)
+        if not translated:
+            return self.chunks
+        ids = {c.document_id for c in translated}
+        return translated + [c for c in self.chunks if c.document_id not in ids]
+
+    def sections(self, document_id: str, roles: set[str] | frozenset[str], lang: str = "fr") -> list[dict]:
+        """Toutes les sections d'un document, dans l'ordre du document, si ces rôles peuvent le lire (sinon [])."""
+        return [self._result(c, 1.0, "document") for c in self.edition(lang) if c.document_id == document_id and (c.roles & set(roles))]
 
     def _lexical(self, query: str, allowed: list[Chunk]) -> dict[Chunk, float]:
         q = _tokens(query)
@@ -122,11 +145,11 @@ class Corpus:
         return {"document_id": c.document_id, "title": c.title, "version": c.version, "section": c.section, "excerpt": c.text[:700],
                 "corpus_version": self.version, "score": round(score, 3), "retrieval": retrieval}
 
-    async def retrieve(self, query: str, roles: set[str] | frozenset[str], limit: int = 3) -> list[dict]:
+    async def retrieve(self, query: str, roles: set[str] | frozenset[str], limit: int = 3, lang: str = "fr") -> list[dict]:
         """Recherche sémantique, avec un léger bonus pour les mots communs ; [] si rien n'est assez proche (jamais de source inventée)."""
-        allowed = [c for c in self.chunks if c.roles & set(roles)]          # droits AVANT classement
+        allowed = [c for c in self.edition(lang) if c.roles & set(roles)]   # droits AVANT classement
         if self.embedder is None or not allowed or not query.strip():
-            return self.search(query, roles, limit)
+            return self.search(query, roles, limit, lang)
         try:
             missing = [c for c in allowed if c not in self._vectors]
             if missing:
@@ -134,7 +157,7 @@ class Corpus:
             question = (await self.embedder.embed([query]))[0]
         except (httpx.HTTPError, KeyError, ValueError) as e:
             logging.getLogger("reloop.assistant").warning("embeddings indisponibles, recherche par mots-clés : %s", type(e).__name__)
-            return self.search(query, roles, limit)
+            return self.search(query, roles, limit, lang)
         lexical = self._lexical(query, allowed)
         close = []
         for c in allowed:
@@ -144,8 +167,8 @@ class Corpus:
         close.sort(key=lambda x: -x[0])
         return [self._result(c, s, "semantique") for s, c in close[:limit]]
 
-    def search(self, query: str, roles: set[str] | frozenset[str], limit: int = 3) -> list[dict]:
+    def search(self, query: str, roles: set[str] | frozenset[str], limit: int = 3, lang: str = "fr") -> list[dict]:
         """Recherche par mots-clés, limitée aux documents que ces rôles peuvent lire ; renvoie [] si rien n'est autorisé ou trouvé (jamais de source inventée)."""
-        allowed = [c for c in self.chunks if c.roles & set(roles)]          # droits AVANT récupération
+        allowed = [c for c in self.edition(lang) if c.roles & set(roles)]   # droits AVANT récupération
         scored = sorted(self._lexical(query, allowed).items(), key=lambda x: -x[1])
         return [self._result(c, s, "mots-cles") for c, s in scored[:limit]]

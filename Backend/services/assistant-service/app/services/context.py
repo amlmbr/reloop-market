@@ -20,7 +20,7 @@ from typing import Any
 
 CHARS_PER_TOKEN = 3.5
 DOCUMENTARY_TOOLS = frozenset({"search_authorized_documents", "search_help_documents"})
-POLICY_VERSION = "2026-11-25.1"            # à incrémenter à chaque changement de politique de réponse : invalide tout le cache de réponses
+POLICY_VERSION = "2026-12-16.1"            # à incrémenter à chaque changement de politique de réponse : invalide tout le cache de réponses
 
 
 def estimate_tokens(text: str) -> int:

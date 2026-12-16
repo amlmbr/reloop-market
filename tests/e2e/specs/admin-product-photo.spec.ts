@@ -89,7 +89,10 @@ test.describe('Back-office : photographie à la création d\'un produit', () => 
     await login(shop, 'customer.a');
     await shop.getByTestId('tab-catalog').click();
     await shop.getByTestId('catalog-search').fill(code);
-    const shopImg = shop.locator('img[src*="/v1/catalog/images/"]').first();
+    // l'image attendue est celle de LA référence créée : sa fiche dans les résultats, pas la première photo venue de la page
+    const card = shop.getByTestId('catalog').locator('[data-testid^="product-"]').filter({ hasText: code });   // l'accueil reste monté derrière : on lit le catalogue
+    await expect(card).toHaveCount(1, { timeout: 20_000 });
+    const shopImg = card.locator('img[src*="/v1/catalog/images/"]');
     try {
       await expect(shopImg).toBeVisible({ timeout: 20_000 });
     } catch (error) {                                                                                  // l'assertion reste ENTIÈRE : on joint le constat avant de relancer l'erreur

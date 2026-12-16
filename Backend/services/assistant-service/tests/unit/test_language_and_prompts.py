@@ -68,7 +68,7 @@ def test_the_model_receives_the_language_directive_just_before_the_last_user_mes
     repo = MemoryRepo()
     local = Script("local", [text("Here is the procedure.")])
     ag, user, _ = agent_for(local, repo)
-    res, _, _ = run(start(repo, (ag, user), "What should I do after a non-compliant inspection?"))
+    res, _, _ = run(start(repo, (ag, user), "Please tell me more about the non-compliant inspection."))
     sent = local.seen[0][0]
     assert sent[-1]["role"] == "user" and sent[-2]["role"] == "system" and "RESPONSE LANGUAGE: English" in sent[-2]["content"]
     assert "never translate tool names, tool arguments or enumeration values" in sent[-2]["content"]
@@ -79,7 +79,7 @@ def test_the_language_of_a_french_document_or_tool_result_does_not_change_an_eng
     repo = MemoryRepo()
     local = Script("local", [text("The procedure requires a new inspection.")])
     ag, user, _ = agent_for(local, repo)
-    run(start(repo, (ag, user), "What is the procedure after a non-compliant inspection?"))
+    run(start(repo, (ag, user), "Please tell me more about the non-compliant inspection."))
     assert "RESPONSE LANGUAGE: English" in local.seen[0][0][-2]["content"]
     # seuls les messages de l'UTILISATEUR décident : un message d'assistant ou d'outil français dans l'historique n'entre pas dans `resolve`
     assert language.resolve("ok", [], None).code == "fr" and language.resolve("ok", ["Where is my order?"], None).code == "en"

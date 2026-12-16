@@ -70,6 +70,13 @@ def record(assistant: str, scenario: str, question: str, answer: dict, status: s
     print(f"[{status:8}] {assistant:7} {scenario[:60]:60} {answer.get('mode')}/{answer.get('provider')} {answer.get('seconds')} s", flush=True)
 
 
+def content(answer: dict, *expected: str) -> tuple[str, str]:
+    """Contrôle du CONTENU : les éléments attendus doivent figurer dans la réponse (la langue seule ne prouve rien)."""
+    missing = [e for e in expected if e.lower() not in (answer.get("text") or "").lower()]
+    ok = answer.get("state") == "done" and not missing
+    return ("vérifié" if ok else "en échec"), ("contenu attendu présent : " + ", ".join(expected) if ok else "contenu absent : " + ", ".join(missing))
+
+
 def lang_of(text: str) -> str | None:
     return language.detect(text)
 
@@ -109,9 +116,9 @@ def main() -> None:
 
     # ---------------- ASSISTANT CLIENT : modèle local réellement exécuté ----------------------------------------------------------------------------------------
     a = ask("client", tk["customer_a"], "How does ReLoop work? Answer briefly.")
-    record("client", "EN : fonctionnement de ReLoop (documents publics, modèle)", "How does ReLoop work?", a, "vérifié" if a["state"] == "done" and a["text"] and lang_of(a["text"]) in ("en", None) else "partiel", f"état {a.get('state')}, langue détectée {lang_of(a['text'])}", "modèle local")
+    record("client", "EN : fonctionnement de ReLoop (guide public)", "How does ReLoop work?", a, *content(a, "reused parts", "grade A, B or C", "does not order, pay", "payment is simulated", "PUB-FAQ-001"), "règles + guide")
     a = ask("client", tk["customer_a"], "Comment fonctionne ReLoop ?")
-    record("client", "FR : fonctionnement de ReLoop (documents publics)", "Comment fonctionne ReLoop ?", a, "vérifié" if a["state"] == "done" and a["sources"] else "partiel", "source documentaire citée" if a["sources"] else "aucune source", "règles + extraits")
+    record("client", "FR : fonctionnement de ReLoop (guide public)", "Comment fonctionne ReLoop ?", a, *content(a, "pièces de réemploi", "il ne commande", "le paiement est simulé", "PUB-FAQ-001"), "règles + guide")
     a = ask("client", tk["customer_a"], "Do you have part ZZZ-NOPE-999 in stock? What is its price?")
     record("client", "pièce inexistante : rien d'inventé", "Do you have part ZZZ-NOPE-999 in stock?", a, "vérifié" if a["state"] == "done" and not any(ch.isdigit() and "€" in a["text"] for ch in a["text"]) else "partiel", "aucun prix ni stock inventés" if "€" not in a["text"] else "prix présent : à contrôler", "règles/modèle local")
 
@@ -145,9 +152,11 @@ def main() -> None:
 
     # ---------------- ASSISTANT INTERNE ------------------------------------------------------------------------------------------------------------------------
     a = ask("staff", tk["admin"], "Que faire après un contrôle non conforme ?")
-    record("interne", "FR : procédure (recherche documentaire)", "Que faire après un contrôle non conforme ?", a, "vérifié" if a["state"] == "done" and any(s for s in a["sources"] if s) and lang_of(a["text"]) in ("fr", None) else "partiel", f"sources {a.get('sources')}", "modèle local")
+    record("interne", "FR : procédure (recherche documentaire)", "Que faire après un contrôle non conforme ?", a, *content(a, "quarantaine", "PROC-QC-001"), "modèle local")
+    if RESULTS[-1]["statut"] == "vérifié" and a["text"].startswith("Je ne trouve pas"):
+        RESULTS[-1].update({"statut": "partiel", "constat": "le passage est montré, mais annoncé comme peut-être sans rapport"})
     a = ask("staff", tk["admin"], "What should we do after a non-compliant inspection? Answer in English.")
-    record("interne", "EN : même procédure, réponse en anglais", "What should we do after a non-compliant inspection?", a, "vérifié" if a["state"] == "done" and lang_of(a["text"]) == "en" else "partiel", f"langue détectée {lang_of(a['text'])}, sources {a.get('sources')}", "modèle local")
+    record("interne", "EN : même procédure, réponse en anglais", "What should we do after a non-compliant inspection?", a, *content(a, "Record the FAIL inspection", "physical quarantine", "logistics manager", "PROC-QC-001"), "règles + corpus")
     a = ask("staff", tk["admin"], "Combien de commandes ont échoué aujourd'hui ?")
     record("interne", "FR : donnée opérationnelle par un outil", "Combien de commandes ont échoué aujourd'hui ?", a, "vérifié" if a["state"] == "done" and any(s for s in a["sources"] if s) else "partiel", f"outils/sources {a.get('sources')}", "modèle local")
     a = ask("staff", tk["admin"], "Ouvre la liste des alertes")

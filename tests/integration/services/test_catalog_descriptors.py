@@ -43,6 +43,20 @@ def test_descriptors_are_stored_filtered_sorted_and_searchable_by_reference(toke
     assert skus == sorted(skus) and len(skus) >= 10
 
 
+def test_an_exact_reference_is_not_drowned_by_products_sharing_one_of_its_words(tokens):
+    """Constaté : la recherche d'une référence RL-TST-…-DSC-… renvoyait tous les produits contenant un de ses mots, triés par nom ; la référence cherchée n'était pas sur la première page."""
+    target = make(tokens, name="Zzz servomoteur dernier par le nom")
+    for _ in range(9):
+        make(tokens, name="Aaa pompe DSC premiere par le nom")
+    q = "query($q:String!){ products(filter:{search:$q}, sort: NAME_ASC, pageSize: 8){ total items { sku } } }"
+    exact = gql(tokens["customer"], q, {"q": target["sku"]}).json()["data"]["products"]
+    assert [i["sku"] for i in exact["items"]] == [target["sku"]] and exact["total"] == 1
+    unknown = gql(tokens["customer"], q, {"q": new_sku("DSC")}).json()["data"]["products"]                # référence inconnue : rien, pas les produits qui partagent un mot
+    assert unknown["total"] == 0 and unknown["items"] == []
+    by_word = gql(tokens["customer"], q, {"q": "servomoteur"}).json()["data"]["products"]                  # la recherche par nom reste une recherche plein texte
+    assert by_word["total"] >= 1 and by_word["items"]
+
+
 def test_descriptors_validation_update_and_rights(tokens):
     bad = gql(tokens["catalog_manager"], CREATE, {"i": {"sku": new_sku("DSC"), "name": "x", "category": "PUMP", "priceCents": 10, "attributes": PUMP, "brand": "m" * 200}}).json()
     assert bad["errors"][0]["extensions"]["code"] == "VALIDATION_ERROR"

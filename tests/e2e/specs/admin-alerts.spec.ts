@@ -120,6 +120,7 @@ test('téléphone : le centre d\'alertes reste utilisable sans débordement', as
 });
 
 test("« panier abandonné » (ADR-039) : l'administration voit le type, aucun lien d'objet inventé, acquitter ne répare rien ; la logistique ne le voit pas", async ({ page, browser }) => {
+  test.setTimeout(150_000);                                                                          // la levée attend le passage du moteur (jusqu'à 75 s, voir helper.py)
   const a = raise('WARNING', 'CART_ABANDONED');
   await loginAdminOk(page, 'admin.demo', '/alerts');
   await expect(page.getByTestId('page-title')).toHaveText('Alertes');

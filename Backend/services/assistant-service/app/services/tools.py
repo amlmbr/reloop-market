@@ -51,6 +51,7 @@ class ToolContext:
     task_id: str
     settings: Any
     now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    lang: str = "fr"                     # langue de la réponse décidée par le code : la recherche documentaire lit l'édition correspondante
 
 
 # ---- aides ----------------------------------------------------------------------------------------------------------------------------
@@ -317,7 +318,7 @@ async def get_repair_procurement(ctx: ToolContext, a: dict) -> ToolOutput:
 
 
 async def search_authorized_documents(ctx: ToolContext, a: dict) -> ToolOutput:
-    hits = await ctx.corpus.retrieve(a["query"], ctx.roles, limit=3)
+    hits = await ctx.corpus.retrieve(a["query"], ctx.roles, limit=3, lang=ctx.lang)
     now = ctx.now()
     note = None if ctx.corpus.available else "corpus documentaire indisponible : aucune source ne peut être citée"
     return ToolOutput({"results": hits, "corpus_version": ctx.corpus.version, "note": note}, _src("corpus local autorisé", {"roles": "selon l'utilisateur", "corpus_version": ctx.corpus.version}, now), f"{len(hits)} extrait(s)")

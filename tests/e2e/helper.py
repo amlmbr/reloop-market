@@ -30,6 +30,7 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
 import json
 import subprocess
 import sys
+import time
 import uuid
 from pathlib import Path
 
@@ -130,9 +131,21 @@ def main():
         kind = sys.argv[3] if len(sys.argv) > 3 else "LOW_STOCK"
         n = 99_000_000 + uuid.uuid4().int % 900_000
         key, subject = (f"LOW_STOCK:{n}:3", f"{n}/3") if kind == "LOW_STOCK" else (f"{kind}:TST-{uuid.uuid4().hex[:8]}", None)
+        insert = "INSERT INTO alerts (alert_key, alert_type, severity, subject, message, raised_at, last_seen_at, active) VALUES (%s, %s, %s, %s, %s, now(), now(), TRUE)"
+        if kind == "CART_ABANDONED":
+            # Aucun panier réel ne soutient l'alerte de test : le moteur (Spark, toutes les 30 s) la ferme à bon droit à son passage suivant. On attend donc qu'il vienne de passer
+            # (une alerte témoin est fermée) avant de lever l'alerte utilisée par le scénario. Sans moteur actif, la témoin reste ouverte et on continue après le délai.
+            probe = f"{kind}:TST-{uuid.uuid4().hex[:8]}"
+            with pg_connect("analytics_writer") as c:
+                c.execute(insert, (probe, kind, severity, None, f"Alerte témoin de synchronisation ({probe})"))
+            deadline = time.monotonic() + 75
+            while time.monotonic() < deadline:
+                with pg_connect("analytics_writer") as c:
+                    if not c.execute("SELECT active FROM alerts WHERE alert_key = %s AND active", (probe,)).fetchone():
+                        break
+                time.sleep(1)
         with pg_connect("analytics_writer") as c:
-            c.execute("INSERT INTO alerts (alert_key, alert_type, severity, subject, message, raised_at, last_seen_at, active) VALUES (%s, %s, %s, %s, %s, now(), now(), TRUE)",
-                      (key, kind, severity, subject, f"Alerte de test de bout en bout ({key})"))
+            c.execute(insert, (key, kind, severity, subject, f"Alerte de test de bout en bout ({key})"))
         with pg_superuser() as c:
             c.autocommit = True
             iid = c.execute("SELECT id FROM analytics.alert_incidents WHERE alert_key = %s", (key,)).fetchone()[0]

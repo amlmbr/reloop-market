@@ -28,12 +28,6 @@ class CatalogRepository:
     # -- lecture ------------------------------------------------------------------------------------------
     async def find_page(self, flt: dict, sort: str, page: int, page_size: int, customer_view: bool) -> tuple[list[dict], int]:
         query: dict[str, Any] = {}
-        if flt.get("search"):
-            # Nom et description : index texte. Référence (SKU) et référence fabricant : préfixe, sans casse. `$text` dans un `$or` exige que
-            # chaque autre clause soit indexée (index `sku_unique`, `manufacturer_ref`).
-            s = flt["search"].strip()
-            prefix = {"$regex": f"^{re.escape(s)}", "$options": "i"}
-            query["$or"] = [{"$text": {"$search": s}}, {"sku": prefix}, {"manufacturer_ref": prefix}]
         for src, dst in (("category", "category"), ("status", "status"), ("lifecycle", "lifecycle"), ("sector", "sector"), ("brand", "brand")):
             if flt.get(src):
                 query[dst] = flt[src]
@@ -48,6 +42,18 @@ class CatalogRepository:
             query["price_cents"] = price
         if customer_view:  # un client ne voit que le catalogue publié et actif, quels que soient ses filtres
             query["lifecycle"], query["status"] = "published", "active"
+        if flt.get("search"):
+            # Référence (SKU) ou référence fabricant d'abord : préfixe, sans casse. L'index texte découpe « RL-TST-…-E2E-… » en mots et ramènerait tout produit qui en partage UN seul,
+            # en noyant la référence demandée. Il ne sert donc que si aucune référence ne commence par la saisie (recherche par nom ou description). Une saisie en « RL- » est une référence
+            # ReLoop : elle ne retombe jamais sur la recherche par mots, même si rien de visible ne correspond (référence inconnue, ou brouillon caché au client).
+            s = flt["search"].strip()
+            prefix = {"$regex": f"^{re.escape(s)}", "$options": "i"}
+            by_reference = [{"sku": prefix}, {"manufacturer_ref": prefix}]
+            if s and (s.upper().startswith("RL-") or await self.catalog.count_documents({**query, "$or": by_reference}, limit=1)):
+                query["$or"] = by_reference
+            else:
+                # `$text` dans un `$or` exige que chaque autre clause soit indexée (index `sku_unique`, `manufacturer_ref`).
+                query["$or"] = [{"$text": {"$search": s}}, *by_reference]
         total = await self.catalog.count_documents(query)
         cursor = self.catalog.find(query).sort(SORTS[sort]).skip((page - 1) * page_size).limit(page_size)
         return [d async for d in cursor], total

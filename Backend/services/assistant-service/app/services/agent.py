@@ -40,15 +40,22 @@ INTENT_GATED = {"prepare_purchase_proposal": PURCHASE_INTENT, "generate_report":
 
 # Une question de PROCÉDURE (« que faire après… », « comment traiter… ») n'a qu'un outil utile : la recherche documentaire. Constaté (llama3.2 3 B, température 0) : avec tous les outils exposés,
 # le modèle propose une navigation au lieu de chercher le document, de façon déterministe. On ne lui laisse donc que cet outil ; les droits de lecture du corpus restent vérifiés par l'outil.
-PROCEDURE_INTENT = re.compile(r"proc[ée]dure|consigne|que faire (apr[èe]s|en cas|quand|lorsque|si)|comment (administrer|traiter|g[ée]rer|proc[ée]der)", re.I)
+PROCEDURE_INTENT = re.compile(r"proc[ée]dure|consigne|que faire (apr[èe]s|en cas|quand|lorsque|si)|comment (administrer|traiter|g[ée]rer|proc[ée]der)|"
+                              r"\bwhat (?:should|do|must) (?:we|i|you) do (?:after|when|if|in case)\b|\bwhat to do (?:after|when|if|in case)\b|\bhow (?:should|do|must) (?:we|i|you) (?:handle|deal with|process|proceed)\b", re.I)
 # Demande MIXTE (procédure + donnée opérationnelle, navigation, achat) : on n'ampute pas les outils, le modèle garde le choix (règles 1 et 2 du prompt).
-MIXED_CUE = re.compile(r"\b(commandes?|stock|r[ée]parations?|dossiers?|brouillons?|achats?|approvisionn\w*|catalogue|inventaire|affiche\w*|ouvr\w+|montre\w*|liste\w*|combien|budget)\b|\d{3,}", re.I)
+MIXED_CUE = re.compile(r"\b(commandes?|stock|r[ée]parations?|dossiers?|brouillons?|achats?|approvisionn\w*|catalogue|inventaire|affiche\w*|ouvr\w+|montre\w*|liste\w*|combien|budget|"
+                       r"orders?|repairs?|cases?|drafts?|purchas\w*|procurement|inventory|show|open|list|how many)\b|\d{3,}", re.I)
 DOCUMENT_TOOL = "search_authorized_documents"
+
+
+def is_procedure_question(message: str) -> bool:
+    """Question de PROCÉDURE pure (sans donnée opérationnelle, navigation ni achat demandés en même temps)."""
+    return bool(PROCEDURE_INTENT.search(message or "") and not MIXED_CUE.search(message or ""))
 
 
 def exposed_tools(registry: dict[str, ToolSpec], roles: frozenset[str], last_user_message: str) -> list[ToolSpec]:
     """Outils exposés pour CETTE demande : droits du rôle d'abord, puis garde d'intention (écritures ; questions de procédure → recherche documentaire seule)."""
-    if PROCEDURE_INTENT.search(last_user_message or "") and not MIXED_CUE.search(last_user_message or "") and DOCUMENT_TOOL in registry:
+    if is_procedure_question(last_user_message) and DOCUMENT_TOOL in registry:
         return [t for t in registry.values() if t.name == DOCUMENT_TOOL and t.allowed(roles)]
     return [t for t in registry.values() if t.allowed(roles) and (t.name not in INTENT_GATED or INTENT_GATED[t.name].search(last_user_message or ""))]
 
@@ -198,6 +205,23 @@ class Agent:
             return text, t("guard_kept", lang.fixed)
         return new, t("guard_rewritten", lang.fixed)
 
+    async def _procedure(self, st: "_RunState", question: str) -> dict[str, Any] | None:
+        """Procédure demandée dans une autre langue que le français : un petit modèle la reformule mal ou propose une page. Le code cherche dans les documents que CE rôle peut lire et présente
+        le passage approuvé, avec sa source, tel qu'il est écrit dans l'édition de la langue. Renvoie None si la recherche elle-même échoue (le traitement normal reprend)."""
+        await self._call_tool(st, "proc-0", DOCUMENT_TOOL, {"query": question[:200]})
+        out = st.outputs.get(DOCUMENT_TOOL)
+        if out is None:
+            return None
+        base = {"provider": None, "model": None, "route": None, "mode": "deterministic", "actions": [], "state": "done", "sources": st.sources, "tool_outputs": st.outputs}
+        hits = out.get("results") or []
+        lang = st.language.fixed
+        if not hits:
+            return {**base, "text": t("doc_none", lang), "limits": ["aucun document autorisé trouvé"]}
+        first = hits[0]
+        parts = [t("doc_fallback", lang, doc=first["document_id"], version=first["version"], section=first["section"], excerpt=first["excerpt"])]
+        parts += [t("doc_more", lang, section=h["section"], excerpt=h["excerpt"]) for h in hits[1:2] if h["document_id"] == first["document_id"]]
+        return {**base, "text": "\n\n".join(parts), "limits": [t("doc_as_is", lang)]}
+
     async def _navigate(self, st: "_RunState", nav: "intents.NavIntent", messages: list[dict[str, Any]]) -> dict[str, Any] | None:
         """Demande de navigation EXPLICITE : action structurée enregistrée sans passer par le choix du modèle. Renvoie le résultat de la tâche, ou None pour laisser le modèle traiter la demande."""
         base = {"sources": [], "limits": [], "state": "done", "intent": {"kind": nav.kind, "route_id": nav.route_id, "type": nav.action_type, "params": nav.params}}
@@ -262,7 +286,7 @@ class Agent:
         exposed_names = {t.name for t in exposed}
         tool_decls = [t.declaration() for t in exposed]
         ctx = ToolContext(sub=user.sub, username=user.username, roles=user.roles, token=user.token, gateway=self.gateway, corpus=self.corpus, repo=self.repo,
-                          conversation_id=conversation_id, task_id=task_id, settings=s)
+                          conversation_id=conversation_id, task_id=task_id, settings=s, lang=lang.fixed)
         st = _RunState(task_id=task_id, conversation_id=conversation_id, user=user, ctx=ctx, exposed_names=exposed_names, language=lang, user_messages=user_messages)
         cache, sources, summaries, doc_hits = st.cache, st.sources, st.summaries, st.doc_hits      # alias : même objets que l'état partagé
         route = None
@@ -279,6 +303,11 @@ class Agent:
         nav = intents.parse(last_user, user.roles, lang.fixed) if self.audience == "staff" else None      # demande de navigation EXPLICITE : action structurée, droits et filtres validés par règles
         if nav is not None:
             done = await self._navigate(st, nav, messages)
+            if done is not None:
+                await self._step(task_id, "done", "réponse prête")
+                return done
+        if self.audience == "staff" and lang.fixed != "fr" and DOCUMENT_TOOL in exposed_names and is_procedure_question(last_user):
+            done = await self._procedure(st, last_user)
             if done is not None:
                 await self._step(task_id, "done", "réponse prête")
                 return done
@@ -362,7 +391,7 @@ class Agent:
         if route and route.failed_over:
             limits.append(f"mode dégradé : {route.provider} utilisé après indisponibilité du fournisseur principal ({route.cause})")
         used = {x["tool"] for x in sources if "tool" in x}
-        if self.writer is not None and doc_hits and used and used <= DOCUMENTARY_TOOLS:      # réponse purement documentaire : rédigée par le modèle fine-tuné, puis vérifiée
+        if self.writer is not None and lang.fixed == "fr" and doc_hits and used and used <= DOCUMENTARY_TOOLS:      # réponse purement documentaire : rédigée par le modèle fine-tuné, puis vérifiée
             written = await self.writer.write(last_user, doc_hits[:3])
             if written:
                 text, truncated_answer = present(written, doc_hits[:3]), False

@@ -264,7 +264,7 @@ async def get_my_repair(ctx: ToolContext, a: dict) -> ToolOutput:
 
 
 async def customer_search_help(ctx: ToolContext, a: dict) -> ToolOutput:
-    hits = await ctx.corpus.retrieve(a["query"], ctx.roles, limit=3)                         # corpus filtré par RÔLE avant lecture : seuls les documents publics sont visibles d'un client
+    hits = await ctx.corpus.retrieve(a["query"], ctx.roles, limit=3, lang=ctx.lang)          # corpus filtré par RÔLE avant lecture : seuls les documents publics sont visibles d'un client
     return ToolOutput({"results": hits, "corpus_version": ctx.corpus.version}, {"api": "corpus public autorisé", "filters": {"roles": "client"}, "fetched_at": ctx.now().isoformat(), "corpus_version": ctx.corpus.version},
                       f"{len(hits)} extrait(s) public(s)")
 
