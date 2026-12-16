@@ -1,0 +1,22 @@
+{
+ "date": "2026-12-16T19:08:25.292Z",
+ "catalogue": {
+  "cartes": 47,
+  "photo": 23,
+  "indisponible": 24,
+  "écarts": []
+ },
+ "fiches": {
+  "total": 47,
+  "conformes": 47,
+  "avecPhoto": 23,
+  "avecPastilleCréditEtLien": 23,
+  "présentéesCommeExemplaire": 0,
+  "écarts": []
+ },
+ "imageInjoignable": {
+  "sku": "RL-ACC-0001",
+  "repli": "Photo indisponible affiché",
+  "créditToujoursAffiché": true
+ }
+}

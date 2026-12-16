@@ -534,3 +534,5 @@ l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
 **Ouvert** : 503 repairs vers stock (atténué) ; ancien échec d'isolation inexpliqué ; documents voisins présentés pour des questions non couvertes ; traduction anglaise non relue ; valeurs factices `FOUNDRY_*` générées par `setup.py`.
 
 Résultats exacts et limites : [bilan technique](evidence/recette-interfaces-et-assistants/bilan-technique.md), [front-office](evidence/recette-interfaces-et-assistants/rapport-front-office.md), [back-office](evidence/recette-interfaces-et-assistants/rapport-back-office.md).
+
+Clôture : [matrice des exigences](evidence/recette-interfaces-et-assistants/matrice-exigences.md), [audit des images](evidence/recette-interfaces-et-assistants/audit-images.md) (4 illustrations inadaptées, non corrigées), [guide de lancement Windows](guide-lancement-windows.md).
