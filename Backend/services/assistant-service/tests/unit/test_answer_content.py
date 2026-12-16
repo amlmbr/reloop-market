@@ -198,3 +198,25 @@ def test_a_translation_can_neither_widen_the_rights_nor_outlive_its_original():
     c = Corpus(tmp_path)
     assert c.sections("DOC-A", {"customer"}, "en") == [] and c.search("restricted secret", {"customer"}, lang="en") == []
     assert c.sections("DOC-B", {"customer"}, "en") == [] and c.sections("DOC-A", {"admin"}, "en")[0]["excerpt"] == "restricted secret"
+
+
+# ---- secteurs : données du référentiel, pas trois valeurs écrites en dur -----------------------------------------------------------------------
+def test_a_sector_added_to_the_referential_is_recognised_in_a_product_search():
+    sent = []
+
+    class Gateway(FakeGateway):
+        async def request(self, method, path, token, *, params=None, json_body=None):
+            if path.endswith("/referentials"):
+                return {"sectors": [{"code": "MEDICAL", "label": "Matériel médical", "labelEn": "Medical equipment"}]}
+            sent.append(json_body)
+            return {"data": {"products": {"total": 0, "items": []}}}
+
+    repo = MemoryRepo()
+    run(ask(customer_agent(Gateway(), repo), repo, "Avez-vous une pompe disponible dans le secteur matériel médical ?"))
+    assert sent and sent[0]["variables"]["f"]["sector"] == "MEDICAL", sent
+
+
+def test_a_named_sector_never_changes_the_search_when_the_referential_cannot_be_read():
+    from app.services.customer_agent import parse_customer_intent
+    intent = parse_customer_intent("Avez-vous une pompe agricole disponible ?")
+    assert intent["kind"] == "stock" and intent["args"]["sector"] == "AGRICULTURE"

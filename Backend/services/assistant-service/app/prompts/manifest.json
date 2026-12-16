@@ -1,8 +1,8 @@
 {
-  "version": "2026-12-16.1",
+  "version": "2026-12-16.2",
   "blocks": {
-    "client.md": "fa64028b188703d48fdacb4c8a82d6305d92d8463c797c5622fb0afd33680822",
-    "interne.md": "24c4a2ff5ab96eb92fff2dd4e6d8930f8c93a7cf8c186b13da6ffc10a8689945",
+    "client.md": "1b42d96ba37efc64ecdb6405d5c78450f4050afcb8c7118c338108812deefa24",
+    "interne.md": "c42733a28dfea0f61f5ec1e912e1e2b53f41534de1c4fa4ac5d1c8452c964388",
     "regles-communes.md": "c70536f3ed48a2c592d693552e927583cf73a3469ceb2fb80859ca0db2941d65"
   }
 }

@@ -101,7 +101,9 @@ def parse_customer_intent(message: str) -> dict[str, Any] | None:
 
 CATEGORY_WORDS = {"MOTOR": r"moteurs?|motorisation", "PUMP": r"pompes?", "ELECTRONIC_BOARD": r"cartes?|calculateurs?|electroniques?", "SENSOR": r"capteurs?|sondes?",
                   "ACCESSORY": r"accessoires?|joints?|durites?|raccords?|filtres?"}
-SECTOR_WORDS = {"AERONAUTICS": r"aeronautiques?|aero|avions?|helicopteres?", "AUTOMOTIVE": r"automobiles?|autos?|voitures?|vehicules?", "INDUSTRIAL": r"industriels?|industrie"}
+SECTOR_WORDS = {"AERONAUTICS": r"aeronautiques?|aero|avions?|helicopteres?", "AUTOMOTIVE": r"automobiles?|autos?|voitures?|vehicules?", "INDUSTRIAL": r"industriels?|industrie",
+                "HOME_APPLIANCES": r"electromenagers?|lave[- ]linge|lave[- ]vaisselle", "AGRICULTURE": r"agricoles?|agriculture|tracteurs?", "CONSTRUCTION": r"construction|chantiers?|btp"}
+_NAMED_SECTOR = re.compile(r"\b(secteur|domaine|sector)\b")
 AVAILABILITY_CUE = re.compile(r"\b(en stock|stock|disponibles?|disponibilite|dispo|avez[- ]vous|vendez[- ]vous|y a[- ]t[- ]il|reste[- ]t[- ]il|prix|combien (coute|vaut))\b")
 SKU_TOKEN = re.compile(r"\b[a-z]{3,5}[a-z]{2,4}\d{2}\b|\brl-[a-z]+-\d{4}\b")
 QUERY_STOP = {"avez", "vous", "vendez", "il", "y", "a", "t", "en", "stock", "stocks", "disponible", "disponibles", "disponibilite", "dispo", "reste", "prix", "combien", "coute", "vaut", "un", "une",
@@ -292,6 +294,20 @@ async def _overview(agent: Any, st: Any, base: dict, limits: list, lang: str) ->
     return {**base, "text": "\n\n".join(blocks), "sources": st.sources, "actions": [], "limits": limits + ([t("translated", lang)] if t("translated", lang) else []), "tool_outputs": st.outputs}
 
 
+async def _named_sector(agent: Any, st: Any, message: str) -> str | None:
+    """« … dans le secteur X » où X n'est pas un mot connu : le référentiel du catalogue (lu avec le jeton du client) reconnaît aussi les secteurs ajoutés depuis."""
+    n = fold(message)
+    if not _NAMED_SECTOR.search(n):
+        return None
+    try:
+        data = await st.ctx.gateway.request("GET", "/v1/catalog/referentials", st.ctx.token)
+    except Exception:  # noqa: BLE001 : référentiel indisponible : la recherche se fait sans filtre de secteur, rien n'est inventé
+        return None
+    sectors = data.get("sectors") or []
+    ui_routes.know_sectors([s["code"] for s in sectors])
+    return next((s["code"] for s in sectors if any(len(name) > 2 and name in n for name in (fold(s["label"]), fold(s.get("labelEn") or ""), s["code"].lower().replace("_", " ")))), None)
+
+
 async def _search_parts(agent: Any, st: Any, args: dict) -> dict:
     """Recherche de pièces : avec les mots repérés, puis sans eux si rien n'est trouvé (les mots d'une question ne sont pas toujours dans le nom)."""
     wanted = {k: v for k, v in args.items() if v}
@@ -350,6 +366,9 @@ async def customer_pre_hook(agent: Any, st: Any, last_user: str, messages: list)
         await agent.repo.log_tool_call(st.task_id, st.conversation_id, "foreign_data_request", {}, "denied", None, "demande portant sur les données d'une autre personne : refusée", 0)
         return {**base, "text": t("foreign", lang), "sources": [], "actions": [], "limits": limits}
     if kind == "stock":
+        if not args.get("sector"):
+            named = await _named_sector(agent, st, last_user)
+            args = {**args, "sector": named} if named else args
         out = await _search_parts(agent, st, args)
         fetched = out.get("fetched_at") or agent_now(st)
         return {**base, "text": stock_text(out, fetched, lang), "sources": st.sources, "actions": [], "limits": limits + ["disponibilité et prix lus dans les API, avec leur date de lecture"], "tool_outputs": st.outputs}

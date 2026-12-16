@@ -325,7 +325,7 @@ def build_customer_registry() -> dict[str, ToolSpec]:
     int_id = {"type": "integer", "minimum": 1, "maximum": 999999999}
     reg = [
         ToolSpec("search_parts", "Cherche des pièces du catalogue public par référence, nom, catégorie, secteur ou modèle d'équipement. Renvoie prix, état, compatibilités validées et documentées, disponibilité lue.",
-                 S(properties={"query": {"type": "string", "maxLength": 80}, "category": {"type": "string", "enum": ui_routes.CATEGORIES}, "sector": {"type": "string", "enum": ui_routes.SECTORS},
+                 S(properties={"query": {"type": "string", "maxLength": 80}, "category": {"type": "string", "enum": ui_routes.CATEGORIES}, "sector": {"type": "string", "maxLength": 40},
                                "equipment_model": {"type": "string", "maxLength": 80}}), CUSTOMER, customer_search_parts),
         ToolSpec("get_part", "Détail public d'une référence (prix, état, compatibilités, disponibilité).", S(properties={"product_id": int_id}, required=["product_id"]), CUSTOMER, customer_get_part),
         ToolSpec("explain_compatibility", "Dit, sans rien déduire, si une référence est compatible avec un modèle d'équipement : validée, documentée non validée, ou information manquante.",

@@ -1,5 +1,8 @@
 # Instructions des assistants : journal des versions
 
+## 2026-12-16.2
+- Profils interne et client : le périmètre n'est plus limité à trois secteurs (priorité à l'automobile et à l'aéronautique, sans exclure les autres) ; le profil client interdit d'affirmer une compatibilité, une certification ou une aptitude absente des données.
+
 ## 2026-12-16.1
 - Les instructions quittent le code (`agent.py`, `customer_agent.py`) pour `blocks/` : règles communes, profil interne, profil client. Plus de règle recopiée dans deux fichiers.
 - La phrase « Tu réponds en français » disparaît des profils : la langue est décidée par `services/language.py` et ajoutée à chaque requête.

@@ -18,7 +18,14 @@ CATEGORIES = ["PUMP", "ELECTRONIC_BOARD", "MOTOR", "SENSOR", "ACCESSORY"]
 PERIODS = ["today", "yesterday", "7d", "30d"]
 SECTIONS = ["kpis", "alerts", "matches", "pipeline", "stock"]
 ACTION_TYPES = ["navigate", "apply_filters", "open_detail", "prefill_draft", "highlight_section"]
-SECTORS = ["AUTOMOTIVE", "AERONAUTICS", "INDUSTRIAL"]
+# Secteurs connus d'origine (référentiel du catalogue) ; ceux qu'un administrateur ajoute sont appris à la lecture du référentiel (know_sectors). Un code inconnu reste refusé.
+SECTORS = ["AUTOMOTIVE", "AERONAUTICS", "INDUSTRIAL", "HOME_APPLIANCES", "AGRICULTURE", "CONSTRUCTION", "OTHER"]
+
+
+def know_sectors(codes: list[str]) -> None:
+    for code in codes:
+        if re.fullmatch(r"[A-Z][A-Z0-9_]{1,39}", code) and code not in SECTORS:
+            SECTORS.append(code)
 CUSTOMER = frozenset({"customer"})
 INT_RE = re.compile(r"^[0-9]{1,12}$")
 
