@@ -18,6 +18,8 @@ export function useReferentials() {
   const label = (list: ReferentialEntry[], code: string | null | undefined, known: Record<string, string>) => (code ? list.find((e) => e.code === code)?.label ?? known[code] ?? code : null);
   return {
     categories,
+    /** Tous les secteurs actifs, avec leur nombre de références publiées. */
+    allSectors: q.data ? sectors : [],
     /** Secteurs qui ont des références publiées : ceux qu'on peut réellement explorer (les autres sont accueillis mais vides). */
     sectorsWithProducts: sectors.filter((s) => s.productCount === undefined || s.productCount > 0),
     sectorName: (code: string | null | undefined) => label(sectors, code, sectorLabel),

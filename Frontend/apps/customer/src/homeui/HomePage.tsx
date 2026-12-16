@@ -18,10 +18,29 @@ import { useAuth } from '@reloop/auth';
 import { ProductCard } from '../components/CatalogUi';
 import { HomeVideo } from './HomeVideo';
 import { HERO_PHOTO, SECTOR_PHOTOS } from './homeMedia';
+import { useReferentials } from '../services/referentials';
 import { useProducts, useShopProducts } from '../services/queries';
 
 const ON_HERO = '#FFFFFF';
 const FAMILY_ICON: Record<string, React.ComponentProps<typeof Ionicons>['name']> = { PUMP: 'water-outline', ELECTRONIC_BOARD: 'hardware-chip-outline', MOTOR: 'cog-outline', SENSOR: 'pulse-outline', ACCESSORY: 'link-outline' };
+
+/** Autres secteurs du référentiel : ceux qui ont des références sont explorables, les autres sont annoncés comme accueillis mais vides (aucune offre inventée). */
+function OtherSectors() {
+  const { allSectors } = useReferentials();
+  const others = allSectors.filter((s) => !Object.keys(SECTOR_PHOTOS).includes(s.code));
+  if (others.length === 0) return null;
+  const present = others.filter((s) => (s.productCount ?? 0) > 0);
+  return (
+    <View testID="home-other-sectors" style={{ gap: spacing.sm }}>
+      <Text variant="small" muted>ReLoop Market accueille aussi : {others.map((s) => s.label).join(' · ')}.{present.length === 0 ? ' Aucune référence publiée dans ces secteurs pour le moment.' : ''}</Text>
+      {present.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          {present.map((s) => <Button key={s.code} testID={`home-sector-go-${s.code}`} label={`${s.label} (${s.productCount})`} variant="secondary" onPress={() => router.push({ pathname: '/catalog', params: { sector: s.code } })} />)}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 /** Entrée de secteur : photo illustrative (légendée), nom du secteur, nombre de références RÉEL du catalogue, accès au catalogue filtré. */
 function SectorEntry({ sector, count, row, large }: { sector: keyof typeof SECTOR_PHOTOS; count?: number; row: boolean; large?: boolean }) {
@@ -62,7 +81,7 @@ export default function Home() {
       <View style={{ flexDirection: wide ? 'row' : 'column', borderRadius: radii.xl, overflow: 'hidden', borderWidth: borders.strong, borderColor: colors.borderStrong, backgroundColor: gradients.hero[1] }}>
         <View style={{ flex: wide ? 1.15 : undefined, backgroundColor: gradients.hero[1], padding: wide ? spacing.xl : spacing.lg, gap: spacing.md, justifyContent: 'center', zIndex: 1 }}>
           <View style={{ alignSelf: 'flex-start', backgroundColor: colors.highlight, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: 2 }}>
-            <Text variant="caption" style={{ color: '#172033', fontWeight: '700' }}>Automobile · aéronautique civile · industrie</Text>
+            <Text variant="caption" style={{ color: '#172033', fontWeight: '700' }}>Automobile et aéronautique en priorité · tous secteurs techniques</Text>
           </View>
           <Text variant="display" accessibilityRole="header" style={{ color: ON_HERO, fontWeight: '800' }}>La pièce de réemploi qui remet votre équipement en service.</Text>
           <Text style={{ color: ON_HERO }}>Cherchez par référence, par secteur ou par panne : vous voyez la disponibilité réelle, la compatibilité documentée et la provenance de chaque photo.</Text>
@@ -112,6 +131,7 @@ export default function Home() {
           <SectorEntry sector="AERONAUTICS" count={aero.data?.total} row={threeCols} />
           <SectorEntry sector="INDUSTRIAL" count={indus.data?.total} row={threeCols} />
         </View>
+        <OtherSectors />
       </BlueprintGrid>
 
       {/* 4. Familles de pièces ---------------------------------------------------------------------------------------------------------- */}
