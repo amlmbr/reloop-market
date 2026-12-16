@@ -1,6 +1,8 @@
 """Livraison complète (pile réelle) : préparation, affectation des livreurs, mission du livreur, incidents et retours, droits par rôle, quantités, rejeu (ADR-031).
 Les livreurs de démonstration sont ceux de la graine (profils synthétiques 1 à 4) : 1 = courier.a (zones : toutes celles du jeu), 2 = courier.b. Les profils créés par un test portent le préfixe TST-COURIER- (purgés en fin d'exécution)."""
+import sys
 import uuid
+from pathlib import Path
 
 import httpx
 import pytest
@@ -9,6 +11,9 @@ from conftest import ORDERS, auth
 from test_delivery import cancel, paid_order, payment_of, transition, wait_cancelled
 from test_orders_service import get_order, make_product, order  # noqa: F401  (make_product est une fixture)
 from test_stock_service import stock_of
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from burst import burst  # noqa: E402
 
 COURIER_A, COURIER_B = 1, 2
 
@@ -307,15 +312,16 @@ def test_two_simultaneous_assignments_of_one_delivery_never_assign_it_twice(toke
     """Six affectations libérées ensemble, alternant deux livreurs : une seule réussit, la livraison n'a qu'un livreur et qu'un événement d'affectation, la charge n'augmente que d'une mission."""
     import itertools
 
-    from burst import burst
     _, _, did = ready_delivery(tokens, make_product)
     before = _load(tokens, COURIER_A) + _load(tokens, COURIER_B)
     turn = itertools.count()
     answers, codes = burst(lambda: act(tokens, "logistics", did, "assign", {"courier_id": (COURIER_A, COURIER_B)[next(turn) % 2], "reason": "essai simultané"}))
-    assert codes.count(200) == 1 and all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    assert all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    winners = {a.json()["delivery"]["courier_id"] for a in answers if a.status_code == 200}
+    assert len(winners) == 1, winners                                       # un seul livreur l'emporte ; les répétitions de sa propre demande sont rejouées (200), l'autre livreur reçoit 409
     d = detail(tokens, did)
-    assert d["delivery"]["status"] == "ASSIGNED" and d["delivery"]["courier_id"] in (COURIER_A, COURIER_B)
-    assert [e["type"] for e in d["events"]].count("ASSIGNED") == 1
+    assert d["delivery"]["status"] == "ASSIGNED" and {d["delivery"]["courier_id"]} == winners
+    assert [e["type"] for e in d["events"]].count("ASSIGNED") == 1                  # un seul événement d'affectation, quel que soit le nombre de répétitions
     assert _load(tokens, COURIER_A) + _load(tokens, COURIER_B) == before + 1
 
 
@@ -323,7 +329,6 @@ def test_simultaneous_assignments_to_a_courier_at_capacity_one_never_exceed_it(t
     """Livreur de capacité 1 et deux livraisons prêtes : six affectations simultanées, une seule aboutit, sa charge reste 1."""
     import itertools
 
-    from burst import burst
     profile = call("POST", "/v1/couriers", tokens["admin"], json={"display_name": "TST-COURIER-" + uuid.uuid4().hex[:8], "zones": ["75", "69", "59", "13", "31", "33", "35", "44", "67", "06"], "capacity": 1})
     assert profile.status_code == 200, profile.text
     cid = profile.json()["id"]
@@ -331,8 +336,11 @@ def test_simultaneous_assignments_to_a_courier_at_capacity_one_never_exceed_it(t
     _, _, d2 = ready_delivery(tokens, make_product)
     turn = itertools.count()
     answers, codes = burst(lambda: act(tokens, "logistics", (d1, d2)[next(turn) % 2], "assign", {"courier_id": cid, "reason": "capacité simultanée"}))
-    assert codes.count(200) == 1 and all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    assert all(c in (200, 409) for c in codes), [(a.status_code, a.text[:160]) for a in answers]
+    won = {a.json()["delivery"]["id"] for a in answers if a.status_code == 200}
+    assert len(won) == 1, won                                               # une seule livraison passe ; ses répétitions sont rejouées, l'autre reçoit COURIER_AT_CAPACITY
     assert _load(tokens, cid) == 1
     assigned = [d for d in (d1, d2) if detail(tokens, d)["delivery"]["status"] == "ASSIGNED"]
-    assert len(assigned) == 1
+    assert len(assigned) == 1 and assigned[0] in won
+    assert {a.json()["code"] for a in answers if a.status_code == 409} == {"COURIER_AT_CAPACITY"}
 

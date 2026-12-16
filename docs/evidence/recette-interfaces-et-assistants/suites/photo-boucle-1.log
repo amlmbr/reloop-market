@@ -1,0 +1,19 @@
+
+> reloop-market@1.0.0 e2e
+> npm test --workspace @reloop/e2e admin-product-photo --project=admin
+
+
+> @reloop/e2e@1.0.0 test
+> node --env-file=../../.env ../../node_modules/@playwright/test/cli.js test admin-product-photo
+
+
+Running 6 tests using 1 worker
+
+  ok 1 [admin] › specs\admin-product-photo.spec.ts:52:3 › Back-office : photographie à la création d'un produit › avec une image : aperçu, provenance obligatoire, envoi, affichage dans le tableau, le détail ET la boutique, retrait ; capture (11.7s)
+  ok 2 [admin] › specs\admin-product-photo.spec.ts:110:3 › Back-office : photographie à la création d'un produit › sans image : le produit se crée, la fiche affiche « Photo indisponible » (3.7s)
+  ok 3 [admin] › specs\admin-product-photo.spec.ts:123:3 › Back-office : photographie à la création d'un produit › choisir puis retirer l'image avant l'envoi : le produit est créé sans photographie, sans champ obligatoire (4.4s)
+  ok 4 [admin] › specs\admin-product-photo.spec.ts:137:3 › Back-office : photographie à la création d'un produit › un fichier qui n'est pas une image est refusé dès le choix, avec un message précis (3.2s)
+  ok 5 [admin] › specs\admin-product-photo.spec.ts:145:3 › Back-office : photographie à la création d'un produit › stockage d'images indisponible : le produit est bien créé et le message le dit clairement (4.3s)
+  ok 6 [admin] › specs\admin-product-photo.spec.ts:159:3 › Back-office : photographie à la création d'un produit › droits : un analyste ne voit ni bouton de création ni bouton de retrait (3.2s)
+
+  6 passed (1.0m)
