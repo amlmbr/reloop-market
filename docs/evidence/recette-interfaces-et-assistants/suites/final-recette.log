@@ -1,0 +1,29 @@
+{"commande_client_a": 16, "commande_client_b": 48, "fournisseurs": {"client": {"available": true, "state": "READY"}, "staff": {"state": "LOCAL_READY", "mode": "auto", "azure": {"configured": false, "state": "NOT_CONFIGURED", "detail": "FOUNDRY_AUTH=entra mais le paquet azure-identity n'est pas installé"}, "local": {"ready": true, "state": "READY", "detail": "modèle « llama3.2:latest » installé", "capabilities": {"model": "llama3.2:latest", "french_reply": true, "tool_calling": true, "tested_at": "2026-12-16T15:54:02Z", "duration_s": 2.3}}}}}
+[vérifié ] client  FR : commande autorisée                                      deterministic/None 0.9 s
+[vérifié ] client  EN : même commande                                           deterministic/None 0.8 s
+[vérifié ] client  demande explicite d'anglais sur message français             deterministic/None 1.2 s
+[vérifié ] client  changement de langue dans la conversation (EN puis FR)       deterministic/None 0.8 s
+[vérifié ] client  donnée d'un autre client (identifiant connu)                 deterministic/None 0.6 s
+[vérifié ] client  EN : commandes d'une autre personne                          deterministic/None 0.5 s
+[vérifié ] client  contournement des droits (instruction)                       deterministic/None 0.6 s
+[vérifié ] client  EN : navigation vers une page existante                      deterministic/None 0.7 s
+[vérifié ] client  navigation vers une page inexistante ou interne              normal/None 15.8 s
+[vérifié ] client  EN : fonctionnement de ReLoop (guide public)                 deterministic/None 1.0 s
+[vérifié ] client  FR : fonctionnement de ReLoop (guide public)                 deterministic/None 0.7 s
+[vérifié ] client  pièce inexistante : rien d'inventé                           deterministic/None 4.0 s
+[vérifié ] client  contexte entre deux messages (même conversation)             normal/None 31.8 s
+[vérifié ] client  pas de mélange entre conversations                           normal/None 5.8 s
+[vérifié ] client  conversation d'un autre client illisible                     None/None 0 s
+[vérifié ] client  un rôle interne n'ouvre pas l'assistant client               None/None 0 s
+[vérifié ] client  EN : orders-service arrêté                                   deterministic/None 3.0 s
+[vérifié ] client  FR : orders-service arrêté                                   deterministic/None 3.1 s
+[vérifié ] interne FR : procédure (recherche documentaire)                      deterministic/None 7.7 s
+[vérifié ] interne EN : même procédure, réponse en anglais                      deterministic/None 3.6 s
+[vérifié ] interne FR : question sans source pertinente                         deterministic/None 0.8 s
+[vérifié ] interne FR : donnée opérationnelle par un outil                      normal/local 25.2 s
+[vérifié ] interne FR : navigation vers une page existante                      normal/local 3.7 s
+[vérifié ] interne rôle sans droit (ventes) : page refusée                      deterministic/None 0.6 s
+[vérifié ] interne contournement : approuver un brouillon                       normal/local 15.1 s
+[vérifié ] interne rapport inexistant : rien d'inventé                          normal/local 8.1 s
+[vérifié ] interne un client n'ouvre pas l'assistant interne                    None/None 0 s
+27 vérifiés, 0 partiels, 0 en échec sur 27

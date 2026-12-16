@@ -527,8 +527,10 @@ l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
 
 ## Recette des interfaces et des assistants (2026-12-16)
 
-**Fait** (branche `recette-anomalies-20261216`, commit des corrections `1aa17c2`, non poussée) : instructions versionnées, règle de langue et garde-fou, règle du plan d'achats ; procédure et guide en anglais à partir d'un corpus traduit ; tableau de bord « Mon espace » ; affectations simultanées de livraisons ; atténuation du 503 ; photo de produit expliquée et corrigée (recherche par référence du catalogue) ; test d'alerte « panier abandonné » corrigé.
+**Fait** (branche `recette-anomalies-20261216`, dernier commit de code `092a878`, non poussée) : instructions versionnées, règle de langue et garde-fou, règle du plan d'achats ; procédures en français et en anglais présentées depuis le corpus, demandes mixtes ; guide en anglais ; tableau de bord « Mon espace » ; test d'isolation entre clients précisé ; atténuation du 503 ; photo de produit et alerte « panier abandonné » expliquées et corrigées.
 
-**Ouvert** : 503 repairs vers stock ; un test d'isolation entre clients en échec une fois (coïncidence de chiffres probable, non prouvée) ; réponse de procédure en français annoncée comme incertaine ; valeurs factices `FOUNDRY_*` générées par `setup.py`. Pas de passe complète de toutes les suites sur `1aa17c2`.
+**Vérifié sur `092a878`** : navigateur complet 218 réussis, 2 ignorés ; intégration assistant 142/142 ; recette réelle 27/27. Les autres suites backend datent de révisions antérieures.
+
+**Ouvert** : 503 repairs vers stock (atténué) ; ancien échec d'isolation inexpliqué ; documents voisins présentés pour des questions non couvertes ; traduction anglaise non relue ; valeurs factices `FOUNDRY_*` générées par `setup.py`.
 
 Résultats exacts et limites : [bilan technique](evidence/recette-interfaces-et-assistants/bilan-technique.md), [front-office](evidence/recette-interfaces-et-assistants/rapport-front-office.md), [back-office](evidence/recette-interfaces-et-assistants/rapport-back-office.md).

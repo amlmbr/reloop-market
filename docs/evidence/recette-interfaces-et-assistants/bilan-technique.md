@@ -1,8 +1,8 @@
 # Bilan technique : anomalies, assistants, alertes, e-mails, paiements, suites
 
-État au 2026-12-16. Branche `recette-anomalies-20261216`, non poussée. Commit des corrections : `1aa17c2`.
+État au 2026-12-16. Branche `recette-anomalies-20261216`, non poussée. Dernier commit de code : `092a878`.
 
-**À lire avant les chiffres.** Aucune passe complète de toutes les suites n'a été rejouée sur `1aa17c2`. Après la dernière correction, seuls les tests touchés ont été relancés (catalogue et assistant). Un test d'isolation a échoué une fois (§7).
+**À lire avant les chiffres.** Aucune passe complète de toutes les suites n'a été rejouée sur `092a878` : les suites backend indépendantes (db, auth, services, repairs, data) datent de révisions antérieures. Seules les suites touchées et le navigateur sont rejoués sur la version finale.
 
 ## 1. CI du commit publié `13911293d755ec23afc29c1ee31a3bbdfc22079c`
 
@@ -43,10 +43,28 @@ Aucun job manuel n'a été lancé. Un job ignoré n'est pas un job réussi.
 
 **Fournisseur réellement exécuté** : modèle local `llama3.2` par Ollama ; embeddings `bge-m3` locaux. **Azure : le service l'annonce `NOT_CONFIGURED`** (« `FOUNDRY_AUTH=entra` mais le paquet `azure-identity` n'est pas installé ») ; il n'a pas été exécuté. Les variables `FOUNDRY_*` de ce poste contiennent pourtant des valeurs factices : `scripts/setup.py` génère une valeur aléatoire pour toute variable vide de `.env.example` (antérieur à ce chantier, non corrigé ; avec ce paquet ou `api_key`, elles passeraient le contrôle de configuration).
 
-**Réponses composées par le code** (nouveau) :
-- question de procédure dans une autre langue que le français : recherche dans les documents autorisés au rôle, passage présenté avec sa source ;
-- « comment fonctionne ReLoop ? » : sections du guide public et mention du paiement simulé, en français ou en anglais ;
-- édition anglaise du corpus (`corpus/en/`) : mêmes identifiants, versions, sections, nombres et droits que le français (vérifié par test). C'est ma traduction, **non relue par une personne**.
+**Réponses composées par le code** :
+- question de procédure (assistant du personnel, français ou anglais) : recherche dans les documents autorisés au rôle ; document présenté avec son titre et sa source, sinon « aucune procédure trouvée » ;
+- demande « procédure et action » : la navigation passe par les règles et les droits, la procédure est ajoutée ;
+- « comment fonctionne ReLoop ? » : sections du guide public et paiement simulé.
+
+**Approbation.** Les documents sources sont des documents de démonstration (`synthetic: true`), versionnés et réservés à des rôles : **aucun champ ni circuit d'approbation n'existe**, ils ne sont donc pas dits « approuvés ». Leur **traduction anglaise** (`corpus/en/`), faite par l'assistant de développement, **n'a été ni relue ni approuvée par une personne** ; la réponse en anglais le signale.
+
+**Modèle de rédaction `reloop-rag`** : `Qwen2.5-1.5B-Instruct` adapté par LoRA (400 exemples, Google Colab, ADR-027). Vérifié sur ce poste : le modèle installé dans Ollama correspond au fichier `reloop-rag-q8.gguf` du 09/12 (empreinte `52288c86…`), rangé dans `Téléchargements`, **hors dépôt** ; code et données d'entraînement sont dans `ml/` ; l'adaptateur présent dans `D:\reloop-ml` est celui de la première version, **celui de la version installée n'a pas été retrouvé**. Il ne rédige plus les procédures pures.
+
+### Seuil « cette source traite la question » : calibration et limites
+
+Recherche sémantique `bge-m3`, rôle administrateur, 10 documents (`calibration-seuil/mesure.py`, résultat du 16/12).
+
+| Jeu | Questions | Score du premier passage |
+|---|---|---|
+| couvertes par le corpus (6 en français, 5 en anglais) | 11 | 0,645 à 0,829 |
+| hors sujet (6 en français, 5 en anglais) | 11 | 0,358 à 0,533 |
+| **voisines non couvertes**, mesurées après le choix | 12 | **10 au-dessus de 0,58** (jusqu'à 0,767) |
+
+- Seuil retenu : **0,58**. Il a été choisi et « validé » sur les mêmes 22 questions : pas de jeu de contrôle séparé. Questions écrites par le développeur, pas par des utilisateurs ; une seule mesure ; à refaire si le modèle d'embedding ou le corpus change.
+- **La similarité ne prouve pas que le document répond.** Une règle écarte le cas contraire (« non conforme » pour une question sur « conforme ») ; elle ne couvre que cette forme de négation. Des questions comme « annuler une réparation » ou « réclamation d'un fournisseur » peuvent encore recevoir un document qui ne les traite pas. Le titre est affiché et la réponse demande de le vérifier.
+- Le repli par mots-clés (sans embeddings, 60 % des mots porteurs) **n'est pas calibré**.
 
 ### Recette avec le vrai modèle : contrôles automatiques et qualité du contenu
 
@@ -55,17 +73,20 @@ Aucun job manuel n'a été lancé. Un job ignoré n'est pas un job réussi.
 | 1 | avant le garde-fou de langue | langue, droits, actions, sources | 23 / 2 partiels / 1 échec | — |
 | 2 | image `e7592d144c76` | idem | 26 vérifiés | non lue en détail |
 | 3 | `01fa2db` | idem | 26 vérifiés | **2 réponses anglaises sans contenu utile** |
-| 4 | assistant de `1aa17c2` | idem **plus les éléments attendus** pour les procédures et le guide | 25 vérifiés, 1 partiel | voir ci-dessous |
+| 4 | assistant de `1aa17c2` | idem **plus les éléments attendus** pour les procédures et le guide | 25 vérifiés, 1 partiel | procédure en français précédée de « je ne trouve pas » |
+| 5 | avant `092a878` | idem, plus une question sans source | 27 vérifiés | — |
+| 6 | `092a878` | idem | **27 vérifiés** (sur batterie) | voir ci-dessous |
 
-Fichiers : `assistants/` (passes 1 et 2), `assistants/image-01fa2db/`, `assistants/image-correctifs/`. Les changements de code entre passes expliquent les écarts : ce n'est pas de la variabilité.
+Fichiers : `assistants/` (passes 1 et 2), puis `assistants/image-01fa2db/`, `image-correctifs/`, `image-finale/`, `image-finale-2/`. Les changements de code entre passes expliquent les écarts : ce n'est pas de la variabilité.
 
-Qualité à la lecture, passe 4 :
-- **Correct** : procédure en anglais (étapes et `PROC-QC-001`) ; « How does ReLoop work? » (fonctionnalités, limites, sources).
-- **Partiel** : « Que faire après un contrôle non conforme ? » **en français** : le passage de la procédure est montré, mais précédé de « je ne trouve pas cette information » (modèle de rédaction fine-tuné). Présent depuis la passe 3 au moins, **non corrigé**.
-- **Défaut de formulation** : « Ouvre la liste des alertes » cite `route_id` et `alerts` à la personne.
+Qualité du contenu, état final :
+- **Vérifié sur le contenu** : procédure en anglais et en français (étapes et `PROC-QC-001`), question sans source, guide ReLoop dans les deux langues, demandes mixtes avec navigation (tests sur la pile).
+- **Défaut de formulation non corrigé** : un message de navigation peut citer `route_id` et `alerts`.
 - Les autres réponses libres du modèle ne sont contrôlées que sur la forme.
 
-**Suites assistant** : 415 puis **428** tests unitaires ; intégration sur la pile 116/116 (`01fa2db`), puis **120/120** (corrections, avec 4 tests de contenu).
+**Suites assistant** : 415, 428, puis **443** tests unitaires ; intégration sur la pile 116 (`01fa2db`), 120, 138, puis **142/142** (`092a878`).
+
+**Tests modifiés** : quatre tests unitaires utilisaient une question de procédure pour éprouver la boucle du modèle ; leur question a changé. L'un attend désormais un refus `ROUTE_FORBIDDEN` (statut `error` au lieu de `denied`) et vérifie toujours qu'aucune page n'est ouverte, qu'aucun brouillon n'est créé et qu'aucune API métier n'est appelée.
 
 **Règle du plan d'achats** : « multi » sans précision ; « single » seulement si la personne le demande, droits inchangés. L'API `/v1/assistant/proposals` garde son défaut historique « single » quand le champ est omis : **non modifiée**, à décider.
 
@@ -119,17 +140,22 @@ Toutes exposées par insights-service (`alert_rules.py`). La fermeture manuelle 
 | navigateur (ciblé) | corrections | 70 réussis, puis 51 réussis | fichiers touchés seulement |
 | catalogue et assistant client (ciblée) | `1aa17c2` | 38 réussis, **1 échec** | voir ci-dessous |
 | unitaires (hook) | `1aa17c2` | 13 étapes sur 13 ; assistant 428, catalogue 84 | simulés |
+| assistant | avant `092a878` | 138 réussis | complète |
+| assistant | `092a878` | **142 réussis** | complète |
+| unitaires (hook) | `092a878` | 13 étapes sur 13 ; assistant 443 | simulés |
+| navigateur complet | `092a878` | **218 réussis, 2 ignorés, 0 échec** | complète, une seule fois, sans veille (41 min) ; ignorés : `customer-stripe` |
 
-**L'échec restant : isolation entre clients, `test_two_customers_each_see_only_their_own_orders_through_the_assistant`.** Les contrôles de propriété de ce test sont passés (chaque client ne liste que ses commandes). La dernière assertion cherche le numéro de commande de l'autre client (« 554 ») dans **tout** le JSON de la réponse, qui contient des horodatages à la microseconde et un identifiant aléatoire. Rejoué : 4 réussites sur 4, et réussi dans la passe assistant 120/120. Une coïncidence de chiffres est **probable mais non prouvée** (emplacement non conservé). L'assertion n'a pas été modifiée ; la resserrer sur les champs métier est à décider.
+**Isolation entre clients : l'ancien échec reste inexpliqué.** Le 16/12, l'assertion « 554 absent de tout le JSON » a échoué une fois ; les contrôles de propriété du même test étaient passés et l'emplacement n'a pas été conservé. Une coïncidence avec un horodatage ou un UUID est **probable, non prouvée** : il n'est pas classé comme faux positif.
+Le test a été précisé, sans réduire sa couverture : chaque clé et valeur exposée est parcourue (texte, sources, liens, actions, limites, erreurs, messages de conversation), le numéro d'autrui est cherché comme nombre isolé, des données fictives distinctives du client B (modèle d'équipement, dossier, ticket, montant de 714,00 €) sont cherchées partout, B sert de témoin, les accès directs de A aux ressources de B doivent répondre 404, et un échec donne le chemin JSON et l'élément fautif. Aucun résultat brut d'outil n'est exposé au client (vérifié). Résultat : réussi dans les passes 138 et 142.
 
 ## 8. Images exécutées à la fin
 
-stock `409c04d2836a`, repairs `1b8ea774e7b5` (commits jusqu'à `dc87ae4`) ; orders et payment : images JPA de `4416498` ; **assistant `f5dc6ba376a6`** (99 fichiers) et **catalog `0ef303fc07cf`** (38 fichiers), comparés au commit `1aa17c2` : aucun écart.
+stock `409c04d2836a`, repairs `1b8ea774e7b5` (commits jusqu'à `dc87ae4`) ; orders et payment : images JPA de `4416498` ; **assistant `81bbd78ae546`** (99 fichiers) et **catalog `0ef303fc07cf`** (38 fichiers), comparés au commit `092a878` : aucun écart.
 
 ## 9. Limites et travail restant
 
-1. Pas de passe complète de toutes les suites sur `1aa17c2`.
-2. Ouvertes : 503 (atténué) ; test d'isolation ci-dessus ; réponse française de procédure ; noms internes dans la navigation ; valeurs factices `FOUNDRY_*`.
-3. Traduction anglaise du corpus à relire ; à mettre à jour avec chaque changement du français.
-4. Copie de publication non mise à jour ; rien n'est poussé.
-5. Natif et Stripe non exécutés. Aucun e-mail externe.
+1. Pas de passe complète de toutes les suites sur `092a878`.
+2. Ouvertes : **503 atténué, non résolu** ; ancien échec d'isolation inexpliqué ; documents voisins présentés pour des questions non couvertes ; noms internes dans la navigation ; valeurs factices `FOUNDRY_*`.
+3. Traduction anglaise **non relue par une personne** ; à mettre à jour avec chaque changement du français.
+4. Poids du modèle fine-tuné conservés seulement hors dépôt, dans `Téléchargements`.
+5. Copie de publication non mise à jour ; rien n'est poussé. Natif et Stripe non exécutés ; aucun e-mail externe.

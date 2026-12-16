@@ -3,18 +3,18 @@
 État au 2026-12-16, branche `recette-anomalies-20261216`, non poussée. Ce rapport ne conclut pas que tout fonctionne : les limites sont dans la dernière colonne et dans le [bilan technique](bilan-technique.md).
 
 **Comment lire les statuts.**
-- **vérifié** : scénarios réussis dans la suite navigateur **complète** du 16/12 (commit `01fa2db`), ou dans la relance ciblée faite après une correction (commit `1aa17c2`).
+- **vérifié** : scénarios réussis dans la suite navigateur **complète** du 16/12 sur la version finale (`092a878`).
 - **partiel** : une partie du parcours ou du contenu n'est pas couverte, ou un défaut est connu.
 - **non vérifié** : pas exécuté.
 
-Preuves : `suites/navigateur-01fa2db.log` (216 réussis, 2 ignorés, 2 échecs côté back-office), `suites/correctifs-navigateur.log` (70 réussis) et `correctifs-navigateur-2.log` (51 réussis).
+Preuve : `suites/final-navigateur.log` (218 réussis, 2 ignorés, 0 échec). Résultat précédent sur `01fa2db` : 216 réussis, 2 ignorés, 2 échecs (`suites/navigateur-01fa2db.log`, causes dans le [bilan technique](bilan-technique.md)).
 
 ## Écrans
 
 | Écran | Route | Rôle | Fonctionnalité | Vérification | Résultat | Preuve | Anomalie ou limite |
 |---|---|---|---|---|---|---|---|
 | Accueil | `/` | visiteur, client | sélection, vidéo, accès | `customer` 24, `customer-home-video` 7 | **vérifié** | passe complète | — |
-| Catalogue | `/catalog` | visiteur, client | recherche, filtres, pagination, photos | `customer-catalog-products` 6, `customer` | **vérifié** | passe complète + relance | recherche par référence **corrigée** (voir bilan §2) |
+| Catalogue | `/catalog` | visiteur, client | recherche, filtres, pagination, photos | `customer-catalog-products` 6, `customer` | **vérifié** | passe complète | recherche par référence **corrigée** (voir bilan §2) |
 | Fiche produit | `/product/:id` | visiteur, client | photo, disponibilité, « souvent acheté avec » | `customer-offers` 2, `customer-design-photos` 6 | **vérifié** | passe complète | — |
 | Favoris | `/favorites` | visiteur, client | ajout, retrait | `customer`, `customer-shell` 5 | **vérifié** | passe complète | — |
 | Panier | `/cart` | visiteur, client | lignes, remises, signal d'activité | `customer-cart-activity` 3, `customer-offers` | **vérifié** | passe complète | — |
@@ -25,7 +25,7 @@ Preuves : `suites/navigateur-01fa2db.log` (216 réussis, 2 ignorés, 2 échecs c
 | **Mon espace** (nouveau) | `/dashboard` | client | à faire, commandes en cours, livraisons, réparations, accès rapide ; vide, indisponible, téléphone, clavier, visiteur | `customer-dashboard` 6 | **vérifié** | passe complète | — |
 | Profil | `/account` | client | connexion, déconnexion | `customer`, `customer-shell` | **vérifié** | passe complète | — |
 | Aide | `/help` | visiteur, client | contenu statique | `customer-shell` | **vérifié** (affichage) | passe complète | page en français seulement |
-| Assistant (panneau) | toutes pages | client | questions, navigation proposée | `customer-assistant` 5 ; intégration 120/120 ; recette réelle | **partiel** | `assistants/image-correctifs/` | qualité des réponses libres du modèle non garantie |
+| Assistant (panneau) | toutes pages | client | questions, navigation proposée | `customer-assistant` 5 ; intégration 142/142 ; recette réelle 27/27 | **partiel** | `assistants/image-finale-2/` | qualité des réponses libres du modèle non garantie |
 | Affichage téléphone et thèmes | toutes pages | — | tiroir, barre basse, clair/sombre | `customer-responsive` 20, `theme-customer` 3 | **vérifié** | passe complète | émulation de navigateur, pas un vrai téléphone |
 
 ## Questions
