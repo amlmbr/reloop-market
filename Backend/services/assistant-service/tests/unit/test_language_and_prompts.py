@@ -196,7 +196,7 @@ def test_a_model_answer_in_the_wrong_language_is_rewritten_once_and_the_numbers_
     local = Script("local", [text("Je ne trouve pas la commande 12 dans votre compte pour le moment, désolé."), text("I cannot find order 12 in your account at the moment, sorry.")])
     ag, user, _ = agent_for(local, repo)
     res, _, _ = run(start(repo, (ag, user), "What is going on with the order 12 of my customer?"))
-    assert res["text"].startswith("I cannot find order 12") and any("réécrite en en" in l for l in res["limits"]) and len(local.seen) == 2
+    assert res["text"].startswith("I cannot find order 12") and any("answer rewritten in English" in l for l in res["limits"]) and len(local.seen) == 2
     assert "Rewrite the following answer entirely in English" in local.seen[1][0][-1]["content"]
 
 
@@ -206,7 +206,7 @@ def test_a_rewrite_that_loses_a_number_or_stays_in_the_wrong_language_is_rejecte
         local = Script("local", [text("Je ne trouve pas la commande 12 dans votre compte pour le moment, désolé."), text(bad)])
         ag, user, _ = agent_for(local, repo)
         res, _, _ = run(start(repo, (ag, user), "What is going on with the order 12 of my customer?"))
-        assert res["text"].startswith("Je ne trouve pas la commande 12") and any("n'a pas abouti" in l for l in res["limits"])
+        assert res["text"].startswith("Je ne trouve pas la commande 12") and any("did not pass the fidelity checks" in l for l in res["limits"])
 
 
 def test_an_answer_already_in_the_right_language_triggers_no_second_model_call():
@@ -229,3 +229,103 @@ def test_navigation_requests_are_recognised_in_french_and_english_and_rights_are
         assert "Accès refusé" in nav.message and nav.action_type is None
     if message.startswith("Open"):
         assert "I asked to open" in nav.message
+
+
+# ---- 6. contrôles de fidélité de la réécriture (fonctions pures) -----------------------------------------------------------------------
+ORIGINAL = ("La commande 12 (ticket LIV-20261216-3TVUYH, statut PAID) n'est pas encore expédiée ; vous pouvez l'annuler seulement si le livreur n'a pas pris le colis. "
+            "Montant 49,90 €. Détail : /order/12 (Source : PROC-QC-01, version 3)")
+FAITHFUL = ("Order 12 (ticket LIV-20261216-3TVUYH, status PAID) has not been shipped yet; you can cancel it only if the courier has not picked up the parcel. "
+            "Amount 49,90 €. Details: /order/12 (Source: PROC-QC-01, version 3)")
+
+
+def test_a_faithful_rewrite_passes_every_check():
+    from app.services.language_guard import check_rewrite
+    assert check_rewrite(ORIGINAL, FAITHFUL, "fr", "en") == []
+
+
+@pytest.mark.parametrize("change,expected", [
+    (("49,90", "49.90"), "nombres modifiés"), (("49,90", "59,90"), "nombres modifiés"), (("LIV-20261216-3TVUYH", "LIV-20261216-3TVUYX"), "références et codes modifiés"),
+    (("PAID", "SHIPPED"), "statuts modifiés"), (("/order/12", "/orders/12"), "liens modifiés"), (("PROC-QC-01", "PROC-QC-02"), "sources citées modifiés"),
+    (("has not been shipped yet", "has been shipped"), "négation"), ((" only if", " when"), "restriction « seulement » perdue"), ((" only if", " only unless"), "condition « sauf / à moins » ajoutée"),
+])
+def test_any_change_of_number_reference_status_link_source_negation_or_condition_is_rejected(change, expected):
+    from app.services.language_guard import check_rewrite
+    altered = FAITHFUL.replace(change[0], change[1])
+    if expected == "négation":          # la phrase garde une autre négation : on les retire toutes pour vérifier la perte
+        altered = FAITHFUL.replace("has not been shipped yet", "has been shipped").replace("has not picked up", "has picked up")
+    reasons = check_rewrite(ORIGINAL, altered, "fr", "en")
+    assert any(expected in r for r in reasons), (change, reasons)
+
+
+def test_a_rewrite_that_asks_for_a_tool_is_rejected_and_no_business_action_happens():
+    repo = MemoryRepo()
+    sneaky = text("")
+    sneaky = sneaky.__class__("I will open it.", [__import__("app.clients.providers.base", fromlist=["ToolCall"]).ToolCall("x", "propose_ui_action", {"type": "navigate", "route_id": "alerts"})], "local", "m")
+    local = Script("local", [text("Je ne trouve pas la commande 12 dans votre compte pour le moment, désolé."), sneaky])
+    ag, user, _ = agent_for(local, repo)
+    res, tid, _ = run(start(repo, (ag, user), "What is going on with the order 12 of my customer?"))
+    assert res["text"].startswith("Je ne trouve pas la commande 12") and any("did not pass" in l for l in res["limits"])
+    assert res["actions"] == [] and local.seen[1][1] == []                       # aucun outil proposé à la réécriture, aucune action enregistrée
+
+
+def test_the_rewrite_of_a_customer_answer_is_routed_with_the_personal_data_class():
+    repo = MemoryRepo()
+    local = Script("local", [text("Je ne trouve pas la commande 12 dans votre compte pour le moment, désolé."), text("I cannot find order 12 in your account at the moment, sorry.")])
+    ag, user, router = agent_for(local, repo, roles=("customer",), audience="customer")
+    res, _, _ = run(start(repo, (ag, user), "What is going on with the order 12 of my customer?"))
+    assert router.classes == ["personal", "personal"] and res["text"].startswith("I cannot find order 12")
+
+
+def test_when_no_model_can_rewrite_the_original_answer_is_kept_and_flagged():
+    from app.clients.providers.base import ProviderUnavailable
+    repo = MemoryRepo()
+    local = Script("local", [text("Je ne trouve pas la commande 12 dans votre compte pour le moment, désolé."), ProviderUnavailable("panne")])
+    ag, user, _ = agent_for(local, repo)
+    res, _, _ = run(start(repo, (ag, user), "What is going on with the order 12 of my customer?"))
+    assert res["text"].startswith("Je ne trouve pas la commande 12") and any("rewriting was impossible" in l for l in res["limits"])
+
+
+# ---- 7. défaut métier du plan d'achats : « multi » sans précision, « single » seulement s'il est demandé ----------------------------
+@pytest.mark.parametrize("asked,sent,expected", [
+    ("Quel plan d'achats proposes-tu avec un budget de 3000 euros ?", "single", "multi"),
+    ("Propose a single purchase plan for 3000 euros", "single", "multi"),
+    ("Il manque une seule pièce, quel plan d'achats pour 3000 euros ?", "single", "multi"),
+    ("Je ne veux pas une seule pièce par dossier : plan pour 3000 euros", "single", "multi"),
+    ("Propose un plan d'achats avec une seule pièce par dossier, budget 3000 euros", "single", "single"),
+    ("Propose un plan d'achats avec une pièce par dossier", None, "single"),
+    ("Which purchase plan would you propose with one part per case?", "multi", "single"),
+    ("Use the single-part mode, budget 3000", "single", "single"),
+    ("Quel plan d'achats ?", "multi", "multi"),
+])
+@pytest.mark.parametrize("tool", ["get_purchase_plan", "prepare_purchase_proposal"])
+def test_the_multi_part_plan_is_the_default_unless_the_person_asks_for_a_single_part(tool, asked, sent, expected):
+    from app.services.agent import business_defaults
+    args = {"budget_eur": 3000} if sent is None else {"budget_eur": 3000, "parts": sent}
+    assert business_defaults(tool, args, [asked])["parts"] == expected
+
+
+def test_the_latest_explicit_mode_of_the_conversation_wins():
+    from app.services.agent import parts_mode_asked
+    assert parts_mode_asked(["Plan avec une pièce par dossier", "Et avec 800 euros ?"]) == "single"
+    assert parts_mode_asked(["Plan avec une pièce par dossier", "Finalement toutes les pièces, 800 euros"]) == "multi"
+    assert parts_mode_asked(["Quel plan d'achats ?"]) is None
+
+
+def test_business_defaults_change_no_other_tool_and_add_no_argument_without_a_request():
+    from app.services.agent import business_defaults
+    assert business_defaults("list_orders", {"parts": "single"}, ["x"]) == {"parts": "single"}
+    assert business_defaults("get_purchase_plan", {"budget_eur": 1}, ["x"]) == {"budget_eur": 1}
+
+
+@pytest.mark.parametrize("message,expected", [("Quel plan d'achats avec 3000 euros ?", "multi"), ("Plan d'achats avec une pièce par dossier, 3000 euros", "single")])
+def test_the_agent_sends_the_decided_mode_to_the_business_api(message, expected):
+    from app.clients.providers.base import ChatResult, ToolCall
+    from test_multipart_procurement import gateway, multi_plan
+    repo = MemoryRepo()
+    wrong = "single" if expected == "multi" else "multi"                       # le modèle propose l'AUTRE mode : le code tranche
+    call = ChatResult("", [ToolCall("c1", "get_purchase_plan", {"budget_eur": 3000, "parts": wrong})], "local", "m")
+    ag, user, _ = agent_for(Script("local", [call, text("Voici le plan d'achats demandé.")]), repo)
+    ag.gateway = gateway(multi_plan(False))
+    run(start(repo, (ag, user), message))
+    sent = [c["params"]["parts"] for c in ag.gateway.calls if c["path"].endswith("/recommendations/purchases")]
+    assert sent == [expected]

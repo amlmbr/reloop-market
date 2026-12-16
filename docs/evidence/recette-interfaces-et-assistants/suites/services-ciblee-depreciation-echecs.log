@@ -1,0 +1,40 @@
+
+=== 2026-12-16T08:45:24Z tests/integration/services/test_gateway_deprecation.py::test_a_deprecated_route_announces_it_on_success_and_on_errors [setup]
+tests\integration\services\conftest.py:34: in tokens
+    "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\auth\kc.py:98: in login
+    raise LoginRefused(tok.json().get("error", "?"), tok.json().get("error_description", ""))
+E   kc.LoginRefused: invalid_grant: Code not valid
+
+=== 2026-12-16T08:45:24Z tests/integration/services/test_gateway_deprecation.py::test_after_its_date_a_route_answers_410_and_nothing_reaches_the_service [setup]
+tests\integration\services\conftest.py:34: in tokens
+    "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\auth\kc.py:98: in login
+    raise LoginRefused(tok.json().get("error", "?"), tok.json().get("error_description", ""))
+E   kc.LoginRefused: invalid_grant: Code not valid
+
+=== 2026-12-16T08:45:24Z tests/integration/services/test_gateway_deprecation.py::test_other_routes_and_the_real_gateway_announce_nothing [setup]
+tests\integration\services\conftest.py:34: in tokens
+    "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\auth\kc.py:98: in login
+    raise LoginRefused(tok.json().get("error", "?"), tok.json().get("error_description", ""))
+E   kc.LoginRefused: invalid_grant: Code not valid
+
+=== 2026-12-16T08:45:24Z tests/integration/services/test_gateway_deprecation.py::test_location_crosses_the_gateway_unchanged [setup]
+tests\integration\services\conftest.py:34: in tokens
+    "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\auth\kc.py:98: in login
+    raise LoginRefused(tok.json().get("error", "?"), tok.json().get("error_description", ""))
+E   kc.LoginRefused: invalid_grant: Code not valid
+
+=== 2026-12-16T08:45:24Z tests/integration/services/test_gateway_deprecation.py::test_the_retired_route_answers_410_on_the_running_gateway_and_names_its_successor [setup]
+tests\integration\services\conftest.py:34: in tokens
+    "customer_b": kc.login("reloop-customer-web", "customer.b", pw),
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\integration\auth\kc.py:98: in login
+    raise LoginRefused(tok.json().get("error", "?"), tok.json().get("error_description", ""))
+E   kc.LoginRefused: invalid_grant: Code not valid

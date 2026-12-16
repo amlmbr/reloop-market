@@ -525,3 +525,10 @@ l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
 - **Anomalies ouvertes** : 503 intermittent repairs → stock (non résolu) ; échec intermittent de la photo produit (cause non établie ; passe complète et relance ciblée séparées).
 - **Non fait** : intégration dans `structure-backend-frontend-android` (préparée : `BILAN-INTEGRATION-LOCALE.md`), aucun push.
 
+## Recette des interfaces et des assistants (2026-12-16, EN COURS)
+
+**Fait** (branche `recette-anomalies-20261216`, non poussée) : instructions versionnées des assistants, règle de langue et garde-fou ; règle du plan d'achats ; tableau de bord client « Mon espace » ; tests d'affectation simultanée des livraisons ; atténuation du 503 repairs vers stock.
+
+**Restant** : image de l'assistant à reconstruire, intégration et recette des assistants, tests de dépréciation, passe `data` complète, suite navigateur complète. Anomalies ouvertes : 503, photo de produit.
+
+Résultats exacts et limites : [bilan technique](evidence/recette-interfaces-et-assistants/bilan-technique.md), [front-office](evidence/recette-interfaces-et-assistants/rapport-front-office.md), [back-office](evidence/recette-interfaces-et-assistants/rapport-back-office.md).

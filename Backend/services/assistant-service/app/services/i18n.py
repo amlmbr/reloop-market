@@ -56,6 +56,9 @@ FR: dict[str, str] = {
     "staff_nav_denied": "Accès refusé : la page « {page} » n'est pas accessible avec votre rôle (rôles autorisés : {who}). Aucune action n'est proposée.",
     "staff_nav_action": "J'ai demandé l'ouverture de « {label} ». L'interface va l'exécuter puis confirmer : rien n'est ouvert tant qu'elle n'a pas répondu.",
     "doc_fallback": "Selon la procédure {doc} (version {version}, section « {section} ») : {excerpt}",
+    "guard_rewritten": "réponse réécrite en français : le modèle avait répondu dans une autre langue (nombres, références, statuts, liens et sources vérifiés)",
+    "guard_kept": "réponse non conforme à la langue demandée : la réécriture n'a pas passé les contrôles de fidélité, la réponse d'origine est conservée",
+    "guard_unavailable": "réponse non conforme à la langue demandée : réécriture impossible (modèle indisponible ou refus), la réponse d'origine est conservée",
     "assistant_unavailable": "L'assistant est indisponible pour le moment. Réessayez plus tard ; vos données ne sont pas modifiées.",
 }
 
@@ -106,6 +109,9 @@ EN: dict[str, str] = {
     "staff_nav_denied": "Access denied: the page “{page}” is not available with your role (allowed roles: {who}). No action is proposed.",
     "staff_nav_action": "I asked to open “{label}”. The interface will run it and then confirm: nothing is open until it has answered.",
     "doc_fallback": "According to procedure {doc} (version {version}, section “{section}”): {excerpt}",
+    "guard_rewritten": "answer rewritten in English: the model had replied in another language (numbers, references, statuses, links and sources checked)",
+    "guard_kept": "answer not in the requested language: the rewrite did not pass the fidelity checks, the original answer is kept",
+    "guard_unavailable": "answer not in the requested language: rewriting was impossible (model unavailable or refusal), the original answer is kept",
     "assistant_unavailable": "The assistant is unavailable for now. Please try again later; your data has not been changed.",
 }
 
