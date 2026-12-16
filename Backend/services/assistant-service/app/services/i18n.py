@@ -53,6 +53,9 @@ FR: dict[str, str] = {
     "staff_nav_refused": "Je n'ai pas pu proposer cette ouverture : {why}.", "staff_filters_match": " {n} commande(s) correspondent à ces filtres.",
     "provider_refused": "Le fournisseur d'IA a refusé cette requête ({kind}). Aucune bascule vers un autre modèle n'est faite pour contourner un refus.",
     "no_answer": "Je n'ai pas pu formuler de réponse. Reformulez la demande.", "results_prefix": "Résultats obtenus : ",
+    "staff_nav_denied": "Accès refusé : la page « {page} » n'est pas accessible avec votre rôle (rôles autorisés : {who}). Aucune action n'est proposée.",
+    "staff_nav_action": "J'ai demandé l'ouverture de « {label} ». L'interface va l'exécuter puis confirmer : rien n'est ouvert tant qu'elle n'a pas répondu.",
+    "doc_fallback": "Selon la procédure {doc} (version {version}, section « {section} ») : {excerpt}",
     "assistant_unavailable": "L'assistant est indisponible pour le moment. Réessayez plus tard ; vos données ne sont pas modifiées.",
 }
 
@@ -100,6 +103,9 @@ EN: dict[str, str] = {
     "staff_nav_refused": "I could not propose this opening: {why}.", "staff_filters_match": " {n} order(s) match these filters.",
     "provider_refused": "The AI provider refused this request ({kind}). No other model is used to get around a refusal.",
     "no_answer": "I could not write an answer. Please rephrase your request.", "results_prefix": "Results obtained: ",
+    "staff_nav_denied": "Access denied: the page “{page}” is not available with your role (allowed roles: {who}). No action is proposed.",
+    "staff_nav_action": "I asked to open “{label}”. The interface will run it and then confirm: nothing is open until it has answered.",
+    "doc_fallback": "According to procedure {doc} (version {version}, section “{section}”): {excerpt}",
     "assistant_unavailable": "The assistant is unavailable for now. Please try again later; your data has not been changed.",
 }
 

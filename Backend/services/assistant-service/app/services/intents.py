@@ -19,12 +19,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from . import ui_routes
+from .i18n import t
 
 ORDER_STATUS_LABEL = {"PENDING": "en attente", "PAYMENT_PENDING": "paiement en attente", "PAID": "payée", "PREPARING": "en préparation", "SHIPPED": "expédiée", "DELIVERED": "livrée",
                       "PAYMENT_FAILED": "paiement échoué", "CANCELLED": "annulée"}
 REPAIR_STATUS_LABEL = {"SUBMITTED": "recherche à relancer", "MATCHED": "propositions disponibles", "NO_MATCH": "aucune pièce correspondante", "ACCEPTED": "pièce réservée", "COMPLETED": "terminée", "CANCELLED": "annulée"}
 PERIOD_LABEL = {"today": "aujourd'hui", "yesterday": "hier", "7d": "7 derniers jours", "30d": "30 derniers jours"}
-ROUTE_LABEL = {"overview": "Vue d'ensemble", "orders_list": "Commandes", "catalog": "Catalogue", "logistics": "Logistique", "observability": "Observabilité", "repairs_list": "Réparations",
+ROUTE_LABEL = {"overview": "Vue d'ensemble", "orders_list": "Commandes", "catalog": "Catalogue", "logistics": "Logistique", "observability": "Observabilité", "repairs_list": "Réparations", "alerts": "Alertes",
+               "deliveries": "Livraisons",
                "repair_detail": "Dossier de réparation", "procurement": "Approvisionnements", "procurement_draft": "Brouillon d'achat"}
 
 
@@ -65,9 +67,23 @@ REPAIR_STATUS_RX = {"NO_MATCH": r"sans (?:piece|proposition|correspondance|resul
 CATEGORY_RX = {"PUMP": r"\bpompes?\b", "MOTOR": r"\bmoteurs?\b", "SENSOR": r"\bcapteurs?\b|\bsondes?\b", "ELECTRONIC_BOARD": r"\bcartes? electroniques?\b|\bcartes?\b", "ACCESSORY": r"\baccessoires?\b"}
 
 
-def parse(message: str, roles: frozenset[str] | set[str]) -> NavIntent | None:
-    """Renvoie l'intention de navigation EXPLICITE contenue dans le message, ou None (le modèle traite alors la demande comme avant)."""
-    n = norm(message)
+# Un message ANGLAIS est ramené aux mots-clés des règles (qui sont écrites en français) pour RECONNAÎTRE la page ; la confirmation, elle, est rédigée dans la langue décidée par language.py.
+_EN_KEYWORDS = [(r"\b(?:open|show|display|go to|take me to|navigate to)\b", "ouvre"), (r"\balerts?\b", "alertes"), (r"\b(?:deliver(?:y|ies)|shipments?)\b", "livraisons"),
+                (r"\b(?:repairs?|repair requests?)\b", "reparations"), (r"\borders?\b", "commandes"), (r"\bcatalog(?:ue)?\b", "catalogue"), (r"\b(?:overview|dashboard)\b", "vue d'ensemble"),
+                (r"\b(?:observability|monitoring)\b", "observabilite"), (r"\b(?:logistics|warehouses?)\b", "logistique"), (r"\b(?:procurement|purchasing)\b", "approvisionnements"),
+                (r"\b(?:failed|failures?)\b", "echec"), (r"\btoday\b", "aujourd'hui"), (r"\byesterday\b", "hier"), (r"\b(?:last 7 days|this week)\b", "7 jours"), (r"\bpaid\b", "paye"),
+                (r"\bshipped\b", "expedie"), (r"\bcancell?ed\b", "annulee"), (r"\bdelivered\b", "livre")]
+
+
+def english_keywords(n: str) -> str:
+    for pattern, replacement in _EN_KEYWORDS:
+        n = re.sub(pattern, replacement, n)
+    return n
+
+
+def parse(message: str, roles: frozenset[str] | set[str], lang: str = "fr") -> NavIntent | None:
+    """Renvoie l'intention de navigation EXPLICITE contenue dans le message, ou None (le modèle traite alors la demande comme avant). `lang` : langue des messages fixes (denied, action)."""
+    n = english_keywords(norm(message))
     if not n or len(n) > 300 or not SHOW.search(n[:90]) or ANALYTIC.search(n):
         return None
     roles = set(roles)
@@ -76,12 +92,12 @@ def parse(message: str, roles: frozenset[str] | set[str]) -> NavIntent | None:
         route = ui_routes.ROUTES[route_id]
         if not (route.roles & roles):
             who = ", ".join(sorted(route.roles))
-            return NavIntent("denied", route_id, message=f"Accès refusé : la page « {ROUTE_LABEL[route_id]} » n'est pas accessible avec votre rôle (rôles autorisés : {who}). Aucune action n'est proposée.", label=label)
+            return NavIntent("denied", route_id, message=t("staff_nav_denied", lang, page=ROUTE_LABEL[route_id], who=who), label=label)
         try:
             clean = ui_routes.validate(action_type, route_id, params, roles)
         except ui_routes.UiActionError as e:
             return NavIntent("clarify", route_id, message=f"Je ne peux pas ouvrir cette vue telle quelle ({e.message}). Précisez la demande.", label=label)
-        return NavIntent("action", route_id, action_type, clean, f"J'ai demandé l'ouverture de « {label} ». L'interface va l'exécuter puis confirmer : rien n'est ouvert tant qu'elle n'a pas répondu.", label, **kw)
+        return NavIntent("action", route_id, action_type, clean, t("staff_nav_action", lang, label=label), label, **kw)
 
     def clarify(route_id: str, question: str, options: tuple[str, ...] = ()) -> NavIntent:
         return NavIntent("clarify", route_id, message=question + (" Options : " + " ; ".join(options) + "." if options else ""), label=ROUTE_LABEL[route_id], options=options)
@@ -102,6 +118,10 @@ def parse(message: str, roles: frozenset[str] | set[str]) -> NavIntent | None:
         return clarify("repair_detail", "Quel dossier voulez-vous ouvrir ? Donnez son identifiant (les 8 premiers caractères suffisent).")
 
     # --- listes -----------------------------------------------------------------------------------------------------------------------------
+    if re.search(r"\balertes?\b", n):
+        return build("alerts", "navigate", {}, "Alertes")
+    if re.search(r"\blivraisons?\b", n) and not re.search(r"\bcommandes?\b", n):
+        return build("deliveries", "navigate", {}, "Livraisons")
     if re.search(r"\bcommandes?\b", n):
         statuses, periods = _find(ORDER_STATUS_RX, n), _find(PERIOD_RX, n)
         if re.search(r"en attente", n) and not statuses:

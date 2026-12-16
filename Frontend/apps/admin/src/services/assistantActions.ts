@@ -97,6 +97,8 @@ export function resolveAction(a: UiAction): Resolved {
     }
     case 'logistics': return { ok: true, dest: { pathname: '/logistics', params: {} }, label: 'Logistique' };
     case 'observability': return { ok: true, dest: { pathname: '/observability', params: {} }, label: 'Observabilité' };
+    case 'alerts': return allowedKeys([]) ? { ok: true, dest: { pathname: '/alerts', params: {} }, label: 'Alertes' } : { ok: false, reason: 'paramètre inattendu' };
+    case 'deliveries': return allowedKeys([]) ? { ok: true, dest: { pathname: '/deliveries', params: {} }, label: 'Livraisons' } : { ok: false, reason: 'paramètre inattendu' };
     case 'repairs_list': {
       if (!allowedKeys(['status'])) return { ok: false, reason: 'paramètre inattendu' };
       const status = pick(p, 'status', REPAIR_STATUSES);

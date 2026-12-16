@@ -17,6 +17,14 @@ test('une route connue avec des paramètres valides devient une destination loca
   assert.ok(b.ok && b.dest.params.draft === ID);
 });
 
+test('les pages Alertes et Livraisons du back-office sont des destinations connues, sans paramètre', () => {
+  const a = resolveAction(act('alerts'));
+  assert.ok(a.ok && a.dest.pathname === '/alerts');
+  const d = resolveAction(act('deliveries'));
+  assert.ok(d.ok && d.dest.pathname === '/deliveries');
+  assert.equal(resolveAction(act('alerts', { owner: 'u2' })).ok, false);
+});
+
 test('un identifiant de route inconnu ou une URL est refusé : jamais de navigation libre', () => {
   for (const id of ['admin_secret', 'https://evil.example', '/orders', 'javascript:alert(1)', '']) assert.equal(resolveAction(act(id)).ok, false, id);
 });

@@ -44,6 +44,8 @@ ROUTES: dict[str, Route] = {r.route_id: r for r in [
     Route("catalog", STAFF, ("navigate", "apply_filters"), {"q": {"type": "str", "max": 60}, "category": {"type": "enum", "values": CATEGORIES}}),
     Route("logistics", frozenset({"admin", "analyst", "logistics", "catalog_manager"}), ("navigate",)),
     Route("observability", frozenset({"admin"}), ("navigate",)),
+    Route("alerts", frozenset({"admin", "analyst", "logistics"}), ("navigate",)),                    # comme `alerts.read` du back-office (le traitement dépend du type d'alerte et est vérifié par l'API)
+    Route("deliveries", frozenset({"admin", "analyst", "logistics"}), ("navigate",)),               # comme `deliveries.read` du back-office
     Route("reports", STAFF, ("navigate",)),
     Route("receipts", frozenset({"admin", "logistics", "analyst"}), ("navigate", "open_detail"), {"batch_id": {"type": "uuid"}}),
     Route("repairs_list", frozenset({"admin", "sales", "logistics", "analyst"}), ("navigate", "apply_filters"), {"status": {"type": "enum", "values": REPAIR_STATUSES}}),

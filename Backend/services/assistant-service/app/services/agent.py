@@ -140,6 +140,26 @@ class Agent:
         st.cache[ck] = content
         return content
 
+    async def _ensure_language(self, text: str, lang: "language.Decision", ctx: dict[str, Any]) -> tuple[str, str | None]:
+        """Garde-fou de langue : un petit modèle répond parfois dans une autre langue malgré la consigne. Si la réponse est nettement dans l'AUTRE langue (français / anglais), une seule réécriture
+        est demandée ; elle n'est retenue que si elle est dans la bonne langue et garde TOUS les nombres de l'original (références, montants, quantités). Sinon la réponse d'origine est conservée
+        et le constat est consigné dans les limites : on ne prétend jamais avoir respecté la langue."""
+        if not text or lang.code not in language.SUPPORTED:
+            return text, None
+        seen = language.detect(text)
+        if seen is None or seen == lang.code:
+            return text, None
+        prompt = [{"role": "system", "content": lang.directive()},
+                  {"role": "user", "content": f"Rewrite the following answer entirely in {lang.label}. Keep every identifier, reference, amount, code and number exactly as written. Output only the rewritten answer.\n\n{text}"}]
+        try:
+            res, _ = await self.router.chat(prompt, [], ctx=ctx)
+        except (AllProvidersUnavailable, ProviderRefused):
+            return text, f"réponse non conforme à la langue décidée ({lang.code}) : réécriture impossible (modèle indisponible ou refus)"
+        new = (res.text or "").strip()
+        if new and language.detect(new) in (None, lang.code) and set(re.findall(r"\d+", text)) <= set(re.findall(r"\d+", new)) and not pseudo_call(new, set(self.registry)):
+            return new, f"réponse réécrite en {lang.code} : le modèle avait répondu dans une autre langue"
+        return text, f"réponse non conforme à la langue décidée ({lang.code}) : la réécriture n'a pas abouti, réponse d'origine conservée"
+
     async def _navigate(self, st: "_RunState", nav: "intents.NavIntent", messages: list[dict[str, Any]]) -> dict[str, Any] | None:
         """Demande de navigation EXPLICITE : action structurée enregistrée sans passer par le choix du modèle. Renvoie le résultat de la tâche, ou None pour laisser le modèle traiter la demande."""
         base = {"sources": [], "limits": [], "state": "done", "intent": {"kind": nav.kind, "route_id": nav.route_id, "type": nav.action_type, "params": nav.params}}
@@ -218,7 +238,7 @@ class Agent:
             if done is not None:
                 await self._step(task_id, "done", "réponse prête")
                 return done
-        nav = intents.parse(last_user, user.roles) if self.audience == "staff" else None      # demande de navigation EXPLICITE : action structurée, droits et filtres validés par règles
+        nav = intents.parse(last_user, user.roles, lang.fixed) if self.audience == "staff" else None      # demande de navigation EXPLICITE : action structurée, droits et filtres validés par règles
         if nav is not None:
             done = await self._navigate(st, nav, messages)
             if done is not None:
@@ -297,7 +317,7 @@ class Agent:
         if not text:
             if doc_hits:        # procédure : on restitue l'extrait SOURCÉ tel quel plutôt qu'une paraphrase du modèle
                 h = doc_hits[0]
-                text = f"Selon la procédure {h['document_id']} (version {h['version']}, section « {h['section']} ») : {h['excerpt']}"
+                text = t("doc_fallback", lang.fixed, doc=h["document_id"], version=h["version"], section=h["section"], excerpt=h["excerpt"])
             else:
                 text = (t("results_prefix", st.language.fixed) + " ; ".join(summaries) + ".") if summaries else t("no_answer", st.language.fixed)
             limits.append("réponse reconstituée à partir des résultats d'outils (le modèle n'a pas rédigé de texte)")
@@ -312,6 +332,10 @@ class Agent:
                 await self._step(task_id, "writer", "réponse documentaire rédigée par le modèle fine-tuné")
             else:
                 limits.append("réponse du modèle fine-tuné écartée par la vérification (ou modèle indisponible)")
+        text, guard_note = await self._ensure_language(text, lang, {"conversation_id": conversation_id, "task_id": task_id, "correlation_id": task_id})
+        if guard_note:
+            limits.append(guard_note)
+            await self._step(task_id, "language", guard_note)
         actions = await self.repo.actions_for_task(task_id)
         await self._step(task_id, "done", "réponse prête")
         incomplete = bool(limit_hit) or truncated_answer

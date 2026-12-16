@@ -333,6 +333,8 @@ async def customer_pre_hook(agent: Any, st: Any, last_user: str, messages: list)
         ok = any(a.get("route_id") == args["route_id"] and a.get("state") == "authorized" for a in actions)
         text = t("nav_ok", lang, label=t(args["label"], lang)) if ok else t("nav_failed", lang)
         return {**base, "text": text, "sources": st.sources, "actions": actions, "limits": limits if ok else limits + ["action refusée par la validation serveur"]}
+    if kind == "help" and lang != "fr":                                                # les extraits du corpus sont en français : une réponse non française est rédigée par le modèle, qui reçoit la consigne de langue
+        return None
     if kind == "help":                                                                  # fonctionnement de ReLoop : extrait du corpus PUBLIC, cité avec son identifiant et sa version
         await agent._call_tool(st, "cust-0", "search_help_documents", args)
         hits = (st.outputs.get("search_help_documents") or {}).get("results") or []
