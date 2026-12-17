@@ -166,7 +166,7 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       } else if (removeAll) for (const id of previous) await api.removeProductImage(saved.productId, id);
       return undefined;
     } catch (e) {
-      return `${product ? 'Fiche enregistrée' : 'Produit créé'}, mais l'image n'a pas pu être ${photo ? 'envoyée' : 'mise à jour'} : ${describeError(e)} La fiche garde son état précédent pour l'image ; vous pouvez recommencer.`;
+      return `${product ? 'Fiche enregistrée' : 'Produit créé'}, mais ${photo ? "la photographie n'a pas pu être envoyée" : "l'image n'a pas pu être mise à jour"} : ${describeError(e)} La fiche garde son état précédent pour l'image ; vous pouvez recommencer.`;
     }
   };
 

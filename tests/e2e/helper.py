@@ -155,6 +155,11 @@ def main():
         with pg_connect("analytics_writer") as c:
             c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (sys.argv[2],))
         print(json.dumps({"key": sys.argv[2], "resolved": True}))
+    elif cmd == "library-delete":            # image(s) importée(s) par un scénario, repérées par le fabricant fictif : retirées par l'API (refusé si encore affichées)
+        token = kc.login("reloop-admin-web", "admin.demo", kc.seed_password()).access_token
+        base = "http://127.0.0.1:18081/v1/catalog/library"
+        items = httpx.get(base, headers={"Authorization": f"Bearer {token}"}, params={"manufacturer": sys.argv[2]}, timeout=30).json().get("items", [])
+        print(json.dumps({"deleted": [httpx.delete(f"{base}/{i['id']}", headers={"Authorization": f"Bearer {token}"}, timeout=30).status_code for i in items]}))
     elif cmd == "weekly-report-latest":      # le rapport COURANT le plus récent, tel que stocké : référence de comparaison de l'écran
         with pg_superuser() as c:
             c.autocommit = True
