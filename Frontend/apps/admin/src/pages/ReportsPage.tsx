@@ -7,8 +7,8 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError, type AutomationResult, type Report, type ReportFile, type ReportRequest } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime } from '@reloop/ui';
-import { colors, spacing } from '@reloop/design-tokens';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime, useLang } from '@reloop/ui';
+import { colors, spacing, displayLocale } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
 import { useAllowed } from '../services/queries';
@@ -31,7 +31,7 @@ const FILE_LABEL: Record<ReportFile['format'], string> = { json: 'JSON', csv: 'C
 
 function figure(v: unknown): string {
   if (v === null || v === undefined) return 'non applicable';
-  if (typeof v === 'number') return v.toLocaleString('fr-FR');
+  if (typeof v === 'number') return v.toLocaleString(displayLocale());
   return String(v);
 }
 
@@ -252,6 +252,7 @@ function AssistantReports({ tabs }: { tabs?: React.ReactNode }) {
 
 /** Deux familles de rapports : ceux de l'assistant (à la demande, personnels) et le rapport OFFICIEL hebdomadaire du chiffre d'affaires (pipeline, partagé). L'onglet de l'assistant reste celui par défaut. */
 export default function ReportsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const canRevenue = useAllowed('revenue.read');
   const [tab, setTab] = useState<'assistant' | 'weekly'>('assistant');
   const tabs = canRevenue ? (

@@ -3,6 +3,7 @@
  * variation par rapport à la période précédente. Les entrées sont les commandes lues dans l'API ; rien n'est inventé ici.
  * Testés dans analytics.test.ts.
  */
+import { displayLocale, decimal } from '@reloop/design-tokens';
 export interface OrderLite { id: number; status: string; total_cents: number; created_at: string }
 
 export const PAID = ['PAID', 'PREPARING', 'SHIPPED', 'DELIVERED'];
@@ -41,7 +42,7 @@ export function bucketOrders(orders: OrderLite[], hours: number, now: number): B
 }
 
 function formatBucket(ts: number, step: number): string {
-  return new Intl.DateTimeFormat('fr-FR', step === HOUR ? { timeZone: TZ, hour: '2-digit', minute: '2-digit' } : { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date(ts));
+  return new Intl.DateTimeFormat(displayLocale(), step === HOUR ? { timeZone: TZ, hour: '2-digit', minute: '2-digit' } : { timeZone: TZ, day: '2-digit', month: '2-digit' }).format(new Date(ts));
 }
 
 export interface Kpi { orders: number; revenue: number; average: number | null; paid: number }
@@ -110,5 +111,5 @@ export function heatmap(orders: OrderLite[]): { rows: string[]; cols: string[]; 
 
 export function formatDelta(d: number | null): string {
   if (d === null) return '—';
-  return `${d > 0 ? '+' : d < 0 ? '−' : ''}${Math.abs(d).toString().replace('.', ',')} %`;
+  return `${d > 0 ? '+' : d < 0 ? '−' : ''}${decimal(Math.abs(d).toString())} %`;
 }

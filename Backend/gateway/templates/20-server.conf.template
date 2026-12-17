@@ -85,6 +85,21 @@ server {
         proxy_pass http://$reloop_target;
     }
 
+    # --- Catalogue PUBLIÉ sans connexion (ADR-041) : lecture seule -----------------------------------------------------------------
+    # Trois chemins EXACTS, GET/HEAD (et la pré-vérification CORS), limite par adresse. Le service ne renvoie que les références publiées et actives, champ par champ.
+    location ~ "^/v1/catalog/public/(products(/[0-9]+)?|referentials)$" {
+        if ($request_method !~ ^(GET|HEAD|OPTIONS)$) { return 405; }
+        include /etc/nginx/snippets/cors-preflight.conf;
+        limit_conn reloop_conn ${RELOOP_CONN_IP};
+        limit_req zone=reloop_ip burst=${RELOOP_RATE_IP_BURST} nodelay;
+        error_page 404 = @err_not_found;
+        error_page 429 = @err_rate_limited;
+        error_page 502 = @err_upstream_unavailable;
+        error_page 504 = @err_upstream_timeout;
+        include /etc/nginx/generated/proxy.inc;
+        proxy_pass http://$reloop_target;
+    }
+
     # --- Envoi d'une photographie (ADR-038) : même chaîne que /v1/ (jeton exigé), corps relevé à 6 Mo (5 Mo de fichier + champs du formulaire) pour CE chemin seulement ---
     location ~ "^/v1/catalog/(products/[0-9]+/images|library)$" {
         client_max_body_size 6m;

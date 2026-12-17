@@ -241,3 +241,9 @@ export const categoryLabel: Record<string, string> = {
   SENSOR: 'Capteurs',
   ACCESSORY: 'Accessoires',
 };
+/** Format d'affichage des nombres et des dates (sans dépendance, utilisable par les services testés hors application). La devise et les montants ne changent jamais avec la langue. */
+let tag = 'fr-FR';
+export const setDisplayLocale = (value: string): void => { tag = value; };
+export const displayLocale = (): string => tag;
+/** Séparateur décimal d'un nombre déjà mis en texte avec un point : virgule en français, point en anglais. */
+export const decimal = (text: string): string => (tag === 'fr-FR' ? text.replace('.', ',') : text);

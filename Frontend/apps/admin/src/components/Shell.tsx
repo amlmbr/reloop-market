@@ -3,9 +3,10 @@ import React from 'react';
 import { View } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { useAuth } from '@reloop/auth';
-import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, type NavItem } from '@reloop/ui';
+import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, confirmLeave, useAccountLanguage, type NavItem } from '@reloop/ui';
+import { useApi } from '../api/ApiProvider';
 import { colors, radii, spacing } from '@reloop/design-tokens';
-import { can, isCourier, isInternal, roleLabel } from '../contexte/permissions';
+import { can, isCourier, isInternal, roleLabel, type Action } from '../contexte/permissions';
 import { useLiveAlerts } from '../services/queries';
 
 /**
@@ -39,11 +40,20 @@ const TITLE: [RegExp, string][] = [
   [/^\/repairs/, 'Réparations'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
 ];
 
+/** Droit de LECTURE nécessaire pour proposer une rubrique (une rubrique absente de cette liste est proposée à tout rôle interne). L'affichage seulement : le serveur vérifie chaque appel. */
+const NAV_RIGHTS: Record<string, Action[]> = {
+  orders: ['orders.read'], catalog: ['catalog.read'], logistics: ['stock.read', 'warehouses.read'], alerts: ['alerts.read'], deliveries: ['deliveries.read'],
+  repairs: ['repairs.read'], procurement: ['proposals.read'], receipts: ['receipts.read'],
+};
+export const navFor = (roles: string[] | undefined): NavItem[] => NAV.filter((i) => !NAV_RIGHTS[i.id] || NAV_RIGHTS[i.id].some((a) => can(roles, a)));
+
 /** Coque du back-office : même identité que la boutique, densité adaptée au travail quotidien ; session, alertes et déconnexion. */
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const { user, signOut } = useAuth();
   const live = useLiveAlerts();
+  const api = useApi();
+  useAccountLanguage(!!user, () => api.myPreferences(), (body) => api.saveMyPreferences(body));
   const count = live.data?.items.length ?? 0;
   const roles = user?.roles.map((r) => roleLabel[r] ?? r).join(', ') || 'Aucun rôle';
   const courierOnly = isCourier(user?.roles) && !isInternal(user?.roles);
@@ -51,10 +61,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   return (
     <ResponsiveAppShell
       brand={{ name: 'ReLoop Market', tagline: 'Espace atelier' }}
-      items={courierOnly ? COURIER_NAV : NAV}
+      items={courierOnly ? COURIER_NAV : navFor(user?.roles)}
       pathname={path}
       title={TITLE.find(([re]) => re.test(path))?.[1] ?? 'Back-office'}
-      onNavigate={(href) => router.navigate(href as never)}
+      onNavigate={(href) => void confirmLeave().then((ok) => { if (ok) router.navigate(href as never); })}
       user={user ? { name: user.username ?? 'Utilisateur', detail: roles } : null}
       onSignOut={() => void signOut()}
       signOutTestID="signout" userTestID="session-user"

@@ -14,4 +14,6 @@ public interface CustomerRepository extends JpaRepository<Customer, Long>, JpaSp
     /** Un client connecté n'est QUE le client commercial lié à (iss, sub) de son jeton : jamais un identifiant fourni par le frontend. */
     @Query("SELECT c.id FROM Customer c WHERE c.authIssuer = :issuer AND c.authSubject = :subject")
     Optional<Long> findLinkedCustomerId(@Param("issuer") String issuer, @Param("subject") String subject);
+
+    Optional<Customer> findByAuthIssuerAndAuthSubject(String authIssuer, String authSubject);
 }

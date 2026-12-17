@@ -11,7 +11,7 @@ import React, { useState } from 'react';
 import { TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { BlueprintGrid, Button, Caustics, Card, ProductPhoto, Screen, Text, ThermalSurface, useBreakpoint } from '@reloop/ui';
+import { BlueprintGrid, Button, Caustics, Card, ProductPhoto, Screen, Text, ThermalSurface, useBreakpoint, useLang, t } from '@reloop/ui';
 import { borders, categoryLabel, colors, gradients, iconSizes, radii, sectorLabel, spacing } from '@reloop/design-tokens';
 import type { Sector } from '@reloop/shared-types';
 import { useAuth } from '@reloop/auth';
@@ -61,7 +61,8 @@ function SectorEntry({ sector, count, row, large }: { sector: keyof typeof SECTO
 }
 
 export default function Home() {
-  const { status, user, signIn } = useAuth();
+  useLang();   // réaffiche montants, dates et textes au changement de langue
+  const { status, user, signIn, signUp } = useAuth();
   const { width } = useWindowDimensions();
   const bp = useBreakpoint();
   const wide = width >= 900;
@@ -87,7 +88,7 @@ export default function Home() {
           <Text style={{ color: ON_HERO }}>Cherchez par référence, par secteur ou par panne : vous voyez la disponibilité réelle, la compatibilité documentée et la provenance de chaque photo.</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.surface, borderWidth: borders.strong, borderColor: colors.borderStrong, borderRadius: radii.pill, paddingLeft: spacing.md, minHeight: 48 }}>
             <Ionicons name="search" size={iconSizes.md} color={colors.inkMuted} />
-            <TextInput testID="home-search" accessibilityLabel="Rechercher une pièce" placeholder="Rechercher une pièce" placeholderTextColor={colors.inkMuted} value={search} onChangeText={setSearch} onSubmitEditing={go} returnKeyType="search"
+            <TextInput testID="home-search" accessibilityLabel={t('Rechercher une pièce')} placeholder={t('Rechercher une pièce')} placeholderTextColor={colors.inkMuted} value={search} onChangeText={setSearch} onSubmitEditing={go} returnKeyType="search"
               style={[{ flex: 1, minWidth: 0, color: colors.ink, minHeight: 44, fontSize: 16 }, { outlineStyle: 'none' } as object]} />
             <Button testID="home-search-go" label="Chercher" onPress={go} style={{ margin: 3, minHeight: 40, flexShrink: 0, paddingHorizontal: spacing.md }} />
           </View>
@@ -98,8 +99,9 @@ export default function Home() {
             </View>
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
-              <Button testID="home-signin" label="Se connecter" variant="highlight" onPress={() => void signIn()} />
-              <Button testID="home-catalog-public" label="Découvrir le catalogue" variant="secondary" onPress={() => router.navigate('/catalog')} />
+              <Button testID="home-catalog-public" label="Explorer le catalogue" variant="highlight" onPress={() => router.navigate('/catalog')} />
+              <Button testID="home-signin" label="Se connecter" variant="secondary" onPress={() => void signIn('/dashboard')} />
+              <Button testID="home-signup" label="Créer un compte" variant="secondary" onPress={() => void signUp('/account')} />
             </View>
           )}
           {user?.username ? <Text variant="small" style={{ color: ON_HERO }}>Connecté : {user.username}</Text> : null}
@@ -113,6 +115,23 @@ export default function Home() {
             </View>
           </View>
         </ThermalSurface>
+      </View>
+
+      {/* Qui, pour quoi, comment : lisible sans compte ---------------------------------------------------------------------------- */}
+      <View testID="home-about" style={{ gap: spacing.md }}>
+        <Text variant="heading" accessibilityRole="header">Qu'est-ce que ReLoop Market ?</Text>
+        <Text>Une place de marché de pièces, moteurs et équipements de réemploi ou reconditionnés, pour les particuliers et les professionnels qui veulent remettre un matériel en service : trouver la bonne référence, savoir d'où elle vient, la commander et la suivre.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
+          {([['search-outline', 'Rechercher', 'Par désignation, référence, fabricant, secteur ou catégorie.'], ['document-text-outline', 'Consulter les informations', 'Nature, état, prix, caractéristiques connues, compatibilités documentées, photos créditées.'],
+            ['cart-outline', 'Commander', 'Avec un compte : disponibilité réelle et stock réservé à la confirmation.'], ['cube-outline', 'Suivre', 'Commandes, livraisons et demandes de réparation dans « Mon espace ».']] as const).map(([icon, title, text], i) => (
+            <View key={title} testID={`home-step-${i + 1}`} style={{ flexGrow: 1, flexBasis: cols === 1 ? '100%' : 220, gap: spacing.xs, padding: spacing.md, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: borders.thin, borderColor: colors.border }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}><Ionicons name={icon} size={iconSizes.md} color={colors.accentStrong} /><Text variant="heading">{title}</Text></View>
+              <Text variant="small" muted>{text}</Text>
+            </View>
+          ))}
+        </View>
+        <Text variant="small" muted>Services disponibles : demandes de réparation avec propositions de pièces, et assistant pour les clients connectés.</Text>
+        <Button testID="home-how" label="Fonctionnement détaillé" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/about')} />
       </View>
 
       {/* 2. Film de présentation, cadre en verre strié sur zone thermique ---------------------------------------------------------- */}
@@ -144,7 +163,7 @@ export default function Home() {
         </View>
       </View>
 
-      {status === 'signedIn' && featuredItems.length > 0 ? (
+      {featuredItems.length > 0 ? (
         <View style={{ gap: spacing.md }} testID="featured">
           <Text variant="heading" accessibilityRole="header">Dernières références mises à jour</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg }}>
@@ -168,11 +187,11 @@ export default function Home() {
       </View>
 
       <View style={{ gap: spacing.md }}>
-        <Text variant="heading" accessibilityRole="header">Mes demandes de réparation</Text>
-        <Card testID="home-repairs" accessibilityLabel="Mes demandes de réparation" onPress={() => router.push('/repairs')} style={{ gap: spacing.xs }}>
+        <Text variant="heading" accessibilityRole="header">{status === 'signedIn' ? 'Mes demandes de réparation' : 'Une panne à résoudre ?'}</Text>
+        <Card testID="home-repairs" accessibilityLabel={t(status === 'signedIn' ? 'Mes demandes de réparation' : 'Demandes de réparation')} onPress={() => router.push('/repairs')} style={{ gap: spacing.xs }}>
           <Text variant="heading">Trouver une pièce pour ma machine</Text>
           <Text muted>Décrivez la panne : nous cherchons les pièces compatibles, contrôlées et disponibles, et nous vous expliquons chaque proposition. Rien n'est réservé sans votre accord.</Text>
-          <Text variant="small" style={{ color: colors.accentStrong, fontWeight: '700' }}>Ouvrir mes demandes de réparation</Text>
+          <Text variant="small" style={{ color: colors.accentStrong, fontWeight: '700' }}>{status === 'signedIn' ? 'Ouvrir mes demandes de réparation' : 'Se connecter pour faire une demande'}</Text>
         </Card>
       </View>
     </Screen>

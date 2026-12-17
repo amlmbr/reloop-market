@@ -3,13 +3,14 @@ import React, { useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { router } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Button, Card, EmptyState, ErrorState, LoadingList, OrderStatusBadge, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
+import { Button, Card, EmptyState, ErrorState, LoadingList, OrderStatusBadge, Screen, Text, formatDateTime, formatMoney, useLang, t } from '@reloop/ui';
 import { spacing } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useAuth } from '@reloop/auth';
 import { useOrders } from '../services/queries';
 
 export default function Orders() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { status } = useAuth();
   const [page, setPage] = useState(1);
   const q = useOrders(page);
@@ -28,7 +29,7 @@ export default function Orders() {
             keyExtractor={(o) => String(o.id)}
             contentContainerStyle={{ gap: spacing.md }}
             renderItem={({ item: o }) => (
-              <Card testID={`order-${o.id}`} accessibilityLabel={`Commande ${o.id}`} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
+              <Card testID={`order-${o.id}`} accessibilityLabel={t(`Commande ${o.id}`)} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
                   <Text variant="heading">Commande n° {o.id}</Text>
                   <OrderStatusBadge status={o.status} />

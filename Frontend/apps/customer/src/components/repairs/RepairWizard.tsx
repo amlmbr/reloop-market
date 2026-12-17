@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { AccessibleDialog, LoadingList, Notice, Text, Unavailable, useBreakpoint } from '@reloop/ui';
+import { AccessibleDialog, LoadingList, Notice, Text, Unavailable, useBreakpoint, t } from '@reloop/ui';
 import { categoryLabel, motion, radii, spacing, typography } from '@reloop/design-tokens';
 import { useApi } from '../../api/ApiProvider';
 import { CategoryImage, Chip, FieldError, Grid, GradientBackdrop, JadeButton, JadeField, MachineImage, SelectableCard, StepNav, isKeyboardFocus, serif } from './parts';
@@ -45,7 +45,7 @@ function SearchingPanel() {
   useEffect(() => { if (!reduce) x.value = withRepeat(withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.ease) }), -1, true); }, [reduce, x]);
   const bar = useAnimatedStyle(() => ({ left: `${x.value * 60}%` }));
   return (
-    <View testID="rf-searching" accessibilityRole="progressbar" accessibilityLabel="Recherche de pièces en cours" accessibilityLiveRegion="polite" {...(web ? ({ 'aria-busy': true } as object) : {})}
+    <View testID="rf-searching" accessibilityRole="progressbar" accessibilityLabel={t('Recherche de pièces en cours')} accessibilityLiveRegion="polite" {...(web ? ({ 'aria-busy': true } as object) : {})}
       style={{ backgroundColor: jade.jadeSoft, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm }}>
       <Text style={{ color: jade.jadeDark, fontWeight: typography.weight.bold }}>Recherche en cours…</Text>
       <Text variant="small" muted>Nous interrogeons le catalogue et le stock contrôlé pour la pièce principale. Ne fermez pas la page.</Text>
@@ -71,7 +71,7 @@ function DocumentsEditor({ docs, busy, problem, onChange }: { docs: DocRef[]; bu
       {docs.map((d, i) => <Chip key={`${d.name}-${i}`} testID={`rf-doc-${i}`} label={`${DOC_KIND_LABEL[d.kind]} : ${d.name}`} onRemove={() => onChange(docs.filter((_, j) => j !== i))} />)}
       {docs.length < MAX_DOCS ? (
         <View style={{ gap: spacing.sm }}>
-          <View accessibilityRole="radiogroup" accessibilityLabel="Type de document" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View accessibilityRole="radiogroup" accessibilityLabel={t('Type de document')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {DOC_KINDS.map((k) => <JadeButton key={k} testID={`rf-doc-kind-${k}`} variant={kind === k ? 'solid' : 'outline'} label={DOC_KIND_LABEL[k]} disabled={busy} onPress={() => setKind(k)} />)}
           </View>
           <JadeField label="Nom du document" testID="rf-doc-name" value={name} maxLength={120} editable={!busy} onChangeText={setName} />
@@ -186,10 +186,10 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
           <JadeButton label="Réessayer" variant="outline" onPress={() => void models.refetch()} />
         </View>
       ) : models.data?.length === 0 ? <Text muted testID="models-empty">Aucun modèle n'est documenté dans le catalogue pour le moment.</Text> : (
-        <View accessibilityRole="radiogroup" accessibilityLabel="Modèle de l'équipement">
+        <View accessibilityRole="radiogroup" accessibilityLabel={t("Modèle de l'équipement")}>
           <Grid columns={cols(stacked ? 1 : 2)}>
             {(models.data ?? []).map((m, i) => (
-              <SelectableCard key={m.model} testID={`rf-model-${i}`} role="radio" accessibilityLabel={`Modèle ${m.model}`} label={m.model} disabled={busy}
+              <SelectableCard key={m.model} testID={`rf-model-${i}`} role="radio" accessibilityLabel={t(`Modèle ${m.model}`)} label={m.model} disabled={busy}
                 sublabel={`${m.products} référence${m.products > 1 ? 's' : ''} compatible${m.products > 1 ? 's' : ''}${m.validated ? ` · ${m.validated} validée${m.validated > 1 ? 's' : ''}` : ''}`}
                 media={<MachineImage width={stacked ? 72 : 96} />} selected={draft.model === m.model} onPress={() => pickModel(m.model)} />
             ))}
@@ -205,7 +205,7 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
     <View style={{ gap: spacing.xl }}>
       <View style={{ gap: spacing.lg }}>
         <StepTitle testID="rf-title-2" title="Pièce principale" hint="La pièce à remplacer en priorité. Choisissez « Peu importe » pour une demande simple, sans catégorie précise." refSet={setRef('heading', 'category')} />
-        <View accessibilityRole="radiogroup" accessibilityLabel="Catégorie de la pièce principale">
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Catégorie de la pièce principale')}>
           <Grid columns={cols(2)}>
             {[...CATEGORIES.map((c) => (
               <SelectableCard key={c} testID={`rf-category-${c}`} role="radio" label={categoryLabel[c] ?? c} stacked={stacked} disabled={busy}
@@ -229,14 +229,14 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm }}>
             {draft.extra.map((c) => <Chip key={c} testID={`rf-chip-${c}`} label={categoryLabel[c] ?? c} onRemove={() => pickExtra(c)} />)}
-            <JadeButton testID="rf-extra-add" variant="outline" icon={picker ? 'chevron-up' : 'add'} label={picker ? 'Terminé' : 'Ajouter'} accessibilityLabel={picker ? 'Fermer la liste des pièces complémentaires' : 'Ajouter une pièce complémentaire'}
+            <JadeButton testID="rf-extra-add" variant="outline" icon={picker ? 'chevron-up' : 'add'} label={picker ? 'Terminé' : 'Ajouter'} accessibilityLabel={t(picker ? 'Fermer la liste des pièces complémentaires' : 'Ajouter une pièce complémentaire')}
               disabled={full && !picker || busy} onPress={() => setPicker((o) => !o)} style={{ minHeight: 44 }} />
           </View>
           {picker ? (
-            <View testID="rf-extra-picker" role="group" accessibilityLabel="Catégories complémentaires disponibles">
+            <View testID="rf-extra-picker" role="group" accessibilityLabel={t('Catégories complémentaires disponibles')}>
               <Grid columns={cols(2)} gap={spacing.sm}>
                 {others.map((c) => (
-                  <SelectableCard key={c} testID={`rf-extra-${c}`} role="checkbox" compact label={categoryLabel[c] ?? c} accessibilityLabel={`Pièce complémentaire ${categoryLabel[c] ?? c}`}
+                  <SelectableCard key={c} testID={`rf-extra-${c}`} role="checkbox" compact label={categoryLabel[c] ?? c} accessibilityLabel={t(`Pièce complémentaire ${categoryLabel[c] ?? c}`)}
                     selected={draft.extra.includes(c)} disabled={busy || (full && !draft.extra.includes(c))} onPress={() => pickExtra(c)} />
                 ))}
               </Grid>
@@ -269,14 +269,14 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
       <FieldError testID="rf-error-quantity">{stepProblems.find((p) => p.field === 'quantity')?.message}</FieldError>
       <View style={{ gap: spacing.xs }}>
         <Text variant="small" style={{ fontWeight: typography.weight.medium }}>Urgence</Text>
-        <View accessibilityRole="radiogroup" accessibilityLabel="Urgence" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
+        <View accessibilityRole="radiogroup" accessibilityLabel={t('Urgence')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
           {URGENCIES.map((u) => (
-            <JadeButton key={u} testID={`rf-urgency-${u}`} variant={draft.urgency === u ? 'solid' : 'outline'} label={URGENCY_LABEL[u]} disabled={busy} accessibilityLabel={`Urgence : ${URGENCY_LABEL[u]}${draft.urgency === u ? ' (choisie)' : ''}`}
+            <JadeButton key={u} testID={`rf-urgency-${u}`} variant={draft.urgency === u ? 'solid' : 'outline'} label={URGENCY_LABEL[u]} disabled={busy} accessibilityLabel={t(`Urgence : ${URGENCY_LABEL[u]}${draft.urgency === u ? ' (choisie)' : ''}`)}
               onPress={() => update({ urgency: u }, [])} />
           ))}
         </View>
       </View>
-      <JadeField inputRef={setRef('dueDate')} label="Échéance souhaitée, AAAA-MM-JJ (facultatif)" testID="rf-due" value={draft.dueDate} keyboardType="numbers-and-punctuation" placeholder="2026-12-31" editable={!busy}
+      <JadeField inputRef={setRef('dueDate')} label="Échéance souhaitée, AAAA-MM-JJ (facultatif)" testID="rf-due" value={draft.dueDate} keyboardType="numbers-and-punctuation" placeholder={t('2026-12-31')} editable={!busy}
         invalid={stepProblems.some((p) => p.field === 'dueDate')} onChangeText={(t) => update({ dueDate: t }, ['dueDate'])} />
       <FieldError testID="rf-error-dueDate">{stepProblems.find((p) => p.field === 'dueDate')?.message}</FieldError>
       <DocumentsEditor docs={draft.docs} busy={busy} problem={stepProblems.find((p) => p.field === 'documents')?.message} onChange={(docs) => update({ docs }, ['documents'])} />
@@ -342,7 +342,7 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
 function SummaryBar({ draft, open, onPress }: { draft: Draft; open: boolean; onPress: () => void }) {
   const [focus, setFocus] = useState(false);
   return (
-    <Pressable testID="rf-summary-toggle" accessibilityRole="button" accessibilityLabel={`Votre demande, ${countLabel(draft)}. Afficher le récapitulatif`} aria-expanded={open} {...(web ? ({ 'aria-haspopup': 'dialog' } as object) : {})}
+    <Pressable testID="rf-summary-toggle" accessibilityRole="button" accessibilityLabel={t(`Votre demande, ${countLabel(draft)}. Afficher le récapitulatif`)} aria-expanded={open} {...(web ? ({ 'aria-haspopup': 'dialog' } as object) : {})}
       onPress={onPress} onFocus={() => setFocus(isKeyboardFocus())} onBlur={() => setFocus(false)}
       style={[{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg, borderRadius: radii.md + 2, backgroundColor: jade.surface, borderWidth: 1, borderColor: jade.line },
         web ? ({ cursor: 'pointer', ...(focus ? { outlineStyle: 'solid', outlineWidth: 3, outlineColor: jade.focus, outlineOffset: 2 } : {}) } as unknown as ViewStyle) : null]}>

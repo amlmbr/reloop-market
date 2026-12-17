@@ -53,6 +53,46 @@ paths:
         '422': { $ref: '#/components/responses/Invalid' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/customers/me:
+    get:
+      tags: [orders]
+      operationId: myProfile
+      x-implemented: true
+      summary: "Ma fiche client (identifiée par le jeton ; 404 si aucune)"
+      x-roles: [customer]
+      responses:
+        '200': { description: "Fiche", content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [orders]
+      operationId: saveMyProfile
+      x-implemented: true
+      summary: "Modifier mes coordonnées, ou créer ma fiche de particulier (name et email requis à la création ; non modifiables ensuite)"
+      x-roles: [customer]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MyProfileInput' } } } }
+      responses:
+        '200': { description: "Fiche enregistrée", content: { application/json: { schema: { $ref: '#/components/schemas/Customer' } } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/customers/me/preferences:
+    get:
+      tags: [orders]
+      operationId: myPreferences
+      x-implemented: true
+      summary: "Mes préférences (langue, thème) ; champs nuls si rien n'est enregistré"
+      x-roles: [customer, admin, catalog_manager, analyst, logistics, sales, courier]
+      responses:
+        '200': { description: "Préférences", content: { application/json: { schema: { $ref: '#/components/schemas/AccountPreferences' } } } }
+    put:
+      tags: [orders]
+      operationId: saveMyPreferences
+      x-implemented: true
+      summary: "Enregistrer mes préférences ; le choix le plus récent (chosen_at) gagne"
+      x-roles: [customer, admin, catalog_manager, analyst, logistics, sales, courier]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AccountPreferencesInput' } } } }
+      responses:
+        '200': { description: "Préférences en vigueur", content: { application/json: { schema: { $ref: '#/components/schemas/AccountPreferences' } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
   /v1/customers/{id}:
     parameters: [ { name: id, in: path, required: true, schema: { type: integer, format: int64 } } ]
     get:
@@ -324,6 +364,48 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+  /v1/catalog/public/products:
+    get:
+      tags: [catalog]
+      operationId: listPublicProducts
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: "Références PUBLIÉES et actives, sans connexion (ADR-041) ; limitée par adresse"
+      parameters:
+        - { name: search, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: sector, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: nature, in: query, schema: { type: string } }
+        - { name: sort, in: query, schema: { type: string, enum: [NAME_ASC, NAME_DESC, PRICE_ASC, PRICE_DESC, UPDATED_DESC, SKU_ASC], default: NAME_ASC } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 24, default: 12 } }
+      responses:
+        '200': { description: "Page de fiches publiques", content: { application/json: { schema: { $ref: '#/components/schemas/PublicProductPage' } } } }
+        '422': { $ref: '#/components/responses/Invalid' }
+  /v1/catalog/public/products/{product_id}:
+    get:
+      tags: [catalog]
+      operationId: getPublicProduct
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: "Une fiche publiée ; brouillon, référence retirée ou inconnue : 404"
+      parameters:
+        - { name: product_id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: "Fiche publique", content: { application/json: { schema: { $ref: '#/components/schemas/PublicProduct' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/catalog/public/referentials:
+    get:
+      tags: [catalog]
+      operationId: listPublicReferentials
+      x-implemented: true
+      x-public: true
+      security: []
+      summary: "Secteurs, catégories et natures actifs, avec le nombre de références publiées"
+      responses:
+        '200': { description: "Référentiels", content: { application/json: { schema: { $ref: '#/components/schemas/Referentials' } } } }
   /v1/catalog/images/{image_id}.jpg:
     get:
       tags: [catalog]
@@ -2389,6 +2471,36 @@ components:
       description: "Date d'arrêt prévue (RFC 8594), ajoutée avec Deprecation."
       schema: { type: string }
   schemas:
+    PublicProduct:
+      type: object
+      required: [productId, sku, name, category, description, priceCents, currency, attributes, compatibility, images, documents, isSynthetic]
+      properties:
+        productId: { type: integer }
+        sku: { type: string }
+        name: { type: string }
+        category: { type: string }
+        sector: { type: string, nullable: true }
+        nature: { type: string, nullable: true }
+        condition: { type: string, nullable: true }
+        description: { type: string }
+        priceCents: { type: integer }
+        currency: { type: string }
+        attributes: { type: object, additionalProperties: true }
+        equipmentFamily: { type: string, nullable: true }
+        brand: { type: string, nullable: true }
+        manufacturerRef: { type: string, nullable: true }
+        isSynthetic: { type: boolean, description: "donnée de démonstration synthétique" }
+        images: { type: array, items: { type: object, additionalProperties: true } }
+        compatibility: { type: array, items: { type: object, additionalProperties: true } }
+        documents: { type: array, items: { type: object, additionalProperties: true } }
+    PublicProductPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/PublicProduct' } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
     ReferentialEntry:
       type: object
       required: [code, label, priority, active]
@@ -3035,7 +3147,17 @@ components:
         - $ref: '#/components/schemas/CustomerInput'
         - type: object
           required: [id, created_at]
-          properties: { _links: { $ref: '#/components/schemas/Links' }, id: { type: integer, format: int64 }, linked_account: { type: boolean }, created_at: { type: string, format: date-time } }
+          properties: { _links: { $ref: '#/components/schemas/Links' }, id: { type: integer, format: int64 }, linked_account: { type: boolean }, created_at: { type: string, format: date-time }, customer_type: { type: string, enum: [PROFESSIONAL, INDIVIDUAL] } }
+    MyProfileInput:
+      type: object
+      properties: { name: { type: string, maxLength: 120 }, email: { type: string, format: email }, contact_name: { type: string }, phone: { type: string }, address_line1: { type: string }, postal_code: { type: string }, city: { type: string }, country_code: { type: string, minLength: 2, maxLength: 2 } }
+    AccountPreferencesInput:
+      type: object
+      required: [language]
+      properties: { language: { type: string, enum: [fr, en] }, theme: { type: string, enum: [light, dark, system] }, chosen_at: { type: string, format: date-time } }
+    AccountPreferences:
+      type: object
+      properties: { language: { type: string, nullable: true }, theme: { type: string, nullable: true }, updated_at: { type: string, format: date-time, nullable: true } }
     CustomerPage:
       type: object
       required: [items, total, page, page_size]

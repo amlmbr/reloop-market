@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTimin
 import Svg, { Circle, Line, Path } from 'react-native-svg';
 import { colors, lightColors, motion, radii, spacing, themeCss, type ThemeName } from '@reloop/design-tokens';
 import { isKeyboardFocus } from './focus';
+import { t } from './i18n';
 
 export type ThemeMode = ThemeName | 'system';
 export const THEME_STORAGE_KEY = 'reloop-theme';
@@ -94,7 +95,7 @@ export function ThemeToggle({ testID = 'theme-toggle', labeled = false, style }:
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={dark ? 'Passer au thème clair' : 'Passer au thème sombre'}
+      accessibilityLabel={t(dark ? 'Passer au thème clair' : 'Passer au thème sombre')}
       aria-pressed={dark}
       onPress={toggle}
       onFocus={() => setFocused(isKeyboardFocus())}

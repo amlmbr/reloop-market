@@ -7,7 +7,7 @@
 import React, { useEffect, useId, useState } from 'react';
 import { AccessibilityInfo, Platform, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
-import { colors, radii, spacing, status as statusColors } from '@reloop/design-tokens';
+import { colors, radii, spacing, status as statusColors, decimal } from '@reloop/design-tokens';
 import { Card, Text } from './index';
 
 export const chartPalette = ['#0F6B4F', '#0369A1', '#B45309', '#BE123C', '#7C3AED', '#0E7490', '#047857', '#475569'] as const;
@@ -41,7 +41,7 @@ export function niceMax(v: number): number {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p;
 }
 
-const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1).replace('.', ',')} M` : n >= 10_000 ? `${Math.round(n / 1000)} k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')} k` : String(Math.round(n)));
+const compact = (n: number) => (n >= 1_000_000 ? `${decimal((n / 1_000_000).toFixed(1))} M` : n >= 10_000 ? `${Math.round(n / 1000)} k` : n >= 1000 ? `${decimal((n / 1000).toFixed(1))} k` : String(Math.round(n)));
 
 // ---- nombre animé ------------------------------------------------------------------------------------------------------------
 export function useCountUp(target: number, durationMs = 700): number {
@@ -238,7 +238,7 @@ export function RingGauge({ value, label, sublabel, size = 112, warnAt = 80, dan
   const r = size / 2 - 10, c = 2 * Math.PI * r;
   const shown = useCountUp(v);
   return (
-    <View testID={testID} style={{ alignItems: 'center', gap: spacing.xs }} accessible accessibilityRole="image" accessibilityLabel={`${label} : ${v.toString().replace('.', ',')} % rempli${v > dangerAt ? ', saturation proche' : ''}.`}>
+    <View testID={testID} style={{ alignItems: 'center', gap: spacing.xs }} accessible accessibilityRole="image" accessibilityLabel={`${label} : ${decimal(v.toString())} % rempli${v > dangerAt ? ', saturation proche' : ''}.`}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={10} fill="none" />
@@ -281,12 +281,12 @@ export function FunnelBars({ steps, testID }: { steps: { key: string; label: str
   const top = Math.max(1, steps[0]?.count ?? 1);
   return (
     <View testID={testID} style={{ gap: spacing.sm }} accessible accessibilityRole="image"
-      accessibilityLabel={`Entonnoir : ${steps.map((s) => `${s.label} ${s.count}${s.rate !== null ? ` (${s.rate.toString().replace('.', ',')} %)` : ''}`).join(', ')}.`}>
+      accessibilityLabel={`Entonnoir : ${steps.map((s) => `${s.label} ${s.count}${s.rate !== null ? ` (${decimal(s.rate.toString())} %)` : ''}`).join(', ')}.`}>
       {steps.map((s, i) => (
         <View key={s.key} style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <Text variant="small">{s.label}</Text>
-            <Text variant="small" style={{ fontWeight: '700' }}>{`${s.count}${s.rate !== null ? ` · ${s.rate.toString().replace('.', ',')} %` : ''}`}</Text>
+            <Text variant="small" style={{ fontWeight: '700' }}>{`${s.count}${s.rate !== null ? ` · ${decimal(s.rate.toString())} %` : ''}`}</Text>
           </View>
           <View style={{ height: 12, borderRadius: 6, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
             <View style={{ width: `${Math.max(2, (s.count / top) * 100)}%`, height: 12, borderRadius: 6, backgroundColor: chartPalette[0], opacity: 1 - i * 0.14 }} />

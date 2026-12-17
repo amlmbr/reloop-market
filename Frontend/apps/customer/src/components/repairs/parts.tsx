@@ -9,7 +9,7 @@ import Animated, { FadeIn, FadeOut, LinearTransition, ZoomIn, useReducedMotion }
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { motion, radii, spacing, typography } from '@reloop/design-tokens';
-import { ProductArt, Text } from '@reloop/ui';
+import { ProductArt, Text, t } from '@reloop/ui';
 import { jade } from './theme';
 import { STEPS, type Category, type Step } from '../../services/repairsRules';
 
@@ -136,7 +136,7 @@ export function Chip({ label, onRemove, testID }: { label: string; onRemove: () 
   const [focus, setFocus] = useState(false);
   return (
     <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.fast)} exiting={reduce ? undefined : FadeOut.duration(motion.fast)} layout={reduce ? undefined : LinearTransition.duration(motion.fast)}>
-      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={`Retirer ${label}`} onPress={onRemove} onFocus={() => setFocus(isKeyboardFocus())} onBlur={() => setFocus(false)}
+      <Pressable testID={testID} accessibilityRole="button" accessibilityLabel={t(`Retirer ${label}`)} onPress={onRemove} onFocus={() => setFocus(isKeyboardFocus())} onBlur={() => setFocus(false)}
         style={[{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: jade.jadeSoft, borderWidth: 1, borderColor: '#BFD9CA' }, css({ cursor: 'pointer' }), focus ? ring : null]}>
         <Text style={{ color: jade.jadeDark, fontWeight: typography.weight.medium }}>{label}</Text>
         <Ionicons name="close" size={16} color={jade.jadeDark} />
@@ -150,7 +150,7 @@ export function StepNav({ step, canGo, onGo }: { step: Step; canGo: (s: Step) =>
   const { width } = useWindowDimensions();
   const narrow = width < 560;
   return (
-    <View role="navigation" accessibilityLabel="Étapes de la demande" testID="rf-steps" style={{ flexDirection: 'row', alignItems: narrow ? 'flex-start' : 'center', gap: spacing.sm }}>
+    <View role="navigation" accessibilityLabel={t('Étapes de la demande')} testID="rf-steps" style={{ flexDirection: 'row', alignItems: narrow ? 'flex-start' : 'center', gap: spacing.sm }}>
       {STEPS.map(({ step: n, label }, i) => {
         const done = n < step; const current = n === step; const reachable = !current && canGo(n);
         const state = current ? 'étape en cours' : done ? 'terminée' : 'à venir';

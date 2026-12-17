@@ -3,8 +3,8 @@ import React, { useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { ApiError, describeError } from '@reloop/api-client';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
-import { AreaChart, Badge, Button, Card, ChartCard, CountUp, DeltaPill, Donut, EmptyState, ErrorState, FunnelBars, Heatmap, LoadingList, Notice, RingGauge, Sparkline, Text, Unavailable, chartPalette, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
-import { colors, motion, orderStatus, radii, spacing } from '@reloop/design-tokens';
+import { AreaChart, Badge, Button, Card, ChartCard, CountUp, DeltaPill, Donut, EmptyState, ErrorState, FunnelBars, Heatmap, LoadingList, Notice, RingGauge, Sparkline, Text, Unavailable, chartPalette, formatDateTime, formatMoney, useBreakpoint, t } from '@reloop/ui';
+import { colors, motion, orderStatus, radii, spacing, decimal } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { router } from 'expo-router';
 import { PAID_STATUSES, useAllStock, useAllowed, useLiveAlerts, useMatchedRepairs, useOrdersInPeriod, usePipelineStatus, useRepairsOverview, useWarehouses } from '../services/queries';
@@ -145,7 +145,7 @@ export function Dashboard() {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, alignItems: 'stretch' }}>
             <Arrive index={4} style={{ flexGrow: 3, flexBasis: 480, maxWidth: '100%' }}>
               <ChartCard title={`Évolution des commandes ${hourly ? 'par heure' : 'par jour'}`} subtitle="Europe/Paris — touchez ou survolez un point pour le détail" style={{ flex: 1 }}
-                right={canOrders ? <View style={{ flexDirection: 'row', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Grandeur affichée">
+                right={canOrders ? <View style={{ flexDirection: 'row', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Grandeur affichée')}>
                   <Button testID="metric-orders" label="Commandes" variant={metric === 'orders' ? 'primary' : 'secondary'} onPress={() => setMetric('orders')} style={{ minHeight: 40 }} />
                   <Button testID="metric-revenue" label="Chiffre d'affaires" variant={metric === 'revenue' ? 'primary' : 'secondary'} onPress={() => setMetric('revenue')} style={{ minHeight: 40 }} />
                 </View> : undefined}>
@@ -186,7 +186,7 @@ export function Dashboard() {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
                 <KpiCard id="average" label="Panier moyen" value={cur.average} display={eur} change={cur.average !== null && prev.average !== null ? delta(cur.average, prev.average) : null} color={chartPalette[2]}
                   definition="CA payé ÷ nombre de commandes payées (— si aucune)." />
-                {canStock ? <KpiCard id="stockout" label="Taux de rupture" value={stockoutRate} display={(n) => `${n.toFixed(1).replace('.', ',')} %`} color={chartPalette[3]}
+                {canStock ? <KpiCard id="stockout" label="Taux de rupture" value={stockoutRate} display={(n) => `${decimal(n.toFixed(1))} %`} color={chartPalette[3]}
                   definition={`Références dont le disponible total (physique − réservé) est nul, sur ${byProduct.size} références en stock.`} /> : null}
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md, alignItems: 'stretch' }}>
@@ -230,7 +230,7 @@ export function Dashboard() {
             <Card testID="alerts" style={{ flexGrow: 1, flexBasis: 380, maxWidth: '100%', gap: spacing.sm, padding: spacing.lg }}>
               <Text variant="heading">Alertes</Text>
               {!canWh ? <NoRight what="Les entrepôts sont réservés aux rôles administrateur, analyste et logistique." /> : warehouses.isLoading ? <LoadingList rows={1} /> : saturated.length === 0 ? <Text muted>Aucun entrepôt au-dessus de 90 %.</Text> : saturated.map((w) => (
-                <Notice key={w.id} tone="warning" testID={`alert-saturation-${w.code}`}>{`${w.name} : ${w.fill_rate_pct.toString().replace('.', ',')} % rempli (seuil 90 %).`}</Notice>
+                <Notice key={w.id} tone="warning" testID={`alert-saturation-${w.code}`}>{`${w.name} : ${decimal(w.fill_rate_pct.toString())} % rempli (seuil 90 %).`}</Notice>
               ))}
               <View style={{ gap: spacing.sm }} testID="live-alerts">
                 <Text variant="small" muted>Alertes en direct (pipeline Kafka → Spark)</Text>

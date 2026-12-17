@@ -9,7 +9,8 @@ import java.time.OffsetDateTime;
 
 /** Client commercial (entreprise de réparation). */
 public record CustomerResponse(long id, String companyName, String contactName, String email, String phone, String addressLine1,
-                           String postalCode, String city, String countryCode, boolean linkedAccount, OffsetDateTime createdAt) implements Linked {
+                           String postalCode, String city, String countryCode, boolean linkedAccount, OffsetDateTime createdAt,
+                           String customerType) implements Linked {
     @Override
     public Map<String, Link> links() {
         Map<String, Link> links = new LinkedHashMap<>();

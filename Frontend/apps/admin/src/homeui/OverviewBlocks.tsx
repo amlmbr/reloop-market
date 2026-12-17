@@ -8,8 +8,8 @@ import { Pressable, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import Animated, { FadeInDown, useReducedMotion } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Badge, Button, Card, CountUp, DeltaPill, RepairStatusBadge, Skeleton, Text, formatDateTime } from '@reloop/ui';
-import { categoryLabel, colors, motion, radii, spacing, typography } from '@reloop/design-tokens';
+import { Badge, Button, Card, CountUp, DeltaPill, RepairStatusBadge, Skeleton, Text, formatDateTime, t } from '@reloop/ui';
+import { categoryLabel, colors, motion, radii, spacing, typography, displayLocale } from '@reloop/design-tokens';
 import { PERIODS, shortId, type BlockState, type RepairLite, type TodoItem, type TodoSource } from '../services/overview';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -24,7 +24,7 @@ export function Arrive({ index = 0, children, style, testID }: { index?: number;
 /** Squelette affiché avant le premier chargement : même emprise que les cartes pour que rien ne saute à l'arrivée. */
 export function OverviewSkeleton() {
   return (
-    <View testID="overview-loading" accessibilityRole="progressbar" accessibilityLabel="Chargement de la vue d'ensemble" style={{ gap: spacing.md }}>
+    <View testID="overview-loading" accessibilityRole="progressbar" accessibilityLabel={t("Chargement de la vue d'ensemble")} style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
         {[0, 1, 2, 3].map((i) => <Card key={i} style={{ flexGrow: 1, flexBasis: 230, minHeight: 112, gap: spacing.sm }}><Skeleton width="50%" height={14} /><Skeleton width="35%" height={30} /><Skeleton height={10} /></Card>)}
       </View>
@@ -39,7 +39,7 @@ export function OverviewSkeleton() {
 // ---- période -------------------------------------------------------------------------------------------------------------------
 export function PeriodSwitch({ hours, onChange, fill }: { hours: number; onChange: (h: number) => void; fill?: boolean }) {
   return (
-    <View accessibilityRole="toolbar" accessibilityLabel="Période" testID="period-switch"
+    <View accessibilityRole="toolbar" accessibilityLabel={t('Période')} testID="period-switch"
       style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.xs, alignSelf: fill ? 'stretch' : 'flex-start' }}>
       <View style={{ paddingHorizontal: fill ? spacing.xs : spacing.sm }}><Ionicons name="calendar-outline" size={18} color={colors.inkMuted} /></View>
       {PERIODS.map((p) => <Button key={p.h} testID={`period-${p.h}`} label={p.label} variant={hours === p.h ? 'primary' : 'ghost'} onPress={() => onChange(p.h)} style={{ minHeight: 40, paddingHorizontal: fill ? spacing.xs : spacing.md, flex: fill ? 1 : undefined }} />)}
@@ -54,12 +54,12 @@ export function PeriodSwitch({ hours, onChange, fill }: { hours: number; onChang
 export function FreshnessBar({ readAt, periodText, refreshing, partial, compact }: { readAt?: string; periodText: string; refreshing: boolean; partial?: boolean; compact?: boolean }) {
   const [open, setOpen] = React.useState(false);
   const full = `Fraîcheur : lu dans les API ${readAt ? `le ${formatDateTime(readAt)}` : '…'} · période ${periodText} (Europe/Paris) · actualisation automatique toutes les 30 s. Alertes en direct et pipeline : projections du traitement temps réel, toutes les 10 s.${partial ? ' Données PARTIELLES : la limite de lecture est atteinte, les totaux sont des minorants.' : ''}`;
-  const time = readAt ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(readAt)) : '…';
+  const time = readAt ? new Intl.DateTimeFormat(displayLocale(), { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit' }).format(new Date(readAt)) : '…';
   return (
     <View testID="freshness" style={{ gap: 2 }}>
       {compact ? (
         <>
-          <Pressable testID="freshness-toggle" accessibilityRole="button" accessibilityLabel={`Fraîcheur : lu à ${time}. ${open ? 'Masquer' : 'Afficher'} le détail`} aria-expanded={open} onPress={() => setOpen((o) => !o)}
+          <Pressable testID="freshness-toggle" accessibilityRole="button" accessibilityLabel={t(`Fraîcheur : lu à ${time}. ${open ? 'Masquer' : 'Afficher'} le détail`)} aria-expanded={open} onPress={() => setOpen((o) => !o)}
             style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 36 }}>
             <Text variant="caption" muted>Fraîcheur : lu à {time} · Europe/Paris{partial ? ' · PARTIEL' : ''}</Text>
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.inkMuted} />
@@ -117,7 +117,7 @@ export function KpiTile(k: KpiProps) {
   );
   const style = { flex: 1, padding: spacing.lg } as const;   // la largeur (flexBasis) est portée par l'enveloppe `Arrive` ; ici la carte remplit simplement son enveloppe
   return k.href && k.state !== 'unavailable' && k.state !== 'denied'
-    ? <Card testID={`kpi-${k.id}`} accessibilityLabel={`${k.label} : ouvrir la vue filtrée`} onPress={() => go(k.href!)} style={style}>{body}</Card>
+    ? <Card testID={`kpi-${k.id}`} accessibilityLabel={t(`${k.label} : ouvrir la vue filtrée`)} onPress={() => go(k.href!)} style={style}>{body}</Card>
     : <Card testID={`kpi-${k.id}`} style={style}>{body}</Card>;
 }
 
@@ -133,17 +133,17 @@ export function TodoCard({ items, unavailable, loading, onRetry }: { items: Todo
     <Card testID="todo" style={{ flex: 1, gap: spacing.sm, padding: spacing.lg }}>
       <Text variant="heading" style={{ fontSize: typography.size.xl }}>À traiter</Text>
       {loading ? <><Skeleton height={60} /><Skeleton height={60} /></> : null}
-      {items.map((t) => {
-        const c = toneIcon[t.tone];
+      {items.map((item) => {
+        const c = toneIcon[item.tone];
         return (
-          <Pressable key={t.id} testID={`todo-item-${t.id}`} accessibilityRole="link" accessibilityLabel={`${t.title}. ${t.detail}. Ouvrir la vue filtrée.`} onPress={() => go(t.href)}
+          <Pressable key={item.id} testID={`todo-item-${item.id}`} accessibilityRole="link" accessibilityLabel={t(`${item.title}. ${item.detail}. Ouvrir la vue filtrée.`)} onPress={() => go(item.href)}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.accentSoft : colors.surface })}>
             <View style={{ width: 42, height: 42, borderRadius: radii.md, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' }}><Ionicons name={c.icon} size={22} color={c.fg} /></View>
             <View style={{ flex: 1, gap: 1 }}>
-              <Text style={{ fontWeight: typography.weight.bold }}>{t.title}</Text>
-              <Text variant="caption" muted>{t.detail}</Text>
+              <Text style={{ fontWeight: typography.weight.bold }}>{item.title}</Text>
+              <Text variant="caption" muted>{item.detail}</Text>
             </View>
-            <View style={{ backgroundColor: c.bg, borderRadius: radii.pill, paddingHorizontal: spacing.sm + 2, paddingVertical: 3 }}><Text variant="caption" style={{ color: c.fg, fontWeight: typography.weight.bold }}>{t.tag}</Text></View>
+            <View style={{ backgroundColor: c.bg, borderRadius: radii.pill, paddingHorizontal: spacing.sm + 2, paddingVertical: 3 }}><Text variant="caption" style={{ color: c.fg, fontWeight: typography.weight.bold }}>{item.tag}</Text></View>
             <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
           </Pressable>
         );
@@ -198,7 +198,7 @@ export function RecentRepairsCard({ state, items, totalAll, periodLong, widenabl
               const piecesText = parts.length ? `${categoryLabel[parts[0]] ?? parts[0]}${parts.length > 1 ? ` +${parts.length - 1}` : ''}` : 'Toutes catégories';
               const when = formatDateTime(r.updated_at ?? r.created_at);
               return (
-                <Pressable key={r.id} testID={`recent-row-${r.id}`} accessibilityRole="link" accessibilityLabel={`Dossier ${shortId(r.id)}, ${r.equipment_model}, ${piecesText}. Ouvrir.`} onPress={() => go({ pathname: '/repairs', params: { open: r.id } })}
+                <Pressable key={r.id} testID={`recent-row-${r.id}`} accessibilityRole="link" accessibilityLabel={t(`Dossier ${shortId(r.id)}, ${r.equipment_model}, ${piecesText}. Ouvrir.`)} onPress={() => go({ pathname: '/repairs', params: { open: r.id } })}
                   style={({ pressed }) => ({ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start', gap: wide ? 0 : 2, paddingVertical: spacing.md, borderBottomWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.accentSoft : 'transparent' })}>
                   <Text style={{ flex: wide ? 1.1 : undefined, color: colors.accentStrong, fontWeight: typography.weight.bold }}>{shortId(r.id)}</Text>
                   <Text style={{ flex: wide ? 1.6 : undefined }}>{r.equipment_model}</Text>

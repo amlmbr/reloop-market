@@ -8,7 +8,7 @@ import { Platform, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError, type Receipt, type ReceiptLine, type ReceiptPolicy } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
@@ -188,6 +188,7 @@ function Policy({ canEdit }: { canEdit: boolean }) {
 }
 
 export default function ReceiptsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const canRead = useAllowed('receipts.read');
   const canWrite = useAllowed('receipts.write');
   const canPolicy = useAllowed('receipts.policy');

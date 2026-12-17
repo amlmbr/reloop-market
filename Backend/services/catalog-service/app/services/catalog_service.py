@@ -18,6 +18,10 @@ def now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+# Tris proposés (les mêmes que l'énumération GraphQL ProductSort).
+SORT_NAMES = ("NAME_ASC", "NAME_DESC", "PRICE_ASC", "PRICE_DESC", "UPDATED_DESC", "SKU_ASC")
+
+
 class CatalogService:
     def __init__(self, repo: CatalogRepository, checker: ReferenceChecker | None, referentials: Referentials | None = None):
         self.repo = repo

@@ -101,8 +101,9 @@ def test_security_rules_of_the_configuration():
 def test_the_paths_open_without_a_token_are_exactly_the_public_ones_of_the_contract():
     login = re.search(r"location ~ (\^/v1/auth/\S+) \{", SERVER).group(1)
     image = re.search(r'location ~ "(\^/v1/catalog/images/\S+)" \{', SERVER).group(1)             # lecture d'une photographie de produit (ADR-038)
-    concrete = lambda p: p.replace("{image_id}", "0" * 32)
-    opened = {p for p in SPEC["paths"] if re.search(login, p) or re.search(image, concrete(p))}
+    catalog = re.search(r'location ~ "(\^/v1/catalog/public/\S+)" \{', SERVER).group(1)          # catalogue publié sans connexion (ADR-041)
+    concrete = lambda p: p.replace("{image_id}", "0" * 32).replace("{product_id}", "1")
+    opened = {p for p in SPEC["paths"] if re.search(login, p) or re.search(image, concrete(p)) or re.search(catalog, concrete(p))}
     declared = {p for p, v in SPEC["paths"].items() for o in v.values() if isinstance(o, dict) and o.get("x-public")}
     assert opened == declared, "les emplacements publics de NGINX et les routes x-public du contrat doivent être les mêmes"
     block = SERVER.split(f"location ~ {login} {{", 1)[1].split("location ", 1)[0]
@@ -110,6 +111,11 @@ def test_the_paths_open_without_a_token_are_exactly_the_public_ones_of_the_contr
     photo = SERVER.split(f'location ~ "{image}" {{', 1)[1].split("\n    }\n", 1)[0]
     assert "limit_req zone=reloop_ip" in photo and "$request_method !~ ^(GET|HEAD)$" in photo and "return 405" in photo, "lecture publique : GET et HEAD seulement, limitée par adresse"
     assert "auth_request" not in photo and "client_max_body_size" not in photo
+    public = SERVER.split(f'location ~ "{catalog}" {{', 1)[1].split("\n    }\n", 1)[0]
+    assert "limit_req zone=reloop_ip" in public and "$request_method !~ ^(GET|HEAD|OPTIONS)$" in public and "return 405" in public, "catalogue public : lecture seule, limitée par adresse"
+    assert "auth_request" not in public and "client_max_body_size" not in public
+    for private in ("/v1/catalog/public", "/v1/catalog/public/products/1/images", "/v1/catalog/graphql", "/v1/catalog/library", "/v1/catalog/public/products/abc"):
+        assert not re.search(catalog, private), private
     upload = SERVER.split('location ~ "^/v1/catalog/(products/[0-9]+/images|library)$" {', 1)[1].split("\n    }\n", 1)[0]
     assert "auth-gate.conf" in upload and "client_max_body_size 6m;" in upload, "l'envoi exige un jeton ; la taille relevée ne concerne que ce chemin"
     assert "@routed_upload" in upload and "@routed;" not in upload, "l'envoi passe par la copie à 6 Mo, jamais par @routed"

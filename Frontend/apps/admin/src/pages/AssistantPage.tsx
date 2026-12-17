@@ -6,8 +6,8 @@ import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, ErrorState, LoadingList, Notice, Text, TextField } from '@reloop/ui';
-import { colors, spacing } from '@reloop/design-tokens';
+import { Badge, Button, Card, ErrorState, LoadingList, Notice, Text, TextField, useLang } from '@reloop/ui';
+import { colors, spacing, displayLocale } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
 import { useAllowed } from '../services/queries';
@@ -57,7 +57,7 @@ function ProviderStatus() {
 
 function SourceLine({ s }: { s: Record<string, unknown> }) {
   const doc = s.document_id ? `${String(s.document_id)} v${String(s.version ?? '?')}${s.section ? ` — ${String(s.section)}` : ''}` : null;
-  const api = s.api ? `${String(s.api)}${s.fetched_at ? ` · ${new Date(String(s.fetched_at)).toLocaleTimeString('fr-FR')}` : ''}` : null;
+  const api = s.api ? `${String(s.api)}${s.fetched_at ? ` · ${new Date(String(s.fetched_at)).toLocaleTimeString(displayLocale())}` : ''}` : null;
   if (!doc && !api) return null;
   return <Text variant="caption" muted testID={doc ? 'source-document' : 'source-api'}>• {doc ?? api}</Text>;
 }
@@ -116,6 +116,7 @@ function Bubble({ m }: { m: ChatMessage }) {
 }
 
 export default function AssistantPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const allowed = useAllowed('assistant.use');
   const chat = useChat();

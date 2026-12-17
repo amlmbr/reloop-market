@@ -2,7 +2,7 @@
 import React from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, EmptyState, ErrorState, LoadingList, Notice, Screen, Text, useBreakpoint } from '@reloop/ui';
+import { Button, EmptyState, ErrorState, LoadingList, Notice, Screen, Text, useBreakpoint, useLang } from '@reloop/ui';
 import { spacing } from '@reloop/design-tokens';
 import { ApiError, describeError } from '@reloop/api-client';
 import { useAuth } from '@reloop/auth';
@@ -13,6 +13,7 @@ import { SignInGate } from '../components/Common';
 
 /** Liste des favoris : les produits sont relus à l'API (nom, prix et disponibilité actuels) ; un produit retiré du catalogue est signalé, pas silencieusement perdu. */
 export default function Favorites() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { status } = useAuth();
   const bp = useBreakpoint();
   const { ids, ready, toggle } = useFavorites();

@@ -37,7 +37,7 @@ export async function login(page: Page, user = 'customer.a', tab = 'tab-account'
   await page.locator('#username').fill(user);
   await page.locator('#password').fill(password);
   await page.locator('#kc-login').click();
-  await expect(page.getByTestId('home-catalog')).toBeVisible(); // retour dans l'app, connecté
+  await expect(page.getByTestId('dashboard')).toBeVisible(); // retour dans l'app, connecté : « Mon espace »
   await clickTab(page, tab);
   await expect(page.getByTestId(marker)).toContainText(user);
 }

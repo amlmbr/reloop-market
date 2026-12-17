@@ -22,7 +22,7 @@ function toTokens(r: AuthSession.TokenResponse): Tokens {
   return { accessToken: r.accessToken, refreshToken: r.refreshToken ?? undefined, idToken: r.idToken ?? undefined, expiresAt: Date.now() + (r.expiresIn ?? 300) * 1000 };
 }
 
-export async function start(opts: { silent?: boolean; returnTo?: string } = {}): Promise<'redirected'> {
+export async function start(opts: { silent?: boolean; returnTo?: string; register?: boolean } = {}): Promise<'redirected'> {
   const d = await discovery();
   const req = new AuthSession.AuthRequest({
     clientId: config.clientIdWeb, redirectUri: redirectUri(), scopes: ['openid'],
@@ -30,7 +30,8 @@ export async function start(opts: { silent?: boolean; returnTo?: string } = {}):
   });
   const url = await req.makeAuthUrlAsync(d); // génère state, code_verifier et code_challenge (S256)
   sessionStorage.setItem(KEY, JSON.stringify({ verifier: req.codeVerifier, state: req.state, returnTo: safeReturnTo(opts.returnTo), silent: !!opts.silent }));
-  window.location.assign(url);
+  // Inscription : page d'inscription de Keycloak (mêmes paramètres PKCE) ; le mot de passe est saisi chez Keycloak, jamais dans ReLoop.
+  window.location.assign(opts.register ? url.replace('/protocol/openid-connect/auth?', '/protocol/openid-connect/registrations?') : url);
   return 'redirected';
 }
 

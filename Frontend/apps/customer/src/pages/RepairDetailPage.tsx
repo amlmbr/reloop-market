@@ -6,7 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Screen, Text, formatDateTime, formatMoney, useLang } from '@reloop/ui';
 import { categoryLabel, repairStatus, spacing, typography } from '@reloop/design-tokens';
 import { serif } from '../components/repairs/parts';
 import { jade } from '../components/repairs/theme';
@@ -75,6 +75,7 @@ function PartsScope({ r }: { r: { status: string; category?: string | null; addi
 }
 
 export default function RepairPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { id } = useLocalSearchParams<{ id: string }>();
   const { status } = useAuth();
   const api = useApi();

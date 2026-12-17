@@ -35,6 +35,8 @@ export function ProductImage({ product, size = 96 }: { product: Pick<Product, 'c
 
 /** undefined = lecture en cours ; null = le Stock n'a pas répondu (jamais présenté comme une rupture). */
 export function AvailabilityBadge({ availability, testPrefix = 'availability' }: { availability?: Availability | null; testPrefix?: string }) {
+  const { status } = useAuth();
+  if (status === 'signedOut') return <Badge testID={`${testPrefix}-guest`} label="Disponibilité après connexion" tone="neutral" />;   // le stock ne se lit qu'avec un compte
   if (availability === null) return <Badge testID={`${testPrefix}-unknown`} label="Disponibilité inconnue" tone="warning" />;
   if (!availability) return <Badge label="Disponibilité…" tone="neutral" />;
   if (availability.status === 'OUT_OF_STOCK') return <Badge testID={`${testPrefix}-out`} label="Rupture de stock" tone="danger" />;

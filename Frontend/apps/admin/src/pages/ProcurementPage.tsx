@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Sparkline, Text, TextField, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Sparkline, Text, TextField, formatMoney, useLang } from '@reloop/ui';
 import { categoryLabel, colors, spacing } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useAllowed, useDemandForecast, usePurchasePlan } from '../services/queries';
@@ -14,6 +14,7 @@ import { ProposalsPanel } from '../components/Proposals';
  * comparée à une moyenne simple. Les hypothèses et les limites sont affichées avec les résultats ; rien n'est commandé ni envoyé à un fournisseur.
  */
 export default function ProcurementPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const allowed = useAllowed('recommendations.read');
   // Liens profonds (assistant) : ?budget=2500 préremplit le budget (rien n'est calculé ni validé tant que l'utilisateur ne le demande pas) ; ?draft=<uuid> ouvre un brouillon.
   const params = useLocalSearchParams<{ budget?: string; draft?: string }>();

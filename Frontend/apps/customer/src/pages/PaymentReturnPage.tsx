@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { describeError } from '@reloop/api-client';
-import { Button, ErrorState, Notice, Screen, Text } from '@reloop/ui';
+import { Button, ErrorState, Notice, Screen, Text, useLang } from '@reloop/ui';
 import { spacing } from '@reloop/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
@@ -11,6 +11,7 @@ import { useApi } from '../api/ApiProvider';
 import { SignInGate } from '../components/Common';
 
 export default function PaymentReturn() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { order, result } = useLocalSearchParams<{ order?: string; result?: string }>();
   const { status } = useAuth();
   const api = useApi();

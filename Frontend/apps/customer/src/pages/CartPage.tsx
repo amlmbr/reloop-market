@@ -2,7 +2,7 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
-import { Badge, Button, Card, EmptyState, ProductPhoto, Screen, Text, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ProductPhoto, Screen, Text, formatMoney, useLang } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
 import { useAuth } from '@reloop/auth';
 import { useCart } from '../contexte/CartProvider';
@@ -10,6 +10,7 @@ import { useQuote, useShopProductsByIds } from '../services/queries';
 import { BoughtTogether } from '../components/Recommendations';
 
 export default function CartScreen() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { lines, estimatedTotalCents, setQuantity, remove, ready } = useCart();
   const { status } = useAuth();
   const { byId, isGone } = useShopProductsByIds(lines.map((l) => l.productId));

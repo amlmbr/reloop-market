@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime, t } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
 import type { WeeklyRevenueReportDetail } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -86,10 +86,10 @@ function ReportView({ id, isAdmin }: { id: number; isAdmin: boolean }) {
       ) : <Text variant="caption" muted testID="weekly-comparison-none">{cmp.reason}</Text>}
 
       <Text variant="heading">Encaissements nets par jour (heure de Paris)</Text>
-      <View testID="weekly-days" accessibilityLabel="Encaissements nets par jour" style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', height: 96 }}>
+      <View testID="weekly-days" accessibilityLabel={t('Encaissements nets par jour')} style={{ flexDirection: 'row', gap: spacing.xs, alignItems: 'flex-end', height: 96 }}>
         {daily.map((x, i) => (
           <View key={x.day} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
-            <View testID={`weekly-bar-${x.day}`} style={{ width: '100%', height: Math.max(2, Math.round(heights[i] * 70)), backgroundColor: x.net_cash_cents < 0 ? colors.emberStrong : colors.accent, borderRadius: 2 }} accessibilityLabel={`${frDate(x.day)} : ${euros(x.net_cash_cents)}`} />
+            <View testID={`weekly-bar-${x.day}`} style={{ width: '100%', height: Math.max(2, Math.round(heights[i] * 70)), backgroundColor: x.net_cash_cents < 0 ? colors.emberStrong : colors.accent, borderRadius: 2 }} accessibilityLabel={t(`${frDate(x.day)} : ${euros(x.net_cash_cents)}`)} />
             <Text variant="caption" muted>{x.day.slice(8)}/{x.day.slice(5, 7)}</Text>
           </View>
         ))}

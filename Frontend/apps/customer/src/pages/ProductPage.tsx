@@ -3,10 +3,10 @@ import React, { useState } from 'react';
 import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Screen, Text, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Screen, Text, formatDateTime, formatMoney, useBreakpoint, useLang } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { useReferentials } from '../services/referentials';
-import { AddToCart, AddedNotice, AvailabilityBadge, SignInGate, conditionLabel, humanAttribute } from '../components/Common';
+import { AddToCart, AddedNotice, AvailabilityBadge, conditionLabel, humanAttribute } from '../components/Common';
 import { FavoriteButton, ProductCard, ProductGallery, STICKY_BAR_SPACE, StickyPurchaseBar } from '../components/CatalogUi';
 import { useAuth } from '@reloop/auth';
 import { useShopProduct } from '../services/queries';
@@ -14,16 +14,17 @@ import { AskAssistantButton } from '../components/AssistantPanel';
 import { BoughtTogether } from '../components/Recommendations';
 
 export default function ProductPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { id, qty } = useLocalSearchParams<{ id: string; qty?: string }>();
   const productId = Number(id);
-  const { status } = useAuth();
+  const { status, signIn } = useAuth();
+  const guest = status === 'signedOut';
   const bp = useBreakpoint();
   const { categoryName, sectorName } = useReferentials();
   const q = useShopProduct(productId);
   const [quantity, setQuantity] = useState(() => { const n = Number(qty); return Number.isInteger(n) && n >= 1 && n <= 99 ? n : 1; });   // quantité préremplie par l'assistant : le client confirme lui-même l'ajout
   const [added, setAdded] = useState<number | null>(null);
 
-  if (status !== 'signedIn') return <Screen><SignInGate what="La fiche détaillée est réservée aux professionnels connectés." /></Screen>;
   if (q.isLoading) return <Screen><LoadingList rows={2} /></Screen>;
   if (q.isError) return <Screen><ErrorState testID="product-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} /></Screen>;
   const p = q.data;
@@ -59,13 +60,20 @@ export default function ProductPage() {
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
         {p.condition ? <Badge label={conditionLabel[p.condition] ?? p.condition} tone="info" /> : null}
         <AvailabilityBadge availability={a} />
+        {p.isSynthetic ? <Badge testID="product-demo" label="Donnée de démonstration" tone="neutral" /> : null}
       </View>
       <Text variant="display" style={{ color: colors.accentStrong, fontVariant: ['tabular-nums'] }} testID="product-price">{price}</Text>
       <Text variant="caption" muted>Prix hors frais de livraison. Le total définitif est calculé par le serveur à la commande ; ajouter au panier ne réserve pas le stock.</Text>
       {quantityRow}
       {phone ? null : <AddToCart product={p} quantity={quantity} disabled={outOfStock} />}
+      {guest ? (
+        <View testID="product-guest" style={{ gap: spacing.xs }}>
+          <Text variant="small" muted>La disponibilité, la commande et le suivi demandent un compte. Votre panier est conservé sur cet appareil.</Text>
+          <Button testID="product-signin" label="Se connecter" variant="secondary" onPress={() => void signIn(`/product/${p.productId}`)} />
+        </View>
+      ) : null}
       {outOfStock ? <Text variant="small" style={{ color: '#7F1D1D' }}>Cette référence est en rupture : elle ne peut pas être ajoutée au panier.</Text> : null}
-      <Button testID="product-repair" label="Préparer une demande de réparation" variant="secondary" accessibilityLabel={`Préparer une demande de réparation pour ${p.name}`} onPress={() => router.push('/repairs')} />
+      {guest ? null : <Button testID="product-repair" label="Préparer une demande de réparation" variant="secondary" accessibilityLabel={`Préparer une demande de réparation pour ${p.name}`} onPress={() => router.push('/repairs')} />}
     </View>
   );
 

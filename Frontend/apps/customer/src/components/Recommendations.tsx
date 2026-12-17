@@ -7,7 +7,7 @@ import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, ErrorState, LoadingList, Text, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, ErrorState, LoadingList, Text, formatMoney, t } from '@reloop/ui';
 import { spacing } from '@reloop/design-tokens';
 import { useAuth } from '@reloop/auth';
 import { useApi } from '../api/ApiProvider';
@@ -29,7 +29,7 @@ export function WorkshopRail({ enabled, equipmentModel }: { enabled: boolean; eq
       ) : (
         <View style={{ gap: spacing.sm }}>
           {q.data?.items.map((i) => (
-            <Card key={i.product_id} testID="rail-item" accessibilityLabel={`${i.name}`} onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(i.product_id) } })} style={{ gap: spacing.xs }}>
+            <Card key={i.product_id} testID="rail-item" accessibilityLabel={t(`${i.name}`)} onPress={() => router.push({ pathname: '/product/[id]', params: { id: String(i.product_id) } })} style={{ gap: spacing.xs }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                 <Text variant="heading" style={{ flexShrink: 1 }}>{i.name}</Text>
                 <Text style={{ fontVariant: ['tabular-nums'] }}>{formatMoney(i.price_cents ?? 0)}</Text>

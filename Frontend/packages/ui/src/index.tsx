@@ -11,16 +11,17 @@ import {
 import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { isKeyboardFocus } from './focus';
+import { localeTag, t, translateNode, useLang } from './i18n';
 import { borders, colors, lightColors, layout, motion, orderStatus, repairStatus, unitStatus, radii, shadows, spacing, status as statusColors, typography, type StatusTone } from '@reloop/design-tokens';
 
 // ---- formatage ------------------------------------------------------------------------------------------------------
 /** Montants en centimes entiers -> « 1 234,50 € ». Aucune arithmétique flottante sur les montants. */
 export function formatMoney(cents: number, currency = 'EUR'): string {
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency }).format(cents / 100);
+  return new Intl.NumberFormat(localeTag(), { style: 'currency', currency }).format(cents / 100);
 }
 /** Dates stockées en UTC, affichées en Europe/Paris. */
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  return new Intl.DateTimeFormat(localeTag(), { timeZone: 'Europe/Paris', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
 
 // ---- texte ----------------------------------------------------------------------------------------------------------------
@@ -36,9 +37,11 @@ const variants: Record<Variant, TextStyle> = {
 
 export function Text({ variant = 'body', muted, style, children, ...rest }: { variant?: Variant; muted?: boolean; style?: StyleProp<TextStyle>; children?: React.ReactNode } & Omit<React.ComponentProps<typeof RNText>, 'style'>) {
   const heading = variant === 'display' || variant === 'title' || variant === 'heading';
+  const lang = useLang();
   return (
-    <RNText accessibilityRole={heading ? 'header' : undefined} {...rest} style={[{ color: muted ? colors.inkMuted : colors.ink }, variants[variant], style]}>
-      {children}
+    <RNText accessibilityRole={heading ? 'header' : undefined} {...rest} {...(rest.accessibilityLabel ? { accessibilityLabel: t(rest.accessibilityLabel, lang) } : null)}
+      style={[{ color: muted ? colors.inkMuted : colors.ink }, variants[variant], style]}>
+      {translateNode(children, lang)}
     </RNText>
   );
 }
@@ -52,6 +55,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
   const [focused, setFocused] = React.useState(false);
   const [hovered, setHovered] = React.useState(false);
   const reduce = useReducedMotion();
+  const lang = useLang();
   const inactive = disabled || loading;
   // Désactivé : couleurs dédiées (texte ≥ 4,5:1 sur son fond), pas une simple baisse d'opacité qui rendrait le libellé illisible.
   const solid = variant === 'primary' || variant === 'danger' || variant === 'highlight';
@@ -62,7 +66,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityLabel={t(accessibilityLabel ?? label, lang)}
       // react-native-web 0.21 ignore accessibilityState : les états sont exposés par les attributs aria-*.
       aria-busy={!!loading}
       aria-disabled={!!inactive}
@@ -78,7 +82,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
         focused && focusRing, style]}
     >
       {loading ? <ActivityIndicator color={fg} size="small" /> : null}
-      <RNText style={{ color: fg, fontSize: typography.size.md, fontWeight: typography.weight.bold }}>{label}</RNText>
+      <RNText style={{ color: fg, fontSize: typography.size.md, fontWeight: typography.weight.bold }}>{t(label, lang)}</RNText>
     </Pressable>
   );
 }
@@ -103,9 +107,10 @@ export function Card({ children, style, onPress, accessibilityLabel, testID }: {
 /** Le sens n'est jamais porté par la couleur seule : le libellé texte est toujours présent. */
 export function Badge({ label, tone = 'neutral', testID }: { label: string; tone?: StatusTone; testID?: string }) {
   const c = statusColors[tone];
+  const lang = useLang();
   return (
-    <View testID={testID} style={[styles.badge, { backgroundColor: c.bg }]} accessible accessibilityLabel={`Statut : ${label}`}>
-      <RNText style={{ color: c.fg, fontSize: typography.size.xs, fontWeight: typography.weight.bold }}>{label}</RNText>
+    <View testID={testID} style={[styles.badge, { backgroundColor: c.bg }]} accessible accessibilityLabel={t(`Statut : ${t(label, lang)}`, lang)}>
+      <RNText style={{ color: c.fg, fontSize: typography.size.xs, fontWeight: typography.weight.bold }}>{t(label, lang)}</RNText>
     </View>
   );
 }
@@ -161,21 +166,21 @@ export function ProposalCard({ p, canDecide, busy, onAccept, onReject }: { p: Pr
         <Text testID={`proposal-price-${p.rank}`} style={{ fontFamily: serifFamily, fontWeight: typography.weight.bold, fontSize: typography.size.xxl, color: colors.accentStrong, fontVariant: ['tabular-nums'] }}>{formatMoney(p.price_cents)}</Text>
       </View>
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' }}>
-        <View testID={`proposal-compat-${p.rank}`} accessible accessibilityLabel={exact ? 'Compatibilité vérifiée' : 'Compatibilité documentée, non validée'}
+        <View testID={`proposal-compat-${p.rank}`} accessible accessibilityLabel={t(exact ? 'Compatibilité vérifiée' : 'Compatibilité documentée, non validée')}
           style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs + 2, backgroundColor: compat.bg, borderRadius: radii.pill, paddingHorizontal: spacing.md, paddingVertical: spacing.xs + 2 }}>
           <Ionicons name={exact ? 'shield-checkmark' : 'alert-circle-outline'} size={16} color={compat.fg} />
-          <RNText style={{ color: compat.fg, fontWeight: typography.weight.bold, fontSize: typography.size.sm }}>{exact ? 'Compatibilité vérifiée' : 'Compatibilité documentée, non validée'}</RNText>
+          <RNText style={{ color: compat.fg, fontWeight: typography.weight.bold, fontSize: typography.size.sm }}>{t(exact ? 'Compatibilité vérifiée' : 'Compatibilité documentée, non validée')}</RNText>
         </View>
         <Badge label={`Exemplaire contrôlé · ${GRADE_TEXT[p.grade] ?? `Grade ${p.grade}`}`} tone="neutral" testID={`proposal-grade-${p.rank}`} />
         <Badge label={`Score ${p.score}/100`} tone="info" testID={`proposal-score-${p.rank}`} />
         <Badge label={statusLabel} tone={tone} testID={`proposal-status-${p.rank}`} />
       </View>
 
-      <Pressable testID={`proposal-why-${p.rank}`} accessibilityRole="button" accessibilityLabel="Pourquoi cette pièce ?" aria-expanded={why} onPress={() => setWhy((w) => !w)}
+      <Pressable testID={`proposal-why-${p.rank}`} accessibilityRole="button" accessibilityLabel={t('Pourquoi cette pièce ?')} aria-expanded={why} onPress={() => setWhy((w) => !w)}
         onFocus={() => setFocused(isKeyboardFocus())} onBlur={() => setFocused(false)}
         style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: layout.touchTarget, alignSelf: 'flex-start' }, focused && focusRing]}>
         <Ionicons name={why ? 'chevron-up' : 'chevron-down'} size={18} color={colors.accentStrong} />
-        <RNText style={{ color: colors.accentStrong, fontWeight: typography.weight.bold, fontSize: typography.size.md }}>Pourquoi cette pièce ?</RNText>
+        <RNText style={{ color: colors.accentStrong, fontWeight: typography.weight.bold, fontSize: typography.size.md }}>{t('Pourquoi cette pièce ?')}</RNText>
       </Pressable>
       {why ? (
         <Animated.View entering={reduce ? undefined : FadeIn.duration(motion.panel)} testID={`proposal-explanation-${p.rank}`} style={{ gap: 2, backgroundColor: colors.bg, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md }}>
@@ -202,10 +207,11 @@ export function ProposalCard({ p, canDecide, busy, onAccept, onReject }: { p: Pr
 
 export function TextField({ label, error, style, ...rest }: { label: string; error?: string; style?: StyleProp<ViewStyle> } & TextInputProps) {
   const [focused, setFocused] = React.useState(false);
+  const lang = useLang();
   return (
     <View style={[{ gap: spacing.xs }, style]}>
       <Text variant="small" style={{ fontWeight: typography.weight.medium }}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={colors.inkMuted} {...rest} onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }} onBlur={(e) => { setFocused(false); rest.onBlur?.(e); }}
+      <TextInput accessibilityLabel={t(label, lang)} placeholderTextColor={colors.inkMuted} {...rest} {...(rest.placeholder ? { placeholder: t(rest.placeholder, lang) } : null)} onFocus={(e) => { setFocused(true); rest.onFocus?.(e); }} onBlur={(e) => { setFocused(false); rest.onBlur?.(e); }}
         style={[styles.input, focused && { borderColor: colors.focus, borderWidth: 2 }, !!error && { borderColor: '#7F1D1D' }]} />
       {error ? <Text variant="caption" style={{ color: '#7F1D1D' }} accessibilityLiveRegion="polite">{error}</Text> : null}
     </View>
@@ -225,7 +231,7 @@ export function Skeleton({ width, height = 16, style }: { width?: number | `${nu
 
 export function LoadingList({ rows = 4, testID }: { rows?: number; testID?: string }) {
   return (
-    <View testID={testID} accessibilityLabel="Chargement en cours" accessibilityRole="progressbar" style={{ gap: spacing.md }}>
+    <View testID={testID} accessibilityLabel={t('Chargement en cours')} accessibilityRole="progressbar" style={{ gap: spacing.md }}>
       {Array.from({ length: rows }, (_, i) => <Card key={i}><Skeleton width="60%" height={18} /><Skeleton height={12} style={{ marginTop: spacing.sm }} /><Skeleton width="40%" height={12} style={{ marginTop: spacing.xs }} /></Card>)}
     </View>
   );
@@ -281,18 +287,22 @@ export function Notice({ tone, children, testID }: { tone: StatusTone; children:
 /** Place à réserver en bas du contenu qui DÉFILE pour un élément flottant de l'application (ex. bouton « Assistant ») : jamais de contenu masqué ni de clic intercepté. */
 export const FloatingReserveContext = React.createContext(0);
 
+/** Pied de page de l'application, placé à la fin du contenu des écrans qui défilent (`Screen scroll`). `null` : aucun (back-office). */
+export const FooterContext = React.createContext<React.ReactNode>(null);
+
 /**
  * Contenu centré à largeur maximale, adapté mobile → tablette → bureau. `scroll` : la page défile (ScrollView) ; `bottomSpace` réserve de la place
  * en bas du défilement (barre d'achat fixe) pour qu'aucun contenu ne soit masqué.
  */
 export function Screen({ children, style, testID, scroll, bottomSpace = 0 }: { children?: React.ReactNode; style?: StyleProp<ViewStyle>; testID?: string; scroll?: boolean; bottomSpace?: number }) {
   const floating = React.useContext(FloatingReserveContext);
+  const footer = React.useContext(FooterContext);
   const inner = (
     <View style={[{ flex: scroll ? undefined : 1, flexGrow: scroll ? 1 : undefined, width: '100%', maxWidth: layout.contentMaxWidth, alignSelf: 'center', padding: spacing.lg, paddingBottom: spacing.lg + bottomSpace + (scroll ? floating : 0), gap: spacing.lg }, style]}>{children}</View>
   );
   return (
     <View testID={testID} style={{ flex: 1, backgroundColor: colors.bg }}>
-      {scroll ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">{inner}</ScrollView> : inner}
+      {scroll ? <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">{inner}{footer}</ScrollView> : inner}
     </View>
   );
 }
@@ -319,3 +329,5 @@ export * from './filters';
 export * from './photo';
 export * from './photo-shared';
 export * from './effects';
+export * from './i18n';
+export * from './unsaved';

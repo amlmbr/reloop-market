@@ -6,7 +6,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Card, EmptyState, ErrorState, LoadingList, RepairStatusBadge, Screen, Text, formatDateTime } from '@reloop/ui';
+import { Card, EmptyState, ErrorState, LoadingList, RepairStatusBadge, Screen, Text, formatDateTime, useLang, t } from '@reloop/ui';
 import { categoryLabel, layout, spacing, typography } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useApi } from '../api/ApiProvider';
@@ -18,6 +18,7 @@ import { serif } from '../components/repairs/parts';
 import { jade } from '../components/repairs/theme';
 
 export default function Repairs() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { status } = useAuth();
   const api = useApi();
   const enabled = status === 'signedIn';
@@ -47,7 +48,7 @@ export default function Repairs() {
           ) : list.data?.items.length === 0 ? <EmptyState testID="repairs-empty" title="Aucune demande" hint="Vos demandes de réparation apparaîtront ici." /> : (
             <View style={{ gap: spacing.sm }}>
               {list.data?.items.map((r) => (
-                <Card key={r.id} testID={`repair-row-${r.id}`} accessibilityLabel={`Demande ${r.equipment_model}`} onPress={() => router.push({ pathname: '/repairs/[id]', params: { id: r.id } })}
+                <Card key={r.id} testID={`repair-row-${r.id}`} accessibilityLabel={t(`Demande ${r.equipment_model}`)} onPress={() => router.push({ pathname: '/repairs/[id]', params: { id: r.id } })}
                   style={{ gap: spacing.xs, borderColor: jade.line, shadowOpacity: 0 }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text style={{ fontFamily: serif, fontWeight: typography.weight.bold, fontSize: typography.size.xl, flexShrink: 1 }}>{r.equipment_model}</Text><RepairStatusBadge status={r.status} />

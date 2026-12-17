@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
 import type { AlertIncidentDetail, AlertSubscriptionInput } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -63,7 +63,7 @@ function Detail({ id, onClose }: { id: number; onClose: () => void }) {
             <View style={{ gap: spacing.xs }}>
               <Text variant="heading">Affecter</Text>
               <TextField testID="alert-assignee" label="Personne (facultatif)" value={assignee} onChangeText={setAssignee} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel="Équipe">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('Équipe')}>
                 {TEAMS.map((t) => <Button key={t} testID={`alert-team-${t}`} label={TEAM_LABEL[t]} selected={team === t} variant={team === t ? 'primary' : 'secondary'} onPress={() => setTeam(team === t ? undefined : t)} />)}
               </View>
               <Button testID="alert-assign" label="Affecter" variant="secondary" disabled={!assignee.trim() && !team} loading={act.isPending}
@@ -153,13 +153,13 @@ function Subscriptions() {
         </View>
       ))}
       <TextField testID="subscription-email" label="Adresse e-mail" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel="Équipe">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('Équipe')}>
         {TEAMS.map((t) => <Button key={t} testID={`subscription-team-${t}`} label={TEAM_LABEL[t]} selected={team === t} variant={team === t ? 'primary' : 'secondary'} onPress={() => setTeam(t)} />)}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Types d'alerte (aucun : tous)">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t("Types d'alerte (aucun : tous)")}>
         {TYPES.map((t) => <Button key={t} testID={`subscription-type-${t}`} label={TYPE_LABEL[t]} selected={types.includes(t)} variant={types.includes(t) ? 'primary' : 'ghost'} onPress={() => setTypes((c) => c.includes(t) ? c.filter((x) => x !== t) : [...c, t])} />)}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel="Sévérité minimale">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('Sévérité minimale')}>
         {(['INFO', 'WARNING', 'CRITICAL'] as const).map((s) => <Button key={s} testID={`subscription-severity-${s}`} label={`Dès : ${SEVERITY_LABEL[s]}`} selected={severity === s} variant={severity === s ? 'primary' : 'ghost'} onPress={() => setSeverity(s)} />)}
       </View>
       <TextField testID="subscription-remind" label="Rappel si non acquittée, en minutes (5 à 1440, facultatif)" value={remind} onChangeText={setRemind} keyboardType="number-pad" />
@@ -170,6 +170,7 @@ function Subscriptions() {
 }
 
 export default function AlertsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const allowed = useAllowed('alerts.read');
   const [state, setState] = useState<'open' | 'resolved' | undefined>('open');
@@ -195,16 +196,16 @@ export default function AlertsPage() {
         ))}
       </View>
       <CollapsibleFilters activeCount={(state !== 'open' ? 1 : 0) + (handling ? 1 : 0) + (type ? 1 : 0) + (severity ? 1 : 0) + (search.trim() ? 1 : 0)}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Condition">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Condition')}>
           <Button testID="alert-state-open" label="Conditions actives" selected={state === 'open'} variant={state === 'open' ? 'primary' : 'secondary'} onPress={() => { setState('open'); setPage(1); }} />
           <Button testID="alert-state-resolved" label="Résolues" selected={state === 'resolved'} variant={state === 'resolved' ? 'primary' : 'secondary'} onPress={() => { setState('resolved'); setPage(1); }} />
           <Button testID="alert-state-all" label="Toutes" selected={!state} variant={!state ? 'primary' : 'secondary'} onPress={() => { setState(undefined); setPage(1); }} />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Traitement">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Traitement')}>
           <Button testID="alert-handling-all" label="Tout traitement" selected={!handling} variant={handling ? 'ghost' : 'primary'} onPress={() => { setHandling(undefined); setPage(1); }} />
           {HANDLING_STATES.map((h) => <Button key={h} testID={`alert-handling-${h}`} label={HANDLING_LABEL[h]} selected={handling === h} variant={handling === h ? 'primary' : 'ghost'} onPress={() => { setHandling(h); setPage(1); }} />)}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Type et sévérité">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Type et sévérité')}>
           <Button testID="alert-type-all" label="Tous types" selected={!type} variant={type ? 'ghost' : 'primary'} onPress={() => { setType(undefined); setPage(1); }} />
           {TYPES.map((t) => <Button key={t} testID={`alert-type-${t}`} label={TYPE_LABEL[t]} selected={type === t} variant={type === t ? 'primary' : 'ghost'} onPress={() => { setType(t); setPage(1); }} />)}
           {(['CRITICAL', 'WARNING', 'INFO'] as const).map((s) => <Button key={s} testID={`alert-severity-${s}`} label={SEVERITY_LABEL[s]} selected={severity === s} variant={severity === s ? 'primary' : 'ghost'} onPress={() => { setSeverity(severity === s ? undefined : s); setPage(1); }} />)}
@@ -219,7 +220,7 @@ export default function AlertsPage() {
             <>
               <Text variant="small" muted testID="alerts-count">{q.data?.total} alerte{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
               {q.data?.items.map((a) => (
-                <Card key={a.id} testID={`alert-row-${a.id}`} accessibilityLabel={`Alerte ${a.reference}`} onPress={() => setSelected(a.id)} style={{ gap: spacing.xs, borderColor: selected === a.id ? colors.accent : colors.border }}>
+                <Card key={a.id} testID={`alert-row-${a.id}`} accessibilityLabel={t(`Alerte ${a.reference}`)} onPress={() => setSelected(a.id)} style={{ gap: spacing.xs, borderColor: selected === a.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading">{a.reference} · {TYPE_LABEL[a.type] ?? a.type}</Text><Badge label={SEVERITY_LABEL[a.severity]} tone={SEVERITY_TONE[a.severity]} />
                   </View>

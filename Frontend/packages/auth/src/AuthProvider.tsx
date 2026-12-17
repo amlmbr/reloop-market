@@ -9,6 +9,8 @@ interface AuthValue {
   status: 'loading' | 'signedOut' | 'signedIn';
   user: User | null;
   signIn: (returnTo?: string) => Promise<void>;
+  /** Ouvre l'inscription Keycloak (web) ; en natif, la page de connexion, qui propose l'inscription. */
+  signUp: (returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
   getAccessToken: () => Promise<string | null>;
   /** Renouvelle la session ; faux si elle est terminée (l'appelant doit alors reconnecter l'utilisateur). */
@@ -101,15 +103,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })().catch((e) => { setError(String(e?.message ?? e)); setStatus('signedOut'); });
   }, [renew]);
 
-  const signIn = useCallback(async (returnTo?: string) => {
+  const signIn = useCallback(async (returnTo?: string, register = false) => {
     setError(null);
     try {
-      const r = (await oidc.start({ returnTo: returnTo ?? (Platform.OS === 'web' ? window.location.pathname + window.location.search : '/') })) as Tokens | 'redirected' | null;
+      const r = (await oidc.start({ register, returnTo: returnTo ?? (Platform.OS === 'web' ? window.location.pathname + window.location.search : '/') } as { returnTo: string })) as Tokens | 'redirected' | null;
       if (r && r !== 'redirected') await apply(r); // natif : jetons obtenus ; null = annulé
     } catch (e) {
       setError((e as Error).message);
     }
   }, [apply]);
+
+  const signUp = useCallback((returnTo?: string) => signIn(returnTo, true), [signIn]);
 
   const signOut = useCallback(async () => {
     const t = tokens.current;
@@ -118,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await oidc.signOut(t).catch(() => {});
   }, [clearLocal]);
 
-  const value = useMemo<AuthValue>(() => ({ status, user, signIn, signOut, getAccessToken, renew, completeWebLogin: (t) => { void apply(t); }, error }),
-    [status, user, signIn, signOut, getAccessToken, renew, apply, error]);
+  const value = useMemo<AuthValue>(() => ({ status, user, signIn: (returnTo?: string) => signIn(returnTo), signUp, signOut, getAccessToken, renew, completeWebLogin: (t) => { void apply(t); }, error }),
+    [status, user, signIn, signUp, signOut, getAccessToken, renew, apply, error]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

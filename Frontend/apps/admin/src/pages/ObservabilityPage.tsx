@@ -3,7 +3,7 @@ import React from 'react';
 import { Linking, ScrollView, View } from 'react-native';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, ErrorState, LoadingList, Text, Unavailable, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, ErrorState, LoadingList, Text, Unavailable, formatDateTime, useLang } from '@reloop/ui';
 import { config } from '../api/config';
 import { colors, spacing } from '@reloop/design-tokens';
 import { useApi } from '../api/ApiProvider';
@@ -16,6 +16,7 @@ const SERVICES = [
 ] as const;
 
 export default function ObservabilityPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const canWh = useAllowed('warehouses.read');
   const canStock = useAllowed('stock.read');

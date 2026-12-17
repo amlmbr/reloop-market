@@ -61,7 +61,7 @@ test('deux onglets du même client modifient le panier : chaque signal est accep
   watch(tabB);
   await tabB.goto('/');
   await tabB.getByTestId('home-signin').click();                                                      // jetons en mémoire : l'onglet se reconnecte par la session Keycloak déjà ouverte (sans mot de passe)
-  await expect(tabB.getByTestId('home-catalog')).toBeVisible();
+  await expect(tabB.getByTestId('dashboard')).toBeVisible();
   await clickTab(tabB, 'tab-cart');
   await expect(tabB.getByTestId(`cart-line-${pair.trigger}`)).toBeVisible();                          // le panier enregistré est restauré dans B
   await tabB.getByTestId(`cart-plus-${pair.trigger}`).click();                                         // B : {trigger × 2}

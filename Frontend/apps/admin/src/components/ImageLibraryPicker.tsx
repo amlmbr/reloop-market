@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { describeError } from '@reloop/api-client';
-import { AccessibleDialog, Button, EmptyState, ErrorState, LoadingList, ProductPhoto, Text, TextField } from '@reloop/ui';
+import { AccessibleDialog, Button, EmptyState, ErrorState, LoadingList, ProductPhoto, Text, TextField, t } from '@reloop/ui';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import type { LibraryImage, ProductImage } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -22,7 +22,7 @@ export const asProductImage = (i: LibraryImage): ProductImage => ({ path: i.path
 function Chips({ label, options, value, onChange, testPrefix }: { label: string; options: { code: string; label: string }[]; value: string; onChange: (v: string) => void; testPrefix: string }) {
   if (options.length === 0) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={`Filtrer : ${label}`}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={t(`Filtrer : ${label}`)}>
       <Text variant="caption" muted>{label} :</Text>
       {[{ code: '', label: 'Tous' }, ...options].map((o) => (
         <Button key={o.code || 'all'} testID={`${testPrefix}-${o.code || 'all'}`} label={o.label} variant={value === o.code ? 'primary' : 'ghost'} selected={value === o.code} onPress={() => onChange(o.code)} />
@@ -65,7 +65,7 @@ export function ImageLibraryPicker({ visible, onClose, onSelect }: { visible: bo
               <Text variant="caption" muted testID="library-count">{list.data?.total} image{(list.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
                 {list.data?.items.map((i) => (
-                  <Pressable key={i.id} testID={`library-item-${i.id}`} accessibilityRole="button" accessibilityLabel={`Choisir : ${i.title}, ${NATURE_OF_PHOTO[i.representation]}`} onPress={() => onSelect(i)}
+                  <Pressable key={i.id} testID={`library-item-${i.id}`} accessibilityRole="button" accessibilityLabel={t(`Choisir : ${i.title}, ${NATURE_OF_PHOTO[i.representation]}`)} onPress={() => onSelect(i)}
                     style={({ pressed }) => ({ width: 176, gap: spacing.xs, padding: spacing.xs, borderRadius: radii.md, borderWidth: borders.thin, borderColor: colors.border, opacity: pressed ? 0.85 : 1 })}>
                     <ProductPhoto image={asProductImage(i)} name={i.title} variant="card" showBadge={false} />
                     <Text variant="small" numberOfLines={2}>{i.title}</Text>

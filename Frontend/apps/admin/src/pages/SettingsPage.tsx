@@ -2,7 +2,7 @@
 import React from 'react';
 import { ScrollView, View } from 'react-native';
 import { useAuth } from '@reloop/auth';
-import { Badge, Button, Card, Text, Unavailable } from '@reloop/ui';
+import { Badge, Button, Card, Text, Unavailable, useLang } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { PageHeader } from '../components/Shell';
 import { ReferentialsPanel } from '../components/ReferentialsPanel';
@@ -10,6 +10,7 @@ import { roleLabel } from '../contexte/permissions';
 import { config } from '../api/config';
 
 export default function SettingsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { user, signOut } = useAuth();
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 900, width: '100%', alignSelf: 'center' }}>

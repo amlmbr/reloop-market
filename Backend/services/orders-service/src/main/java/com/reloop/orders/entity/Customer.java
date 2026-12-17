@@ -33,26 +33,26 @@ public class Customer {
     @Column(name = "company_name", nullable = false, updatable = false)
     private String companyName;
 
-    @Column(name = "contact_name", updatable = false)
+    @Column(name = "contact_name")
     private String contactName;
 
     @Column(name = "email", nullable = false, updatable = false)
     private String email;
 
-    @Column(name = "phone", updatable = false)
+    @Column(name = "phone")
     private String phone;
 
-    @Column(name = "address_line1", updatable = false)
+    @Column(name = "address_line1")
     private String addressLine1;
 
-    @Column(name = "postal_code", updatable = false)
+    @Column(name = "postal_code")
     private String postalCode;
 
-    @Column(name = "city", updatable = false)
+    @Column(name = "city")
     private String city;
 
     @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "country_code", nullable = false, updatable = false, length = 2, columnDefinition = "char(2)")
+    @Column(name = "country_code", nullable = false, length = 2, columnDefinition = "char(2)")
     private String countryCode;
 
     @Column(name = "auth_issuer", updatable = false)
@@ -60,6 +60,10 @@ public class Customer {
 
     @Column(name = "auth_subject", updatable = false)
     private String authSubject;
+
+    /** PROFESSIONAL (fiches créées par le service commercial) ou INDIVIDUAL (inscription) ; jamais modifié par l'application. */
+    @Column(name = "customer_type", nullable = false, updatable = false)
+    private String customerType = "PROFESSIONAL";
 
     @Generated(event = EventType.INSERT)
     @Column(name = "created_at", insertable = false, updatable = false)
@@ -69,6 +73,25 @@ public class Customer {
         this.companyName = companyName;
         this.contactName = contactName;
         this.email = email;
+        this.phone = phone;
+        this.addressLine1 = addressLine1;
+        this.postalCode = postalCode;
+        this.city = city;
+        this.countryCode = countryCode;
+    }
+
+    /** Fiche créée par le client lui-même (inscription) : particulier, rattaché à SON jeton. */
+    public static Customer selfRegistered(String name, String email, String issuer, String subject) {
+        Customer c = new Customer(name, null, email, null, null, null, null, "FR");
+        c.customerType = "INDIVIDUAL";
+        c.authIssuer = issuer;
+        c.authSubject = subject;
+        return c;
+    }
+
+    /** Coordonnées : la seule partie que le client modifie lui-même. */
+    public void updateContact(String contactName, String phone, String addressLine1, String postalCode, String city, String countryCode) {
+        this.contactName = contactName;
         this.phone = phone;
         this.addressLine1 = addressLine1;
         this.postalCode = postalCode;

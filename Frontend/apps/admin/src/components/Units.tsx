@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, UnitStatusBadge, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, UnitStatusBadge, formatDateTime, t } from '@reloop/ui';
 import { colors, spacing, unitStatus } from '@reloop/design-tokens';
 import { useApi } from '../api/ApiProvider';
 import { useAllowed, useWarehouses } from '../services/queries';
@@ -142,7 +142,7 @@ export function Units() {
             <>
               <Text variant="small" muted testID="units-count">{q.data?.total} exemplaire(s) · page {page} sur {pages}</Text>
               {q.data?.items.map((u) => (
-                <Card key={u.id} testID={`urow-${u.serial_number}`} accessibilityLabel={`Exemplaire ${u.serial_number}`} onPress={() => setSelected(u.id)} style={{ gap: spacing.xs, borderColor: selected === u.id ? colors.accent : colors.border }}>
+                <Card key={u.id} testID={`urow-${u.serial_number}`} accessibilityLabel={t(`Exemplaire ${u.serial_number}`)} onPress={() => setSelected(u.id)} style={{ gap: spacing.xs, borderColor: selected === u.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading">{u.serial_number}</Text><UnitStatusBadge status={u.status} />
                   </View>

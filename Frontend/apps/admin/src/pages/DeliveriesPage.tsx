@@ -11,7 +11,7 @@ import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, radii, spacing } from '@reloop/design-tokens';
 import type { Courier, DeliveryDetail, DeliveryStatus } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -88,7 +88,7 @@ function Detail({ id, couriers, onClose }: { id: number; couriers: Courier[]; on
                   {suggestion.data.best ? <Button testID="delivery-suggest-pick" label={`Choisir ${suggestion.data.best.name}`} variant="secondary" onPress={() => setCourierId(suggestion.data!.best!.courier_id)} /> : null}
                 </View>
               ) : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel="Livreur">
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t('Livreur')}>
                 {couriers.map((c) => (
                   <Button key={c.id} testID={`courier-${c.id}`} selected={courierId === c.id} variant={courierId === c.id ? 'primary' : 'secondary'} disabled={!c.active || c.id === del.courier_id}
                     label={`${c.display_name} · ${c.load}/${c.capacity}${c.available ? '' : ' · indisponible'}`} onPress={() => setCourierId(c.id)} />
@@ -148,6 +148,7 @@ function Detail({ id, couriers, onClose }: { id: number; couriers: Courier[]; on
 }
 
 export default function DeliveriesPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const allowed = useAllowed('deliveries.read');
   const [state, setState] = useState<DeliveryStatus | undefined>();
@@ -164,7 +165,7 @@ export default function DeliveriesPage() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' }}>
       <PageHeader title="Livraisons" subtitle="Préparation, affectation des livreurs et suivi. Compteurs, recherche et filtres viennent de l'API." />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="delivery-counters" accessibilityRole="toolbar" accessibilityLabel="Compteurs par état">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="delivery-counters" accessibilityRole="toolbar" accessibilityLabel={t('Compteurs par état')}>
         <Button testID="state-all" label={`Toutes (${Object.values(counters).reduce((s, n) => s + n, 0)})`} selected={!state} variant={state ? 'secondary' : 'primary'} onPress={() => { setState(undefined); setPage(1); }} />
         {DELIVERY_STATES.map((s) => (
           <Button key={s} testID={`state-${s}`} label={`${DELIVERY_LABEL[s]} (${counters[s] ?? 0})`} selected={state === s} variant={state === s ? 'primary' : 'secondary'} onPress={() => { setState(s); setPage(1); }} />
@@ -184,7 +185,7 @@ export default function DeliveriesPage() {
             <>
               <Text variant="small" muted testID="deliveries-count">{list.data?.total} livraison{(list.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
               {list.data?.items.map((d) => (
-                <Card key={d.id} testID={`delivery-row-${d.id}`} accessibilityLabel={`Livraison ${d.ticket_number}`} onPress={() => setSelected(d.id)} style={{ gap: spacing.xs, borderColor: selected === d.id ? colors.accent : colors.border }}>
+                <Card key={d.id} testID={`delivery-row-${d.id}`} accessibilityLabel={t(`Livraison ${d.ticket_number}`)} onPress={() => setSelected(d.id)} style={{ gap: spacing.xs, borderColor: selected === d.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading">{d.ticket_number}</Text><Badge label={DELIVERY_LABEL[d.status]} tone={DELIVERY_TONE[d.status]} />
                   </View>

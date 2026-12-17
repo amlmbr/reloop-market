@@ -9,7 +9,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, ProductPhoto, Text, TextField, formatDateTime, formatMoney, useBreakpoint } from '@reloop/ui';
+import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, ProductPhoto, Text, TextField, formatDateTime, formatMoney, useBreakpoint, useLang, t } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { UPLOADED_PREFIX } from '@reloop/ui';
 import type { ProductImageMeta } from '@reloop/api-client';
@@ -251,7 +251,7 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       <View testID="photo-section" style={{ gap: spacing.sm }}>
           <Text variant="heading" accessibilityRole="header">Photographie (facultative)</Text>
           <Text variant="caption" muted>Choisissez une image de la bibliothèque, importez-en une nouvelle (elle y sera ajoutée) ou n'en mettez aucune : la fiche affichera « Photo indisponible ». JPEG, PNG ou WebP, 5 Mo au plus ; l'image est réduite et nettoyée de ses métadonnées (position GPS comprise) par le serveur.</Text>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Choix de l'image">
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t("Choix de l'image")}>
             {product ? <Choice testID="f-photo-keep" label="Conserver l'image actuelle" selected={!fromLibrary && !photo && !removeAll} onPress={keep} /> : null}
             <Choice testID="f-photo-library" label="Choisir dans la bibliothèque" selected={!!fromLibrary} onPress={() => setPicking(true)} />
             <Choice testID="f-photo-none" label="Aucune image" selected={product ? removeAll : !fromLibrary && !photo} onPress={chooseNone} />
@@ -373,6 +373,7 @@ function Detail({ p }: { p: Product }) {
 }
 
 export default function CatalogPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const qc = useQueryClient();
   useBreakpoint();
@@ -440,15 +441,15 @@ export default function CatalogPage() {
 
       <TextField label="Rechercher (nom, référence, description)" value={search} onChangeText={change(setSearch)} testID="catalog-search" />
       <CollapsibleFilters activeCount={activeFilters - (search.trim() ? 1 : 0)}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par catégorie">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par catégorie')}>
           <Choice testID="cat-all" label="Toutes catégories" selected={!category} onPress={() => change(setCategory)(undefined)} />
           {ref.categories.map((c) => <Choice key={c.code} testID={`cat-${c.code}`} label={c.label} selected={category === c.code} onPress={() => change(setCategory)(c.code)} />)}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par secteur">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par secteur')}>
           <Choice testID="sector-all" label="Tous secteurs" selected={!sector} onPress={() => change(setSector)(undefined)} />
           {ref.sectors.map((s) => <Choice key={s.code} testID={`sector-${s.code}`} label={s.label} selected={sector === s.code} onPress={() => change(setSector)(s.code)} />)}
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par statut">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par statut')}>
           <Choice testID="status-all" label="Tous statuts" selected={!status} onPress={() => change(setStatus)(undefined)} />
           <Choice testID="status-ACTIVE" label="Actifs" selected={status === 'ACTIVE'} onPress={() => change(setStatus)('ACTIVE')} />
           <Choice testID="status-INACTIVE" label="Archivés" selected={status === 'INACTIVE'} onPress={() => change(setStatus)('INACTIVE')} />
@@ -456,7 +457,7 @@ export default function CatalogPage() {
           <Choice testID="life-DRAFT" label="Brouillons" selected={lifecycle === 'DRAFT'} onPress={() => change(setLifecycle)('DRAFT')} />
           <Choice testID="life-PUBLISHED" label="Publiés" selected={lifecycle === 'PUBLISHED'} onPress={() => change(setLifecycle)('PUBLISHED')} />
         </View>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel="Trier">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={t('Trier')}>
           <Text variant="small" muted>Trier :</Text>
           {SORTS.map((s) => <Button key={s.id} testID={`csort-${s.id}`} label={s.label} variant={sort === s.id ? 'primary' : 'ghost'} selected={sort === s.id} onPress={() => change(setSort)(s.id)} />)}
           <Button testID="catalog-reset" label={activeFilters > 0 ? `Réinitialiser (${activeFilters})` : 'Réinitialiser'} variant="secondary" disabled={activeFilters === 0} onPress={reset} />
@@ -469,7 +470,7 @@ export default function CatalogPage() {
           <Text variant="small" muted testID="catalog-count" accessibilityLiveRegion="polite">{q.data?.total} produit{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
           <Text variant="caption" muted testID="stock-context">{stock.isError && !stock.data ? 'Disponibilité : service Stock injoignable pour le moment.' : `Disponibilité lue auprès du service Stock${stock.dataUpdatedAt ? ` à ${new Date(stock.dataUpdatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''} (quantités disponibles = physiques − réservées).`}</Text>
           {table ? (
-            <View role="table" accessibilityLabel="Tableau des produits" testID="products-table" style={{ gap: spacing.xs }}>
+            <View role="table" accessibilityLabel={t('Tableau des produits')} testID="products-table" style={{ gap: spacing.xs }}>
               <View role="row" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md }}>
                 <View role="columnheader" style={{ width: COL.thumb }} />{header('Référence', COL.sku)}{header('Nom', 'flex')}{header('Catégorie', COL.cat)}{header('Secteur', COL.sector)}{header('Prix HT', COL.price)}{header('Disponibilité', COL.stock)}{header('Statut', COL.status)}
               </View>

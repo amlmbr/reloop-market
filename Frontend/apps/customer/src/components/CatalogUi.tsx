@@ -4,7 +4,7 @@ import { Linking, Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { AccessibleDialog, Badge, Button, Card, ProductPhoto, Text, formatMoney, representationLabel, useBreakpoint } from '@reloop/ui';
+import { AccessibleDialog, Badge, Button, Card, ProductPhoto, Text, formatMoney, representationLabel, useBreakpoint, t } from '@reloop/ui';
 import { borders, colors, iconSizes, layout, motion, radii, shadows, spacing, zIndex } from '@reloop/design-tokens';
 import { useReferentials } from '../services/referentials';
 import type { Availability, Category, Product, ProductImage, ProductSort, Sector } from '@reloop/shared-types';
@@ -26,7 +26,7 @@ export function FavoriteButton({ product, size = layout.touchTarget }: { product
     if (!reduce) s.value = withSequence(withTiming(1.3, { duration: motion.favorite / 2 }), withTiming(1, { duration: motion.favorite }));
   };
   return (
-    <Pressable testID={`fav-${product.productId}`} accessibilityRole="button" accessibilityLabel={on ? `Retirer ${product.name} des favoris` : `Ajouter ${product.name} aux favoris`}
+    <Pressable testID={`fav-${product.productId}`} accessibilityRole="button" accessibilityLabel={t(on ? `Retirer ${product.name} des favoris` : `Ajouter ${product.name} aux favoris`)}
       accessibilityState={{ selected: on }} onPress={press} hitSlop={4}
       style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface, borderWidth: borders.strong, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={a}>
@@ -47,7 +47,7 @@ export function ProductCard({ product: p, availability, eager = false, stockTest
   const photo = p.images.find((i) => !i.isPlaceholder) ?? null;
   return (
     <View style={{ position: 'relative' }}>
-      <Card testID={`product-${p.productId}`} accessibilityLabel={`${p.name}, ${formatMoney(p.priceCents, p.currency)}`} onPress={() => router.push(`/product/${p.productId}`)} style={{ padding: 0, overflow: 'hidden' }}>
+      <Card testID={`product-${p.productId}`} accessibilityLabel={t(`${p.name}, ${formatMoney(p.priceCents, p.currency)}`)} onPress={() => router.push(`/product/${p.productId}`)} style={{ padding: 0, overflow: 'hidden' }}>
         <ProductPhoto image={photo} name={p.name} variant="card" eager={eager} testID={`product-photo-${p.productId}`} />
         <View style={{ padding: spacing.md, gap: spacing.xs }}>
           <Text variant="caption" style={{ color: colors.secondaryStrong, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6 }}>{categoryName(p.category)}</Text>
@@ -88,21 +88,21 @@ export function ProductFilters({ category, sector, sort, onCategory, onSector, o
   const { categories, sectorsWithProducts } = useReferentials();
   return (
     <View style={{ gap: spacing.lg }}>
-      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par catégorie">
+      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par catégorie')}>
         <Text variant="small" style={{ fontWeight: '700' }}>Catégorie</Text>
         <FilterOption testID="cat-all" label="Toutes" selected={!category} onPress={() => onCategory(undefined)} />
         {categories.map((c) => (
           <FilterOption key={c.code} testID={`cat-${c.code}`} label={c.label} selected={category === c.code} onPress={() => onCategory(c.code)} />
         ))}
       </View>
-      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par secteur">
+      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par secteur')}>
         <Text variant="small" style={{ fontWeight: '700' }}>Secteur</Text>
         <FilterOption testID="sector-all" label="Tous secteurs" selected={!sector} onPress={() => onSector(undefined)} />
         {sectorsWithProducts.map((s) => (
           <FilterOption key={s.code} testID={`sector-${s.code}`} label={s.label} selected={sector === s.code} onPress={() => onSector(s.code)} />
         ))}
       </View>
-      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Trier">
+      <View style={{ gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Trier')}>
         <Text variant="small" style={{ fontWeight: '700' }}>Trier par</Text>
         {SORTS.map((s) => <FilterOption key={s.key} testID={`sort-${s.key}`} label={s.label} selected={sort === s.key} onPress={() => onSort(s.key)} />)}
       </View>
@@ -122,7 +122,7 @@ function PhotoCredit({ image }: { image: ProductImage }) {
       {image.representation !== 'model' && image.representation !== 'instance' ? <Text variant="caption" muted testID="photo-exact-unavailable">Photo du modèle exact indisponible : aucune photographie autorisée de cette référence n'est enregistrée.</Text> : null}
       {image.credit ? <Text variant="caption" muted>Crédit : {image.credit}</Text> : null}
       {image.source ? (
-        <Pressable accessibilityRole="link" accessibilityLabel="Ouvrir la page d'origine de la photo (nouvelle fenêtre)" onPress={() => void Linking.openURL(image.source!)} style={{ minHeight: 24, justifyContent: 'center', alignSelf: 'flex-start' }}>
+        <Pressable accessibilityRole="link" accessibilityLabel={t("Ouvrir la page d'origine de la photo (nouvelle fenêtre)")} onPress={() => void Linking.openURL(image.source!)} style={{ minHeight: 24, justifyContent: 'center', alignSelf: 'flex-start' }}>
           <Text variant="caption" style={{ color: colors.accentStrong, textDecorationLine: 'underline' }}>Page d'origine et licence</Text>
         </Pressable>
       ) : null}
@@ -144,7 +144,7 @@ export function ProductGallery({ product }: { product: Pick<Product, 'images' | 
       <View>
         <ProductPhoto image={cur} name={product.name} variant="gallery" eager testID="gallery-photo" />
         {cur ? (
-          <Pressable testID="gallery-zoom" accessibilityRole="button" accessibilityLabel={`Agrandir la photo : ${product.name}`} onPress={() => setZoom(true)}
+          <Pressable testID="gallery-zoom" accessibilityRole="button" accessibilityLabel={t(`Agrandir la photo : ${product.name}`)} onPress={() => setZoom(true)}
             style={{ position: 'absolute', right: spacing.sm, top: spacing.sm, width: layout.touchTarget, height: layout.touchTarget, borderRadius: layout.touchTarget / 2, backgroundColor: colors.surface, borderWidth: borders.strong, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="expand" size={iconSizes.lg - 2} color={colors.ink} />
           </Pressable>
@@ -153,7 +153,7 @@ export function ProductGallery({ product }: { product: Pick<Product, 'images' | 
       {photos.length > 1 ? (
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           {photos.map((p, k) => (
-            <Pressable key={p.path} testID={`gallery-thumb-${k}`} accessibilityRole="button" accessibilityLabel={`Photo ${k + 1} sur ${photos.length}`} accessibilityState={{ selected: i === k }} onPress={() => setI(k)} style={{ width: 72, minHeight: 56 }}>
+            <Pressable key={p.path} testID={`gallery-thumb-${k}`} accessibilityRole="button" accessibilityLabel={t(`Photo ${k + 1} sur ${photos.length}`)} accessibilityState={{ selected: i === k }} onPress={() => setI(k)} style={{ width: 72, minHeight: 56 }}>
               <ProductPhoto image={p} name={product.name} variant="thumb" />
             </Pressable>
           ))}

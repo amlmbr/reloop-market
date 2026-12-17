@@ -155,6 +155,17 @@ def main():
         with pg_connect("analytics_writer") as c:
             c.execute("UPDATE alerts SET active = FALSE WHERE alert_key = %s AND active", (sys.argv[2],))
         print(json.dumps({"key": sys.argv[2], "resolved": True}))
+    elif cmd == "user-delete":               # compte créé par le scénario d'inscription (préfixe tst-e2e- seulement), avec ses préférences
+        assert sys.argv[2].startswith("tst-e2e-"), "seuls les comptes d'essai sont supprimables"
+        from common import pg_connect
+        admin = kc.Admin()
+        found = [u for u in admin.get(f"/users?username={sys.argv[2]}&exact=true")]
+        for u in found:
+            httpx.delete(f"{kc.BASE}/admin/realms/reloop/users/{u['id']}", headers=admin.h, timeout=20).raise_for_status()
+            with pg_connect("orders_owner") as c:
+                c.execute("DELETE FROM user_preferences WHERE auth_subject = %s", (u["id"],))
+                c.commit()
+        print(json.dumps({"deleted": len(found)}))
     elif cmd == "library-delete":            # image(s) importée(s) par un scénario, repérées par le fabricant fictif ou le texte de description de test : retirées par l'API (refusé si encore affichées)
         token = kc.login("reloop-admin-web", "admin.demo", kc.seed_password()).access_token
         base = "http://127.0.0.1:18081/v1/catalog/library"

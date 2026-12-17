@@ -130,6 +130,11 @@ const PRODUCT_FIELDS = `productId sku name category description tags priceCents 
 
 const STOCK_FIELD = 'availability { quantityAvailable status }';
 
+/** Fiche lue sans connexion (ADR-041) : mêmes champs utiles, sans disponibilité (elle exige un jeton) ni données internes. */
+type PublicRead = Pick<Product, 'productId' | 'sku' | 'name' | 'category' | 'description' | 'priceCents' | 'currency' | 'attributes' | 'compatibility' | 'images' | 'documents' | 'isSynthetic'>
+  & Partial<Pick<Product, 'sector' | 'nature' | 'condition' | 'equipmentFamily' | 'brand' | 'manufacturerRef'>>;
+const fromPublic = (p: PublicRead): ShopProduct => ({ ...p, tags: [], status: 'ACTIVE', lifecycle: 'PUBLISHED', version: 0, publishedAt: null, archivedAt: null, createdAt: '', updatedAt: '', availability: null }) as unknown as ShopProduct;
+
 type StockRead = Product & { availability?: { quantityAvailable: number; status: Availability['status'] } | null; compatibleProducts?: StockRead[] };
 
 /** Même forme que GET /v1/availability : les écrans n'ont qu'un seul type de disponibilité. */
@@ -200,6 +205,14 @@ export function createApiClient(opts: ClientOptions) {
   };
 
   return {
+    // ---- catalogue publié, sans connexion ----
+    publicProducts: (p: { search?: string; sector?: string; category?: string; sort?: ProductSort; page?: number; pageSize?: number }): Promise<ShopProductPage> =>
+      request<{ items: PublicRead[]; total: number; page: number; page_size: number }>('GET', `/v1/catalog/public/products${qs({ search: p.search, sector: p.sector, category: p.category, sort: p.sort, page: p.page, page_size: Math.min(p.pageSize ?? 12, 24) })}`)
+        .then((d) => ({ items: d.items.map(fromPublic), total: d.total, page: d.page, pageSize: d.page_size })),
+    publicProduct: (productId: number): Promise<ShopProduct | null> =>
+      request<PublicRead>('GET', `/v1/catalog/public/products/${productId}`).then(fromPublic).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
+    publicReferentials: () => request<Referentials>('GET', '/v1/catalog/public/referentials'),
+
     // ---- catalogue ----
     products: (p: { filter?: ProductFilter; sort?: ProductSort; page?: number; pageSize?: number }) =>
       graphql<{ products: ProductPage }>(
@@ -310,6 +323,11 @@ export function createApiClient(opts: ClientOptions) {
     myCourier: () => request<Courier>('GET', '/v1/couriers/me'),
     setMyAvailability: (available: boolean) => request<Courier>('PUT', '/v1/couriers/me/availability', { available }),
     transitionOrder: (id: number, to: 'PREPARING' | 'SHIPPED' | 'DELIVERED') => request<Order>('POST', `/v1/orders/${id}/transitions`, { to }),
+    /** « Mon compte » : la fiche de l'appelant (null si aucune) et ses préférences. */
+    myProfile: (): Promise<Customer | null> => request<Customer>('GET', '/v1/customers/me').catch((e: unknown) => { if (e instanceof ApiError && e.status === 404) return null; throw e; }),
+    saveMyProfile: (body: Record<string, string>) => request<Customer>('PUT', '/v1/customers/me', body),
+    myPreferences: () => request<{ language: string | null; theme: string | null; updated_at: string | null }>('GET', '/v1/customers/me/preferences'),
+    saveMyPreferences: (body: { language: 'fr' | 'en'; theme?: 'light' | 'dark' | 'system'; chosen_at?: string }) => request<{ language: string | null; theme: string | null; updated_at: string | null }>('PUT', '/v1/customers/me/preferences', body),
     customers: (p: { q?: string; page?: number; pageSize?: number }) =>
       request<CustomerPage>('GET', `/v1/customers${qs({ q: p.q, page: p.page, page_size: p.pageSize })}`),
     createCustomer: (body: Record<string, unknown>) => request<Customer>('POST', '/v1/customers', body),

@@ -6,9 +6,9 @@
 import React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AccessibleDialog, Badge, Button, Card, Notice, Text, TextField, useBreakpoint } from '@reloop/ui';
+import { AccessibleDialog, Badge, Button, Card, Notice, Text, TextField, useBreakpoint, t } from '@reloop/ui';
 import { usePathname } from 'expo-router';
-import { colors, layout, radii, shadows, spacing, zIndex } from '@reloop/design-tokens';
+import { colors, layout, radii, shadows, spacing, zIndex, displayLocale } from '@reloop/design-tokens';
 import { useAuth } from '@reloop/auth';
 import { useApi } from '../api/ApiProvider';
 import { cancelCurrent, executeAction, sendMessage } from '../services/assistantRunner';
@@ -21,7 +21,7 @@ const ACTION_LABEL: Record<string, string> = { authorized: 'à confirmer', execu
 
 function SourceLine({ s }: { s: Record<string, unknown> }) {
   const doc = s.document_id ? `${String(s.document_id)} v${String(s.version ?? '?')}${s.section ? ` — ${String(s.section)}` : ''}` : null;
-  const api = s.api ? `${String(s.api)}${s.fetched_at ? ` · lu à ${new Date(String(s.fetched_at)).toLocaleTimeString('fr-FR')}` : ''}` : null;
+  const api = s.api ? `${String(s.api)}${s.fetched_at ? ` · lu à ${new Date(String(s.fetched_at)).toLocaleTimeString(displayLocale())}` : ''}` : null;
   if (!doc && !api) return null;
   return <Text variant="caption" muted testID={doc ? 'assistant-source-document' : 'assistant-source-api'}>• {doc ?? api}</Text>;
 }
@@ -91,7 +91,7 @@ export function AssistantLauncher() {
   const hideFloating = bp === 'phone' && path.startsWith('/product/');
   return (
     <>
-      {hideFloating ? null : <Pressable testID="assistant-launcher" accessibilityRole="button" accessibilityLabel="Ouvrir l'assistant ReLoop" accessibilityHint="Pose une question sur vos commandes, vos réparations ou le catalogue" onPress={() => assistantStore.open()}
+      {hideFloating ? null : <Pressable testID="assistant-launcher" accessibilityRole="button" accessibilityLabel={t("Ouvrir l'assistant ReLoop")} accessibilityHint="Pose une question sur vos commandes, vos réparations ou le catalogue" onPress={() => assistantStore.open()}
         style={({ pressed }) => ({ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', right: spacing.lg, bottom: bp === 'phone' ? 88 : spacing.lg, zIndex: zIndex.bar + 1,
           // Téléphone : pastille ronde avec la seule icône (ne masque pas le contenu) ; tablette et bureau : icône + libellé.
           ...(bp === 'phone' ? { width: 56, height: 56, justifyContent: 'center' as const } : { minHeight: layout.touchTarget, paddingHorizontal: spacing.lg, gap: spacing.sm }),

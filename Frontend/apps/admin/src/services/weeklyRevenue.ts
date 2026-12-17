@@ -1,4 +1,5 @@
 /** Rapport hebdomadaire du chiffre d'affaires (ADR-035) : formats et règles d'AFFICHAGE (fonctions pures, sans réseau). Le serveur décide des droits et des périodes ; ici on ne fait que présenter. */
+import { decimal } from '@reloop/design-tokens';
 
 /** 1234567 -> « 12 345,67 € » (espace ordinaire, comme dans les exports) ; jamais « 0 » pour une valeur inconnue. */
 export function euros(cents: number | null | undefined): string {
@@ -12,7 +13,7 @@ export function euros(cents: number | null | undefined): string {
 /** « +23,47 % » ; « non défini » quand la semaine précédente est à zéro (jamais un faux « 0 % »). */
 export function percent(p: number | null | undefined): string {
   if (p === null || p === undefined || !Number.isFinite(p)) return 'non défini';
-  return `${p > 0 ? '+' : ''}${p.toFixed(2).replace('.', ',')} %`;
+  return `${p > 0 ? '+' : ''}${decimal(p.toFixed(2))} %`;
 }
 
 export const REQUEST_STATUS_LABEL: Record<string, string> = { PENDING: 'En attente', RUNNING: 'En cours', DONE: 'Terminée', FAILED: 'Échec' };

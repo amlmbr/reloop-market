@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
 import { useQueryClient } from '@tanstack/react-query';
-import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
+import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, formatDateTime, formatMoney, useLang } from '@reloop/ui';
 import { colors, spacing, type StatusTone } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useAuth } from '@reloop/auth';
@@ -111,6 +111,7 @@ function PayNow({ orderId }: { orderId: number }) {
 }
 
 export default function OrderPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { id } = useLocalSearchParams<{ id: string }>();
   const { status } = useAuth();
   const q = useOrder(Number(id));

@@ -10,6 +10,7 @@ import type { ProductImage } from '@reloop/shared-types';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import { Text } from './index';
 import { assetIdOf, isUploaded, photoWidths, representationLabel, type PhotoVariant } from './photo-shared';
+import { t } from './i18n';
 
 declare const process: { env: Record<string, string | undefined> };   // Expo remplace `process.env.EXPO_PUBLIC_*` à la construction
 
@@ -28,7 +29,7 @@ export function ProductPhoto({ image, name, variant = 'card', showBadge = true, 
   const frame = { width: '100%' as const, aspectRatio: ratio, overflow: 'hidden' as const, backgroundColor: colors.surfaceAlt, borderRadius: radius, borderWidth: borders.thin, borderColor: colors.border };
   if (!usable) {
     return (
-      <View testID={testID ?? 'photo-frame'} accessible accessibilityRole="image" accessibilityLabel={`Photo indisponible : ${name}`}
+      <View testID={testID ?? 'photo-frame'} accessible accessibilityRole="image" accessibilityLabel={t(`Photo indisponible : ${name}`)}
         style={{ ...frame, alignItems: 'center', justifyContent: 'center', padding: variant === 'thumb' ? 2 : spacing.md }}>
         {variant === 'thumb' ? null : <Text variant="small" muted>Photo indisponible</Text>}
       </View>

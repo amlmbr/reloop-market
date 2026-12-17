@@ -4,6 +4,7 @@
  * la principale, et une catégorie principale obligatoire dès qu'il y a des complémentaires. Le serveur reste l'autorité ; ces règles évitent
  * l'aller-retour et expliquent le refus au bon endroit.
  */
+import { displayLocale } from '@reloop/design-tokens';
 export const CATEGORIES = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export const MAX_EXTRA = 3;
@@ -93,7 +94,7 @@ export function validate(d: Draft, upTo: Step = 3): Problem[] {
   if (upTo >= 3) {
     if (!d.symptom.trim()) out.push({ step: 3, field: 'symptom', message: 'Décrivez la panne.' });
     else if (d.symptom.trim().length > MAX_SYMPTOM) out.push({ step: 3, field: 'symptom', message: `Description trop longue (${MAX_SYMPTOM} caractères au maximum).` });
-    if (!parseBudget(d.budget).ok) out.push({ step: 3, field: 'budget', message: `Budget : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString('fr-FR')} € au maximum).` });
+    if (!parseBudget(d.budget).ok) out.push({ step: 3, field: 'budget', message: `Budget : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString(displayLocale())} € au maximum).` });
     if (!parseQuantity(d.quantity).ok) out.push({ step: 3, field: 'quantity', message: `Quantité : un nombre entier de 1 à ${MAX_QUANTITY}.` });
     const due = parseDueDate(d.dueDate);
     if (!due.ok) out.push({ step: 3, field: 'dueDate', message: due.reason === 'past' ? 'L’échéance ne peut pas être dans le passé.' : 'Échéance : une date au format AAAA-MM-JJ (ex. 2026-12-31).' });
@@ -153,7 +154,7 @@ function friendly(field: Field, raw: string): string {
     case 'quantity': return `Quantité refusée : un nombre entier de 1 à ${MAX_QUANTITY}.`;
     case 'dueDate': return 'Échéance refusée : une date d’aujourd’hui ou à venir (AAAA-MM-JJ).';
     case 'documents': return `Documents refusés : ${MAX_DOCS} au plus, un nom chacun, un lien en https.`;
-    case 'budget': return `Budget refusé : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString('fr-FR')} € au maximum).`;
+    case 'budget': return `Budget refusé : montant strictement positif attendu (${MAX_BUDGET_EUROS.toLocaleString(displayLocale())} € au maximum).`;
   }
 }
 

@@ -5,21 +5,21 @@ import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime } from '@reloop/ui';
-import { colors, radii, spacing, status } from '@reloop/design-tokens';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
+import { colors, radii, spacing, status, decimal } from '@reloop/design-tokens';
 import { useApi } from '../api/ApiProvider';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useAllowed, useWarehouses } from '../services/queries';
 import { Units } from '../components/Units';
 
 type Section = 'warehouses' | 'stock' | 'movements' | 'reservations' | 'units';
-const pct = (n: number) => `${n.toString().replace('.', ',')} %`;
+const pct = (n: number) => `${decimal(n.toString())} %`;
 const MOVEMENT_LABELS: Record<string, string> = { RECEIPT: 'Réception', RESERVATION: 'Réservation', RELEASE: 'Libération', SHIPMENT: 'Expédition', ADJUSTMENT: 'Ajustement' };
 
 function FillBar({ value }: { value: number }) {
   const alert = value > 90;
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(value)) }} accessibilityLabel={`Remplissage ${pct(value)}`}
+    <View accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.min(100, Math.round(value)) }} accessibilityLabel={t(`Remplissage ${pct(value)}`)}
       style={{ height: 10, borderRadius: radii.sm, backgroundColor: colors.border, overflow: 'hidden' }}>
       <View style={{ width: `${Math.min(100, value)}%`, height: 10, backgroundColor: alert ? status.danger.fg : colors.accent }} />
     </View>
@@ -198,6 +198,7 @@ function Reservations() {
 }
 
 export default function LogisticsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const canWh = useAllowed('warehouses.read');
   const canStock = useAllowed('stock.read');
   const canMv = useAllowed('movements.read');

@@ -38,10 +38,12 @@ test.describe('accès et connexion', () => {
     await expect(page.getByTestId('home-cat-PUMP')).toBeVisible();
   });
 
-  test('catalogue, commandes et panier-commande exigent une connexion', async ({ page }) => {
+  test('sans connexion : catalogue et fiches publiés consultables ; commandes et espace personnel exigent une connexion', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('tab-catalog').click();
-    await expect(page.getByTestId('signin-gate')).toBeVisible();
+    await expect(page.getByTestId('catalog-count')).toBeVisible();
+    await expect(page.getByTestId('signin-gate')).toHaveCount(0);
+    await expect(page.getByText('Disponibilité après connexion').first()).toBeVisible();   // ni stock ni quantité sans compte
     await page.getByTestId('tab-orders').click();
     await expect(page.getByTestId('signin-gate')).toBeVisible();
   });
@@ -71,7 +73,7 @@ test.describe('accès et connexion', () => {
     expect(storage).not.toMatch(/access_token|refresh_token|id_token/);
     await page.getByTestId('signout').click();
     await expect(page.getByTestId('home-signin')).toBeVisible({ timeout: 30_000 });
-    await page.getByTestId('tab-catalog').click();
+    await page.getByTestId('tab-orders').click();
     await expect(page.getByTestId('signin-gate')).toBeVisible();
   });
 

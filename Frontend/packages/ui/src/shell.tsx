@@ -17,6 +17,7 @@ import { borders, breakpointFor, colors, iconSizes, layout, motion, radii, shado
 import { Text } from './index';
 import { isKeyboardFocus } from './focus';
 import { ThemeToggle } from './theme';
+import { LanguageSwitch, t, useLang, type Lang } from './i18n';
 
 type ViewNode = React.ComponentRef<typeof View>;
 export type IconName = keyof typeof Ionicons.glyphMap;
@@ -63,6 +64,8 @@ export interface ShellProps {
   /** Cloche d'alertes : uniquement si l'application a de vraies alertes à montrer. */
   alerts?: { count: number; label: string; onPress: () => void; testID?: string };
   testIDPrefix?: string;
+  /** Choix de langue (l'application l'enregistre sur le compte quand l'utilisateur est connecté). */
+  onLanguageChange?: (lang: Lang) => void;
   children: React.ReactNode;
 }
 
@@ -178,7 +181,7 @@ function NavButton({ item, active, mode, onPress, prefix, onTip, paintActive }: 
 function ProfileBlock({ user, onSignIn, onSignOut, signInTestID, signOutTestID, userTestID, compact }: Pick<ShellProps, 'user' | 'onSignIn' | 'onSignOut' | 'signInTestID' | 'signOutTestID' | 'userTestID'> & { compact?: boolean }) {
   if (!user) {
     return onSignIn ? (
-      <Pressable testID={signInTestID} accessibilityRole="button" accessibilityLabel="Se connecter" onPress={onSignIn} style={{ minHeight: layout.touchTarget, borderRadius: radii.md, backgroundColor: shell.active, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: compact ? 0 : spacing.md, width: compact ? 52 : undefined, alignSelf: compact ? 'center' : undefined }}>
+      <Pressable testID={signInTestID} accessibilityRole="button" accessibilityLabel={t('Se connecter')} onPress={onSignIn} style={{ minHeight: layout.touchTarget, borderRadius: radii.md, backgroundColor: shell.active, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.sm, paddingHorizontal: compact ? 0 : spacing.md, width: compact ? 52 : undefined, alignSelf: compact ? 'center' : undefined }}>
         <Ionicons name="log-in-outline" size={iconSizes.md} color={shell.onActive} />
         {compact ? null : <Text style={{ color: shell.onActive, fontWeight: '700' }}>Se connecter</Text>}
       </Pressable>
@@ -193,7 +196,7 @@ function ProfileBlock({ user, onSignIn, onSignOut, signInTestID, signOutTestID, 
         </View>
       )}
       {onSignOut ? (
-        <Pressable testID={signOutTestID} accessibilityRole="button" accessibilityLabel="Se déconnecter" onPress={onSignOut}
+        <Pressable testID={signOutTestID} accessibilityRole="button" accessibilityLabel={t('Se déconnecter')} onPress={onSignOut}
           style={({ pressed }) => ({ minHeight: layout.touchTarget, borderRadius: radii.md, borderWidth: borders.thin, borderColor: shell.line, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: spacing.sm, opacity: pressed ? 0.85 : 1, width: compact ? 52 : undefined, alignSelf: compact ? 'center' : undefined })}>
           <Ionicons name="log-out-outline" size={iconSizes.md} color={shell.text} />
           {compact ? null : <Text style={{ fontWeight: '600', color: shell.text }}>Se déconnecter</Text>}
@@ -254,7 +257,7 @@ function Sidebar({ p, collapsed, setCollapsed, forced }: { p: ShellProps; collap
   }, []);
 
   return (
-    <View ref={rootRef} role="navigation" accessibilityLabel="Navigation principale" testID="sidebar"
+    <View ref={rootRef} role="navigation" accessibilityLabel={t('Navigation principale')} testID="sidebar"
       style={[{ width: w, backgroundColor: shell.sidebar, paddingVertical: spacing.lg, paddingHorizontal: spacing.md, gap: spacing.md, zIndex: zIndex.bar }, css({ transitionProperty: 'width', transitionDuration: reduce ? '0ms' : `${motion.panel}ms`, transitionTimingFunction: 'cubic-bezier(0.3,0,0,1)' })]}>
       <View style={{ minHeight: 44, justifyContent: 'center', alignItems: collapsed ? 'center' : 'flex-start', paddingHorizontal: collapsed ? 0 : spacing.xs }}>
         <BrandMark name={p.brand.name} tagline={p.brand.tagline} compact={collapsed} tone="dark" />
@@ -275,7 +278,7 @@ function Sidebar({ p, collapsed, setCollapsed, forced }: { p: ShellProps; collap
         </View>
       </ScrollView>
       {forced ? null : (
-        <Pressable testID="sidebar-toggle" accessibilityRole="button" accessibilityLabel={collapsed ? 'Déplier le menu latéral' : 'Réduire le menu latéral'} aria-expanded={!collapsed}
+        <Pressable testID="sidebar-toggle" accessibilityRole="button" accessibilityLabel={t(collapsed ? 'Déplier le menu latéral' : 'Réduire le menu latéral')} aria-expanded={!collapsed}
           onPress={() => setCollapsed?.(!collapsed)} onFocus={() => setFw(isKeyboardFocus())} onBlur={() => setFw(false)}
           style={[{ minHeight: layout.touchTarget, borderRadius: radii.md, flexDirection: 'row', alignItems: 'center', justifyContent: collapsed ? 'center' : 'flex-start', gap: spacing.md, paddingHorizontal: collapsed ? 0 : spacing.md }, fw ? ringDark : null]}>
           <Ionicons name={collapsed ? 'chevron-forward' : 'chevron-back'} size={iconSizes.md} color={shell.muted} />
@@ -299,7 +302,7 @@ function MobileBottomBar({ p }: { p: ShellProps }) {
   const insets = useSafeAreaInsets();
   const items = p.items.filter((i) => i.bottom).slice(0, 5);
   return (
-    <View role="navigation" aria-label="Navigation principale" testID="bottom-bar"
+    <View role="navigation" aria-label={t('Navigation principale')} testID="bottom-bar"
       style={{ flexDirection: 'row', backgroundColor: shell.topbar, borderTopWidth: borders.thin, borderColor: colors.border, paddingHorizontal: spacing.xs, paddingTop: spacing.xs, paddingBottom: Math.max(insets.bottom, spacing.xs), zIndex: zIndex.bar }}>
       {items.map((i) => <NavButton key={i.id} item={i} mode="bottom" active={isRouteActive(i.href, p.pathname)} onPress={() => p.onNavigate(i.href)} />)}
     </View>
@@ -331,10 +334,10 @@ function AccountMenu({ p }: { p: ShellProps }) {
     return undefined;
   }, [open]);
   if (!p.user && !p.onSignIn) return null;
-  const name = p.user?.name ?? 'Non connecté';
+  const name = p.user?.name ?? t('Non connecté');
   return (
     <View style={{ zIndex: zIndex.sheet }}>
-      <Pressable ref={btnRef} testID="account-menu" accessibilityRole="button" accessibilityLabel={`Menu du compte : ${name}`} aria-haspopup="menu" aria-expanded={open}
+      <Pressable ref={btnRef} testID="account-menu" accessibilityRole="button" accessibilityLabel={t(`Menu du compte : ${name}`)} aria-haspopup="menu" aria-expanded={open}
         onPress={() => setOpen((o) => !o)} onFocus={() => setFocus(isKeyboardFocus())} onBlur={() => setFocus(false)}
         style={[{ width: layout.touchTarget, height: layout.touchTarget, borderRadius: layout.touchTarget / 2, backgroundColor: open ? colors.accent : colors.accentSoft, alignItems: 'center', justifyContent: 'center' }, css({ transitionProperty: 'background-color', transitionDuration: reduce ? '0ms' : `${motion.control}ms`, cursor: 'pointer' }), focus ? ringOn : null]}>
         {p.user ? <Text style={{ color: open ? colors.onAccent : colors.accentStrong, fontWeight: '800' }}>{initials(name)}</Text> : <Ionicons name="person-outline" size={iconSizes.md} color={colors.accentStrong} />}
@@ -386,9 +389,9 @@ function TopBar({ p, bp, onBurger, burgerRef }: { p: ShellProps; bp: Breakpoint;
     <View accessibilityRole="header" testID="topbar"
       style={{ minHeight: layout.topBarHeight + insets.top, paddingTop: insets.top, paddingHorizontal: compact ? spacing.sm : spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.md, backgroundColor: shell.topbar, borderBottomWidth: borders.thin, borderColor: colors.border, zIndex: zIndex.sticky }}>
       {bp === 'desktop' ? null : p.showBack
-        ? iconBtn('back', 'arrow-back', 'Retour', () => p.onBack?.(), 'topbar-back')
-        : iconBtn('burger', 'menu', 'Ouvrir le menu', onBurger, 'burger', burgerRef)}
-      {bp === 'desktop' && p.showBack ? iconBtn('back', 'arrow-back', 'Retour', () => p.onBack?.(), 'topbar-back') : null}
+        ? iconBtn('back', 'arrow-back', t('Retour'), () => p.onBack?.(), 'topbar-back')
+        : iconBtn('burger', 'menu', t('Ouvrir le menu'), onBurger, 'burger', burgerRef)}
+      {bp === 'desktop' && p.showBack ? iconBtn('back', 'arrow-back', t('Retour'), () => p.onBack?.(), 'topbar-back') : null}
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexShrink: 1 }} accessibilityLabel={group ? `${group} / ${p.title}` : p.title}>
         {group && bp === 'desktop' ? <Text style={{ color: colors.inkMuted }} numberOfLines={1} accessibilityElementsHidden>{group} <Text style={{ color: colors.inkMuted }}>/</Text></Text> : null}
         <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1, fontWeight: typography.weight.bold }} testID="topbar-title">{p.title}</Text>
@@ -404,6 +407,7 @@ function TopBar({ p, bp, onBurger, burgerRef }: { p: ShellProps; bp: Breakpoint;
       ) : null}
       {p.search && bp === 'phone' ? iconBtn('search', 'search', p.search.placeholder, () => p.search?.onSubmit(''), 'topbar-search-open') : null}
       {p.alerts ? iconBtn('alerts', 'notifications-outline', p.alerts.label, p.alerts.onPress, p.alerts.testID ?? 'topbar-alerts', undefined, p.alerts.count) : null}
+      {bp === 'phone' ? null : <LanguageSwitch onChange={p.onLanguageChange} testID="topbar-language" />}
       <ThemeToggle testID="topbar-theme-toggle" />
       <AccountMenu p={p} />
     </View>
@@ -474,14 +478,14 @@ function NavigationDrawer({ p, items, open, onClose, restoreRef }: { p: ShellPro
   return (
     <View testID="drawer-root" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: zIndex.drawer }} pointerEvents="box-none">
       <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.overlay }, scrim]}>
-        <Pressable testID="drawer-scrim" accessibilityRole="button" accessibilityLabel="Fermer le menu" onPress={onClose} style={{ flex: 1 }} />
+        <Pressable testID="drawer-scrim" accessibilityRole="button" accessibilityLabel={t('Fermer le menu')} onPress={onClose} style={{ flex: 1 }} />
       </Animated.View>
       <Animated.View ref={panelRef as never} testID="drawer" accessibilityViewIsModal accessibilityLabel="Menu"
         {...(isDom ? ({ role: 'dialog', 'aria-modal': true, 'aria-label': 'Menu' } as object) : {})}
         style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: layout.drawerWidth, maxWidth: '86%', backgroundColor: shell.sidebar, paddingTop: insets.top + spacing.md, paddingBottom: Math.max(insets.bottom, spacing.md), paddingHorizontal: spacing.md, gap: spacing.md }, panel]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <BrandMark name={p.brand.name} tagline={p.brand.tagline} tone="dark" />
-          <Pressable ref={closeRef} testID="drawer-close" accessibilityRole="button" accessibilityLabel="Fermer le menu" onPress={onClose} style={{ width: layout.touchTarget, height: layout.touchTarget, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable ref={closeRef} testID="drawer-close" accessibilityRole="button" accessibilityLabel={t('Fermer le menu')} onPress={onClose} style={{ width: layout.touchTarget, height: layout.touchTarget, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="close" size={iconSizes.lg} color={shell.text} />
           </Pressable>
         </View>
@@ -489,6 +493,7 @@ function NavigationDrawer({ p, items, open, onClose, restoreRef }: { p: ShellPro
         <ScrollView contentContainerStyle={{ gap: spacing.xs }} style={{ flex: 1 }}>
           {items.map((i) => <NavButton key={i.id} item={i} prefix="drawer-" mode="drawer" paintActive active={isRouteActive(i.href, p.pathname)} onPress={() => go(i.href)} />)}
         </ScrollView>
+        <LanguageSwitch tone="dark" onChange={p.onLanguageChange} testID="drawer-language" />
         <ProfileBlock user={p.user} onSignIn={p.onSignIn ? () => { onClose(); p.onSignIn?.(); } : undefined} onSignOut={p.onSignOut ? () => { onClose(); p.onSignOut?.(); } : undefined}
           signInTestID={p.signInTestID ? `drawer-${p.signInTestID}` : undefined} signOutTestID={p.signOutTestID ? `drawer-${p.signOutTestID}` : undefined} userTestID={p.userTestID ? `drawer-${p.userTestID}` : undefined} />
       </Animated.View>
@@ -497,7 +502,14 @@ function NavigationDrawer({ p, items, open, onClose, restoreRef }: { p: ShellPro
 }
 
 // ---- coque ---------------------------------------------------------------------------------------------------------------------------
-export function ResponsiveAppShell(p: ShellProps) {
+export function ResponsiveAppShell(props: ShellProps) {
+  const lang = useLang();
+  const tr = (s?: string) => (s === undefined ? undefined : t(s, lang));
+  const p: ShellProps = {
+    ...props, title: t(props.title, lang), brand: { name: props.brand.name, tagline: tr(props.brand.tagline) },
+    items: props.items.map((i) => ({ ...i, label: t(i.label, lang), shortLabel: tr(i.shortLabel), group: tr(i.group), note: tr(i.note) })),
+    search: props.search && { ...props.search, placeholder: t(props.search.placeholder, lang) }, alerts: props.alerts && { ...props.alerts, label: t(props.alerts.label, lang) },
+  };
   const bp = useBreakpoint();
   const [collapsed, setCollapsed] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);

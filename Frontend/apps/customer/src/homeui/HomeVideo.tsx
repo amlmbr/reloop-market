@@ -9,7 +9,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Image, Platform, Pressable, View, findNodeHandle } from 'react-native';
 import { router } from 'expo-router';
 import { VideoView, useVideoPlayer } from 'expo-video';
-import { Button, Card, Text } from '@reloop/ui';
+import { Button, Card, Text, t } from '@reloop/ui';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import { config } from '../api/config';
 import { activeCue, parseVtt, type Cue } from '../services/captions';
@@ -100,7 +100,7 @@ export function HomeVideo() {
   }, [state]);
   const frame = { width: '100%' as const, aspectRatio: 1260 / 720, borderRadius: radii.lg, overflow: 'hidden' as const, backgroundColor: '#0B3D2E' };
   return (
-    <View testID="home-video" accessibilityLabel="Film de présentation de ReLoop Market" style={{ gap: spacing.md }}>
+    <View testID="home-video" accessibilityLabel={t('Film de présentation de ReLoop Market')} style={{ gap: spacing.md }}>
       <View style={{ gap: spacing.xs }}>
         <Text variant="heading" accessibilityRole="header">ReLoop Market en {VIDEO.durationLabel}</Text>
         <Text variant="small" muted>Film de présentation avec voix française. Le son démarre quand vous lancez la lecture.</Text>
@@ -113,7 +113,7 @@ export function HomeVideo() {
           <Player key={`${attempt}-${source}`} src={SOURCES[source]} cues={cues} captionsOn={captionsOn} onError={onPlayerError} />
         ) : (
           <>
-            <Image testID="video-poster" source={{ uri: VIDEO.poster }} accessibilityLabel="Une pièce mécanique de réemploi, gros plan en atelier" resizeMode="cover" style={{ width: '100%', height: '100%' }} />
+            <Image testID="video-poster" source={{ uri: VIDEO.poster }} accessibilityLabel={t('Une pièce mécanique de réemploi, gros plan en atelier')} resizeMode="cover" style={{ width: '100%', height: '100%' }} />
             <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,61,46,0.35)', padding: spacing.md }}>
               {state === 'error' ? (
                 <View accessibilityRole="alert" testID="video-error" style={{ backgroundColor: colors.surface, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: borders.strong, borderColor: colors.borderStrong }}>
@@ -122,7 +122,7 @@ export function HomeVideo() {
                   <Button testID="video-retry" label="Réessayer" onPress={() => { setAttempt((a) => a + 1); setSource(firstSource()); setState('playing'); }} />
                 </View>
               ) : (
-                <Pressable ref={playRef as never} testID="video-play" accessibilityRole="button" accessibilityLabel="Lire le film de présentation, avec le son" onPress={() => setState('playing')}
+                <Pressable ref={playRef as never} testID="video-play" accessibilityRole="button" accessibilityLabel={t('Lire le film de présentation, avec le son')} onPress={() => setState('playing')}
                   style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, backgroundColor: colors.highlight, borderRadius: radii.pill, paddingHorizontal: 22, paddingVertical: 12, borderWidth: borders.strong, borderColor: colors.borderStrong }}>
                   <Text style={{ fontWeight: '700' }}>▶  Lire le film ({VIDEO.durationLabel})</Text>
                 </Pressable>

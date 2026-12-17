@@ -18,7 +18,7 @@ from .graphql.schema import build_schema
 from .repositories.catalog_repository import CatalogRepository
 from .repositories.media_repository import MediaRepository
 from .repositories.referential_repository import ReferentialRepository
-from .routers import health, images, library
+from .routers import health, images, library, public
 from .routers.catalog_graphql import GRAPHQL_PREFIX, build_graphql_router
 from .security import TokenValidator
 from .services.catalog_service import CatalogService
@@ -66,6 +66,7 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
     app.include_router(health.router)
     images.install(app)                                  # routes des photographies (ADR-038) et leur format d'erreur
     app.include_router(library.router)                   # bibliothèque d'images et référentiels (même format d'erreur)
+    app.include_router(public.router)                    # catalogue publié lisible sans connexion (ADR-041)
     return app
 
 

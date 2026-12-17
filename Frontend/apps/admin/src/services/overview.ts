@@ -3,6 +3,7 @@
  * liste « À traiter » avec lien vers la vue filtrée correspondante, et classement d'un bloc en « chargement / indisponible / droit absent / période sans données /
  * zéro / données ». Testée par overview.test.ts. Aucun chiffre n'est inventé : chaque entrée vient d'une réponse d'API réelle.
  */
+import { displayLocale } from '@reloop/design-tokens';
 
 export const PERIODS = [
   { h: 24, label: '24 heures', long: 'les dernières 24 heures' },
@@ -24,8 +25,8 @@ export function windowIso(hours: number, now: number): { from: string; to: strin
 /** Appartenance DEMI-OUVERTE [from, to[ : exactement la règle SQL de l'API (`created_at >= from AND created_at < to`). */
 export const inWindow = (t: number, w: { from: number; to: number }) => t >= w.from && t < w.to;
 
-const dateFr = (t: number) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(t));
-const dateTimeFr = (t: number) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+const dateFr = (t: number) => new Intl.DateTimeFormat(displayLocale(), { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(t));
+const dateTimeFr = (t: number) => new Intl.DateTimeFormat(displayLocale(), { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
 /** « du 08/10/2026 au 07/11/2026 » (≤ 24 h : avec les heures). */
 export function periodText(hours: number, now: number): string {
   const w = periodWindow(hours, now);

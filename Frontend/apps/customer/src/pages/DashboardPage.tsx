@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Button, Card, EmptyState, ErrorState, LoadingList, OrderStatusBadge, RepairStatusBadge, Screen, Text, formatDateTime, formatMoney } from '@reloop/ui';
+import { Button, Card, EmptyState, ErrorState, LoadingList, OrderStatusBadge, RepairStatusBadge, Screen, Text, formatDateTime, formatMoney, useLang, t } from '@reloop/ui';
 import { layout, spacing, typography } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useApi } from '../api/ApiProvider';
@@ -38,6 +38,7 @@ function Block({ title, testID, children, action }: { title: string; testID: str
 }
 
 export default function Dashboard() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { status, user } = useAuth();
   const api = useApi();
   const cart = useCart();
@@ -90,7 +91,7 @@ export default function Dashboard() {
           ) : inProgress.length === 0 ? <EmptyState testID="dashboard-orders-progress-empty" title="Aucune commande en cours" hint="Les commandes payées et pas encore livrées apparaissent ici." /> : (
             <View style={{ gap: spacing.sm }}>
               {inProgress.slice(0, 4).map((o) => (
-                <Card key={o.id} testID={`dashboard-order-${o.id}`} accessibilityLabel={`Commande ${o.id}`} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
+                <Card key={o.id} testID={`dashboard-order-${o.id}`} accessibilityLabel={t(`Commande ${o.id}`)} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading">Commande n° {o.id}</Text><OrderStatusBadge status={o.status} />
                   </View>
@@ -107,7 +108,7 @@ export default function Dashboard() {
           ) : deliveries.length === 0 ? <EmptyState testID="dashboard-deliveries-empty" title="Aucune livraison à suivre" hint="Un ticket de livraison est émis dès que le paiement d'une commande est confirmé." /> : (
             <View style={{ gap: spacing.sm }}>
               {deliveries.map((o) => (
-                <Card key={o.id} testID={`dashboard-delivery-${o.id}`} accessibilityLabel={`Livraison de la commande ${o.id}`} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
+                <Card key={o.id} testID={`dashboard-delivery-${o.id}`} accessibilityLabel={t(`Livraison de la commande ${o.id}`)} onPress={() => router.push(`/order/${o.id}`)} style={{ gap: spacing.xs }}>
                   <Text variant="heading">Ticket {o.ticket_number}</Text>
                   <Text variant="small">Commande n° {o.id} — {DELIVERY_STAGE[o.status] ?? o.status}</Text>
                 </Card>
@@ -138,7 +139,7 @@ export default function Dashboard() {
           ) : repairRows.length === 0 ? <EmptyState testID="dashboard-repairs-empty" title="Aucune demande" hint="Vos demandes de réparation apparaîtront ici." action={<Button label="Faire une demande" onPress={() => router.navigate('/repairs')} />} /> : (
             <View style={{ gap: spacing.sm }}>
               {repairRows.map((r) => (
-                <Card key={r.id} testID={`dashboard-repair-${r.id}`} accessibilityLabel={`Demande ${r.equipment_model}`} onPress={() => router.push({ pathname: '/repairs/[id]', params: { id: r.id } })} style={{ gap: spacing.xs }}>
+                <Card key={r.id} testID={`dashboard-repair-${r.id}`} accessibilityLabel={t(`Demande ${r.equipment_model}`)} onPress={() => router.push({ pathname: '/repairs/[id]', params: { id: r.id } })} style={{ gap: spacing.xs }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading" style={{ flexShrink: 1 }}>{r.equipment_model}</Text><RepairStatusBadge status={r.status} />
                   </View>

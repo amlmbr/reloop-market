@@ -22,6 +22,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/customers/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ma fiche client (identifiée par le jeton ; 404 si aucune) */
+        get: operations["myProfile"];
+        /** Modifier mes coordonnées, ou créer ma fiche de particulier (name et email requis à la création ; non modifiables ensuite) */
+        put: operations["saveMyProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/customers/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Mes préférences (langue, thème) ; champs nuls si rien n'est enregistré */
+        get: operations["myPreferences"];
+        /** Enregistrer mes préférences ; le choix le plus récent (chosen_at) gagne */
+        put: operations["saveMyPreferences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/customers/{id}": {
         parameters: {
             query?: never;
@@ -217,6 +253,57 @@ export interface paths {
         post?: never;
         /** Retire une photographie de la fiche (l'image de la bibliothèque et son fichier sont conservés) */
         delete: operations["deleteProductImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/public/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Références PUBLIÉES et actives, sans connexion (ADR-041) ; limitée par adresse */
+        get: operations["listPublicProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/public/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Une fiche publiée ; brouillon, référence retirée ou inconnue : 404 */
+        get: operations["getPublicProduct"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/public/referentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Secteurs, catégories et natures actifs, avec le nombre de références publiées */
+        get: operations["listPublicReferentials"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2448,6 +2535,41 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        PublicProduct: {
+            productId: number;
+            sku: string;
+            name: string;
+            category: string;
+            sector?: string | null;
+            nature?: string | null;
+            condition?: string | null;
+            description: string;
+            priceCents: number;
+            currency: string;
+            attributes: {
+                [key: string]: unknown;
+            };
+            equipmentFamily?: string | null;
+            brand?: string | null;
+            manufacturerRef?: string | null;
+            /** @description donnée de démonstration synthétique */
+            isSynthetic: boolean;
+            images: {
+                [key: string]: unknown;
+            }[];
+            compatibility: {
+                [key: string]: unknown;
+            }[];
+            documents: {
+                [key: string]: unknown;
+            }[];
+        };
+        PublicProductPage: {
+            items: components["schemas"]["PublicProduct"][];
+            total: number;
+            page: number;
+            page_size: number;
+        };
         ReferentialEntry: {
             code: string;
             label: string;
@@ -3272,6 +3394,33 @@ export interface components {
             linked_account?: boolean;
             /** Format: date-time */
             created_at: string;
+            /** @enum {string} */
+            customer_type?: "PROFESSIONAL" | "INDIVIDUAL";
+        };
+        MyProfileInput: {
+            name?: string;
+            /** Format: email */
+            email?: string;
+            contact_name?: string;
+            phone?: string;
+            address_line1?: string;
+            postal_code?: string;
+            city?: string;
+            country_code?: string;
+        };
+        AccountPreferencesInput: {
+            /** @enum {string} */
+            language: "fr" | "en";
+            /** @enum {string} */
+            theme?: "light" | "dark" | "system";
+            /** Format: date-time */
+            chosen_at?: string;
+        };
+        AccountPreferences: {
+            language?: string | null;
+            theme?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
         };
         CustomerPage: {
             items: components["schemas"]["Customer"][];
@@ -4151,6 +4300,98 @@ export interface operations {
             422: components["responses"]["Invalid"];
         };
     };
+    myProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fiche */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    saveMyProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Fiche enregistrée */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    myPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Préférences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPreferences"];
+                };
+            };
+        };
+    };
+    saveMyPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPreferencesInput"];
+            };
+        };
+        responses: {
+            /** @description Préférences en vigueur */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountPreferences"];
+                };
+            };
+            422: components["responses"]["Invalid"];
+        };
+    };
     getCustomer: {
         parameters: {
             query?: never;
@@ -4665,6 +4906,78 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listPublicProducts: {
+        parameters: {
+            query?: {
+                search?: string;
+                sector?: string;
+                category?: string;
+                nature?: string;
+                sort?: "NAME_ASC" | "NAME_DESC" | "PRICE_ASC" | "PRICE_DESC" | "UPDATED_DESC" | "SKU_ASC";
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de fiches publiques */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProductPage"];
+                };
+            };
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getPublicProduct: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Fiche publique */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicProduct"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listPublicReferentials: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Référentiels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Referentials"];
+                };
+            };
         };
     };
     readProductImage: {

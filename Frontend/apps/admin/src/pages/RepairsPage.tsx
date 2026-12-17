@@ -5,7 +5,7 @@ import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Text, TextField, formatDateTime, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Text, TextField, formatDateTime, formatMoney, useLang, t } from '@reloop/ui';
 import { categoryLabel, colors, repairStatus, spacing } from '@reloop/design-tokens';
 import { useApi } from '../api/ApiProvider';
 import { NoRight, PageHeader } from '../components/Shell';
@@ -99,6 +99,7 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 export default function RepairsPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const allowed = useAllowed('repairs.read');
   // Liens profonds (assistant) : ?status=NO_MATCH et ?open=<uuid> — revalidés, jamais appliqués tels quels.
@@ -120,11 +121,11 @@ export default function RepairsPage() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' }}>
       <PageHeader title="Réparations" subtitle="Demandes des clients, propositions expliquées, réservation d'exemplaires et clôture." />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par statut">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par statut')}>
         <Button testID="rstatus-all" label="Toutes" selected={!status} variant={status ? 'secondary' : 'primary'} onPress={() => { setStatus(undefined); setPage(1); }} />
         {STATUSES.map((s) => <Button key={s} testID={`rstatus-${s}`} label={repairStatus[s]?.label ?? s} selected={status === s} variant={status === s ? 'primary' : 'secondary'} onPress={() => { setStatus(s); setPage(1); }} />)}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel="Priorité de l'atelier">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={t("Priorité de l'atelier")}>
         <Button testID="rsort-priority" label="Par priorité" selected={byPriority} variant={byPriority ? 'primary' : 'secondary'} onPress={() => { setByPriority(true); setPage(1); }} />
         <Button testID="rsort-created" label="Plus récentes" selected={!byPriority} variant={!byPriority ? 'primary' : 'secondary'} onPress={() => { setByPriority(false); setPage(1); }} />
         <Button testID="rurgency-all" label="Toute urgence" selected={!urgency} variant={urgency ? 'ghost' : 'primary'} onPress={() => { setUrgency(undefined); setPage(1); }} />
@@ -138,7 +139,7 @@ export default function RepairsPage() {
             <>
               <Text variant="small" muted testID="repairs-count">{q.data?.total} demande(s) · page {page} sur {pages}</Text>
               {q.data?.items.map((r) => (
-                <Card key={r.id} testID={`rrow-${r.id}`} accessibilityLabel={`Demande ${r.equipment_model}`} onPress={() => setSelected(r.id)} style={{ gap: spacing.xs, borderColor: selected === r.id ? colors.accent : colors.border }}>
+                <Card key={r.id} testID={`rrow-${r.id}`} accessibilityLabel={t(`Demande ${r.equipment_model}`)} onPress={() => setSelected(r.id)} style={{ gap: spacing.xs, borderColor: selected === r.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading" style={{ flexShrink: 1 }}>{r.equipment_model}</Text><RepairStatusBadge status={r.status} />
                   </View>

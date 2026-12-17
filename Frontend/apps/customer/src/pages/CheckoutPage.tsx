@@ -1,10 +1,11 @@
 /** Route « /checkout » : récapitulatif, paiement simulé, commande avec clé d'idempotence rejouée si la réponse se perd. */
+import { useQuery } from '@tanstack/react-query';
 import React, { useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import { ApiError, NetworkError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, Notice, Screen, Text, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, Notice, Screen, Text, formatMoney, useLang } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../api/ApiProvider';
@@ -23,6 +24,7 @@ type Phase = { kind: 'idle' } | { kind: 'submitting' } | { kind: 'unknown'; mess
  * confirme jamais hors ligne, et un timeout n'est pas un refus (on propose de vérifier « Mes commandes »).
  */
 export default function Checkout() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const { status, user } = useAuth();
   const api = useApi();
   const { lines, estimatedTotalCents, clear } = useCart();
@@ -30,6 +32,9 @@ export default function Checkout() {
   const key = useRef<string>(`web-${Crypto.randomUUID()}`);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
   const quote = useQuote(lines).data;
+  // Un compte sans fiche client ne peut pas commander : on le dit avant, avec le chemin pour la créer.
+  const profile = useQuery({ queryKey: ['my-profile'], enabled: status === 'signedIn', queryFn: () => api.myProfile() });
+  const noRecord = profile.data === null;
   const totalCents = quote?.total_cents ?? estimatedTotalCents;
 
   if (status !== 'signedIn') return <Screen><SignInGate what="Connectez-vous pour passer commande." /></Screen>;
@@ -59,6 +64,12 @@ export default function Checkout() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }}>
       <Screen testID="checkout">
+        {noRecord ? (
+          <Card testID="checkout-no-record" style={{ gap: spacing.sm }}>
+            <Text>Complétez votre fiche client avant de commander.</Text>
+            <Button testID="checkout-create-record" label="Créer ma fiche" onPress={() => router.navigate('/account')} />
+          </Card>
+        ) : null}
         <Card style={{ gap: spacing.sm }}>
           <Text variant="heading">Récapitulatif</Text>
           {lines.map((l) => (
@@ -100,7 +111,7 @@ export default function Checkout() {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' }}><Text variant="heading">Paiement</Text><Badge label={config.paymentProvider === 'stripe' ? 'Stripe · mode test' : 'Simulé'} tone="info" /></View>
           <Text variant="small" muted>{config.paymentProvider === 'stripe' ? "Après confirmation, vous payez sur la page sécurisée de Stripe (mode test : cartes de test, aucun débit réel). Aucune carte n'est saisie dans ReLoop." : "Aucune carte n'est demandée. Le résultat du paiement est simulé par le service de paiement de démonstration."}</Text>
         </Card>
-        <Button testID="confirm-order" label={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande · ${formatMoney(totalCents)}`} accessibilityLabel={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande, total estimé ${formatMoney(totalCents)}`} loading={phase.kind === 'submitting'} onPress={() => void submit()} />
+        <Button testID="confirm-order" disabled={noRecord} label={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande · ${formatMoney(totalCents)}`} accessibilityLabel={phase.kind === 'unknown' ? 'Relancer la même demande' : `Confirmer la commande, total estimé ${formatMoney(totalCents)}`} loading={phase.kind === 'submitting'} onPress={() => void submit()} />
         {phase.kind === 'unknown' ? <Button testID="see-orders" label="Voir mes commandes" variant="secondary" onPress={() => router.dismissTo('/orders')} /> : null}
       </Screen>
     </ScrollView>

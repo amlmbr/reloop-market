@@ -6,7 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, Text, TextField, formatDateTime, formatMoney } from '@reloop/ui';
+import { Badge, Button, Card, CollapsibleFilters, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, Text, TextField, formatDateTime, formatMoney, useLang, t } from '@reloop/ui';
 import { colors, orderStatus, radii, spacing } from '@reloop/design-tokens';
 import type { Customer, Product } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -125,6 +125,7 @@ function CreateOrder({ onCreated, onCancel }: { onCreated: (id: number) => void;
 }
 
 export default function OrdersPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const { user } = useAuth();
   const allowed = useAllowed('orders.read');
@@ -155,16 +156,16 @@ export default function OrdersPage() {
       {creating ? <CreateOrder onCancel={() => setCreating(false)} onCreated={(id) => { setCreating(false); setSelected(id); }} /> : null}
 
       <CollapsibleFilters activeCount={(status ? 1 : 0) + (period || win ? 1 : 0) + (sort !== 'created_desc' ? 1 : 0)}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par statut">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par statut')}>
         <Button testID="status-all" label="Tous" selected={!status} variant={status ? 'secondary' : 'primary'} onPress={() => { setStatus(undefined); setPage(1); }} />
         {STATUSES.map((s) => <Button key={s} testID={`status-${s}`} label={orderStatus[s]?.label ?? s} selected={status === s} variant={status === s ? 'primary' : 'secondary'} onPress={() => { setStatus(s); setPage(1); }} />)}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel="Filtrer par période (jours civils Europe/Paris)">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={t('Filtrer par période (jours civils Europe/Paris)')}>
         <Text variant="small" muted>Période :</Text>
         <Button testID="period-all" label="Toutes" selected={!period && !win} variant={period ? 'ghost' : 'primary'} onPress={() => { setPeriod(undefined); setWin(undefined); setPage(1); }} />
         {PERIODS.map((p) => <Button key={p} testID={`period-${p}`} label={periodLabel(p)} selected={period === p} variant={period === p ? 'primary' : 'ghost'} onPress={() => { setPeriod(p); setWin(undefined); setPage(1); }} />)}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel="Trier">
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' }} accessibilityRole="toolbar" accessibilityLabel={t('Trier')}>
         <Text variant="small" muted>Trier :</Text>
         {[['created_desc', 'Plus récentes'], ['created_asc', 'Plus anciennes'], ['total_desc', 'Montant décroissant'], ['total_asc', 'Montant croissant']].map(([k, l]) => <Button key={k} testID={`sort-${k}`} label={l} variant={sort === k ? 'primary' : 'ghost'} onPress={() => { setSort(k); setPage(1); }} />)}
       </View>
@@ -183,7 +184,7 @@ export default function OrdersPage() {
             <>
               <Text variant="small" muted testID="orders-count">{q.data?.total} commande{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
               {q.data?.items.map((o) => (
-                <Card key={o.id} testID={`row-${o.id}`} accessibilityLabel={`Commande ${o.id}`} onPress={() => setSelected(o.id)} style={{ gap: spacing.xs, borderColor: selected === o.id ? colors.accent : colors.border }}>
+                <Card key={o.id} testID={`row-${o.id}`} accessibilityLabel={t(`Commande ${o.id}`)} onPress={() => setSelected(o.id)} style={{ gap: spacing.xs, borderColor: selected === o.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                     <Text variant="heading">n° {o.id}</Text><OrderStatusBadge status={o.status} />
                   </View>

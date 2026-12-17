@@ -9,6 +9,6 @@ public final class CustomerMapper {
 
     public static CustomerResponse toResponse(Customer c) {
         return new CustomerResponse(c.getId(), c.getCompanyName(), c.getContactName(), c.getEmail(), c.getPhone(), c.getAddressLine1(), c.getPostalCode(), c.getCity(),
-                c.getCountryCode(), c.isLinked(), c.getCreatedAt());
+                c.getCountryCode(), c.isLinked(), c.getCreatedAt(), c.getCustomerType());
     }
 }

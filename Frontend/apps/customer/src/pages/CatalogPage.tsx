@@ -3,12 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { FlatList, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
-import { AccessibleDialog, Button, EmptyState, ErrorState, LoadingList, Screen, Text, TextField, useBreakpoint } from '@reloop/ui';
+import { AccessibleDialog, Button, EmptyState, ErrorState, LoadingList, Screen, Text, TextField, useBreakpoint, useLang } from '@reloop/ui';
 import { borders, colors, radii, spacing } from '@reloop/design-tokens';
 import type { Category, ProductSort, Sector } from '@reloop/shared-types';
-import { SignInGate } from '../components/Common';
 import { ProductCard, ProductFilters } from '../components/CatalogUi';
-import { useAuth } from '@reloop/auth';
 import { useShopProducts } from '../services/queries';
 import { AskAssistantButton } from '../components/AssistantPanel';
 
@@ -23,7 +21,7 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 export default function Catalog() {
-  const { status } = useAuth();
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const bp = useBreakpoint();
   const params = useLocalSearchParams<{ category?: string; q?: string; sector?: string }>();
   const [search, setSearch] = useState(params.q ?? '');
@@ -44,7 +42,6 @@ export default function Catalog() {
   const activeFilters = (category ? 1 : 0) + (sector ? 1 : 0) + (sort !== 'NAME_ASC' ? 1 : 0) + (search ? 1 : 0);
   const reset = () => { setSearch(''); setCategory(undefined); setSector(undefined); setSort('NAME_ASC'); };
 
-  if (status !== 'signedIn') return <Screen><SignInGate what="Le catalogue est réservé aux professionnels connectés." /></Screen>;
 
   // Grille adaptative : autant de colonnes que la largeur disponible permet de cartes lisibles (≥ 240), de 1 à 4.
   const cols = Math.max(1, Math.min(4, Math.floor((width + GAP) / (CARD_MIN + GAP))));

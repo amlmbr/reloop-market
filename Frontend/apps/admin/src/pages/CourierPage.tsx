@@ -8,7 +8,7 @@ import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import type { DeliveryDetail } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -61,7 +61,7 @@ function Mission({ id, onClose }: { id: number; onClose: () => void }) {
         {a.incident ? (
           <View style={{ gap: spacing.sm }}>
             <Text variant="heading">Signaler un incident</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel="Type d'incident">
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t("Type d'incident")}>
               {INCIDENT_KINDS.map((k) => <Button key={k} testID={`incident-${k}`} label={INCIDENT_LABEL[k]} selected={kind === k} variant={kind === k ? 'primary' : 'secondary'} onPress={() => setKind(k)} />)}
             </View>
             {kind ? <TextField testID="incident-note" label={kind === 'OTHER' ? 'Note (obligatoire)' : 'Note (facultatif)'} value={note} onChangeText={setNote} multiline /> : null}
@@ -86,6 +86,7 @@ function Mission({ id, onClose }: { id: number; onClose: () => void }) {
 }
 
 export default function CourierPage() {
+  useLang();   // réaffiche montants, dates et textes au changement de langue
   const api = useApi();
   const allowed = useAllowed('courier.work');
   const qc = useQueryClient();
@@ -123,7 +124,7 @@ export default function CourierPage() {
             : list.isError ? <ErrorState testID="courier-error" message={describeError(list.error)} onRetry={() => void list.refetch()} />
             : list.data?.items.length === 0 ? <EmptyState testID="courier-empty" title={view === 'active' ? 'Aucune mission en cours' : 'Aucun historique'} hint={view === 'active' ? "Déclarez-vous disponible : la logistique vous affectera des livraisons." : undefined} />
             : list.data?.items.map((d) => (
-              <Card key={d.id} testID={`mission-row-${d.id}`} accessibilityLabel={`Mission ${d.ticket_number}`} onPress={() => setSelected(d.id)} style={{ gap: spacing.xs }}>
+              <Card key={d.id} testID={`mission-row-${d.id}`} accessibilityLabel={t(`Mission ${d.ticket_number}`)} onPress={() => setSelected(d.id)} style={{ gap: spacing.xs }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>
                   <Text variant="heading">{d.ticket_number}</Text><Badge label={DELIVERY_LABEL[d.status]} tone={DELIVERY_TONE[d.status]} />
                 </View>
