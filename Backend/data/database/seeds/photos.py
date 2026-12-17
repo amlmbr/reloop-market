@@ -13,25 +13,56 @@ from pathlib import Path
 
 MANIFEST = Path(__file__).resolve().parents[4] / "docs" / "assets" / "photo-manifest.csv"
 
-# (secteur, catégorie, mot du libellé en minuscules ou "*") -> asset_id ; première règle qui correspond.
-# Retirées le 2026-12-16 (mauvais type de pièce) : la sonde lambda (RL-PH-02) pour les capteurs de vitesse de roue et de pression des pneus ; les joints à lentille métalliques
-# haute pression (RL-PH-09) pour un joint de groupe en caoutchouc et un joint hydraulique d'avion. Ces images restent dans la bibliothèque, sans association.
+# (secteur, catégorie, mot du libellé en minuscules ou "*") -> asset_id ; première règle qui correspond. Le TYPE de pièce montré doit être celui de la référence : une proximité de
+# thème ne suffit pas. Sans photo réutilisable du bon type, aucune règle : « Photo indisponible ».
+# Sans photo au 2026-12-17 : joint de groupe (profil propre aux machines à café), filtre de rechange (le libellé ne dit pas quoi filtrer), kit de détartrage, support de
+# portafiltre, sonde NTC (les images trouvées montrent une thermistance de limitation de courant), pompe de direction assistée, servomoteur de gouverne et moteur de volet.
+# Retirées le 2026-12-16/17 : sonde lambda (RL-PH-02) pour les capteurs de roue et de pneus ; joints à lentille (RL-PH-09) pour des joints d'étanchéité ; tube de Pitot (RL-PH-01)
+# pour un capteur de pression cabine ; grand moteur en coupe (RL-PH-04) pour de petits moteurs ; ancienne grande pompe (RL-PH-08) pour de petites pompes. Elles restent dans la bibliothèque.
 RULES: list[tuple[str, str, str, str]] = [
     ("aeronautics", "accessory", "connecteur", "RL-PH-05"),
+    ("aeronautics", "accessory", "joint", "RL-PH-15"),
     ("aeronautics", "electronic_board", "calculateur", "RL-PH-07"),
-    ("aeronautics", "motor", "*", "RL-PH-04"),
-    ("aeronautics", "sensor", "pression", "RL-PH-01"),
+    ("aeronautics", "pump", "hydraulique", "RL-PH-31"),
+    ("aeronautics", "pump", "carburant", "RL-PH-32"),
+    ("aeronautics", "sensor", "pression", "RL-PH-20"),
+    ("aeronautics", "sensor", "température", "RL-PH-21"),
     ("automotive", "accessory", "connecteur", "RL-PH-05"),
+    ("automotive", "accessory", "durite", "RL-PH-34"),
     ("automotive", "electronic_board", "calculateur", "RL-PH-06"),
     ("automotive", "motor", "*", "RL-PH-03"),
+    ("automotive", "pump", "huile", "RL-PH-14"),
+    ("automotive", "sensor", "vitesse de roue", "RL-PH-11"),
+    ("automotive", "sensor", "pneus", "RL-PH-12"),
+    ("industrial", "accessory", "raccord", "RL-PH-33"),
+    ("industrial", "electronic_board", "commande", "RL-PH-22"),
+    ("industrial", "electronic_board", "puissance", "RL-PH-23"),
+    ("industrial", "electronic_board", "alimentation", "RL-PH-24"),
+    ("industrial", "electronic_board", "affichage", "RL-PH-25"),
     ("industrial", "motor", "motoréducteur", "RL-PH-03"),
-    ("industrial", "motor", "*", "RL-PH-04"),
-    ("industrial", "pump", "circulation", "RL-PH-08"),
-    ("industrial", "pump", "rotative", "RL-PH-08"),
+    ("industrial", "motor", "broyeur", "RL-PH-29"),
+    ("industrial", "motor", "*", "RL-PH-30"),
+    ("industrial", "pump", "vibratoire", "RL-PH-13"),
+    ("industrial", "pump", "doseuse", "RL-PH-27"),
+    ("industrial", "pump", "rotative", "RL-PH-26"),
+    ("industrial", "pump", "circulation", "RL-PH-28"),
+    ("industrial", "sensor", "température", "RL-PH-19"),
+    ("industrial", "sensor", "pression", "RL-PH-20"),
+    ("industrial", "sensor", "niveau", "RL-PH-17"),
+    ("industrial", "sensor", "débit", "RL-PH-18"),
+    ("industrial", "sensor", "présence", "RL-PH-16"),
 ]
-FAMILY_LABEL = {"RL-PH-01": "capteurs de pression aéronautiques (ici un tube de Pitot)", "RL-PH-02": "capteurs automobiles (ici une sonde lambda)", "RL-PH-03": "motoréducteurs",
-                "RL-PH-04": "moteurs électriques", "RL-PH-05": "connecteurs multibroches", "RL-PH-06": "calculateurs automobiles", "RL-PH-07": "calculateurs embarqués",
-                "RL-PH-08": "pompes centrifuges", "RL-PH-09": "joints haute pression"}
+FAMILY_LABEL = {
+    "RL-PH-01": "capteurs de pression aéronautiques (ici un tube de Pitot)", "RL-PH-02": "capteurs automobiles (ici une sonde lambda)", "RL-PH-03": "motoréducteurs",
+    "RL-PH-04": "moteurs électriques", "RL-PH-05": "connecteurs multibroches", "RL-PH-06": "calculateurs automobiles", "RL-PH-07": "calculateurs embarqués",
+    "RL-PH-08": "pompes centrifuges", "RL-PH-09": "joints haute pression", "RL-PH-11": "capteurs de vitesse de roue (ABS)", "RL-PH-12": "capteurs de pression des pneus",
+    "RL-PH-13": "pompes vibratoires", "RL-PH-14": "pompes à huile", "RL-PH-15": "joints toriques d'étanchéité", "RL-PH-16": "détecteurs de présence inductifs",
+    "RL-PH-17": "capteurs de niveau à flotteur", "RL-PH-18": "débitmètres", "RL-PH-19": "sondes de température", "RL-PH-20": "capteurs de pression à souder",
+    "RL-PH-21": "sondes de température d'essai moteur", "RL-PH-22": "cartes de commande", "RL-PH-23": "cartes de puissance", "RL-PH-24": "cartes d'alimentation",
+    "RL-PH-25": "cartes d'affichage", "RL-PH-26": "pompes rotatives à palettes", "RL-PH-27": "pompes doseuses péristaltiques", "RL-PH-28": "pompes de circulation",
+    "RL-PH-29": "moteurs de broyeur", "RL-PH-30": "petits moteurs électriques", "RL-PH-31": "pompes hydrauliques d'avion", "RL-PH-32": "pompes à carburant d'avion",
+    "RL-PH-33": "raccords de tube inox", "RL-PH-34": "flexibles hydrauliques",
+}
 
 
 @lru_cache(maxsize=1)
@@ -53,7 +84,8 @@ def images_for(sector: str, category: str, label: str) -> list[dict]:
 
 
 # Classement des images qu'aucune règle n'associe à un produit (elles restent réutilisables). La photo éditoriale de l'accueil n'est pas une image de produit.
-UNASSIGNED = {"RL-PH-02": (["automotive"], ["sensor"]), "RL-PH-09": (["industrial"], ["accessory"])}
+UNASSIGNED = {"RL-PH-01": (["aeronautics"], ["sensor"]), "RL-PH-02": (["automotive"], ["sensor"]), "RL-PH-04": (["industrial"], ["motor"]),
+              "RL-PH-08": (["industrial"], ["pump"]), "RL-PH-09": (["industrial"], ["accessory"])}
 NOT_FOR_PRODUCTS = {"RL-PH-10"}
 
 

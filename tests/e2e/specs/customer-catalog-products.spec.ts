@@ -28,8 +28,13 @@ test.describe('Catalogue client : secteurs, références, fiche', () => {
     await page.getByTestId('cat-SENSOR').click();
     await expect.poll(() => count(page)).toBe(2);
     await expect(page.getByText('Photo illustrative').first()).toBeVisible();                      // photo de famille étiquetée comme telle
-    await expect(page.getByText('Photo indisponible').first()).toBeVisible();                       // référence sans photographie autorisée : absence explicite
     await page.screenshot({ path: path.join(SHOTS, 'catalogue-client-bureau-secteur.png') });
+    await page.getByTestId('filters-reset').click();
+    await page.getByTestId('sector-AERONAUTICS').click();
+    await page.getByTestId('cat-MOTOR').click();                                                  // les deux actionneurs de vol n'ont pas de photo réutilisable (docs/assets/README.md)
+    await expect.poll(() => count(page)).toBe(2);
+    await expect(page.getByText('Photo indisponible')).toHaveCount(2);                             // référence sans photographie autorisée : absence explicite
+    await expect(page.getByText('Photo illustrative')).toHaveCount(0);
     await page.getByTestId('filters-reset').click();
     await expect.poll(() => count(page)).toBe(all);
     await page.getByTestId('sector-AUTOMOTIVE').click();

@@ -1,21 +1,21 @@
 {
- "date": "2026-12-16T19:08:25.292Z",
+ "date": "2026-12-17T18:01:12.148Z",
  "catalogue": {
   "cartes": 47,
-  "photo": 23,
-  "indisponible": 24,
+  "photo": 41,
+  "indisponible": 6,
   "écarts": []
  },
  "fiches": {
   "total": 47,
   "conformes": 47,
-  "avecPhoto": 23,
-  "avecPastilleCréditEtLien": 23,
+  "avecPhoto": 41,
+  "avecPastilleCréditEtLien": 41,
   "présentéesCommeExemplaire": 0,
   "écarts": []
  },
  "imageInjoignable": {
-  "sku": "RL-ACC-0001",
+  "sku": "RL-AERACC-0001",
   "repli": "Photo indisponible affiché",
   "créditToujoursAffiché": true
  }

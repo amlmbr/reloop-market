@@ -53,8 +53,10 @@ def product(tokens):
     p = make(tokens)
     made: list[str] = []
     yield p, made
-    for image_id in made:                                                  # retire les fichiers de MinIO (les produits de test sont purgés par la fixture du module)
+    left = [i["path"].rsplit("/", 1)[-1].split(".")[0] for i in images_of(tokens, p["sku"]) if i["path"].startswith("/v1/catalog/images/")]   # y compris les envois simultanés
+    for image_id in dict.fromkeys(made + left):                            # détache puis retire de la bibliothèque : les produits de test sont purgés par la fixture du module, pas les images
         gw(tokens["admin"], "DELETE", f"/v1/catalog/products/{p['productId']}/images/{image_id}")
+        gw(tokens["admin"], "DELETE", f"/v1/catalog/library/{image_id}")
 
 
 def sent(product, response):

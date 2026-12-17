@@ -1,10 +1,10 @@
-"""Récupère les photographies retenues sur Wikimedia Commons (licence lue par l'API), écrit le manifest et fabrique les variantes optimisées.
+"""Récupère les photographies retenues sur Wikimedia Commons (licence lue par l'API ; exceptions listées dans EXTERNAL), écrit le manifest et fabrique les variantes optimisées.
 
     .venv/Scripts/python scripts/photos_build.py            # télécharge (si absent), vérifie la licence, écrit docs/assets/photo-manifest.csv, génère les variantes
     .venv/Scripts/python scripts/photos_build.py --offline  # régénère seulement les variantes depuis docs/assets/photos/original/
 
-Sorties : docs/assets/photos/original/<asset_id>.jpg (copie locale 2000 px, sans retouche), docs/assets/photo-manifest.csv, et pour chaque application
-(`Frontend/apps/customer/public/photos`, `Frontend/apps/admin/public/photos`) : <asset_id>-<largeur>.{avif,webp,jpg} + <asset_id>.json (dimensions, ratio).
+Sorties : docs/assets/photos/original/<asset_id>.jpg (copie locale de 1600 px au plus pour les ajouts de 2026-12, 2000 px pour les dix premières, sans retouche), docs/assets/photo-manifest.csv, et pour chaque application
+(`Frontend/apps/customer/public/photos`, `Frontend/apps/admin/public/photos`) : <asset_id>-<largeur>.jpg (les dix premières ont aussi avif/webp, non chargés) + <asset_id>.json (dimensions, ratio).
 RÈGLES : aucune retouche ni suppression de filigrane ; le recadrage n'est jamais appliqué (le ratio natif est conservé, l'affichage utilise `contain`) ;
 une photo d'une FAMILLE n'est jamais présentée comme la pièce vendue (representation = family) ; les licences à partage dans les mêmes conditions (CC BY-SA)
 imposent l'attribution et le même régime pour la photo adaptée (redimensionnée), pas pour l'application."""
@@ -16,6 +16,7 @@ import json
 import re
 import ssl
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -43,7 +44,35 @@ ASSETS = [
     ("RL-PH-08", "File:Gwynnes centrifugal pump Brede Waterworks.jpg", "pump-industrial-centrifugal", "Pompe centrifuge Gwynnes d'une station de pompage, carter et boulonnerie visibles (photo de la famille « pompes », pas la référence vendue)"),
     ("RL-PH-09", "File:Lens-ring-gaskets-01.jpg", "accessory-hp-gasket", "Joints à lentille en métal pour hautes pressions, trois tailles (photo de la famille « joints haute pression », pas la référence vendue)"),
     ("RL-PH-10", "File:Brain of the B-1 120509-F-YG608-003.jpg", "editorial-aeronautics-maintenance", "Deux techniciens de l'armée de l'air américaine remettent en état une unité d'avionique d'un bombardier B-1 (photo éditoriale de maintenance aéronautique)"),
+    ("RL-PH-11", "File:ABS Sensor VAG IMG 0562.JPG", "sensor-automotive-wheel-speed", "Deux capteurs de vitesse de roue ABS d'automobile avec leur connecteur (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-12", "File:DTPMS direct Tire-pressure monitoring system sensors.jpg", "sensor-automotive-tpms", "Capteur de pression des pneus (TPMS) présenté sur un support de démonstration (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-13", "File:Philips HD8823 - water pump Ulka EP5GW-5029.jpg", "pump-coffee-vibratory", "Pompe vibratoire Ulka EP5GW démontée d'une machine à café (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-14", "File:Oil Pump from Toyota Coaster Bus.JPG", "pump-automotive-oil", "Pompe à huile à engrenages intérieurs d'un moteur Toyota, couvercle ouvert (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-15", "File:Oring gr.jpg", "accessory-o-ring", "Assortiment de joints toriques d'étanchéité de plusieurs diamètres (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-16", "File:Pepperl+Fuchs inductive proximity switch 3RG4113-3AG33-PF.jpg", "sensor-inductive-proximity", "Détecteur de proximité inductif cylindrique Pepperl+Fuchs (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-17", "File:Float switches.jpg", "sensor-float-level", "Petit interrupteur à flotteur de détection de niveau, avec ses fils (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-18", "File:Philips HD8823 - flow meter 932-9521-B-5038.jpg", "sensor-coffee-flow", "Débitmètre démonté d'une machine à café (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-19", "File:ThermocoupleProbe.jpg", "sensor-temperature-probe", "Sonde de température à thermocouple avec sa tige et sa poignée (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-20", "File:Digital Pressure Sensor.jpg", "sensor-pressure-board", "Capteur de pression à souder sur carte électronique, avec son piquage (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-21", "File:GAS COOLED THERMOCOUPLE PROBE - NARA - 17418595.jpg", "sensor-aeronautics-thermocouple", "Sonde à thermocouples refroidie par gaz pour essais de réacteur (archive NASA) (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-22", "File:Philips HD8823 - board 1-4696.jpg", "board-coffee-control", "Carte de commande d'une machine à café Philips démontée (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-23", "File:Springlane Mila Mini - board 1-3742.jpg", "board-appliance-power", "Carte de puissance d'un appareil électroménager, avec dissipateur et composants de commutation (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-24", "File:24V3A and 24V9A AC-DC SMPS boards 02(DXO).jpg", "board-power-supply", "Deux cartes d'alimentation à découpage 24 V (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-25", "File:Philips HD8823 - board 2-3924.jpg", "board-coffee-display", "Carte de façade d'une machine à café : voyants et boutons (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-26", "File:Pompe palettes.jpg", "pump-rotary-vane", "Pompe rotative à palettes ouverte montrant le rotor (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-27", "File:Peristaltic pump.jpg", "pump-peristaltic-dosing", "Petite pompe doseuse péristaltique sur panneau, avec débitmètre (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-28", "File:Wilo Yonos PICO circulator pump.jpg", "pump-circulator", "Pompe de circulation Wilo Yonos PICO installée sur une tuyauterie (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-29", "File:Philips HD8823 - grinder with motor Philips Cod42194405481-3933.jpg", "motor-coffee-grinder", "Broyeur à café démonté avec son moteur électrique (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-30", "File:Bauer Bosch VCC 836 - drive unit - Matsushita VRD0026-41321.jpg", "motor-small-dc", "Petit moteur électrique à courant continu démonté d'un appareil (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-31", "File:Hughes H-4 Hercules Interior Hydraulic pumps EASM 4Feb2010 (14591080835).jpg", "pump-aeronautics-hydraulic", "Pompes hydrauliques à bord de l'avion Hughes H-4 Hercules (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-32", "File:Nv82fuelhighpreassure.jpg", "pump-aeronautics-fuel", "Pompe d'injection de carburant haute pression d'un moteur d'avion ASh-82, exposée au musée (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-33", "File:Fitok Tube Fittings.jpg", "accessory-tube-fitting", "Raccord de tube inox en vue éclatée : écrou, bagues et corps (photo illustrative, pas la référence vendue)"),
+    ("RL-PH-34", "flickr:54553064876", "accessory-hydraulic-hose", "Flexibles hydrauliques et leurs raccords sur une machine (photo illustrative, pas la référence vendue)"),
 ]
+
+# Images hors Wikimedia Commons : métadonnées relevées sur la page d'origine (licence vérifiée à la main le 2026-12-17).
+EXTERNAL = {"flickr:54553064876": {"url": "https://live.staticflickr.com/65535/54553064876_7d3be0fd4b_b.jpg", "page": "https://www.flickr.com/photos/202846129@N03/54553064876",
+                                   "creator": "Nenad Stojkovic", "license": "CC BY 2.0", "license_url": "https://creativecommons.org/licenses/by/2.0/", "site": "Flickr"}}
 
 
 def strip(s: str) -> str:
@@ -56,22 +85,47 @@ def client() -> httpx.Client:
     return httpx.Client(verify=ctx, timeout=90, headers=UA, follow_redirects=True)
 
 
+def save_original(response: httpx.Response, local: Path) -> None:
+    """Copie locale : au plus 1600 px de large (la plus grande variante affichée), sans recadrage ni retouche."""
+    response.raise_for_status()
+    im = Image.open(io.BytesIO(response.content)).convert("RGB")
+    if im.width > WIDTHS[-1]:
+        im = im.resize((WIDTHS[-1], round(im.height * WIDTHS[-1] / im.width)), Image.LANCZOS)
+    im.save(local, quality=90)
+
+
 def fetch_all() -> list[dict]:
     ORIG.mkdir(parents=True, exist_ok=True)
     cli = client()
     rows = []
+    previous = {}
+    if MANIFEST.exists():
+        with MANIFEST.open(encoding="utf-8", newline="") as f:
+            previous = {r["asset_id"]: r for r in csv.DictReader(f)}
     for aid, title, family, alt in ASSETS:
-        r = cli.get(API, params={"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime", "iiurlwidth": 2000, "format": "json"}).json()
+        local = ORIG / f"{aid}.jpg"
+        if aid in previous and local.exists():          # déjà récupérée : la ligne (licence, auteur, date de récupération) est conservée, sans nouvelle requête
+            rows.append({**previous[aid], "product_id": family, "alt_text": alt})
+            continue
+        time.sleep(3)                                    # politique Wikimedia : une requête à la fois, faible débit
+        if title in EXTERNAL:
+            e = EXTERNAL[title]
+            save_original(cli.get(e["url"]), local)
+            w, h = Image.open(local).size
+            rows.append({"asset_id": aid, "product_id": family, "instance_id": "", "representation": "family", "source_url": e["page"], "creator": e["creator"],
+                         "license_or_permission": f"{e['license']} ({e['license_url']})", "required_credit": f"{e['creator']} — {e['license']} — via {e['site']}",
+                         "retrieved_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"), "local_path": local.relative_to(ROOT).as_posix(), "width": w, "height": h, "alt_text": alt})
+            print(f"{aid} {e['license']:<14} {w}x{h} {title}")
+            continue
+        r = cli.get(API, params={"action": "query", "titles": title, "prop": "imageinfo", "iiprop": "url|size|extmetadata|mime", "iiurlwidth": 1920, "format": "json"}).json()
         page = next(iter(r["query"]["pages"].values()))
         ii = page["imageinfo"][0]
         md = ii["extmetadata"]
         lic = strip(md.get("LicenseShortName", {}).get("value", ""))
         if not re.match(r"^(CC0|Public domain|CC BY(-SA)? )", lic, re.I):
             raise SystemExit(f"{aid} : licence non permissive ({lic}) : refus")
-        local = ORIG / f"{aid}.jpg"
         if not local.exists():
-            data = cli.get(ii.get("thumburl") or ii["url"]).content
-            Image.open(io.BytesIO(data)).convert("RGB").save(local, quality=92)
+            save_original(cli.get(ii.get("thumburl") or ii["url"]), local)
         w, h = Image.open(local).size
         artist = strip(md.get("Artist", {}).get("value", "")) or "auteur non précisé sur la page"
         artist = re.sub(r"\s*\([^)]*\)", "", artist).strip() or artist   # retire les parenthèses (identifiants de compte, adresses e-mail) : le crédit porte le nom de l'auteur seulement
@@ -88,25 +142,21 @@ def fetch_all() -> list[dict]:
 
 
 def build_variants() -> None:
-    try:
-        have_avif = "AVIF" in Image.registered_extensions().values() or Image.features.check("avif")
-    except Exception:  # noqa: BLE001
-        have_avif = False
     for out in OUTS:
         out.mkdir(parents=True, exist_ok=True)
     for aid, *_ in ASSETS:
         im = Image.open(ORIG / f"{aid}.jpg").convert("RGB")
         w0, h0 = im.size
+        widths = sorted({min(w, w0) for w in WIDTHS})
+        if all((out / f"{aid}-{w}.jpg").exists() for out in OUTS for w in widths):
+            continue                                     # variantes déjà fabriquées : rien à réécrire
         for out in OUTS:
             (out / f"{aid}.json").write_text(json.dumps({"assetId": aid, "width": w0, "height": h0, "ratio": round(w0 / h0, 4), "widths": [w for w in WIDTHS if w < w0] + [min(w0, WIDTHS[-1])]}), encoding="utf-8")
-        for w in sorted({min(w, w0) for w in WIDTHS}):
+        for w in widths:
             v = im.resize((w, round(h0 * w / w0)), Image.LANCZOS) if w < w0 else im
             for out in OUTS:
                 v.save(out / f"{aid}-{w}.jpg", quality=82, optimize=True, progressive=True)
-                v.save(out / f"{aid}-{w}.webp", quality=80, method=5)
-                if have_avif:
-                    v.save(out / f"{aid}-{w}.avif", quality=55)
-    print("variantes écrites ; AVIF :", "oui" if have_avif else "non (WebP + JPEG)")
+    print("variantes JPEG à jour (seul format chargé par les applications)")
 
 
 def main() -> None:

@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { login, loginAdminOk, e2eSku } from './../support.ts';
+import { helper, login, loginAdminOk, e2eSku } from './../support.ts';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..', '..', '..');
@@ -48,6 +48,7 @@ const loaded = (page: Page, selector: string) => page.locator(selector).first().
 
 test.describe('Back-office : photographie à la création d\'un produit', () => {
   test.beforeEach(async ({ page }) => { await page.setViewportSize({ width: 1440, height: 900 }); });
+  test.afterAll(() => { helper('library-delete', 'Servomoteur de gouverne, vue de face', 'recherche'); });   // le retrait d'une photo la laisse dans la bibliothèque partagée
 
   test('avec une image : aperçu, provenance obligatoire, envoi, affichage dans le tableau, le détail ET la boutique, retrait ; capture', async ({ page, browser }) => {
     const code = sku();
