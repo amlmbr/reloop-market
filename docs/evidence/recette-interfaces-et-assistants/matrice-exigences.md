@@ -17,6 +17,19 @@
 | 11 | Recette de toutes les interfaces | tableaux écran par écran | **partiel** | navigateur complet 218 réussis, 2 ignorés, sur `092a878` | rapports front-office et back-office ; [audit des images](audit-images.md) | clavier, actualisation et téléphone ne sont pas vérifiés un par un sur chaque écran ; db, auth, services, repairs non rejoués sur le code final ; **Android et iOS non vérifiés** ; 4 photos inadaptées |
 | 12 | Rapports, preuves et clôture | deux rapports, bilan, matrice, audit, guide ; commits locaux ; copie préparée | **vérifié** | contrôle des secrets ; hook 13/13 à chaque commit | ce dossier | publication (push) non faite, sur décision de l'utilisateur |
 
+## Chantier complémentaire du 2026-12-17
+
+Les lignes ci-dessus décrivent l'état du 2026-12-16 (code `092a878`). Depuis :
+
+| # | Exigence | Statut | Preuve | Reste |
+|---|---|---|---|---|
+| 13 | Photos du bon type de pièce, associations trompeuses retirées | **partiel** | [audit des images](audit-images.md) | 7 produits actifs sans photo ; 9 photos approximatives |
+| 14 | Bibliothèque d'images et trois choix au back-office | **vérifié** (web) | [rapport](rapport-photos-bibliotheque-multisecteur.md) | natif non vérifié |
+| 15 | Secteurs paramétrables, plateforme multisectorielle | **vérifié** pour catalogue, filtres, bibliothèque | [positionnement](../../architecture/positionnement-et-b2b.md) | réparations limitées à cinq catégories |
+| 16 | Préparation du B2B | **préparé**, non développé | migrations `orders` V5 et V6 | utilisateurs d'entreprise, devis, facturation, conditions |
+
+La ligne 11 (« 4 photos inadaptées ») est soldée par la ligne 13.
+
 ## Rapports du chantier
 
 | Document | Fichier |
@@ -24,6 +37,7 @@
 | Rapport front-office | [rapport-front-office.md](rapport-front-office.md) |
 | Rapport back-office | [rapport-back-office.md](rapport-back-office.md) |
 | Bilan technique | [bilan-technique.md](bilan-technique.md) |
+| Photos, bibliothèque, multisecteur, B2B | [rapport-photos-bibliotheque-multisecteur.md](rapport-photos-bibliotheque-multisecteur.md) |
 | Matrice des exigences | ce fichier |
 | Audit des images | [audit-images.md](audit-images.md), [images/](images/) |
 | Guide de lancement Windows | [guide-lancement-windows.md](../../guide-lancement-windows.md) |

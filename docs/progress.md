@@ -536,3 +536,10 @@ l`), ninja 1.13 à la place de celui du SDK, certificats Windows pour Java.
 Résultats exacts et limites : [bilan technique](evidence/recette-interfaces-et-assistants/bilan-technique.md), [front-office](evidence/recette-interfaces-et-assistants/rapport-front-office.md), [back-office](evidence/recette-interfaces-et-assistants/rapport-back-office.md).
 
 Clôture : [matrice des exigences](evidence/recette-interfaces-et-assistants/matrice-exigences.md), [audit des images](evidence/recette-interfaces-et-assistants/audit-images.md) (4 illustrations inadaptées, non corrigées), [guide de lancement Windows](guide-lancement-windows.md).
+
+## Photos, bibliothèque d'images, multisecteur, préparation B2B (2026-12-17)
+
+**Fait** : bibliothèque d'images partagée et trois choix d'image au back-office ; secteurs, catégories et natures en référentiels (ADR-040) ; instructions des assistants et boutique multisectorielles ; 24 photographies ajoutées et associations trompeuses retirées (42 produits actifs sur 49 avec photo) ; schéma B2B préparé (orders V5, V6) sans effet fonctionnel.
+
+**Vérifié** : base 156 ; tests de pile et navigateur ciblés, assistant client 24 ; affichage boutique 47/47. **Non rejoué** : suite navigateur complète, services, data, auth, repairs, Android et iOS. Détail : [rapport](evidence/recette-interfaces-et-assistants/rapport-photos-bibliotheque-multisecteur.md).
+
