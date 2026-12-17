@@ -77,7 +77,8 @@ const load = (file) => {
   return cache.get(file);
 };
 const { EN, EN_PATTERNS } = load(join(ROOT, 'Frontend/packages/ui/src/locales/en.ts'));
-const translated = (s) => EN[s] !== undefined || EN_PATTERNS.some(([p]) => p.test(s.replace(/\{\}/g, '7')));
+const sample = (s) => s.replace(/(?<=[A-Za-zÀ-ÿ])\{\}/g, 's').replace(/\{\}/g, '7');   // une marque de pluriel reste une terminaison, une valeur devient un nombre
+const translated = (s) => EN[s] !== undefined || EN_PATTERNS.some((p) => p.test.test(sample(s)));
 const all = [...found.keys()].sort((a, b) => a.localeCompare(b, 'fr'));
 const missing = all.filter((s) => !translated(s));
 const scope = (list, prefix) => list.filter((s) => [...found.get(s)].some((f) => f.startsWith(prefix))).length;

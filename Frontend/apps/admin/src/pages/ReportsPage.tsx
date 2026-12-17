@@ -7,7 +7,7 @@ import React, { useState } from 'react';
 import { Platform, ScrollView, View } from 'react-native';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError, type AutomationResult, type Report, type ReportFile, type ReportRequest } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime, useLang } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, spacing, displayLocale } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
@@ -94,7 +94,7 @@ function ReportView({ report }: { report: Report }) {
         <Text variant="caption" muted testID="report-bounds">
           Du {formatDateTime(report.period.start)} (inclus) au {formatDateTime(report.period.end)} (exclu) · fuseau {report.period.timezone} · généré le {formatDateTime(report.generated_at)}
         </Text>
-        <Text variant="caption" muted>Filtres : {Object.keys(report.filters).length ? JSON.stringify(report.filters) : 'aucun'}</Text>
+        <Text variant="caption" muted>Filtres : {Object.keys(report.filters).length ? JSON.stringify(report.filters) : t('aucun')}</Text>
       </Card>
 
       {report.unavailable.length > 0 ? (

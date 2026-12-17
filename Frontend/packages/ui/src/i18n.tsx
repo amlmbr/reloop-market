@@ -11,6 +11,7 @@ import { Platform, Pressable, Text as RNText, View } from 'react-native';
 import { borders, colors, radii, setDisplayLocale, spacing, typography } from '@reloop/design-tokens';
 import { isKeyboardFocus } from './focus';
 import { EN, EN_PATTERNS } from './locales/en';
+import { translate } from './locales/templates';
 
 export type Lang = 'fr' | 'en';
 export interface LanguageChoice { lang: Lang; at: number }
@@ -53,17 +54,9 @@ export function adoptSavedLanguage(saved: { language?: string | null; updatedAt?
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const useLang = (): Lang => React.useSyncExternalStore(subscribe, getLang, getLang);
 
-/** Traduit une phrase d'interface. Les espaces de bord sont conservés (textes coupés autour d'une valeur). */
+/** Traduit une phrase d'interface (voir `locales/templates.ts`). */
 export function t(text: string, lang: Lang = choice.lang): string {
-  if (lang === 'fr' || !text) return text;
-  const core = text.trim();
-  if (!core) return text;
-  const exact = EN[core];
-  if (exact !== undefined) return text.replace(core, () => exact);
-  for (const [pattern, out] of EN_PATTERNS) {
-    if (pattern.test(core)) { const done = core.replace(pattern, out as never); return text.replace(core, () => done); }
-  }
-  return text;
+  return lang === 'fr' || !text ? text : translate(text, EN, EN_PATTERNS);
 }
 
 /** Enfants d'un composant de texte : chaque segment littéral est traduit ; les éléments imbriqués se traduisent eux-mêmes. */

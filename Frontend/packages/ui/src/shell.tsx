@@ -407,7 +407,7 @@ function TopBar({ p, bp, onBurger, burgerRef }: { p: ShellProps; bp: Breakpoint;
       ) : null}
       {p.search && bp === 'phone' ? iconBtn('search', 'search', p.search.placeholder, () => p.search?.onSubmit(''), 'topbar-search-open') : null}
       {p.alerts ? iconBtn('alerts', 'notifications-outline', p.alerts.label, p.alerts.onPress, p.alerts.testID ?? 'topbar-alerts', undefined, p.alerts.count) : null}
-      {bp === 'phone' ? null : <LanguageSwitch onChange={p.onLanguageChange} testID="topbar-language" />}
+      {bp === 'phone' ? null : <View><LanguageSwitch onChange={p.onLanguageChange} testID="topbar-language" /></View>}
       <ThemeToggle testID="topbar-theme-toggle" />
       <AccountMenu p={p} />
     </View>

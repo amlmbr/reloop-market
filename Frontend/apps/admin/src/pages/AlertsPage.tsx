@@ -218,7 +218,7 @@ export default function AlertsPage() {
             : q.isError ? <ErrorState testID="alerts-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
             : q.data?.items.length === 0 ? <EmptyState testID="alerts-empty" title="Aucune alerte" hint="Aucune alerte ne correspond au filtre. Une alerte naît quand le moteur d'une règle constate une condition (stock bas, saturation, échecs de paiement, pic de commandes)." /> : (
             <>
-              <Text variant="small" muted testID="alerts-count">{q.data?.total} alerte{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
+              <Text variant="small" muted testID="alerts-count">{`${q.data?.total} alerte${(q.data?.total ?? 0) > 1 ? 's' : ''} · page ${page} sur ${pages}`}</Text>
               {q.data?.items.map((a) => (
                 <Card key={a.id} testID={`alert-row-${a.id}`} accessibilityLabel={t(`Alerte ${a.reference}`)} onPress={() => setSelected(a.id)} style={{ gap: spacing.xs, borderColor: selected === a.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>

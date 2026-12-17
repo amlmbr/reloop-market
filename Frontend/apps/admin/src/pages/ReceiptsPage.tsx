@@ -8,7 +8,7 @@ import { Platform, ScrollView, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError, type Receipt, type ReceiptLine, type ReceiptPolicy } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
@@ -159,7 +159,7 @@ function Policy({ canEdit }: { canEdit: boolean }) {
         <Badge testID="policy-state" label={q.data!.auto_apply_enabled ? 'Activée' : 'Désactivée'} tone={q.data!.auto_apply_enabled ? 'warning' : 'neutral'} />
       </View>
       <Text variant="caption" muted>Par défaut, rien n'est appliqué sans validation. Une politique d'administrateur peut autoriser l'application sans validation ligne par ligne, dans des limites explicites (rôles, entrepôts, formats, quantités). Une ligne sans numéro de série n'est valide que si le document déclare le contrôle réussi.</Text>
-      <Text variant="caption">Entrepôts autorisés : {q.data!.allowed_warehouses.length ? q.data!.allowed_warehouses.join(', ') : 'aucun'} · formats : {q.data!.allowed_formats.join(', ')} · rôles : {q.data!.allowed_roles.join(', ')} · {q.data!.max_lines} lignes max · {q.data!.max_quantity_per_line} par ligne · {q.data!.max_total_quantity} au total</Text>
+      <Text variant="caption">Entrepôts autorisés : {q.data!.allowed_warehouses.length ? q.data!.allowed_warehouses.join(', ') : t('aucun')} · formats : {q.data!.allowed_formats.join(', ')} · rôles : {q.data!.allowed_roles.join(', ')} · {q.data!.max_lines} lignes max · {q.data!.max_quantity_per_line} par ligne · {q.data!.max_total_quantity} au total</Text>
       {canEdit ? (
         <View style={{ gap: spacing.sm }}>
           <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>

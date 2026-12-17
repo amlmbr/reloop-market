@@ -108,5 +108,5 @@ export function AssistantLauncher() {
 export function AskAssistantButton({ prompt, context, label = 'Demander à l\'assistant', testID = 'ask-assistant' }: { prompt: string; context: string; label?: string; testID?: string }) {
   const { status } = useAuth();
   if (status !== 'signedIn') return null;
-  return <Button testID={testID} label={label} variant="secondary" onPress={() => assistantStore.open(prompt, context)} accessibilityLabel={`${label} : ${context}`} />;
+  return <Button testID={testID} label={label} variant="secondary" onPress={() => assistantStore.open(prompt, context)} accessibilityLabel={`${t(label)} : ${t(context)}`} />;
 }

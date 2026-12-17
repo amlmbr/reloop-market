@@ -62,7 +62,7 @@ export function ImageLibraryPicker({ visible, onClose, onSelect }: { visible: bo
           : list.data && list.data.items.length === 0 ? <EmptyState testID="library-empty" title="Aucune image" hint="Modifiez la recherche ou les filtres, ou importez une nouvelle image." />
           : (
             <>
-              <Text variant="caption" muted testID="library-count">{list.data?.total} image{(list.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
+              <Text variant="caption" muted testID="library-count">{`${list.data?.total} image${(list.data?.total ?? 0) > 1 ? 's' : ''} · page ${page} sur ${pages}`}</Text>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>
                 {list.data?.items.map((i) => (
                   <Pressable key={i.id} testID={`library-item-${i.id}`} accessibilityRole="button" accessibilityLabel={t(`Choisir : ${i.title}, ${NATURE_OF_PHOTO[i.representation]}`)} onPress={() => onSelect(i)}

@@ -189,7 +189,7 @@ export function JadeField({ label, invalid, style, inputRef, ...rest }: { label:
   return (
     <View style={{ gap: spacing.xs }}>
       <Text variant="small" nativeID={id} style={{ fontWeight: typography.weight.medium }}>{label}</Text>
-      <TextInput ref={inputRef as never} accessibilityLabel={label} aria-invalid={invalid || undefined} placeholderTextColor={jade.inkMuted} {...rest}
+      <TextInput ref={inputRef as never} accessibilityLabel={t(label)} aria-invalid={invalid || undefined} placeholderTextColor={jade.inkMuted} {...rest}
         onFocus={(e) => { setFocus(true); rest.onFocus?.(e); }} onBlur={(e) => { setFocus(false); rest.onBlur?.(e); }}
         style={[{ minHeight: 48, borderRadius: radii.md, borderWidth: focus || invalid ? 2 : 1, borderColor: invalid ? jade.danger : focus ? jade.focus : jade.line, backgroundColor: jade.surface, color: jade.ink, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: typography.size.md },
           web ? ({ outlineStyle: 'none' } as object) : null, style]} />

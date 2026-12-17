@@ -74,7 +74,7 @@ export const SORTS: { key: ProductSort; label: string }[] = [
 /** Option de filtre : ligne plate (sans ombre décalée : réservée aux boutons d'action) ; l'option choisie est marquée par un fond, un contour net ET une coche. */
 function FilterOption({ label, selected, onPress, testID }: { label: string; selected: boolean; onPress: () => void; testID: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={label} accessibilityState={{ selected, checked: selected }} onPress={onPress}
+    <Pressable testID={testID} accessibilityRole="radio" aria-checked={selected} accessibilityLabel={t(label)} accessibilityState={{ selected, checked: selected }} onPress={onPress}
       style={({ pressed }) => ({ minHeight: layout.touchTarget, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: borders.strong,
         borderColor: selected ? colors.borderStrong : colors.border, backgroundColor: selected ? colors.accentSoft : colors.surface, opacity: pressed ? 0.85 : 1 })}>
       <Text style={{ fontWeight: selected ? '700' : '500', color: selected ? colors.accentStrong : colors.ink }}>{label}</Text>

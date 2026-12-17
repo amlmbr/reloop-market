@@ -140,7 +140,7 @@ export function Units() {
           {q.isLoading ? <LoadingList testID="units-loading" /> : q.isError ? <ErrorState testID="units-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
             : q.data?.items.length === 0 ? <EmptyState testID="units-empty" title="Aucun exemplaire" hint="Aucun exemplaire ne correspond au filtre." /> : (
             <>
-              <Text variant="small" muted testID="units-count">{q.data?.total} exemplaire(s) · page {page} sur {pages}</Text>
+              <Text variant="small" muted testID="units-count">{`${q.data?.total} exemplaire(s) · page ${page} sur ${pages}`}</Text>
               {q.data?.items.map((u) => (
                 <Card key={u.id} testID={`urow-${u.serial_number}`} accessibilityLabel={t(`Exemplaire ${u.serial_number}`)} onPress={() => setSelected(u.id)} style={{ gap: spacing.xs, borderColor: selected === u.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>

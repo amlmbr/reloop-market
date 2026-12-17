@@ -4,6 +4,7 @@
  * (valeurs et libellés affichés) ; (3) palette à contraste ≥ 3:1 sur fond blanc (éléments graphiques, WCAG 1.4.11) ; (4) animations coupées si
  * l'utilisateur demande moins de mouvement ; (5) aucune donnée inventée : les composants ne font que dessiner ce qu'on leur donne.
  */
+import { t } from './i18n';
 import React, { useEffect, useId, useState } from 'react';
 import { AccessibilityInfo, Platform, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
@@ -96,7 +97,7 @@ export function Sparkline({ values, color = chartPalette[0], height = 40, testID
   const line = smoothPath(pts);
   const label = values.length ? `Tendance sur ${values.length} points : de ${compact(values[0])} à ${compact(values[values.length - 1])}, maximum ${compact(max)}.` : 'Aucune donnée';
   return (
-    <View onLayout={onLayout} style={{ width: '100%' }} testID={testID} accessible accessibilityRole="image" accessibilityLabel={label}>
+    <View onLayout={onLayout} style={{ width: '100%' }} testID={testID} accessible accessibilityRole="image" accessibilityLabel={t(label)}>
       <Svg width={w} height={height}>
         <Defs><LinearGradient id={`sp${id}`} x1="0" y1="0" x2="0" y2="1"><Stop offset="0" stopColor={color} stopOpacity={0.28} /><Stop offset="1" stopColor={color} stopOpacity={0} /></LinearGradient></Defs>
         {pts.length > 1 ? <Path d={`${line} L${w},${height} L0,${height} Z`} fill={`url(#sp${id})`} /> : null}
@@ -238,7 +239,7 @@ export function RingGauge({ value, label, sublabel, size = 112, warnAt = 80, dan
   const r = size / 2 - 10, c = 2 * Math.PI * r;
   const shown = useCountUp(v);
   return (
-    <View testID={testID} style={{ alignItems: 'center', gap: spacing.xs }} accessible accessibilityRole="image" accessibilityLabel={`${label} : ${decimal(v.toString())} % rempli${v > dangerAt ? ', saturation proche' : ''}.`}>
+    <View testID={testID} style={{ alignItems: 'center', gap: spacing.xs }} accessible accessibilityRole="image" accessibilityLabel={t(`${label} : ${decimal(v.toString())} % rempli${v > dangerAt ? ', saturation proche' : ''}.`)}>
       <View style={{ width: size, height: size }}>
         <Svg width={size} height={size}>
           <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={10} fill="none" />
@@ -260,7 +261,7 @@ export function Heatmap({ rows, cols, cells, max, color = chartPalette[0], ariaL
   const padL = 36, padT = 18;
   const cw = Math.max(8, (w - padL) / cols.length), ch = 20;
   const busiest = (() => { let b = { r: 0, c: 0, v: 0 }; cells.forEach((row, r) => row.forEach((v, c) => { if (v > b.v) b = { r, c, v }; })); return b; })();
-  const summary = max > 0 ? `${ariaLabel}. Créneau le plus chargé : ${rows[busiest.r]} à ${cols[busiest.c]}, ${busiest.v} commande${busiest.v > 1 ? 's' : ''}.` : `${ariaLabel}. Aucune commande.`;
+  const summary = `${t(ariaLabel)}. ${t(max > 0 ? `Créneau le plus chargé : ${rows[busiest.r]} à ${cols[busiest.c]}, ${busiest.v} commande${busiest.v > 1 ? 's' : ''}.` : 'Aucune commande.')}`;
   return (
     <View onLayout={onLayout} testID={testID} accessible accessibilityRole="image" accessibilityLabel={summary}>
       <Svg width={w} height={padT + rows.length * ch + 4}>
@@ -281,7 +282,7 @@ export function FunnelBars({ steps, testID }: { steps: { key: string; label: str
   const top = Math.max(1, steps[0]?.count ?? 1);
   return (
     <View testID={testID} style={{ gap: spacing.sm }} accessible accessibilityRole="image"
-      accessibilityLabel={`Entonnoir : ${steps.map((s) => `${s.label} ${s.count}${s.rate !== null ? ` (${decimal(s.rate.toString())} %)` : ''}`).join(', ')}.`}>
+      accessibilityLabel={`${t('Entonnoir')}: ${steps.map((s) => `${t(s.label)} ${s.count}${s.rate !== null ? ` (${decimal(s.rate.toString())} %)` : ''}`).join(', ')}.`}>
       {steps.map((s, i) => (
         <View key={s.key} style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
@@ -302,7 +303,7 @@ export function DeltaPill({ value, text, inverse = false }: { value: number | nu
   const good = value === null ? null : inverse ? value < 0 : value > 0;
   const tone = good === null || value === 0 ? statusColors.neutral : good ? statusColors.success : statusColors.danger;
   return (
-    <View accessible accessibilityLabel={value === null ? 'Variation indisponible : pas de période précédente' : `Variation ${text} par rapport à la période précédente`}
+    <View accessible accessibilityLabel={t(value === null ? 'Variation indisponible : pas de période précédente' : `Variation ${text} par rapport à la période précédente`)}
       style={{ flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: tone.bg, borderRadius: radii.pill ?? 999, paddingHorizontal: 8, paddingVertical: 2, alignSelf: 'flex-start' }}>
       <Text variant="caption" style={{ color: tone.fg, fontWeight: '700' }}>{value === null || value === 0 ? '•' : value > 0 ? '▲' : '▼'} {text}</Text>
     </View>

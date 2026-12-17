@@ -467,7 +467,7 @@ export default function CatalogPage() {
       {q.isLoading ? <LoadingList testID="catalog-loading" /> : q.isError ? <ErrorState testID="catalog-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
         : q.data?.items.length === 0 ? <EmptyState testID="catalog-empty" title="Aucun produit" hint="Aucun produit ne correspond à ces filtres." action={activeFilters > 0 ? <Button testID="catalog-empty-reset" label="Réinitialiser les filtres" variant="secondary" onPress={reset} /> : undefined} /> : (
         <View style={{ gap: spacing.sm }}>
-          <Text variant="small" muted testID="catalog-count" accessibilityLiveRegion="polite">{q.data?.total} produit{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
+          <Text variant="small" muted testID="catalog-count" accessibilityLiveRegion="polite">{`${q.data?.total} produit${(q.data?.total ?? 0) > 1 ? 's' : ''} · page ${page} sur ${pages}`}</Text>
           <Text variant="caption" muted testID="stock-context">{stock.isError && !stock.data ? 'Disponibilité : service Stock injoignable pour le moment.' : `Disponibilité lue auprès du service Stock${stock.dataUpdatedAt ? ` à ${new Date(stock.dataUpdatedAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}` : ''} (quantités disponibles = physiques − réservées).`}</Text>
           {table ? (
             <View role="table" accessibilityLabel={t('Tableau des produits')} testID="products-table" style={{ gap: spacing.xs }}>

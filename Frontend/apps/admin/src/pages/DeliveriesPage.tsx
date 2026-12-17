@@ -168,7 +168,7 @@ export default function DeliveriesPage() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="delivery-counters" accessibilityRole="toolbar" accessibilityLabel={t('Compteurs par état')}>
         <Button testID="state-all" label={`Toutes (${Object.values(counters).reduce((s, n) => s + n, 0)})`} selected={!state} variant={state ? 'secondary' : 'primary'} onPress={() => { setState(undefined); setPage(1); }} />
         {DELIVERY_STATES.map((s) => (
-          <Button key={s} testID={`state-${s}`} label={`${DELIVERY_LABEL[s]} (${counters[s] ?? 0})`} selected={state === s} variant={state === s ? 'primary' : 'secondary'} onPress={() => { setState(s); setPage(1); }} />
+          <Button key={s} testID={`state-${s}`} label={`${t(DELIVERY_LABEL[s])} (${counters[s] ?? 0})`} selected={state === s} variant={state === s ? 'primary' : 'secondary'} onPress={() => { setState(s); setPage(1); }} />
         ))}
       </View>
       <CollapsibleFilters activeCount={(unassigned ? 1 : 0) + (search.trim() ? 1 : 0)}>

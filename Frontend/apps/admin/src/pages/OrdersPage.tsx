@@ -182,7 +182,7 @@ export default function OrdersPage() {
           {q.isLoading ? <LoadingList testID="orders-loading" /> : q.isError ? <ErrorState testID="orders-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
             : q.data?.items.length === 0 ? <EmptyState testID="orders-empty" title="Aucune commande" hint="Aucune commande ne correspond au filtre." /> : (
             <>
-              <Text variant="small" muted testID="orders-count">{q.data?.total} commande{(q.data?.total ?? 0) > 1 ? 's' : ''} · page {page} sur {pages}</Text>
+              <Text variant="small" muted testID="orders-count">{`${q.data?.total} commande${(q.data?.total ?? 0) > 1 ? 's' : ''} · page ${page} sur ${pages}`}</Text>
               {q.data?.items.map((o) => (
                 <Card key={o.id} testID={`row-${o.id}`} accessibilityLabel={t(`Commande ${o.id}`)} onPress={() => setSelected(o.id)} style={{ gap: spacing.xs, borderColor: selected === o.id ? colors.accent : colors.border }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, flexWrap: 'wrap' }}>

@@ -174,6 +174,7 @@ test('clavier, menu du téléphone et erreurs de saisie (captures FR et EN)', as
       if (width === 390) {
         await page.getByTestId('burger').click();
         await expect(page.getByTestId('drawer')).toBeVisible();
+        await page.waitForTimeout(600);   // fin de l'animation du tiroir avant la capture
         await page.screenshot({ path: path.join(SHOTS, `menu-${device}-${lang}.png`) });
         await page.keyboard.press('Escape');
         await expect(page.getByTestId('drawer')).toHaveCount(0);
