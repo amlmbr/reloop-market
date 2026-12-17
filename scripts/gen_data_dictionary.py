@@ -101,8 +101,11 @@ def mongo_section() -> list[str]:
             if "anyOf" in schema:
                 out += ["Attributs obligatoires par catégorie (`anyOf`) :", ""]
                 for b in schema["anyOf"]:
-                    cat = b["properties"]["category"]["enum"][0]
-                    out.append(f"- `{cat}` : {', '.join('`' + r + '`' for r in b['properties']['attributes']['required'])}")
+                    enum = b["properties"]["category"].get("enum")
+                    if enum:
+                        out.append(f"- `{enum[0]}` : {', '.join('`' + r + '`' for r in b['properties']['attributes']['required'])}")
+                    else:  # branche « toute autre catégorie » (référentiels administrables, ADR-040)
+                        out.append("- autre catégorie (référentiel) : aucun attribut imposé par la base")
                 out.append("")
             out += ["| Index | Clé | Options |", "|---|---|---|"]
             for ix in db[coll].list_indexes():

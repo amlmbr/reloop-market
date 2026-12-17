@@ -460,6 +460,28 @@ Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, 
 | `shipments_status_idx` | `CREATE INDEX shipments_status_idx ON orders.shipments USING btree (status)` |
 | `shipments_ticket_number_key` | `CREATE UNIQUE INDEX shipments_ticket_number_key ON orders.shipments USING btree (ticket_number)` |
 
+### `orders.user_preferences` (table)
+
+Préférences personnelles (distinctes des paramètres de la plateforme). updated_at = date du CHOIX, pour départager appareil et compte.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `auth_issuer` | text | non |  |  |
+| `auth_subject` | text | non |  |  |
+| `language` | text | non |  |  |
+| `theme` | text | non | 'system'::text |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `user_preferences_language` | CHECK | `CHECK ((language = ANY (ARRAY['fr'::text, 'en'::text])))` |
+| `user_preferences_theme` | CHECK | `CHECK ((theme = ANY (ARRAY['light'::text, 'dark'::text, 'system'::text])))` |
+| `user_preferences_pkey` | PRIMARY KEY | `PRIMARY KEY (auth_issuer, auth_subject)` |
+
+| Index | Définition |
+|---|---|
+| `user_preferences_pkey` | `CREATE UNIQUE INDEX user_preferences_pkey ON orders.user_preferences USING btree (auth_issuer, auth_subject)` |
+
 ### Triggers
 
 | Table | Trigger | Définition |
@@ -2297,15 +2319,17 @@ Validation : `strict` / action `error`.
 | `product_id` | int/long | oui | {"minimum": 1} |
 | `sku` | string | oui | {"pattern": "^[A-Z0-9][A-Z0-9-]{2,63}$"} |
 | `name` | string | oui | {"minLength": 1, "maxLength": 200} |
-| `category` | enum | oui | {"enum": ["pump", "electronic_board", "motor", "sensor", "accessory"]} |
+| `category` | string | oui | {"pattern": "^[a-z][a-z0-9_]{1,39}$"} |
+| `nature` | string | non | {"pattern": "^[a-z][a-z0-9_]{1,39}$"} |
+| `images_curated` | bool | non |  |
 | `description` | string | oui | {"maxLength": 5000} |
 | `tags` | array | oui | {"uniqueItems": true} |
 | `price_cents` | int/long | oui | {"minimum": 0} |
 | `currency` | enum | oui | {"enum": ["EUR"]} |
 | `status` | enum | oui | {"enum": ["active", "inactive"]} |
 | `lifecycle` | enum | oui | {"enum": ["draft", "published"]} |
-| `condition` | enum | non | {"enum": ["refurbished", "reused_tested", "new_surplus"]} |
-| `sector` | enum | non | {"enum": ["automotive", "aeronautics", "industrial"]} |
+| `condition` | enum | non | {"enum": ["refurbished", "reused_tested", "new_surplus", "used"]} |
+| `sector` | string | non | {"pattern": "^[a-z][a-z0-9_]{1,39}$"} |
 | `equipment_family` | string | non | {"maxLength": 120} |
 | `brand` | string | non | {"maxLength": 80} |
 | `manufacturer_ref` | string | non | {"maxLength": 80} |
@@ -2328,6 +2352,7 @@ Attributs obligatoires par catégorie (`anyOf`) :
 - `motor` : `voltage`, `power_w`, `rotation_speed_rpm`
 - `sensor` : `measurement_type`, `range`, `power_supply`
 - `accessory` : `accessory_type`
+- autre catégorie (référentiel) : aucun attribut imposé par la base
 
 | Index | Clé | Options |
 |---|---|---|
@@ -2341,6 +2366,7 @@ Attributs obligatoires par catégorie (`anyOf`) :
 | `sector_category_status_name` | `{'sector': 1, 'category': 1, 'status': 1, 'name': 1}` |  |
 | `manufacturer_ref` | `{'manufacturer_ref': 1}` |  |
 | `brand` | `{'brand': 1}` |  |
+| `images_library_id` | `{'images.library_id': 1}` |  |
 
 ### Collection `counters`
 

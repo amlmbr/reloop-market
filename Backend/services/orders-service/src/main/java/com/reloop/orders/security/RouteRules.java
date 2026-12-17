@@ -19,6 +19,8 @@ class RouteRules {
     @Bean @Order(3) RouteRule transitions() { return new RouteRule(HttpMethod.POST, "/v1/orders/*/transitions", "admin", "logistics"); }
     @Bean @Order(4) RouteRule getOrder() { return new RouteRule(HttpMethod.GET, "/v1/orders/*", ORDER_READERS); }
     @Bean @Order(5) RouteRule readCustomers() { return new RouteRule(HttpMethod.GET, "/v1/customers", "admin", "sales", "analyst"); }
+    // Avant la règle « /v1/customers/* » (réservée au personnel), qui attraperait aussi « me » : la première règle qui correspond l'emporte.
+    @Bean @Order(5) RouteRule readOwnCustomer() { return new RouteRule(HttpMethod.GET, "/v1/customers/me", "customer"); }
     @Bean @Order(6) RouteRule writeCustomers() { return new RouteRule(HttpMethod.POST, "/v1/customers", "admin", "sales"); }
     @Bean @Order(6) RouteRule readCustomer() { return new RouteRule(HttpMethod.GET, "/v1/customers/*", "admin", "sales", "analyst"); }
     @Bean @Order(7) RouteRule quote() { return new RouteRule(HttpMethod.GET, "/v1/offers/quote", "admin", "sales", "customer"); }
