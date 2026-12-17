@@ -6,7 +6,7 @@ le validateur MongoDB protège la collection contre tout autre chemin d'écritur
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -18,33 +18,38 @@ class _Attrs(BaseModel):
     model_config = ConfigDict(extra="allow")
 
 
+# Chaque champ doit être PRÉSENT, mais peut valoir None : « non renseigné » plutôt qu'une valeur inventée. Une valeur fournie reste contrôlée.
+Positive = Annotated[int, Field(gt=0)]
+Text = Annotated[str, Field(min_length=1)]
+
+
 class PumpAttrs(_Attrs):
-    voltage: int = Field(gt=0)
-    flow_rate: int = Field(gt=0)
-    pressure: int = Field(gt=0)
-    dimensions: dict[str, Any]
+    voltage: Positive | None
+    flow_rate: Positive | None
+    pressure: Positive | None
+    dimensions: dict[str, Any] | None
 
 
 class BoardAttrs(_Attrs):
-    manufacturer_reference: str = Field(min_length=1)
-    connectors: list[str]
-    revision: str = Field(min_length=1)
+    manufacturer_reference: Text | None
+    connectors: list[str] | None
+    revision: Text | None
 
 
 class MotorAttrs(_Attrs):
-    voltage: int = Field(gt=0)
-    power_w: int = Field(gt=0)
-    rotation_speed_rpm: int = Field(gt=0)
+    voltage: Positive | None
+    power_w: Positive | None
+    rotation_speed_rpm: Positive | None
 
 
 class SensorAttrs(_Attrs):
-    measurement_type: str = Field(min_length=1)
-    range: str = Field(min_length=1)
-    power_supply: str = Field(min_length=1)
+    measurement_type: Text | None
+    range: Text | None
+    power_supply: Text | None
 
 
 class AccessoryAttrs(_Attrs):
-    accessory_type: str = Field(min_length=1)
+    accessory_type: Text | None
 
 
 ATTR_MODELS: dict[str, type[_Attrs]] = {"pump": PumpAttrs, "electronic_board": BoardAttrs, "motor": MotorAttrs,

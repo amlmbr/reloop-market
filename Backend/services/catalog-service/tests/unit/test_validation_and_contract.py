@@ -94,3 +94,12 @@ def test_a_category_added_to_the_referential_accepts_free_attributes_without_inv
     from app.services.validation import validate_attributes
     assert validate_attributes("hydraulic_cylinder", {"stroke_mm": 250}, referenced=True) == {"stroke_mm": 250}
 
+
+def test_an_unknown_value_is_stated_as_unknown_never_invented_and_never_silently_omitted():
+    unknown = {"voltage": None, "flow_rate": None, "pressure": None, "dimensions": None}
+    assert validate_attributes("pump", unknown) == unknown
+    for refused in ({k: v for k, v in unknown.items() if k != "voltage"}, {**unknown, "voltage": 0}, {**unknown, "pressure": "beaucoup"}):
+        with pytest.raises(ValidationFailure):
+            validate_attributes("pump", refused)
+    with pytest.raises(ValidationFailure):
+        validate_attributes("sensor", {"measurement_type": "", "range": None, "power_supply": None})

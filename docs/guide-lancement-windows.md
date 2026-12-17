@@ -34,13 +34,13 @@ Limite connue : les variables `FOUNDRY_*` vides reçoivent elles aussi une valeu
 
 | But | Commande | Statut |
 |---|---|---|
-| Backend complet (images construites, données de démonstration) | `.\start-backend.ps1` | inspectée |
+| Backend complet (images construites, données de démonstration) | `.\start-backend.ps1` | **exécutée** |
 | Redémarrer sans reconstruire ni recharger les données (après un redémarrage du PC) | `python scripts/up.py --backend --no-build --no-seed` | **exécutée** |
 | Frontend seul (boutique et back-office ; le backend doit tourner) | `.\start-frontend.ps1` | **exécutée** |
 | Ensemble (backend puis applications) | `.\start-full.ps1` | inspectée |
 | Reconstruire un seul service après une modification | `docker compose --profile core build assistant-service` puis `docker compose --profile core up -d --no-deps --no-build assistant-service` | **exécutée** |
 
-**Sur une installation existante, après la mise à jour du 2026-12-17** (bibliothèque d'images, référentiels, nouvelles photos) : lancer `.\start-backend.ps1` puis `.\start-frontend.ps1`, sans `--no-build` ni `--no-seed`, pour reconstruire les images, appliquer les migrations et le schéma MongoDB et associer les nouvelles photos. Les images choisies à la main au back-office ne sont pas modifiées. Statut : inspectée (les étapes ont été exécutées une par une).
+**Sur une installation existante, après la mise à jour du 2026-12-17** (bibliothèque d'images, référentiels, nouvelles photos) : lancer `.\start-backend.ps1` puis `.\start-frontend.ps1`, sans `--no-build` ni `--no-seed`, pour reconstruire les images, appliquer les migrations et le schéma MongoDB et associer les nouvelles photos. Les images et caractéristiques saisies à la main au back-office ne sont pas modifiées. Statut : **exécutée** le 2026-12-17 (codes de sortie 0).
 
 `start-backend.ps1` accepte les options de `up.py` (`--no-build`, `--no-seed`, `--rebuild`) ; `start-all.ps1` ne les transmet pas.
 

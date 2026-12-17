@@ -61,7 +61,11 @@ def test_descriptors_validation_update_and_rights(tokens):
     bad = gql(tokens["catalog_manager"], CREATE, {"i": {"sku": new_sku("DSC"), "name": "x", "category": "PUMP", "priceCents": 10, "attributes": PUMP, "brand": "m" * 200}}).json()
     assert bad["errors"][0]["extensions"]["code"] == "VALIDATION_ERROR"
     unknown = gql(tokens["catalog_manager"], CREATE, {"i": {"sku": "RL-TST-DSC-BAD00001", "name": "x", "category": "PUMP", "priceCents": 10, "attributes": PUMP, "sector": "SPACE"}}).json()
-    assert "errors" in unknown, "un secteur hors énumération est refusé par le schéma GraphQL"
+    assert "errors" in unknown, "un secteur absent du référentiel est refusé"
+    sku = new_sku("DSC")
+    refused = gql(tokens["catalog_manager"], CREATE, {"i": {"sku": sku, "name": "x", "category": "TOASTER", "priceCents": 10, "attributes": {}}}).json()
+    assert refused["errors"][0]["extensions"]["code"] == "VALIDATION_ERROR", "une catégorie absente du référentiel est refusée par le service"
+    assert gql(tokens["catalog_manager"], "query($q:String!){ products(filter:{search:$q}){ total } }", {"q": sku}).json()["data"]["products"]["total"] == 0
     p = make(tokens, publish=False)
     up = gql(tokens["catalog_manager"], "mutation($id:Int!,$i:UpdateProductInput!){ updateProduct(productId:$id, input:$i){ %s } }" % FIELDS,
              {"id": p["productId"], "i": {"brand": "Marque modifiée", "sector": "INDUSTRIAL", "expectedVersion": p["version"]}}).json()["data"]["updateProduct"]

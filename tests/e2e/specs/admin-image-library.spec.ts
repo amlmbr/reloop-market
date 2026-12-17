@@ -170,3 +170,35 @@ test('filtres de la bibliothèque et droits : le secteur filtre ; l’analyse ne
   await loginAdminOk(admin, 'admin.demo', '/settings');
   await expect(admin.getByTestId('referentials-panel')).toContainText('Électroménager');
 });
+
+test('une caractéristique laissée vide reste « Non renseigné » au back-office et en boutique, jamais zéro', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const code = sku();
+  await open(page);
+  await page.getByTestId('new-product').click();
+  await page.getByTestId('f-sku').fill(code);
+  await page.getByTestId('f-name').fill(`Pompe sans fiche technique ${code.slice(-6)}`);
+  await page.getByTestId('f-price').fill('42,00');
+  await page.getByTestId('f-cat-PUMP').click();
+  await page.getByTestId('f-publish').click();
+  await page.getByTestId('f-photo-none').click();
+  await save(page, code);
+  const panel = await detail(page, code);
+  await expect(panel).toContainText('Non renseigné');
+  await expect(panel).not.toContainText(/(Tension|Débit|Pression)[^:]{0,30}:\s*0\b/);
+
+  await page.getByTestId(`edit-${code}`).click();                                     // la modification ne doit rien inventer non plus
+  await expect(page.getByTestId('f-attr-voltage')).toHaveValue('');
+  await expect(page.getByTestId('f-attr-pressure')).toHaveValue('');
+  await save(page, code);
+  await expect(await detail(page, code)).toContainText('Non renseigné');
+
+  const shop = await shopCard(page, browser, code);
+  await shop.card.click();
+  const sheet = shop.card.page();
+  await expect(sheet.getByText('Non renseigné').first()).toBeVisible();
+  const text = await sheet.locator('body').innerText();
+  expect(text).toMatch(/Pression\s+Non renseigné/);
+  expect(text).not.toMatch(/(Tension \(V\)|Débit \(L\/h\)|Pression)\s+(0|null)\b/);
+  await shop.close();
+});

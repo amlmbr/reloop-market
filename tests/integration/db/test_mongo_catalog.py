@@ -71,7 +71,7 @@ def test_valid_document_is_accepted_then_removed(mongo_svc, cleanup):
 @pytest.mark.parametrize("label,mutate", [
     ("prix négatif", lambda d: d.update(price_cents=-1)),
     ("prix décimal", lambda d: d.update(price_cents=10.5)),
-    ("catégorie inconnue", lambda d: d.update(category="toaster")),
+    ("code de catégorie mal formé", lambda d: d.update(category="Grille-Pain !")),
     ("statut inconnu", lambda d: d.update(status="archived")),
     ("cycle de vie inconnu", lambda d: d.update(lifecycle="deleted")),
     ("sku invalide", lambda d: d.update(sku="mauvais sku!")),
@@ -93,6 +93,13 @@ def test_validator_rejects_invalid_documents(mongo_svc, cleanup, label, mutate):
     with pytest.raises(WriteError) as e:
         mongo_svc.catalog.insert_one(d)
     assert e.value.code == 121, label  # DocumentValidationFailure
+
+
+def test_a_well_formed_new_category_is_left_to_the_referential(mongo_svc, cleanup):
+    """ADR-040 : les catégories sont des données ; la base contrôle le FORMAT du code, le service vérifie son existence dans le référentiel (test d'API dans services/)."""
+    cleanup.append(TEST_PID + 5)
+    mongo_svc.catalog.insert_one(valid_doc(TEST_PID + 5, f"RL-TST-{run_id()}-DB0005", category="hydraulic_cylinder", attributes={"stroke_mm": 250}))
+    assert mongo_svc.catalog.count_documents({"product_id": TEST_PID + 5}) == 1
 
 
 def test_validator_also_blocks_invalid_updates(mongo_svc, cleanup):

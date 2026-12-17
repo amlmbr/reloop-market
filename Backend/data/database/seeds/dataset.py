@@ -156,6 +156,7 @@ def build_extra_sector_products(start_id: int = 1031) -> list[dict]:
                     "version": 1,
                     "is_synthetic": True,   # le secteur ("automobile"/"aéronautique") est repérable via `tags` : le validateur Mongo interdit tout champ hors schéma (additionalProperties=false)
                 })
+                _coherent(out[-1], label)
     return out
 
 
@@ -173,6 +174,40 @@ def _attributes(rng: random.Random, cat: str) -> dict:
         return {"measurement_type": rng.choice(["temperature", "pressure", "level", "flow", "presence"]),
                 "range": rng.choice(["0-120 °C", "0-20 bar", "0-500 mL/s", "binary"]), "power_supply": rng.choice(["5 V", "12 V", "24 V"])}
     return {"accessory_type": rng.choice(["joint", "filtre", "kit", "support", "raccord"])}
+
+
+# Cohérence des données de démonstration (2026-12-17). Les références sont FICTIVES : aucune fiche technique n'atteste une tension, un débit, une pression, une puissance, une vitesse, une plage
+# ou des dimensions. Ces valeurs, tirées au hasard, sont laissées NON RENSEIGNÉES (None). Ne reste que ce que le libellé prouve (grandeur mesurée, type d'accessoire) et les identifiants
+# fictifs de carte. Les tirages aléatoires sont conservés tels quels pour ne rien changer d'autre au jeu (prix, états, historique simulé).
+_MEASURES = (("température", "temperature"), ("ntc", "temperature"), ("pression", "pressure"), ("pitot", "pressure"), ("niveau", "level"), ("débit", "flow"),
+             ("présence", "presence"), ("vitesse", "speed"), ("position", "position"))
+_STATES = {"refurbished": ("Pièce reconditionnée", "reconditionné"), "reused_tested": ("Pièce de réemploi testée", "réemploi"), "new_surplus": ("Pièce neuve de surplus", "neuf de surplus")}
+
+
+def documented_attributes(category: str, label: str, generated: dict) -> dict:
+    if category == "sensor":
+        return {"measurement_type": next(m for word, m in _MEASURES if word in label.lower()), "range": None, "power_supply": None}
+    if category == "accessory":
+        return {"accessory_type": label.split()[0].lower()}
+    if category == "electronic_board":
+        return {"manufacturer_reference": generated["manufacturer_reference"], "connectors": None, "revision": generated["revision"]}
+    return {key: None for key in generated}
+
+
+# Valeurs générées AVANT cette correction, par référence : le réensemencement ne remplace un champ que s'il porte encore exactement l'une d'elles.
+PREVIOUS_GENERATED: dict[str, dict] = {}
+
+
+def _coherent(product: dict, label: str) -> None:
+    """Caractéristiques, description et étiquettes d'état alignées sur le libellé et sur l'état (`condition`) de la référence."""
+    sentence, tag = _STATES[product["condition"]]
+    PREVIOUS_GENERATED[product["sku"]] = {key: product[key] for key in ("attributes", "description", "tags")}
+    product["attributes"] = documented_attributes(product["category"], label, product["attributes"])
+    product["description"] = f"{label}. {sentence}. Donnée de démonstration synthétique : une caractéristique non renseignée est inconnue."
+    tags = {t for t in product["tags"] if t not in ("réemploi", "reconditionné", "testé")} | {tag}
+    if "broyeur" in tags and "broyeur" not in label.lower():
+        tags = (tags - {"broyeur"}) | {"machine à café pro"}
+    product["tags"] = sorted(tags)
 
 
 def build_products() -> list[dict]:
@@ -212,6 +247,7 @@ def build_products() -> list[dict]:
                 "version": 1,
                 "is_synthetic": True,
             })
+            _coherent(products[-1], label)
     # 1028 : référence publiée puis archivée (déjà commandée -> jamais supprimable) ; 1029/1030 : brouillons jamais publiés.
     by_id = {p["product_id"]: p for p in products}
     p = by_id[1028]

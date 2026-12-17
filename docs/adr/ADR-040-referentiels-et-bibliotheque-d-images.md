@@ -12,5 +12,6 @@ Secteurs et catégories étaient des énumérations écrites dans le code (contr
 
 ## Conséquences
 - Changement de comportement : retirer une photo envoyée ne supprime plus son fichier.
+- Une écriture **directe en base** avec une catégorie ou un secteur inexistant mais bien formé n'est plus refusée par MongoDB : la garantie d'existence est portée par le service seul.
 - Les catégories ajoutées n'ont pas d'attributs obligatoires et ne sont pas appariées par les réparations (contrainte SQL inchangée).
 - Voir aussi [positionnement et B2B](../architecture/positionnement-et-b2b.md).

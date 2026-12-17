@@ -31,7 +31,7 @@ type FieldKind = 'int' | 'text' | 'list' | 'dims';
 interface FieldSpec { key: string; label: string; kind: FieldKind }
 /** Champs d'attributs des catégories qui en imposent (validation du service catalogue, seule autorité). Une catégorie ajoutée au référentiel n'en impose aucun. */
 const FIELDS: Record<string, FieldSpec[]> = {
-  PUMP: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'flow_rate', label: 'Débit (L/h)', kind: 'int' }, { key: 'pressure', label: 'Pression (kPa)', kind: 'int' }, { key: 'dimensions', label: 'Dimensions L×l×h (mm), ex. 120x80x60', kind: 'dims' }],
+  PUMP: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'flow_rate', label: 'Débit (L/h)', kind: 'int' }, { key: 'pressure', label: 'Pression (unité non confirmée)', kind: 'int' }, { key: 'dimensions', label: 'Dimensions L×l×h (mm), ex. 120x80x60', kind: 'dims' }],
   ELECTRONIC_BOARD: [{ key: 'manufacturer_reference', label: 'Référence fabricant', kind: 'text' }, { key: 'connectors', label: 'Connecteurs (séparés par des virgules)', kind: 'list' }, { key: 'revision', label: 'Révision', kind: 'text' }],
   MOTOR: [{ key: 'voltage', label: 'Tension (V)', kind: 'int' }, { key: 'power_w', label: 'Puissance (W)', kind: 'int' }, { key: 'rotation_speed_rpm', label: 'Vitesse (tr/min)', kind: 'int' }],
   SENSOR: [{ key: 'measurement_type', label: 'Grandeur mesurée', kind: 'text' }, { key: 'range', label: 'Plage de mesure', kind: 'text' }, { key: 'power_supply', label: 'Alimentation', kind: 'text' }],
@@ -53,6 +53,7 @@ function toForm(category: Category, attrs: Record<string, unknown>): Record<stri
 /** Valeur d'un attribut pour le détail : lisible, avec son libellé ; un attribut absent porte un libellé clair. */
 function attributeText(spec: FieldSpec, v: unknown): string {
   if (v === undefined || v === null || v === '') return NOT_SET;
+  if (spec.key === 'pressure') return `${String(v)} (unité non confirmée)`;            // aucune source ne fixe l'unité
   if (spec.kind === 'list') return (v as string[]).join(', ');
   if (spec.kind === 'dims') { const d = v as Record<string, number>; return `${d.length_mm ?? '?'} × ${d.width_mm ?? '?'} × ${d.height_mm ?? '?'} mm`; }
   return String(v);
@@ -64,7 +65,7 @@ function fromForm(category: Category, form: Record<string, string>): { attrs?: R
   const errors: string[] = [];
   for (const f of FIELDS[category] ?? []) {
     const raw = (form[f.key] ?? '').trim();
-    if (!raw) { errors.push(`${f.label} : obligatoire`); continue; }
+    if (!raw) { attrs[f.key] = null; continue; }                                   // inconnu : « non renseigné », jamais une valeur inventée
     if (f.kind === 'int') { const n = Number(raw); if (!Number.isInteger(n) || n <= 0) errors.push(`${f.label} : entier strictement positif attendu`); else attrs[f.key] = n; }
     else if (f.kind === 'list') attrs[f.key] = raw.split(',').map((s) => s.trim()).filter(Boolean);
     else if (f.kind === 'dims') {
@@ -242,6 +243,7 @@ function ProductForm({ product, onDone, onCancel }: { product?: Product; onDone:
       </View>
       <Text variant="heading" accessibilityRole="header">Attributs — {ref.categoryName(category) ?? category}</Text>
       {(FIELDS[category] ?? []).length === 0 ? <Text variant="caption" muted>Cette catégorie n'impose aucun attribut.</Text> : null}
+      {(FIELDS[category] ?? []).length > 0 ? <Text variant="caption" muted>Laissez vide une valeur inconnue : elle sera affichée « Non renseigné ».</Text> : null}
       {(FIELDS[category] ?? []).map((f) => (
         <TextField key={`${category}-${f.key}`} label={f.label} value={form[f.key] ?? ''} testID={`f-attr-${f.key}`}
           keyboardType={f.kind === 'int' ? 'number-pad' : 'default'} onChangeText={(v) => setForm((c) => ({ ...c, [f.key]: v }))} />

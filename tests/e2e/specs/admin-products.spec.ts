@@ -66,8 +66,8 @@ test.describe('Back-office : tableau des produits (bureau)', () => {
     // nom
     await page.getByTestId('catalog-search').fill('cabine');
     await expect(page.locator('[data-testid^="prow-"]').filter({ hasText: 'cabine' }).first()).toBeVisible();
-    // description (texte présent dans toutes les références amorcées)
-    await page.getByTestId('catalog-search').fill('contrôlée');
+    // description (mot présent dans toutes les références amorcées)
+    await page.getByTestId('catalog-search').fill('démonstration');
     await expect.poll(total).toBeGreaterThan(10);
     await page.getByTestId('catalog-search').fill('');
     await expect.poll(total).toBe(all);

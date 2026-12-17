@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from common import mongo_client, pg_connect  # noqa: E402
 import photos  # noqa: E402
-from dataset import ANCHOR, RESERVATION_TTL, World, build_world, uid  # noqa: E402
+from dataset import ANCHOR, PREVIOUS_GENERATED, RESERVATION_TTL, World, build_world, uid  # noqa: E402
 
 
 def seed_mongo(w: World) -> dict:
@@ -32,6 +32,13 @@ def seed_mongo(w: World) -> dict:
         doc.setdefault("nature", "motor" if doc["category"] == "motor" else "part")
         res = db.catalog.update_one({"product_id": doc["product_id"]}, {"$setOnInsert": doc}, upsert=True)
         inserted += 1 if res.upserted_id else 0
+        # Caractéristiques cohérentes (2026-12-17) : un champ n'est remplacé que s'il porte ENCORE la valeur générée auparavant. Une saisie au back-office est donc conservée, champ par champ,
+        # et une fiche dont seule la photo a été changée reçoit quand même les données corrigées.
+        current = db.catalog.find_one({"product_id": doc["product_id"], "is_synthetic": True}, {"version": 1, "attributes": 1, "description": 1, "tags": 1})
+        former = PREVIOUS_GENERATED.get(doc["sku"], {})
+        stale = {f: doc[f] for f in former if current and current.get(f) == former[f] and current.get(f) != doc[f]}
+        if stale:
+            db.catalog.update_one({"product_id": doc["product_id"], "version": current["version"]}, {"$set": stale})
         # Rattrapage des références créées avant l'ajout des descripteurs commerciaux (2026-11-20) : seuls les champs ABSENTS sont posés, rien n'est écrasé.
         for field in ("sector", "nature", "equipment_family", "brand", "manufacturer_ref"):
             if field in doc:

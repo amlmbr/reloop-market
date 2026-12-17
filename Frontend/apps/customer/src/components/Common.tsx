@@ -84,12 +84,14 @@ export function AddedNotice({ count, name }: { count: number; name: string }) {
 export const conditionLabel: Record<string, string> = { REFURBISHED: 'Reconditionnée', REUSED_TESTED: 'Réemploi testé', NEW_SURPLUS: 'Neuve (surplus)' };
 
 const attributeLabels: Record<string, string> = {
-  voltage: 'Tension (V)', flow_rate: 'Débit (L/h)', pressure: 'Pression (bar)', dimensions: 'Dimensions', manufacturer_reference: 'Référence fabricant',
+  voltage: 'Tension (V)', flow_rate: 'Débit (L/h)', pressure: 'Pression', dimensions: 'Dimensions', manufacturer_reference: 'Référence fabricant',
   connectors: 'Connecteurs', revision: 'Révision', power_w: 'Puissance (W)', rotation_speed_rpm: 'Vitesse (tr/min)', measurement_type: 'Type de mesure',
   range: 'Plage', power_supply: 'Alimentation', accessory_type: "Type d'accessoire",
 };
 export function humanAttribute(key: string, value: unknown): [string, string] {
   const label = attributeLabels[key] ?? key;
+  if (value === null || value === undefined || value === '') return [label, 'Non renseigné'];
+  if (key === 'pressure') return [label, `${String(value)} (unité non confirmée)`];   // aucune source ne fixe l'unité
   if (value && typeof value === 'object' && !Array.isArray(value)) return [label, Object.entries(value as Record<string, unknown>).map(([k, v]) => `${k.replace('_mm', '')} ${v} mm`).join(' × ')];
   return [label, Array.isArray(value) ? value.join(', ') : String(value)];
 }
