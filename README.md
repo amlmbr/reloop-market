@@ -2,7 +2,7 @@
 
 **ReLoop Market** est une plateforme qui permet de **vendre des pièces de réemploi contrôlées** et de **gérer les réparations** d'équipements techniques : une boutique pour les clients, un back-office pour l'atelier, des services innovants (suivi d'exemplaires, rapprochement automatique pièce ↔ demande, plan d'achats, prévision, assistant interne) et une plateforme de données temps réel.
 
-Le projet vise les équipements **professionnels et embarqués** : machines à café professionnelles (jeu de démonstration actuel), **équipements embarqués automobiles** et **équipements embarqués aéronautiques** (voir [Secteurs visés](#secteurs-visés)).
+ReLoop Market accueille des **pièces, moteurs, équipements et matériels** de réemploi ou reconditionnés dans **plusieurs secteurs**, avec **priorité à l'automobile et à l'aéronautique**, sans exclure les autres (voir [Secteurs visés](#secteurs-visés) et [positionnement et B2B](docs/architecture/positionnement-et-b2b.md)).
 
 ## Table des matières
 1. [Objectifs](#objectifs)
@@ -153,7 +153,7 @@ Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/arch
 Détail, preuves et limites : [docs/innovations/](docs/innovations/README.md) et [docs/evidence/innovations-acceptance/RAPPORT.md](docs/evidence/innovations-acceptance/RAPPORT.md).
 
 ## Secteurs visés
-Le modèle de données est **générique** : les catégories (pompe, moteur, capteur, carte électronique, accessoire), les modèles d'équipement (texte libre, aucun enum), les compatibilités, les contrôles qualité et la traçabilité des exemplaires s'appliquent à d'autres secteurs sans changement de schéma.
+Secteurs, catégories et natures de produit sont des **données de référentiel** : un administrateur ajoute un secteur dans les Réglages du back-office, sans redéploiement (ADR-040). Le tableau ci-dessous dit ce qui est **présent dans le jeu de démonstration** ; électroménager, agriculture, construction et « autres secteurs » sont accueillis mais sans référence à ce jour. Aucune compatibilité, certification ni aptitude à l'installation n'est affirmée sans donnée enregistrée.
 
 | Secteur | Exemples de pièces de réemploi (jeu de démonstration) | État |
 |---|---|---|
@@ -163,7 +163,7 @@ Le modèle de données est **générique** : les catégories (pompe, moteur, cap
 
 Pour l'automobile et l'aéronautique : `python scripts/run_tests.py`-compatible, réutilise les 5 catégories et le schéma existants (`Backend/data/database/seeds/dataset.py#SECTORS`, fonction `build_extra_sector_products`). Une demande de réparation fonctionne déjà sur ces modèles (ex. « Citadine E-Compact 1 »), avec un rapprochement honnête : **aucun exemplaire n'y est pré-certifié** (comme pour le café, la certification vient des flux réels, pas du jeu de données), donc une demande répond `NO_MATCH` tant qu'aucun exemplaire n'a été reçu puis contrôlé pour ces références. Non fait : simulation de commandes/paiements pour ces secteurs (° volontairement, pour ne rien changer à l'historique café déjà testé), exemplaires certifiés pré-chargés, contrôles qualité spécifiques (traçabilité renforcée aéronautique, numéro de série réglementaire).
 
-Pour ajouter un autre secteur : un bloc dans `SECTORS` (modèles d'équipement, intitulés par catégorie, étiquettes, fourchettes de prix) ; aucun service, migration ni contrat à modifier.
+Pour des données de démonstration d'un autre secteur : un bloc dans `SECTORS` de `Backend/data/database/seeds/dataset.py`. Limite : l'appariement des réparations ne connaît que les cinq catégories d'origine.
 
 ## Technologies utilisées
 - **Backend** : API Gateway NGINX 1.28 (Open Source) + validateur JWT FastAPI ; Java 21 + Spring Boot 4 (services de base) ; Python 3.12 + FastAPI + GraphQL (catalogue, insights, innovations) ; Resilience4j ; Flyway.

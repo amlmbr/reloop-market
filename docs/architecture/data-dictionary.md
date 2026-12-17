@@ -9,6 +9,34 @@ Conventions : dates `TIMESTAMPTZ` stockées en UTC (affichage Europe/Paris par l
 
 Rôles : `orders_owner / orders_svc` (propriétaire pour les migrations / exécution limitée).
 
+### `orders.company_members` (table)
+
+Utilisateurs rattachés à une entreprise cliente (préparation B2B, pas encore utilisé par le service).
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `customer_id` | bigint | non |  |  |
+| `auth_issuer` | text | non |  |  |
+| `auth_subject` | text | non |  |  |
+| `role` | text | non |  |  |
+| `active` | boolean | non | true |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `company_members_auth_subject_check` | CHECK | `CHECK ((length(btrim(auth_subject)) > 0))` |
+| `company_members_role_check` | CHECK | `CHECK ((role = ANY (ARRAY['OWNER'::text, 'BUYER'::text, 'VIEWER'::text])))` |
+| `company_members_customer_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (customer_id) REFERENCES orders.customers(id) ON DELETE CASCADE` |
+| `company_members_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+| `company_members_identity_key` | UNIQUE | `UNIQUE (auth_issuer, auth_subject)` |
+
+| Index | Définition |
+|---|---|
+| `company_members_customer` | `CREATE INDEX company_members_customer ON orders.company_members USING btree (customer_id)` |
+| `company_members_identity_key` | `CREATE UNIQUE INDEX company_members_identity_key ON orders.company_members USING btree (auth_issuer, auth_subject)` |
+| `company_members_pkey` | `CREATE UNIQUE INDEX company_members_pkey ON orders.company_members USING btree (id)` |
+
 ### `orders.couriers` (table)
 
 Livreurs : profil métier (zones, capacité, disponibilité) lié à une identité Keycloak ; un livreur ne voit et ne modifie que ses missions.
@@ -88,6 +116,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `is_synthetic` | boolean | non | false |  |
 | `created_at` | timestamp with time zone | non | now() |  |
 | `updated_at` | timestamp with time zone | non | now() |  |
+| `customer_type` | text | non | 'PROFESSIONAL'::text |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
@@ -95,6 +124,7 @@ Client commercial (entreprise de réparation). Distinct d'un compte utilisateur.
 | `customers_company_name_check` | CHECK | `CHECK ((length(btrim(company_name)) > 0))` |
 | `customers_country_upper` | CHECK | `CHECK (((country_code)::text = upper((country_code)::text)))` |
 | `customers_email_normalized` | CHECK | `CHECK (((email = lower(btrim(email))) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+$'::text)))` |
+| `customers_type_valid` | CHECK | `CHECK ((customer_type = ANY (ARRAY['PROFESSIONAL'::text, 'INDIVIDUAL'::text])))` |
 | `customers_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `customers_auth_key` | UNIQUE | `UNIQUE (auth_issuer, auth_subject)` |
 | `customers_email_key` | UNIQUE | `UNIQUE (email)` |
@@ -434,6 +464,7 @@ Un envoi par commande payée : ticket de suivi, prise en charge par le livreur, 
 
 | Table | Trigger | Définition |
 |---|---|---|
+| `company_members` | `company_members_single_company` | `CREATE TRIGGER company_members_single_company BEFORE INSERT OR UPDATE ON orders.company_members FOR EACH ROW EXECUTE FUNCTION orders.company_member_single_company()` |
 | `customers` | `customers_touch` | `CREATE TRIGGER customers_touch BEFORE UPDATE ON orders.customers FOR EACH ROW EXECUTE FUNCTION orders.touch_updated_at()` |
 | `orders` | `orders_status_guard` | `CREATE TRIGGER orders_status_guard BEFORE INSERT OR UPDATE OF status ON orders.orders FOR EACH ROW EXECUTE FUNCTION orders.enforce_order_status_transition()` |
 | `orders` | `orders_touch` | `CREATE TRIGGER orders_touch BEFORE UPDATE ON orders.orders FOR EACH ROW EXECUTE FUNCTION orders.touch_updated_at()` |
