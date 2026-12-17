@@ -3397,6 +3397,7 @@ export interface components {
             /** @enum {string} */
             customer_type?: "PROFESSIONAL" | "INDIVIDUAL";
         };
+        /** @description Champ absent : valeur conservée ; chaîne vide : champ effacé. name et email ne sont utilisés qu'à la création. */
         MyProfileInput: {
             name?: string;
             /** Format: email */

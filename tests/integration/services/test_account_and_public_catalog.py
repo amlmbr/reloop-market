@@ -72,6 +72,11 @@ def test_a_new_account_creates_its_own_record_then_edits_only_its_contact_detail
     assert body["customer_type"] == "INDIVIDUAL" and body["city"] == "Lyon" and body["country_code"] == "FR" and body["linked_account"]
     updated = gw(token, "PUT", "/v1/customers/me", json={"city": "Paris", "phone": "0100000000"}).json()
     assert updated["id"] == body["id"] and updated["city"] == "Paris" and updated["email"] == body["email"]
+    untouched = gw(token, "PUT", "/v1/customers/me", json={})
+    assert untouched.status_code == 200, untouched.text
+    assert (untouched.json()["city"], untouched.json()["phone"]) == ("Paris", "0100000000"), "un corps vide n'efface rien"
+    cleared = gw(token, "PUT", "/v1/customers/me", json={"phone": ""}).json()
+    assert cleared["phone"] is None and cleared["city"] == "Paris", "seul le champ envoyé vide est effacé"
     for forbidden in ({"email": "autre@reloop.example"}, {"name": "Autre entreprise"}):
         assert gw(token, "PUT", "/v1/customers/me", json=forbidden).status_code == 422, forbidden
     again = gw(token, "GET", "/v1/customers/me").json()

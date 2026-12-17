@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clickTab, helper, login } from './../support.ts';
+import { clickTab, data, helper, login, openProduct } from './../support.ts';
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'docs', 'evidence', 'experience-20261217', 'captures');
 fs.mkdirSync(SHOTS, { recursive: true });
@@ -98,9 +98,7 @@ test('inscription chez Keycloak, création de la fiche client, retrouvée après
     await expect(page.getByTestId('profile-city')).toHaveValue('Lyon');
 
     // le nouveau compte commande pour lui-même
-    await clickTab(page, 'tab-catalog');
-    await page.getByTestId('catalog-search').fill('RL-PMP-0002');
-    await page.getByTestId('catalog').locator('[data-testid^="product-"]').filter({ hasText: 'RL-PMP-0002' }).first().click();
+    await openProduct(page, data().ok, "E2E Pompe d'essai OK");   // produit d'essai : la purge de fin de passe retire la commande et ce compte
     await page.getByTestId('add-to-cart').first().click();
     await clickTab(page, 'tab-cart');
     await page.getByTestId('go-checkout').click();

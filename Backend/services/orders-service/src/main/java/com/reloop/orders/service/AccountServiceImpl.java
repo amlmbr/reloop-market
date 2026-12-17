@@ -41,7 +41,9 @@ public class AccountServiceImpl implements AccountService {
         } else if (!blank(in.email()) && !in.email().trim().equalsIgnoreCase(customer.getEmail()) || !blank(in.name()) && !in.name().trim().equals(customer.getCompanyName())) {
             throw new ApiException(422, "READ_ONLY_FIELD", "le nom (ou l'entreprise) et l'e-mail ne se modifient pas ici");
         }
-        customer.updateContact(trimmed(in.contactName()), trimmed(in.phone()), trimmed(in.addressLine1()), trimmed(in.postalCode()), trimmed(in.city()),
+        // Champ absent : valeur conservée (un corps partiel ou vide n'efface rien). Champ envoyé vide : effacé.
+        customer.updateContact(keep(in.contactName(), customer.getContactName()), keep(in.phone(), customer.getPhone()), keep(in.addressLine1(), customer.getAddressLine1()),
+                keep(in.postalCode(), customer.getPostalCode()), keep(in.city(), customer.getCity()),
                 blank(in.countryCode()) ? customer.getCountryCode() : in.countryCode().trim().toUpperCase());
         try {
             return CustomerMapper.toResponse(customers.saveAndFlush(customer));
@@ -81,6 +83,10 @@ public class AccountServiceImpl implements AccountService {
 
     private static boolean blank(String s) {
         return s == null || s.isBlank();
+    }
+
+    private static String keep(String sent, String current) {
+        return sent == null ? current : trimmed(sent);
     }
 
     private static String trimmed(String s) {

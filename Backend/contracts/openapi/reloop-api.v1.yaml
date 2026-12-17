@@ -3149,6 +3149,7 @@ components:
           required: [id, created_at]
           properties: { _links: { $ref: '#/components/schemas/Links' }, id: { type: integer, format: int64 }, linked_account: { type: boolean }, created_at: { type: string, format: date-time }, customer_type: { type: string, enum: [PROFESSIONAL, INDIVIDUAL] } }
     MyProfileInput:
+      description: "Champ absent : valeur conservée ; chaîne vide : champ effacé. name et email ne sont utilisés qu'à la création."
       type: object
       properties: { name: { type: string, maxLength: 120 }, email: { type: string, format: email }, contact_name: { type: string }, phone: { type: string }, address_line1: { type: string }, postal_code: { type: string }, city: { type: string }, country_code: { type: string, minLength: 2, maxLength: 2 } }
     AccountPreferencesInput:
