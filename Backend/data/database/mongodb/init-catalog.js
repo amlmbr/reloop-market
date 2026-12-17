@@ -172,7 +172,10 @@ cat.createIndex({ manufacturer_ref: 1 }, { name: 'manufacturer_ref', sparse: tru
 cat.createIndex({ brand: 1 }, { name: 'brand', sparse: true });
 cat.createIndex({ 'images.library_id': 1 }, { name: 'images_library_id', sparse: true });
 const media = cdb.getCollection('media');
-media.createIndex({ sectors: 1, categories: 1, representation: 1 }, { name: 'media_filters' });
+// MongoDB n'indexe pas deux tableaux dans un même index composé : un index par tableau.
+if (media.getIndexes().some(i => i.name === 'media_filters')) media.dropIndex('media_filters');
+media.createIndex({ sectors: 1, representation: 1 }, { name: 'media_sectors' });
+media.createIndex({ categories: 1, representation: 1 }, { name: 'media_categories' });
 media.createIndex({ created_at: -1 }, { name: 'media_recent' });
 
 // --- Rôle et utilisateurs ---------------------------------------------------------------------
