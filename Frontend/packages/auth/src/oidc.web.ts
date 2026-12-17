@@ -22,11 +22,16 @@ function toTokens(r: AuthSession.TokenResponse): Tokens {
   return { accessToken: r.accessToken, refreshToken: r.refreshToken ?? undefined, idToken: r.idToken ?? undefined, expiresAt: Date.now() + (r.expiresIn ?? 300) * 1000 };
 }
 
+/** Langue choisie dans l'application (`reloop.lang`), transmise à Keycloak pour ses pages de connexion et d'inscription. */
+function uiLocale(): 'fr' | 'en' {
+  try { return JSON.parse(window.localStorage.getItem('reloop.lang') ?? '{}').lang === 'en' ? 'en' : 'fr'; } catch { return 'fr'; }
+}
+
 export async function start(opts: { silent?: boolean; returnTo?: string; register?: boolean } = {}): Promise<'redirected'> {
   const d = await discovery();
   const req = new AuthSession.AuthRequest({
     clientId: config.clientIdWeb, redirectUri: redirectUri(), scopes: ['openid'],
-    responseType: AuthSession.ResponseType.Code, usePKCE: true, extraParams: opts.silent ? { prompt: 'none' } : {},
+    responseType: AuthSession.ResponseType.Code, usePKCE: true, extraParams: { ui_locales: uiLocale(), ...(opts.silent ? { prompt: 'none' } : {}) },
   });
   const url = await req.makeAuthUrlAsync(d); // génère state, code_verifier et code_challenge (S256)
   sessionStorage.setItem(KEY, JSON.stringify({ verifier: req.codeVerifier, state: req.state, returnTo: safeReturnTo(opts.returnTo), silent: !!opts.silent }));
