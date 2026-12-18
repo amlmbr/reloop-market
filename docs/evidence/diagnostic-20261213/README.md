@@ -187,9 +187,9 @@ La copie a donc 6 commits d'avance sur `origin/main` (`a5a5749` et les cinq ci-d
 
 Les 1 847 identiques sont les 1 840 d'avant plus les 7 fichiers nouveaux de ces commits (migration V10 et sa révision, `correlation.py`, `measure_service_outage.py`, `http_checks.py`, `test_http_checks.py`, `test_wait_until.py`). **Tous les fichiers applicatifs sont identiques.** Les écarts sont les mêmes que pour `3b97c25` / `a5a5749` et sont volontaires :
 
-- **Source seulement (5)** : `CLAUDE.md` et les quatre fichiers de `.claude/skills/reloop-design-system/` (configuration propre à l'outil), exclus de la publication par `.gitignore`.
+- **Source seulement (5)** : les fichiers de configuration locale de l'outil de travail (consignes et méthode de design), exclus de la publication par `.gitignore`.
 - **Publication seulement (3)** : `docs/design/README.md`, `docs/design/direction-artistique.md`, `docs/design/recette-visuelle.md`, copies neutres des références du skill (les deux dernières sont identiques en contenu à celles du skill).
-- **Contenu différent (4)** : `.gitignore` (ajoute `.claude/`, `CLAUDE.md`, `*.log`, clés et `.env.*` sauf l'exemple), `AGENTS.md`, `README.md` (section « Environnement et conventions techniques », références d'outil retirées), `docs/design/reloop-art-direction.md`.
+- **Contenu différent (4)** : `.gitignore` (ajoute les fichiers de configuration locale de l'outil, `*.log`, clés et `.env.*` sauf l'exemple), `AGENTS.md`, `README.md` (section « Environnement et conventions techniques », références d'outil retirées), `docs/design/reloop-art-direction.md`.
 
 `docs/progress.md` n'est pas dans cette liste : il est identique dans les deux copies.
 
@@ -199,7 +199,7 @@ Fait sur la copie de publication, pour les 6 commits d'avance (messages et diffs
 
 - **Valeurs du `.env` source** : 29 valeurs secrètes recherchées (noms contenant PASSWORD, SECRET, _KEY ou TOKEN, 12 caractères ou plus, absentes de `.env.example`) ; **aucune trouvée** dans l'historique ni dans l'arbre. Les valeurs ne sont jamais affichées.
 - **Motifs génériques** (clé privée, AWS, GitHub, Slack, Stripe live, affectation littérale) : 0 occurrence hors valeurs publiques. Un jeton JWT est repéré dans `scripts/demo_access.py` : c'est un jeton de démonstration **non signé** (`alg: none`), déjà publié, sans changement.
-- **Fichiers interdits suivis** (`.env`, `CLAUDE.md`, `.claude/`, clés, certificats) : aucun. Seuls des fichiers `.log` sont suivis, malgré la règle `*.log` du `.gitignore` de la publication : trois journaux de `docs/evidence/panier-abandonne-20261212/` (déjà dans `a5a5749`, non publiés) et, avec le commit du rapport, les journaux de ce dossier. Ils ne contiennent ni jeton (le seul jeton tronqué d'un ancien journal a été masqué) ni valeur du `.env`. `suivi-poste.log` n'est pas publié : il décrit les heures de fonctionnement du poste, il est retiré de cette copie et de ses commits non publiés (la source le garde).
+- **Fichiers interdits suivis** (`.env`, configuration locale de l'outil, clés, certificats) : aucun. Seuls des fichiers `.log` sont suivis, malgré la règle `*.log` du `.gitignore` de la publication : trois journaux de `docs/evidence/panier-abandonne-20261212/` (déjà dans `a5a5749`, non publiés) et, avec le commit du rapport, les journaux de ce dossier. Ils ne contiennent ni jeton (le seul jeton tronqué d'un ancien journal a été masqué) ni valeur du `.env`. `suivi-poste.log` n'est pas publié : il décrit les heures de fonctionnement du poste, il est retiré de cette copie et de ses commits non publiés (la source le garde).
 - **Mentions d'outil** : 0 dans les messages et dans les lignes ajoutées ; les mentions présentes dans l'arbre (README, `.gitignore`, deux documents) sont déjà dans `origin/main` et n'ont pas changé.
 - **Auteur** : tous les commits portent l'identité de l'utilisateur, sans ligne `Co-Authored-By`.
 

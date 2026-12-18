@@ -1,4 +1,4 @@
-# Prompt pour Claude Cowork — Innovations ReLoop A1 à A10
+# Prompt source — Innovations ReLoop A1 à A10
 
 Tu es responsable de réaliser les innovations de ReLoop Market dans le projet existant. Lis ce prompt, les fiches A1 à A10 et le dossier commun. Crée les fichiers et les parcours fonctionnels progressivement, vérifie-les et consigne les preuves.
 

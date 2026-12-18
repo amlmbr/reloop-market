@@ -37,9 +37,9 @@ Les suites db, auth, services, repairs et data n'ont pas été rejouées sur `09
 
 | Différence | Contenu |
 |---|---|
-| Seulement dans la source | `CLAUDE.md` et `.claude/` (consignes et méthode d'un outil d'assistance), `suivi-poste.log` et `suites/chaine.txt` (relevés d'alimentation du poste de développement) |
+| Seulement dans la source | configuration locale de l'outil de travail (consignes et méthode), `suivi-poste.log` et `suites/chaine.txt` (relevés d'alimentation du poste de développement) |
 | Seulement dans la copie | `docs/design/` : trois documents reprenant la méthode de design |
-| Texte différent | `README.md` (reprend les règles de `CLAUDE.md`), `AGENTS.md`, `.gitignore`, `docs/design/reloop-art-direction.md`, `docs/evidence/diagnostic-20261213/README.md` |
+| Texte différent | `README.md` (reprend les règles de la configuration locale), `AGENTS.md`, `.gitignore`, `docs/design/reloop-art-direction.md`, `docs/evidence/diagnostic-20261213/README.md` |
 
 **Aucune fonctionnalité n'est retirée** : hors ces fichiers de documentation et de journaux, les deux arbres sont identiques (code, configuration, tests, scripts, CI, Docker). Aucun code, test ou script de la copie n'utilise un fichier absent. Dans la copie : tests unitaires assistant 443, catalogue 84, réparations 109, contrats 63, en-têtes de code, tous réussis. Les tests qui demandent la pile n'y ont pas été rejoués.
 

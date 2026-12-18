@@ -13,7 +13,7 @@ Aucune référence visuelle (Figma, Dribbble, captures) n'a été jointe à la d
 | Environnement local | Node.js **v24.9.0** : **inférieur au minimum requis (24.22.1)** → incompatible sans mise à jour de Node |
 | Installation | `npx rea-agents setup` **modifie la configuration globale de l'agent** (enregistre un serveur MCP et des instructions de workflow) : **non exécuté** (règle du projet : aucune modification globale à l'aveugle, aucune dépendance du projet à cet outil) |
 | Déjà présent ? | non : pas de commande `rea` dans le PATH, aucun outil MCP REA dans cette session |
-| Session | cette session tourne dans l'application Claude (onglet Code), pas dans Cowork ; la compatibilité de REA avec Cowork n'a **pas** été vérifiée |
+| Session | la compatibilité de REA avec un environnement Cowork n'a **pas** été vérifiée |
 
 **Conclusion honnête : REA n'a pas été utilisé et aucune analyse REA n'a été réalisée.** L'outil n'était ni installé, ni compatible avec la version de Node locale, et la procédure d'installation touche à la configuration globale. Pour l'utiliser, il faudrait d'abord mettre Node à jour, puis exécuter `npx rea-agents setup` de façon délibérée, en dehors du projet.
 

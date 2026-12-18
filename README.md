@@ -497,4 +497,4 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - Services (y compris les innovations) : [Backend/services/README.md](Backend/services/README.md) · Interfaces : [Frontend/README.md](Frontend/README.md) · Données : [Backend/data/README.md](Backend/data/README.md)
 
 ## Équipe
-Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications). Encadrement : à renseigner.
+Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications).
