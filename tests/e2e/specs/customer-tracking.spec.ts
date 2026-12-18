@@ -46,9 +46,12 @@ test('commande, e-mail capté, prise en charge, position du livreur visible sur 
   await courier.screenshot({ path: path.join(SHOTS, 'suivi-livreur-telephone.png') });
 });
 
-test('« Ma livraison en direct » est en tête de Mes commandes et de Mon espace (carte, ou explication si rien n\'est en route)', async ({ page }) => {
+test('« Ma livraison en direct » est en tête de Mon espace (carte, ou explication si rien n\'est en route) et n\'encombre pas Mes commandes', async ({ page }) => {
   await login(page);
   await page.goto('/orders');
+  await expect(page.getByTestId('orders')).toBeVisible();
+  await expect(page.getByTestId('live-delivery-card')).toHaveCount(0);        // Mes commandes : la liste seulement
+  await page.goto('/dashboard');
   const card = page.getByTestId('live-delivery-card');
   const empty = page.getByTestId('live-delivery-empty');
   await expect(card.or(empty)).toBeVisible({ timeout: 30_000 });
@@ -58,4 +61,23 @@ test('« Ma livraison en direct » est en tête de Mes commandes et de Mon espac
     await page.getByTestId('live-delivery-open').click();
     await expect(page.getByTestId('live-tracking')).toBeVisible({ timeout: 30_000 });
   }
+});
+
+test('Mes commandes : « Annuler la commande » tant que le livreur n\'a pas pris le colis (remboursement), plus ensuite', async ({ page }) => {
+  const cancellable = helper('order', 'customer', data().ok, 1) as { id: number };
+  const shipped = helper('order', 'customer', data().ok, 1) as { id: number };
+  helper('ship', String(shipped.id));                                                // préparée puis expédiée : le colis est parti
+  await login(page);
+  await page.goto('/orders');
+  await expect(page.getByTestId(`order-${cancellable.id}`)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId(`order-cancel-${cancellable.id}`)).toBeVisible();
+  await expect(page.getByTestId(`order-cancel-${shipped.id}`)).toHaveCount(0);       // pas de bouton une fois le colis pris
+  await expect(page.getByTestId(`order-cancel-closed-${shipped.id}`)).toContainText('plus possible');
+  await page.getByTestId(`order-cancel-${cancellable.id}`).click();
+  await expect(page.getByTestId('cancel-dialog')).toBeVisible();
+  await page.getByTestId('cancel-reason-CHANGED_MIND').click();
+  await page.getByTestId('cancel-confirm').click();
+  await expect(page.getByTestId('cancel-dialog')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId(`order-${cancellable.id}`)).toContainText(/Annulée|Annulation/, { timeout: 30_000 });
+  await expect(page.getByTestId(`order-cancel-${cancellable.id}`)).toHaveCount(0);
 });

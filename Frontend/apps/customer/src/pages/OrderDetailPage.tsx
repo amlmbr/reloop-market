@@ -42,7 +42,7 @@ const REASONS: [string, string][] = [
 const reasonLabel = (code?: string | null) => REASONS.find(([c]) => c === code)?.[1] ?? code ?? '';
 
 /** Annulation avec motif : la boîte s'ouvre seulement tant que le livreur n'a pas pris le colis (le serveur revérifie, 409 sinon). */
-function CancelDialog({ orderId, visible, onClose }: { orderId: number; visible: boolean; onClose: () => void }) {
+export function CancelDialog({ orderId, visible, onClose }: { orderId: number; visible: boolean; onClose: () => void }) {
   const api = useApi();
   const qc = useQueryClient();
   const [code, setCode] = useState<string | null>(null);

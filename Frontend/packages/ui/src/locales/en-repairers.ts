@@ -1,5 +1,6 @@
 /** Anglais — réparateurs partenaires (B2B) et suivi de leur intervention (ADR-044). Rédigé par l'assistant de développement, non relu par un traducteur. */
 export const REPAIRERS: Record<string, string> = {
+  "Possible tant que le livreur n'a pas pris le colis : paiement remboursé et pièces remises en stock.": "Possible until the courier has picked up the parcel: payment refunded and parts put back in stock.",
   "1. Secteur de l'équipement (automobile, aéronautique, ferroviaire, industrie…)": "1. Equipment sector (automotive, aerospace, rail, industry…)",
   "2. Modèle de l'équipement": "2. Equipment model",
   "Aucun modèle n'est documenté dans le catalogue pour le moment : décrivez votre équipement ci-dessous.": "No model is documented in the catalogue yet: describe your equipment below.",
@@ -145,6 +146,7 @@ export const REPAIRERS: Record<string, string> = {
   "Ce réparateur n'a pas pu prendre la demande": "This repairer could not take the request",
 };
 export const REPAIRERS_PATTERNS: [string, string][] = [
+  ["Annuler la commande {}", "Cancel order {0}"],
   ["{} a votre colis et se rapproche.", "{0} has your parcel and is getting closer."],
   ["{} est affecté à votre livraison et va prendre le colis.", "{0} is assigned to your delivery and will pick up the parcel."],
   ["· position reçue le {}", "· position received on {0}"],
