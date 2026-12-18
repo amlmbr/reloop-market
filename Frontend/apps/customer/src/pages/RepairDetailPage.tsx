@@ -6,6 +6,7 @@ import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@reloop/auth';
 import { ApiError, describeError } from '@reloop/api-client';
+import { assignmentStatus as ASSIGNMENT } from '@reloop/design-tokens';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Screen, Text, formatDateTime, formatMoney, useLang } from '@reloop/ui';
 import { categoryLabel, repairStatus, spacing, typography } from '@reloop/design-tokens';
 import { serif } from '../components/repairs/parts';
@@ -160,11 +161,25 @@ export default function RepairPage() {
           </View>
         ) : null}
 
+        {r.assignment ? (
+          <Card testID="repair-assignment" style={{ gap: spacing.sm }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md }}>
+              <Text variant="heading" accessibilityRole="header">Réparateur partenaire</Text>
+              <Badge testID="repair-assignment-status" label={ASSIGNMENT[r.assignment.status]?.label ?? r.assignment.status} tone={ASSIGNMENT[r.assignment.status]?.tone ?? 'neutral'} />
+            </View>
+            <Text testID="repair-assignment-name" style={{ fontWeight: '700' }}>{(r.assignment.repairer as { name?: string }).name}{(r.assignment.repairer as { city?: string }).city ? ` · ${(r.assignment.repairer as { city?: string }).city}` : ''}</Text>
+            <Text variant="small">{ASSIGNMENT[r.assignment.status]?.customerText}</Text>
+            {['ACCEPTED', 'IN_PROGRESS', 'COMPLETED'].includes(r.assignment.status) ? (
+              <Text variant="small" testID="repair-assignment-contact">Contact : {[(r.assignment.repairer as { contact_name?: string }).contact_name, (r.assignment.repairer as { phone?: string }).phone].filter(Boolean).join(' · ') || 'communiqué par l\'équipe ReLoop'}</Text>
+            ) : null}
+          </Card>
+        ) : null}
+
         <Card testID="repair-history" style={{ gap: spacing.xs }}>
           <Text variant="heading">Historique</Text>
           {r.history?.map((h, i) => (
             <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
-              <Text variant="small" style={{ flexShrink: 1 }}>{({ REQUESTED: 'Demande enregistrée', MATCHED: 'Recherche de pièces', ACCEPTED: 'Pièce acceptée et réservée', PROPOSAL_REJECTED: 'Proposition refusée', PROPOSAL_UNAVAILABLE: 'Proposition devenue indisponible', RESERVATION_LOST: 'Réservation perdue : nouvelle recherche', CANCELLED: 'Demande annulée', COMPLETED: 'Réparation terminée' } as Record<string, string>)[h.event_type ?? ''] ?? h.event_type}</Text>
+              <Text variant="small" style={{ flexShrink: 1 }}>{({ REQUESTED: 'Demande enregistrée', MATCHED: 'Recherche de pièces', ACCEPTED: 'Pièce acceptée et réservée', PROPOSAL_REJECTED: 'Proposition refusée', PROPOSAL_UNAVAILABLE: 'Proposition devenue indisponible', RESERVATION_LOST: 'Réservation perdue : nouvelle recherche', CANCELLED: 'Demande annulée', COMPLETED: 'Réparation terminée', REPAIRER_CONTACTED: 'Réparateur partenaire contacté', REPAIRER_ACCEPTED: 'Le réparateur accepte l\'intervention', REPAIRER_DECLINED: 'Le réparateur n\'est pas disponible', REPAIRER_STARTED: 'Réparation commencée chez le réparateur', REPAIRER_COMPLETED: 'Réparateur : intervention terminée', REPAIRER_CANCELLED: 'Intervention du réparateur annulée' } as Record<string, string>)[h.event_type ?? ''] ?? h.event_type}</Text>
               <Text variant="caption" muted>{h.occurred_at ? formatDateTime(h.occurred_at) : ''}</Text>
             </View>
           ))}

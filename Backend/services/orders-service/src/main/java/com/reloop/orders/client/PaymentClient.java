@@ -17,17 +17,17 @@ public class PaymentClient {
         this.tokens = tokens;
     }
 
-    /** Pas de retry automatique : un timeout laisse le résultat INCONNU, résolu par consultation (byOrder), jamais par un 2e paiement. */
+    /** Un timeout laisse le résultat INCONNU, résolu par consultation (byOrder), jamais par un 2e paiement. Seule une connexion coupée avant toute réponse est rejouée une fois, avec la même Idempotency-Key. */
     public DownstreamResponse pay(long orderId, long amountCents, String currency, String idemKey, boolean businessRetry, String simulate, String onBehalfOf) {
         Map<String, String> h = tokens.headers(onBehalfOf, idemKey);
         if (simulate != null) h.put("X-Simulate", simulate);
-        return http.call("payment", false, HttpMethod.POST, http.props().paymentUrl() + "/v1/payments", h,
+        return http.callIdempotent("payment", HttpMethod.POST, http.props().paymentUrl() + "/v1/payments", h,
                 Map.of("order_id", orderId, "amount_cents", amountCents, "currency", currency, "business_retry", businessRetry));
     }
 
     /** Remboursement simulé, avec une clé déterministe : rejouable sans second remboursement. Un timeout laisse l'étape à reprendre (même clé). */
     public DownstreamResponse refund(UUID paymentId, String idemKey, String reason) {
-        return http.call("payment", false, HttpMethod.POST, http.props().paymentUrl() + "/v1/payments/" + paymentId + "/refund", tokens.headers(null, idemKey),
+        return http.callIdempotent("payment", HttpMethod.POST, http.props().paymentUrl() + "/v1/payments/" + paymentId + "/refund", tokens.headers(null, idemKey),
                 Map.of("reason", reason));
     }
 

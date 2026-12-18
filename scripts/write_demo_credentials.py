@@ -65,6 +65,7 @@ Un visiteur sans compte peut consulter le catalogue et les fiches publiées sur 
 ## Rappels
 - Les e-mails de commande confirmée et de colis pris en charge arrivent dans **Mailpit** (pas dans une vraie boîte) tant que `scripts/configure_real_email.ps1 -Enable` n'a pas été lancé.
 - **Quoi montrer, rôle par rôle, où sont les rapports batch et les alertes** : `docs/guide-demo.md`.
+- **Scénarios de démonstration par rôle** : `docs/scenarios-demo.md` ; **questions à coller dans l'assistant** : `QUESTIONS-ASSISTANT-DEMO.txt` (racine).
 - **Grafana** : écran de connexion, coller l'identifiant et le mot de passe de la ligne Grafana ci-dessus ; **Prometheus**, Airflow, Flink, Mailpit : aucune connexion. **Keycloak** : coller `kc_admin` et son mot de passe, puis choisir le royaume `reloop` en haut à gauche.
 - **Stripe** : le paiement est simulé, il n'y a pas encore de tableau de bord Stripe (voir `docs/guide-demo.md`, section 6).
 - Vérifier que tout est up : `python scripts/health_check.py`. Tester les assistants : `.venv/Scripts/python scripts/assistant_smoke.py`.

@@ -4,6 +4,7 @@
     "slug": "reloop-customer",
     "version": "1.0.0",
     "scheme": "reloopcustomer",
+    "icon": "./assets/icon.png",
     "orientation": "default",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
@@ -17,7 +18,7 @@
       "output": "single",
       "name": "ReLoop Market",
       "shortName": "ReLoop",
-      "themeColor": "#0F6B4F",
+      "favicon": "./assets/favicon.png", "themeColor": "#0F6B4F",
       "backgroundColor": "#F8F5EC"
     },
     "ios": {

@@ -19,7 +19,7 @@ Utilise les vrais services et les vrais jetons Keycloak ; les mots de passe sont
   helper.py generate <scénario> [args] -> publie des événements synthétiques dans Kafka (générateur de la plateforme de données)
   helper.py repairs-setup              -> crée un modèle d'équipement, 3 pièces compatibles et leurs exemplaires certifiés (RL-TST-<exécution>-E2E-*)
   helper.py unit-status <unit_id>      -> état de l'exemplaire côté inventaire
-  helper.py repair-create <customer|customer_b> <modèle> [urgence]  -> crée une demande de réparation (API) et imprime {id, status}
+  helper.py repair-create <customer|customer_b> <modèle> [urgence] [secteur]  -> crée une demande de réparation (API) et imprime {id, status}
   helper.py repair-overdue <id>        -> fait passer l'échéance de la demande dans le passé (simule le temps qui passe)
   helper.py unit-reserve <unit_id>     -> un autre acteur réserve l'exemplaire (compte de service)
   helper.py repair-status <id>         -> statut de la demande (lu par le personnel)
@@ -248,10 +248,28 @@ def main():
         who, model = sys.argv[2], sys.argv[3]
         tok = kc.login("reloop-customer-web", "customer.a" if who == "customer" else "customer.b", pw).access_token
         extra = {"urgency": sys.argv[4]} if len(sys.argv) > 4 else {}
+        if len(sys.argv) > 5:
+            extra["sector"] = sys.argv[5]            # secteur de l'équipement (ex. RAIL) : sert au rapprochement avec un réparateur partenaire
+            extra["category"] = "MOTOR"
         r = httpx.post("http://127.0.0.1:8006/v1/repairs", json={"equipment_model": model, "symptom": "Fuite constatée (test)", **extra},
                        headers={**auth(tok), "Idempotency-Key": "e2e-" + uuid.uuid4().hex}, timeout=60)
         r.raise_for_status()
         print(json.dumps({"id": r.json()["id"], "status": r.json()["status"]}))
+    elif cmd == "repair-assign":
+        # contacte (CONTACTED) puis fait avancer l'intervention d'un dossier avec le premier réparateur éligible (compte commercial) : sert aux scénarios côté client
+        rid, to = sys.argv[2], sys.argv[3]
+        tok = kc.login("reloop-admin-web", "sales.demo", pw).access_token
+        base = f"http://127.0.0.1:8006/v1/repairs/{rid}"
+        if to == "CONTACTED":
+            sug = httpx.get(f"{base}/repairer-suggestions", headers=auth(tok), timeout=30).json()["suggestions"]
+            rep = sug[0]["repairer"]
+            r = httpx.put(f"{base}/assignment", json={"repairer_id": rep["id"]}, headers=auth(tok), timeout=30)
+            r.raise_for_status()
+            print(json.dumps({"id": r.json()["id"], "name": rep["name"]}))
+        else:
+            r = httpx.put(f"{base}/assignment/status", json={"status": to}, headers=auth(tok), timeout=30)
+            r.raise_for_status()
+            print(json.dumps({"status": r.json()["status"]}))
     elif cmd == "repair-overdue":
         with pg_superuser() as c:
             c.autocommit = True

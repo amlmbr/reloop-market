@@ -73,6 +73,7 @@ def build_assistant_router(require: Callable) -> APIRouter:
     async def chat(body: ChatBody, idem: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=100),
                    accept_language: str | None = Header(default=None, alias="Accept-Language"),
                    c: Caller = Depends(require(*ASSISTANT_ROLES)), s: ConversationService = Depends(conversations_service)):
+        M.QUERIES.labels("staff").inc()
         return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem, body.ui_language or normalize_ui(accept_language))
 
     @router.get("/v1/assistant/tasks/{tid}")

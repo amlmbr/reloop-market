@@ -12,6 +12,7 @@ import { useAuth } from '@reloop/auth';
 import { useShopProduct } from '../services/queries';
 import { AskAssistantButton } from '../components/AssistantPanel';
 import { BoughtTogether } from '../components/Recommendations';
+import { RepairersBlock } from '../components/RepairersBlock';
 
 export default function ProductPage() {
   useLang();   // réaffiche montants, dates et textes au changement de langue
@@ -118,6 +119,8 @@ export default function ProductPage() {
             <Text variant="caption" muted>Seules les compatibilités « Validées » sont garanties ; les autres sont données à titre indicatif.</Text>
           </Card>
         </View>
+
+        <RepairersBlock product={p} />
 
         {outOfStock ? null : <BoughtTogether productIds={[p.productId]} names={{ [p.productId]: p.name }} main={{ productId: p.productId, sku: p.sku, name: p.name, priceCents: p.priceCents }} />}
 

@@ -1,0 +1,19 @@
+QUESTIONS POUR L'ASSISTANT - DEMONSTRATION (a copier-coller)
+Etat : essayees le 18/12/2026 sur la pile reelle avec le modele local llama3.2. Temps = duree mesuree. Fiable = la reponse vient des vraies donnees.
+
+=== BOUTIQUE (front office) : connecte en client customer.a, bulle "assistant" ===
+1. Comment fonctionne ReLoop ?                                  [5 s, fiable : documentation]
+2. How does ReLoop work?                                        [anglais, fiable]
+3. Où en est ma dernière commande ?                             [5 s, fiable : vos vraies commandes]
+4. Ouvre mon panier                                             [5 s, fiable : propose d'ouvrir la page, vous confirmez]
+5. Comment demander une réparation pour un moteur ?             [12 s, prepare la demande]
+A EVITER : "Quels moteurs proposez-vous pour l'aeronautique ?" (invente des constructeurs), "Comment suivre ma livraison..." (refuse), "delais de livraison" (40 s, reponse vague).
+
+=== BACK-OFFICE : connecte en administrateur admin.demo, page "Assistant" ===
+1. Donne le chiffre d'affaires de la semaine.                   [35 s, fiable : rapport hebdomadaire]
+2. Quelles références sont sous leur seuil de réapprovisionnement ?   [28 s, fiable : liste de references]
+3. Prépare un plan d'achats avec un budget de 5000 euros.       [26 s, fiable : brouillon, rien n'est valide sans vous]
+4. Ouvre les rapports.                                          [12 s, ouvre la page]
+A EVITER : "Quelles alertes sont actives ?" (repond "aucune" a tort : il y en a des milliers de stock, voir la page Alertes), "demandes de reparation en attente" (liste vide ou erreur d'outil), "commandes aujourd'hui" (non verifie).
+
+ASTUCE : poser d'abord la question 1 (la plus courte) pour chauffer le modele ; ne pas poser deux questions en meme temps ; si une reponse depasse 60 s, reposer la question.

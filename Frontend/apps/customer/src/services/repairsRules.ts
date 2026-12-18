@@ -26,7 +26,7 @@ export type Field = 'model' | 'serial' | 'category' | 'extra' | 'symptom' | 'bud
 export const STEPS: { step: Step; label: string }[] = [{ step: 1, label: 'Équipement' }, { step: 2, label: 'Pièces' }, { step: 3, label: 'Détails' }];
 export const FIELD_STEP: Record<Field, Step> = { model: 1, serial: 1, category: 2, extra: 2, symptom: 3, budget: 3, quantity: 3, dueDate: 3, documents: 3 };
 
-export interface Draft { model: string | null; serial: string; category: Category | null; extra: Category[]; symptom: string; budget: string; quantity: string; urgency: Urgency; dueDate: string; docs: DocRef[] }
+export interface Draft { model: string | null; serial: string; category: Category | null; extra: Category[]; symptom: string; budget: string; quantity: string; urgency: Urgency; dueDate: string; docs: DocRef[]; sector?: string | null }
 export interface Problem { step: Step; field: Field; message: string }
 
 export const emptyDraft = (model: string | null = null): Draft => ({ model, serial: '', category: null, extra: [], symptom: '', budget: '', quantity: '1', urgency: 'NORMAL', dueDate: '', docs: [] });
@@ -114,6 +114,7 @@ export function buildPayload(d: Draft) {
     equipment_model: d.model as string,
     equipment_serial: d.serial.trim() || undefined,
     category: d.category ?? undefined,
+    ...(d.sector ? { sector: d.sector } : {}),
     additional_categories: d.category && d.extra.length ? d.extra.filter((c) => c !== d.category) : undefined,
     symptom: d.symptom.trim(),
     budget_cents: b.ok && b.cents ? b.cents : undefined,

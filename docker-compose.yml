@@ -802,6 +802,7 @@ Connection: close
     environment:
       REPAIRS_PG_HOST: postgres
       REPAIRS_PG_PORT: "5432"
+      REPAIRS_SMTP_HOST: mailpit                    # e-mail au réparateur contacté : boîte de CAPTURE (Mailpit), rien ne sort de la machine
       REPAIRS_PG_PASSWORD: ${PG_REPAIRS_SVC_PASSWORD:?}
       REPAIRS_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://localhost:18080}/realms/reloop
       REPAIRS_JWKS_URL: http://keycloak:8080/realms/reloop/protocol/openid-connect/certs

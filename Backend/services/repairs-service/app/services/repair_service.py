@@ -87,7 +87,7 @@ class RepairService:
 
     def _view(self, c, row: dict, v: Viewer, full: bool = True) -> dict:
         out = {"id": str(row["id"]), "status": row["status"], "equipment_model": row["equipment_model"], "equipment_serial": row["equipment_serial"],
-               "category": row["category"], "additional_categories": list(row.get("additional_categories") or []), "symptom": row["symptom"], "budget_cents": row["budget_cents"],
+               "category": row["category"], "sector": row.get("sector"), "additional_categories": list(row.get("additional_categories") or []), "symptom": row["symptom"], "budget_cents": row["budget_cents"],
                "quantity": row["quantity"], "urgency": row["urgency"], "due_date": iso(row["due_date"]), "documents": row["documents"] or [],
                "overdue": bool(row["due_date"] and row["due_date"] < date.today() and row["status"] in ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED")), "requester": row["requester_label"],
                "match_error": row["match_error"], "matched_at": iso(row["matched_at"]), "created_at": iso(row["created_at"]), "updated_at": iso(row["updated_at"]),
@@ -113,6 +113,8 @@ class RepairService:
             done = sum(1 for n in needs if n["covered"])
             out["coverage"] = {"required": len(needs), "covered": done, "complete": done == len(needs), "missing": [n["category"] for n in needs if not n["covered"]]}
             hist = self.repo.events_of(c, row["id"])
+            from .repairer_service import assignment_of          # import tardif : repairer_service importe `iso` de ce module
+            out["assignment"] = assignment_of(self.repo, c, row["id"], v)
             out["history"] = [{"event_type": h["event_type"], "from_status": h["from_status"], "to_status": h["to_status"],
                                "actor": h["actor"] if v.is_staff else ("vous" if h["actor"] == v.username else "équipe ReLoop"), "detail": h["detail"] if v.is_staff else {},
                                "occurred_at": iso(h["occurred_at"])} for h in hist]

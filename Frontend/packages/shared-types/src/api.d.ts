@@ -1042,6 +1042,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/repairers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Annuaire des réparateurs partenaires (filtres secteur, catégorie, disponibilité). Un client ne voit que les réparateurs actifs et joignables, sans coordonnées */
+        get: operations["listRepairers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/repairers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fiche complète d'un réparateur (personnel) */
+        get: operations["getRepairer"];
+        /** Crée ou remplace la fiche d'un réparateur ; l'identifiant est choisi par l'appelant, donc rejouer la demande ne crée aucun doublon (le nom est unique) */
+        put: operations["putRepairer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/repairers/{id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change la disponibilité d'un réparateur (AVAILABLE, LIMITED, UNAVAILABLE) */
+        put: operations["putRepairerAvailability"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/repairs/{id}/repairer-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Réparateurs proposés pour ce dossier, classés par domaine, disponibilité et charge, avec les raisons ; les écartés disent pourquoi */
+        get: operations["getRepairerSuggestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/repairs/{id}/assignment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Contacte un réparateur pour ce dossier (e-mail au réparateur). Rejouable : le même réparateur renvoie la même intervention ; un autre réparateur déjà actif est un conflit */
+        put: operations["putRepairAssignment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/repairs/{id}/assignment/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Enregistre l'avancement de l'intervention : CONTACTED -> ACCEPTED | DECLINED | CANCELLED ; ACCEPTED -> IN_PROGRESS | CANCELLED ; IN_PROGRESS -> COMPLETED | CANCELLED. Rejouable (même état = même réponse) */
+        put: operations["putRepairAssignmentStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/repairs/{id}/match": {
         parameters: {
             query?: never;
@@ -3975,6 +4078,8 @@ export interface components {
             equipment_serial?: string;
             /** @enum {string} */
             category?: "PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY";
+            /** @description Secteur de l'équipement (référentiel du catalogue : AUTOMOTIVE, AERONAUTICS, INDUSTRIAL, RAIL…) : sert à proposer un réparateur partenaire du bon domaine */
+            sector?: string;
             /** @description Pieces complementaires (A5 multi-pieces) : exigent une categorie principale, differentes d'elle ; n'alimentent que le plan d'achats */
             additional_categories?: ("PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY")[];
             symptom: string;
@@ -3992,6 +4097,87 @@ export interface components {
             due_date?: string | null;
             /** @description Références de documents (nom, type, lien https) : aucun fichier n'est téléversé ni lu */
             documents?: components["schemas"]["RepairDocument"][];
+        };
+        /** @description Réparateur partenaire. Un client ne reçoit que les champs publics (jamais e-mail, téléphone, charge). */
+        Repairer: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            city?: string | null;
+            country?: string;
+            sectors: string[];
+            /** @description Vide = toutes catégories */
+            categories: ("PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY")[];
+            specialties?: string | null;
+            certifications?: string | null;
+            /** @enum {string} */
+            availability: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
+            /** @description Personnel seulement */
+            contact_name?: string | null;
+            /** @description Personnel seulement */
+            email?: string | null;
+            /** @description Personnel seulement */
+            phone?: string | null;
+            /** @description Personnel seulement */
+            max_open_jobs?: number;
+            /** @description Interventions en cours (personnel seulement) */
+            open_jobs?: number;
+            active?: boolean;
+            synthetic?: boolean;
+        };
+        RepairerInput: {
+            name: string;
+            contact_name?: string | null;
+            email?: string | null;
+            phone?: string | null;
+            city?: string | null;
+            /** @default FR */
+            country: string;
+            sectors: string[];
+            categories?: ("PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY")[];
+            specialties?: string | null;
+            certifications?: string | null;
+            /**
+             * @default AVAILABLE
+             * @enum {string}
+             */
+            availability: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
+            /** @default 5 */
+            max_open_jobs: number;
+            /** @default true */
+            active: boolean;
+        };
+        RepairerPage: {
+            items: components["schemas"]["Repairer"][];
+            total: number;
+            page: number;
+            page_size: number;
+        };
+        RepairAssignment: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "CONTACTED" | "ACCEPTED" | "IN_PROGRESS" | "COMPLETED" | "DECLINED" | "CANCELLED";
+            /** @description Nom, ville, secteurs ; contact (nom, téléphone) une fois acceptée ; e-mail et note interne : personnel seulement */
+            repairer: Record<string, never>;
+            /** @description Personnel seulement */
+            note?: string | null;
+            /** @description L'e-mail au réparateur est parti (personnel seulement) */
+            repairer_notified?: boolean;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            updated_at?: string;
+        };
+        RepairerSuggestions: {
+            /** Format: uuid */
+            request_id?: string;
+            sector?: string | null;
+            category?: string | null;
+            /** Format: uuid */
+            active_assignment_id?: string | null;
+            suggestions?: Record<string, never>[];
+            excluded?: Record<string, never>[];
         };
         /**
          * @default NORMAL
@@ -4078,6 +4264,9 @@ export interface components {
             equipment_model: string;
             equipment_serial?: string | null;
             category?: string | null;
+            sector?: string | null;
+            /** @description Réparateur partenaire en charge (ou le dernier contacté) : avancement ; coordonnées de contact seulement une fois l'intervention acceptée */
+            assignment?: components["schemas"]["RepairAssignment"] | null;
             additional_categories?: string[];
             symptom: string;
             budget_cents?: number | null;
@@ -6460,6 +6649,235 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listRepairers: {
+        parameters: {
+            query?: {
+                sector?: string;
+                category?: "PUMP" | "ELECTRONIC_BOARD" | "MOTOR" | "SENSOR" | "ACCESSORY";
+                availability?: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
+                active?: boolean;
+                q?: string;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Page de réparateurs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairerPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getRepairer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Réparateur */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repairer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putRepairer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairerInput"];
+            };
+        };
+        responses: {
+            /** @description Fiche mise à jour */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repairer"];
+                };
+            };
+            /** @description Fiche créée */
+            201: {
+                headers: {
+                    Location: components["headers"]["Location"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repairer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putRepairerAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    availability: "AVAILABLE" | "LIMITED" | "UNAVAILABLE";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Réparateur */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Repairer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getRepairerSuggestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairerSuggestions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    putRepairAssignment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    repairer_id: string;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Intervention déjà en cours avec ce réparateur */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairAssignment"];
+                };
+            };
+            /** @description Réparateur contacté */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    putRepairAssignmentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "ACCEPTED" | "DECLINED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Intervention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepairAssignment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     rematchRepair: {

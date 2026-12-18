@@ -130,8 +130,10 @@ def purge_test_data(residue_pattern=None, since_epoch=False):
     with pg_connect("repairs_owner") as c:  # aucune donnée de démonstration dans repairs : on ne retire que les dossiers créés depuis le début de l'exécution
         reqs = [r[0] for r in q(c, "SELECT id FROM repair_requests WHERE created_at >= %s", (since,))]
         q(c, "DELETE FROM repair_events WHERE request_id = ANY(%s) OR occurred_at >= %s", (reqs, since))
+        q(c, "DELETE FROM repair_assignments WHERE request_id = ANY(%s)", (reqs,))
         q(c, "DELETE FROM repair_proposals WHERE request_id = ANY(%s) OR created_at >= %s", (reqs, since))
         q(c, "DELETE FROM repair_requests WHERE id = ANY(%s)", (reqs,))
+        q(c, "DELETE FROM repairers WHERE name LIKE 'RL-TST-%%' AND NOT synthetic AND id NOT IN (SELECT repairer_id FROM repair_assignments)")   # réparateurs créés par les tests (l'annuaire de démonstration est marqué synthétique)
         q(c, "DELETE FROM idempotency_keys WHERE created_at >= %s", (since,))
         q(c, "DELETE FROM outbox_events WHERE created_at >= %s", (since,))
         c.commit()

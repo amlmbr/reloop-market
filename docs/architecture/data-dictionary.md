@@ -1853,6 +1853,37 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `outbox_events_pkey` | `CREATE UNIQUE INDEX outbox_events_pkey ON repairs.outbox_events USING btree (event_id)` |
 | `outbox_unpublished_idx` | `CREATE INDEX outbox_unpublished_idx ON repairs.outbox_events USING btree (occurred_at, event_id) WHERE (published_at IS NULL)` |
 
+### `repairs.repair_assignments` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | uuid | non |  |  |
+| `request_id` | uuid | non |  |  |
+| `repairer_id` | uuid | non |  |  |
+| `status` | text | non |  |  |
+| `note` | text | oui |  |  |
+| `created_by` | text | non |  |  |
+| `repairer_notified` | boolean | non | false |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `assignment_completed_ts` | CHECK | `CHECK (((status <> 'COMPLETED'::text) OR (updated_at IS NOT NULL)))` |
+| `repair_assignments_created_by_check` | CHECK | `CHECK ((length(btrim(created_by)) > 0))` |
+| `repair_assignments_note_check` | CHECK | `CHECK (((note IS NULL) OR (length(note) <= 500)))` |
+| `repair_assignments_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['CONTACTED'::text, 'ACCEPTED'::text, 'IN_PROGRESS'::text, 'COMPLETED'::text, 'DECLINED'::text, 'CANCELLED'::text])))` |
+| `repair_assignments_repairer_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (repairer_id) REFERENCES repairs.repairers(id)` |
+| `repair_assignments_request_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (request_id) REFERENCES repairs.repair_requests(id)` |
+| `repair_assignments_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `repair_assignments_one_active_idx` | `CREATE UNIQUE INDEX repair_assignments_one_active_idx ON repairs.repair_assignments USING btree (request_id) WHERE (status = ANY (ARRAY['CONTACTED'::text, 'ACCEPTED'::text, 'IN_PROGRESS'::text]))` |
+| `repair_assignments_pkey` | `CREATE UNIQUE INDEX repair_assignments_pkey ON repairs.repair_assignments USING btree (id)` |
+| `repair_assignments_repairer_idx` | `CREATE INDEX repair_assignments_repairer_idx ON repairs.repair_assignments USING btree (repairer_id, status)` |
+| `repair_assignments_request_idx` | `CREATE INDEX repair_assignments_request_idx ON repairs.repair_assignments USING btree (request_id, created_at)` |
+
 ### `repairs.repair_events` (table)
 
 | Colonne | Type | Null | Défaut / génération | Note |
@@ -1946,6 +1977,7 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `urgency` | text | non | 'NORMAL'::text |  |
 | `due_date` | date | oui |  |  |
 | `documents` | jsonb | non | '[]'::jsonb |  |
+| `sector` | text | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
@@ -1959,6 +1991,7 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `repair_requests_equipment_model_check` | CHECK | `CHECK (((length(btrim(equipment_model)) >= 1) AND (length(btrim(equipment_model)) <= 120)))` |
 | `repair_requests_equipment_serial_check` | CHECK | `CHECK (((equipment_serial IS NULL) OR (length(equipment_serial) <= 80)))` |
 | `repair_requests_quantity_check` | CHECK | `CHECK (((quantity >= 1) AND (quantity <= 20)))` |
+| `repair_requests_sector_check` | CHECK | `CHECK (((sector IS NULL) OR (sector ~ '^[A-Z][A-Z0-9_]{1,39}$'::text)))` |
 | `repair_requests_symptom_check` | CHECK | `CHECK (((length(btrim(symptom)) >= 1) AND (length(btrim(symptom)) <= 2000)))` |
 | `repair_requests_urgency_check` | CHECK | `CHECK ((urgency = ANY (ARRAY['LOW'::text, 'NORMAL'::text, 'HIGH'::text, 'CRITICAL'::text])))` |
 | `repair_status_valid` | CHECK | `CHECK ((status = ANY (ARRAY['SUBMITTED'::text, 'MATCHED'::text, 'NO_MATCH'::text, 'ACCEPTED'::text, 'COMPLETED'::text, 'CANCELLED'::text])))` |
@@ -1970,6 +2003,51 @@ Rôles : `repairs_owner / repairs_svc` (propriétaire pour les migrations / exé
 | `repair_requests_pkey` | `CREATE UNIQUE INDEX repair_requests_pkey ON repairs.repair_requests USING btree (id)` |
 | `repair_requests_priority_idx` | `CREATE INDEX repair_requests_priority_idx ON repairs.repair_requests USING btree (urgency, due_date, created_at)` |
 | `repair_requests_status_idx` | `CREATE INDEX repair_requests_status_idx ON repairs.repair_requests USING btree (status, created_at DESC)` |
+
+### `repairs.repairers` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | uuid | non |  |  |
+| `name` | text | non |  |  |
+| `contact_name` | text | oui |  |  |
+| `email` | text | oui |  |  |
+| `phone` | text | oui |  |  |
+| `city` | text | oui |  |  |
+| `country` | text | non | 'FR'::text |  |
+| `sectors` | text[] | non |  |  |
+| `categories` | text[] | non | '{}'::text[] |  |
+| `specialties` | text | oui |  |  |
+| `certifications` | text | oui |  |  |
+| `availability` | text | non | 'AVAILABLE'::text |  |
+| `max_open_jobs` | integer | non | 5 |  |
+| `active` | boolean | non | true |  |
+| `synthetic` | boolean | non | false |  |
+| `version` | bigint | non | 0 |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `repairers_availability_check` | CHECK | `CHECK ((availability = ANY (ARRAY['AVAILABLE'::text, 'LIMITED'::text, 'UNAVAILABLE'::text])))` |
+| `repairers_categories_check` | CHECK | `CHECK ((categories <@ ARRAY['PUMP'::text, 'ELECTRONIC_BOARD'::text, 'MOTOR'::text, 'SENSOR'::text, 'ACCESSORY'::text]))` |
+| `repairers_certifications_check` | CHECK | `CHECK (((certifications IS NULL) OR (length(certifications) <= 300)))` |
+| `repairers_city_check` | CHECK | `CHECK (((city IS NULL) OR (length(city) <= 80)))` |
+| `repairers_contact_name_check` | CHECK | `CHECK (((contact_name IS NULL) OR (length(contact_name) <= 120)))` |
+| `repairers_country_check` | CHECK | `CHECK ((country ~ '^[A-Z]{2}$'::text))` |
+| `repairers_email_check` | CHECK | `CHECK (((email IS NULL) OR ((length(email) <= 200) AND (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text))))` |
+| `repairers_max_open_jobs_check` | CHECK | `CHECK (((max_open_jobs >= 1) AND (max_open_jobs <= 100)))` |
+| `repairers_name_check` | CHECK | `CHECK (((length(btrim(name)) >= 2) AND (length(btrim(name)) <= 120)))` |
+| `repairers_phone_check` | CHECK | `CHECK (((phone IS NULL) OR (length(phone) <= 40)))` |
+| `repairers_sectors_check` | CHECK | `CHECK (((cardinality(sectors) >= 1) AND (cardinality(sectors) <= 8)))` |
+| `repairers_specialties_check` | CHECK | `CHECK (((specialties IS NULL) OR (length(specialties) <= 400)))` |
+| `repairers_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `repairers_name_idx` | `CREATE UNIQUE INDEX repairers_name_idx ON repairs.repairers USING btree (lower(name))` |
+| `repairers_pkey` | `CREATE UNIQUE INDEX repairers_pkey ON repairs.repairers USING btree (id)` |
+| `repairers_search_idx` | `CREATE INDEX repairers_search_idx ON repairs.repairers USING btree (active, availability)` |
 
 ### Triggers
 

@@ -16,3 +16,6 @@ TOKENS = Counter("assistant_tokens_total", "Jetons rapportés par les fournisseu
 DUPLICATES_PREVENTED = Counter("assistant_duplicates_prevented_total", "Doublons évités (rejeu d'une réception, d'une clé d'idempotence ou d'une fenêtre d'automatisation)", ["kind"])
 AUTOMATION_RUNS = Counter("assistant_automation_runs_total", "Exécutions d'automatisations par état", ["automation", "state"])
 CACHE = Counter("assistant_cache_total", "Caches de l'assistant (réponse, documentaire) : hit ou miss", ["cache", "result"])
+QUERIES = Counter("assistant_queries_total", "Questions posées à l'assistant, par public (staff = back-office, customer = boutique)", ["audience"])
+DOWNSTREAM_CALLS = Counter("assistant_downstream_calls_total", "Appels de l'assistant vers les autres services (par la passerelle) : cible et issue", ["target", "outcome"])
+DOWNSTREAM_SECONDS = Histogram("assistant_downstream_call_duration_seconds", "Durée d'un appel de l'assistant vers un autre service", ["target"], buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 15))

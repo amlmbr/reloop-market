@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from psycopg_pool import ConnectionPool
 
+from .clients.mailer import Mailer
 from .clients.neighbours import Neighbours
 from .core.config import Settings, get_settings
 from .core.logging_config import configure_logging
@@ -17,15 +18,17 @@ from .exceptions.handlers import register_exception_handlers
 from .repositories.repair_repository import RepairRepository
 from .routers import health
 from .routers.recommendations import build_recommendations_router
+from .routers.repairers import build_repairers_router
 from .routers.repairs import build_repairs_router
 from .security import TokenValidator
 from .security.dependencies import make_require
 from .services.recommendation_service import RecommendationService
+from .services.repairer_service import RepairerService
 from .services.repair_service import RepairService
 
 
 def create_app(settings: Settings | None = None, validator: TokenValidator | None = None, service: RepairService | None = None,
-               recommendations: RecommendationService | None = None) -> FastAPI:
+               recommendations: RecommendationService | None = None, repairers: RepairerService | None = None) -> FastAPI:
     settings = settings or get_settings()
     validator = validator or TokenValidator(settings.issuer, settings.audience, settings.allowed_algorithms, settings.leeway_seconds, jwks_url=settings.jwks_url)
 
@@ -39,8 +42,9 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
             repository, neighbours = RepairRepository(pool), Neighbours(settings)
             app.state.service = RepairService(repository, neighbours, settings)
             app.state.recommendations = RecommendationService(repository, neighbours)
+            app.state.repairers = RepairerService(repository, Mailer(settings))
         else:                                   # tests : services fournis par l'appelant
-            app.state.service, app.state.recommendations = service, recommendations
+            app.state.service, app.state.recommendations, app.state.repairers = service, recommendations, repairers
         if service is None:
             neighbours.inventory_grpc.start_warmup()     # canal et jeton déjà prêts quand le premier appel arrive (voir InventoryGrpc.start_warmup)
         # surveillance : une pièce certifiée qui devient disponible rapproche d'elle-même les demandes en attente (sans rien réserver)
@@ -62,6 +66,7 @@ def create_app(settings: Settings | None = None, validator: TokenValidator | Non
     require = make_require(validator)
     app.include_router(build_repairs_router(require))
     app.include_router(build_recommendations_router(require))
+    app.include_router(build_repairers_router(require))
     app.include_router(health.router)
     return app
 

@@ -1,7 +1,8 @@
 """Client gRPC de stock-service (Backend/contracts/proto/inventory/v1) : lecture GROUPÉE des exemplaires certifiés et FLUX des mouvements de stock.
 
 Remplace un appel REST par produit par un appel pour au plus 100 produits. Échéance courte : au-delà, le résultat est INCONNU (`Upstream`),
-jamais « aucun exemplaire ». Pas de reprise automatique ici : la correspondance se relance (à la demande ou par la surveillance).
+jamais « aucun exemplaire ». Les LECTURES groupées sont rejouées UNE fois (nouvelle échéance) après un délai dépassé ou une indisponibilité : le premier appel qui suit un redémarrage
+de stock-service pouvait dépasser 2 s pendant la reconnexion du canal (503 constaté le 12/12, deux fois). Le flux de mouvements n'est pas rejoué ; une demande reste relançable.
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from pathlib import Path
 import grpc
 from inventory.v1 import inventory_pb2, inventory_pb2_grpc  # généré depuis le contrat à la construction de l'image (voir Dockerfile)
 
+from ..core import metrics as M
 from ..core.correlation import current_correlation_id
 from ..exceptions import Upstream
 
@@ -164,21 +166,36 @@ class InventoryGrpc:
         """Celui de la requête en cours (stock-service le journalise : une panne se suit de bout en bout), sinon un identifiant neuf."""
         return current_correlation_id.get() or str(uuid.uuid4())
 
+    RETRYABLE = (grpc.StatusCode.DEADLINE_EXCEEDED, grpc.StatusCode.UNAVAILABLE)
+
     def _call(self, method, request):
+        """Lecture groupée : une seconde tentative (nouvelle échéance) si la première échoue par délai ou indisponibilité ; chaque issue est comptée."""
         metadata = self._metadata()
-        started = time.monotonic()
-        try:
-            response = method(request, timeout=self.deadline, metadata=metadata, wait_for_ready=True)
-        except grpc.RpcError as e:
+        retried = False
+        while True:
+            started = time.monotonic()
+            try:
+                response = method(request, timeout=self.deadline, metadata=metadata, wait_for_ready=True)
+            except grpc.RpcError as e:
+                elapsed = time.monotonic() - started
+                log.warning("appel gRPC à l'inventaire en échec", extra={"event": "inventory_grpc_failed", "reason": f"{e.code().name} après {elapsed:.2f} s ({self._channel_state()})" + (" (2e tentative)" if retried else ""),
+                                                                          "correlation_id": dict(metadata)["x-correlation-id"], "duration_ms": int(elapsed * 1000)})
+                M.DOWNSTREAM_SECONDS.labels("stock-grpc").observe(elapsed)
+                if e.code() in self.RETRYABLE and not retried:
+                    retried = True
+                    M.DOWNSTREAM_CALLS.labels("stock-grpc", "deadline" if e.code() == grpc.StatusCode.DEADLINE_EXCEEDED else "unavailable").inc()
+                    time.sleep(0.15)                                   # laisse le canal se reconnecter
+                    continue
+                M.DOWNSTREAM_CALLS.labels("stock-grpc", {grpc.StatusCode.DEADLINE_EXCEEDED: "deadline", grpc.StatusCode.UNAVAILABLE: "unavailable",
+                                                         grpc.StatusCode.PERMISSION_DENIED: "denied", grpc.StatusCode.UNAUTHENTICATED: "denied"}.get(e.code(), "error")).inc()
+                raise self._failure(e, self.deadline) from e
             elapsed = time.monotonic() - started
-            log.warning("appel gRPC à l'inventaire en échec", extra={"event": "inventory_grpc_failed", "reason": f"{e.code().name} après {elapsed:.2f} s ({self._channel_state()})",
+            M.DOWNSTREAM_SECONDS.labels("stock-grpc").observe(elapsed)
+            M.DOWNSTREAM_CALLS.labels("stock-grpc", "retry_ok" if retried else "ok").inc()
+            if elapsed > SLOW_SECONDS:
+                log.warning("appel gRPC à l'inventaire lent", extra={"event": "inventory_grpc_slow", "reason": f"{elapsed:.2f} s pour une échéance de {self.deadline:g} s",
                                                                       "correlation_id": dict(metadata)["x-correlation-id"], "duration_ms": int(elapsed * 1000)})
-            raise self._failure(e, self.deadline) from e
-        elapsed = time.monotonic() - started
-        if elapsed > SLOW_SECONDS:
-            log.warning("appel gRPC à l'inventaire lent", extra={"event": "inventory_grpc_slow", "reason": f"{elapsed:.2f} s pour une échéance de {self.deadline:g} s",
-                                                                  "correlation_id": dict(metadata)["x-correlation-id"], "duration_ms": int(elapsed * 1000)})
-        return response
+            return response
 
     def _channel_state(self) -> str:
         """État de connexion du canal au moment de l'échec (aide au diagnostic : canal en reconnexion, en échec, inactif...). Jamais bloquant."""

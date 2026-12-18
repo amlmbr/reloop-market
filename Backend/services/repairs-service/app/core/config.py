@@ -43,6 +43,11 @@ class Settings(BaseSettings):
     reservation_ttl_minutes: int = 4320      # un exemplaire accepté est retenu 3 jours puis rendu au stock
     max_page_size: int = 100
 
+    # E-mail au réparateur contacté : serveur de CAPTURE par défaut (Mailpit) ; vide = aucun e-mail. Jamais de serveur réel sans décision de l'exploitant.
+    smtp_host: str = ""
+    smtp_port: int = 1025
+    smtp_from: str = "reparations@reloop.example"
+
 
 @lru_cache
 def get_settings() -> Settings:

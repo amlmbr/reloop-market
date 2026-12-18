@@ -7,7 +7,7 @@ from typing import Optional
 import datetime
 import uuid
 
-from sqlalchemy import BigInteger, CHAR, CheckConstraint, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, Uuid, text
+from sqlalchemy import BigInteger, Boolean, CHAR, CheckConstraint, Date, DateTime, ForeignKeyConstraint, Identity, Index, Integer, PrimaryKeyConstraint, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -63,6 +63,7 @@ class RepairRequests(Base):
         CheckConstraint("category IS NULL OR (category = ANY (ARRAY['PUMP'::text, 'ELECTRONIC_BOARD'::text, 'MOTOR'::text, 'SENSOR'::text, 'ACCESSORY'::text]))", name='repair_requests_category_check'),
         CheckConstraint('equipment_serial IS NULL OR length(equipment_serial) <= 80', name='repair_requests_equipment_serial_check'),
         CheckConstraint('length(btrim(created_by)) > 0', name='repair_requests_created_by_check'),
+        CheckConstraint("sector IS NULL OR sector ~ '^[A-Z][A-Z0-9_]{1,39}$'::text", name='repair_requests_sector_check'),
         CheckConstraint('length(btrim(equipment_model)) >= 1 AND length(btrim(equipment_model)) <= 120', name='repair_requests_equipment_model_check'),
         CheckConstraint('length(btrim(symptom)) >= 1 AND length(btrim(symptom)) <= 2000', name='repair_requests_symptom_check'),
         CheckConstraint("status <> 'CANCELLED'::text OR cancelled_at IS NOT NULL", name='repair_cancelled_ts'),
@@ -90,6 +91,7 @@ class RepairRequests(Base):
     due_date: Mapped[Optional[datetime.date]] = mapped_column(Date)
     equipment_serial: Mapped[Optional[str]] = mapped_column(Text)
     category: Mapped[Optional[str]] = mapped_column(Text)
+    sector: Mapped[Optional[str]] = mapped_column(Text)
     budget_cents: Mapped[Optional[int]] = mapped_column(Integer)
     match_report: Mapped[Optional[dict]] = mapped_column(JSONB)
     match_error: Mapped[Optional[str]] = mapped_column(Text)
@@ -161,3 +163,59 @@ class RepairProposals(Base):
     decided_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
     request: Mapped['RepairRequests'] = relationship('RepairRequests', back_populates='repair_proposals')
+
+
+class Repairers(Base):
+    __tablename__ = 'repairers'
+    __table_args__ = (
+        CheckConstraint("availability = ANY (ARRAY['AVAILABLE'::text, 'LIMITED'::text, 'UNAVAILABLE'::text])", name='repairers_availability_check'),
+        CheckConstraint("categories <@ ARRAY['PUMP'::text, 'ELECTRONIC_BOARD'::text, 'MOTOR'::text, 'SENSOR'::text, 'ACCESSORY'::text]", name='repairers_categories_check'),
+        CheckConstraint('cardinality(sectors) >= 1 AND cardinality(sectors) <= 8', name='repairers_sectors_check'),
+        PrimaryKeyConstraint('id', name='repairers_pkey'),
+        Index('repairers_name_idx', text('lower(name)'), unique=True),
+        Index('repairers_search_idx', 'active', 'availability'),
+        {'schema': 'repairs'}
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    country: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'FR'::text"))
+    sectors: Mapped[list[str]] = mapped_column(ARRAY(Text()), nullable=False)
+    categories: Mapped[list[str]] = mapped_column(ARRAY(Text()), nullable=False, server_default=text("'{}'::text[]"))
+    availability: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'AVAILABLE'::text"))
+    max_open_jobs: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('5'))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('true'))
+    synthetic: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    version: Mapped[int] = mapped_column(BigInteger, nullable=False, server_default=text('0'))
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    contact_name: Mapped[Optional[str]] = mapped_column(Text)
+    email: Mapped[Optional[str]] = mapped_column(Text)
+    phone: Mapped[Optional[str]] = mapped_column(Text)
+    city: Mapped[Optional[str]] = mapped_column(Text)
+    specialties: Mapped[Optional[str]] = mapped_column(Text)
+    certifications: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class RepairAssignments(Base):
+    __tablename__ = 'repair_assignments'
+    __table_args__ = (
+        CheckConstraint("status = ANY (ARRAY['CONTACTED'::text, 'ACCEPTED'::text, 'IN_PROGRESS'::text, 'COMPLETED'::text, 'DECLINED'::text, 'CANCELLED'::text])", name='repair_assignments_status_check'),
+        ForeignKeyConstraint(['repairer_id'], ['repairs.repairers.id'], name='repair_assignments_repairer_id_fkey'),
+        ForeignKeyConstraint(['request_id'], ['repairs.repair_requests.id'], name='repair_assignments_request_id_fkey'),
+        PrimaryKeyConstraint('id', name='repair_assignments_pkey'),
+        Index('repair_assignments_one_active_idx', 'request_id', unique=True, postgresql_where="(status = ANY (ARRAY['CONTACTED'::text, 'ACCEPTED'::text, 'IN_PROGRESS'::text]))"),
+        Index('repair_assignments_repairer_idx', 'repairer_id', 'status'),
+        Index('repair_assignments_request_idx', 'request_id', 'created_at'),
+        {'schema': 'repairs'}
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    request_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    repairer_id: Mapped[uuid.UUID] = mapped_column(Uuid, nullable=False)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[str] = mapped_column(Text, nullable=False)
+    repairer_notified: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    note: Mapped[Optional[str]] = mapped_column(Text)

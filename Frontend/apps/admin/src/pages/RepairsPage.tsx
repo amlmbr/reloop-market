@@ -5,17 +5,97 @@ import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
+import type { RepairAssignment } from '@reloop/shared-types';
 import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, ProposalCard, RepairStatusBadge, Text, TextField, formatDateTime, formatMoney, useLang, t } from '@reloop/ui';
-import { categoryLabel, colors, repairStatus, spacing } from '@reloop/design-tokens';
+import { assignmentStatus, availabilityLabel, categoryLabel, colors, repairStatus, spacing } from '@reloop/design-tokens';
 import { useApi } from '../api/ApiProvider';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useAllowed } from '../services/queries';
+import { useReferentials } from '../services/referentials';
 
 const who = (a: string) => (a.length > 14 ? `${a.slice(0, 8)}…` : a);
 const STATUSES = ['SUBMITTED', 'MATCHED', 'NO_MATCH', 'ACCEPTED', 'COMPLETED', 'CANCELLED'];
 const URGENCY_LABEL: Record<string, string> = { LOW: 'Basse', NORMAL: 'Normale', HIGH: 'Haute', CRITICAL: 'Critique' };
 const URGENCY_TONE: Record<string, 'neutral' | 'info' | 'warning' | 'danger'> = { LOW: 'neutral', NORMAL: 'info', HIGH: 'warning', CRITICAL: 'danger' };
 const STAGE_LABEL: Record<string, string> = { NONE: 'aucune pièce disponible', PROPOSED: 'proposée (rien de réservé)', RESERVED: 'réservée', INSTALLED: 'installée' };
+
+
+const NEXT: Record<string, [string, string][]> = {
+  CONTACTED: [['ACCEPTED', 'Le réparateur accepte'], ['DECLINED', 'Le réparateur refuse']],
+  ACCEPTED: [['IN_PROGRESS', 'Intervention commencée']],
+  IN_PROGRESS: [['COMPLETED', 'Intervention terminée']],
+};
+
+/** Réparateur partenaire du dossier (ADR-044) : suggestions classées par domaine et disponibilité, contact, puis suivi de l'intervention jusqu'à la fin. */
+function RepairerPanel({ repairId, requestStatus, sector, assignment }: { repairId: string; requestStatus: string; sector?: string | null; assignment?: RepairAssignment | null }) {
+  const api = useApi();
+  const qc = useQueryClient();
+  const canRead = useAllowed('repairers.read');
+  const canWrite = useAllowed('repairers.write');
+  const refs = useReferentials(canRead);
+  const [note, setNote] = useState('');
+  const active = !!assignment && ['CONTACTED', 'ACCEPTED', 'IN_PROGRESS'].includes(assignment.status);
+  const closed = ['COMPLETED', 'CANCELLED'].includes(requestStatus);
+  const sug = useQuery({ queryKey: ['repairer-suggestions', repairId], enabled: canRead && !active && !closed, queryFn: () => api.repairerSuggestions(repairId) });
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['repair', repairId] }); void qc.invalidateQueries({ queryKey: ['repairer-suggestions', repairId] }); void qc.invalidateQueries({ queryKey: ['repairers'] }); };
+  const contact = useMutation({ mutationFn: (rid: string) => api.assignRepairer(repairId, rid, note.trim() || undefined), onSuccess: () => { setNote(''); refresh(); } });
+  const move = useMutation({ mutationFn: (to: 'ACCEPTED' | 'DECLINED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED') => api.setAssignmentStatus(repairId, to, note.trim() || undefined), onSuccess: () => { setNote(''); refresh(); } });
+  if (!canRead) return null;
+  const err = [contact, move].find((m) => m.isError)?.error;
+  const st = assignment ? assignmentStatus[assignment.status] : undefined;
+  const rep = (assignment?.repairer ?? {}) as { name?: string; city?: string; contact_name?: string; email?: string; phone?: string };
+  return (
+    <View testID="repairer-panel" style={{ gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.md }}>
+      <Text variant="heading">Réparateur partenaire</Text>
+      <Text variant="small" muted>Secteur du dossier : {sector ? refs.sectorName(sector) : 'non précisé (tous les réparateurs de la catégorie sont proposés)'}</Text>
+      {assignment ? (
+        <View testID="assignment-card" style={{ gap: spacing.xs }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Text style={{ fontWeight: '700' }} testID="assignment-name">{rep.name}</Text>
+            <Badge testID="assignment-status" label={st?.label ?? assignment.status} tone={st?.tone ?? 'neutral'} />
+          </View>
+          <Text variant="small" muted>{[rep.city, rep.contact_name, rep.email, rep.phone].filter(Boolean).join(' · ')}</Text>
+          {assignment.note ? <Text variant="small" testID="assignment-note">Note : {assignment.note}</Text> : null}
+          {assignment.status === 'CONTACTED' ? <Text variant="caption" muted testID="assignment-mail">{assignment.repairer_notified ? 'E-mail envoyé au réparateur (boîte de capture Mailpit).' : "E-mail non envoyé : contactez le réparateur par téléphone."}</Text> : null}
+        </View>
+      ) : null}
+      {err ? <Notice tone="danger" testID="assignment-error">{describeError(err)}</Notice> : null}
+      {active && canWrite ? (
+        <View style={{ gap: spacing.sm }}>
+          <TextField label="Note sur l'intervention (facultatif)" value={note} onChangeText={setNote} testID="assignment-note-input" />
+          <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+            {(NEXT[assignment!.status] ?? []).map(([to, label]) => <Button key={to} testID={`assignment-${to}`} label={label} loading={move.isPending && move.variables === to} onPress={() => move.mutate(to as never)} />)}
+            <Button testID="assignment-CANCELLED" label="Annuler l'intervention" variant="ghost" loading={move.isPending && move.variables === 'CANCELLED'} onPress={() => move.mutate('CANCELLED')} />
+          </View>
+        </View>
+      ) : null}
+      {!active && !closed ? (
+        sug.isLoading ? <LoadingList rows={1} /> : sug.isError ? <Notice tone="warning" testID="suggestions-error">{describeError(sug.error)}</Notice> : (
+          <View testID="repairer-suggestions" style={{ gap: spacing.sm }}>
+            {assignment && ['DECLINED', 'CANCELLED'].includes(assignment.status) ? <Notice tone="info" testID="assignment-released">La dernière intervention ({rep.name}) est {assignment.status === 'DECLINED' ? 'refusée' : 'annulée'} : choisissez un autre réparateur.</Notice> : null}
+            {(sug.data?.suggestions ?? []).length === 0 ? <Text variant="small" muted testID="suggestions-empty">Aucun réparateur disponible pour ce secteur et cette catégorie.</Text> : null}
+            {canWrite && (sug.data?.suggestions ?? []).length > 0 ? <TextField label="Message pour le réparateur (facultatif)" value={note} onChangeText={setNote} testID="contact-note-input" /> : null}
+            {(sug.data?.suggestions ?? []).map((x) => {
+              const r = x.repairer as { id: string; name: string; city?: string; availability: string; open_jobs?: number; max_open_jobs?: number };
+              const a = availabilityLabel[r.availability];
+              return (
+                <View key={r.id} testID={`suggestion-${r.id}`} style={{ gap: 2, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: spacing.md }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <Text style={{ fontWeight: '700' }}>{r.name}{r.city ? ` · ${r.city}` : ''}</Text>
+                    <Badge label={a?.label ?? r.availability} tone={a?.tone ?? 'neutral'} />
+                  </View>
+                  <Text variant="caption" muted>{`Score ${x.score} : ${(x.reasons as string[]).join(' ; ')} · ${r.open_jobs ?? 0}/${r.max_open_jobs ?? '—'} interventions`}</Text>
+                  {canWrite ? <Button testID={`contact-${r.id}`} label="Contacter ce réparateur" variant="secondary" loading={contact.isPending && contact.variables === r.id} onPress={() => contact.mutate(r.id)} /> : null}
+                </View>
+              );
+            })}
+            {(sug.data?.excluded ?? []).length > 0 ? <Text variant="caption" muted testID="suggestions-excluded">{`Écartés : ${(sug.data?.excluded ?? []).map((x) => `${(x.repairer as { name: string }).name} (${(x.excluded_because as string[]).join(', ')})`).join(' ; ')}`}</Text> : null}
+          </View>
+        )
+      ) : null}
+    </View>
+  );
+}
 
 function Detail({ id, onClose }: { id: string; onClose: () => void }) {
   const api = useApi();
@@ -78,6 +158,8 @@ function Detail({ id, onClose }: { id: string; onClose: () => void }) {
           {r.excluded.map((e) => <Text key={e.product_id} variant="caption" muted>{`${e.product_name} — ${(e.reasons ?? []).join(' ; ')}`}</Text>)}
         </View>
       ) : null}
+
+      <RepairerPanel repairId={id} requestStatus={r.status} sector={r.sector} assignment={r.assignment as RepairAssignment | null | undefined} />
 
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
         {canDecide && ['SUBMITTED', 'MATCHED', 'NO_MATCH'].includes(r.status) ? <Button testID="detail-rematch" label="Relancer la recherche" variant="secondary" loading={rematch.isPending} onPress={() => rematch.mutate()} /> : null}

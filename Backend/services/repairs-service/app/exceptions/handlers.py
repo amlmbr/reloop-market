@@ -31,7 +31,7 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(NotFound)
     async def not_found(request: Request, exc: NotFound):
-        return problem(request, 404, "NOT_FOUND", "demande introuvable")
+        return problem(request, 404, "NOT_FOUND", "introuvable")
 
     @app.exception_handler(Conflict)
     async def conflict(request: Request, exc: Conflict):

@@ -37,7 +37,7 @@ Redémarrage rapide quand les images existent déjà (2 à 3 minutes) :
 | Analyste `analyst.demo` | **Rapports → Chiffre d'affaires hebdomadaire et mensuel**, tableaux de bord, alertes en lecture seule |
 | Administrateur `admin.demo` | tout ; relancer un rapport hebdomadaire ; centre d'alertes avec traitement ; assistant interne |
 | Responsable catalogue `catalog.demo` | produits, photos, bibliothèque d'images |
-| Commercial `sales.demo` | commandes, réparations, plan d'achats |
+| Commercial `sales.demo` | commandes, réparations, **réparateurs partenaires** (annuaire, suggestions, contact, suivi), plan d'achats |
 
 ## 4. Où sont les rapports batch
 | Ce que c'est | Où le voir |
@@ -57,7 +57,7 @@ Redémarrage rapide quand les images existent déjà (2 à 3 minutes) :
 | Moteur des alertes de stock **en continu** | Flink http://127.0.0.1:18082 (job « alertes ») ; Spark Streaming http://localhost:14040 ; tables Delta `consumption/alerts` |
 | **Alertes techniques** (service arrêté, retard du flux, outbox bloquée, tâche Airflow en échec, job Flink arrêté…) | **Grafana → Alerting → Alert rules** : http://localhost:13000/alerting/list (13 règles). Aujourd'hui toutes sont « Normal » |
 | Notifications d'équipe | Mailpit (e-mails des alertes) ; abonnements dans le back-office |
-| Performances | Grafana → Dashboards : **Santé des services**, **Flux de données**, **Exploitation : worker, Airflow, Flink**, **Ressources consommées** ; Prometheus http://localhost:19090/targets (20 cibles) et http://localhost:19090/graph |
+| Performances | Grafana → Dashboards : **Santé des services**, **Flux de données**, **Exploitation : worker, Airflow, Flink**, **Ressources consommées**, **Communications entre services et assistant** ; Prometheus http://localhost:19090/targets (20 cibles) et http://localhost:19090/graph |
 
 ### Ressources consommées (processeur, mémoire, réseau, disque)
 - **Grafana → Dashboards → ReLoop → « ReLoop — Ressources consommées »** : http://localhost:13000/d/reloop-resources : processeur et mémoire par service, part de la mémoire de Docker utilisée, réseau, disque, conteneurs arrêtés, redémarrages. Mesure toutes les 10 s.
@@ -70,8 +70,14 @@ Redémarrage rapide quand les images existent déjà (2 à 3 minutes) :
 
 Remarque : la base contient plusieurs milliers d'alertes de stock « actives » créées par les produits de test (références 990500 à 990511 et leurs essais). Ne les supprimez pas à la main (Flink et Spark les recalculent) ; filtrez par type ou gravité pendant la démonstration.
 
+### Communications entre services et assistant
+Grafana → « ReLoop — Communications entre services et assistant » (http://localhost:13000/d/reloop-comms) : qui appelle qui et combien d'appels par seconde, les appels **en échec** (délai, injoignable, circuit ouvert), la part d'échec par liaison, l'état des disjoncteurs, la durée des appels, les requêtes et les erreurs 5xx par service, puis la partie **assistant** : questions posées (boutique / personnel), réponses par état, durée d'une réponse, appels au modèle local, outils appelés. Une alerte par e-mail (Mailpit) part si plus d'un quart des appels d'une liaison échouent. **Scénarios complets par rôle** : [scenarios-demo.md](scenarios-demo.md) ; **questions à coller dans l'assistant** : `QUESTIONS-ASSISTANT-DEMO.txt` (racine).
+
 ## 6. Paiement : état réel
 Le paiement est **simulé** (`RELOOP_PAYMENT_PROVIDER=simulated`) : aucune carte, aucun compte Stripe. Il n'existe donc **aucun tableau de bord Stripe à montrer pour l'instant**. Les paiements se voient dans le back-office (commandes, rapport de chiffre d'affaires). Pour voir de vrais paiements **de test** dans Stripe : voir `docs/runbooks/paiement-stripe-test.md` (compte Stripe gratuit en mode test, clé `sk_test_…` à mettre dans `.env`, puis https://dashboard.stripe.com/test/payments). Cette vérification contre le vrai Stripe n'a **jamais été faite**.
 
-## 7. Si quelque chose ne répond pas
+## 7. Provoquer une panne devant le public
+[pannes-demo.md](pannes-demo.md) : la commande pour arrêter et relancer chaque composant (service, Spark, Airflow, Flink, Kafka, MinIO, Keycloak), l'alerte et l'e-mail attendus, et ce qu'il ne faut pas faire.
+
+## 8. Si quelque chose ne répond pas
 `python scripts/health_check.py` dit ce qui est muet. Docker Desktop arrêté = tout muet. Après un redémarrage du PC : relancer Docker Desktop puis `scripts\up.py --all --no-build --no-seed`.

@@ -553,3 +553,11 @@ Clôture : [matrice des exigences](evidence/recette-interfaces-et-assistants/mat
 **Ouvert** : anciennes données du lac en clair (non réécrites), RPO d'au moins 12 min, aucune copie hors machine, pas d'essai d'expiration Kafka ni de reset, 503 repairs → stock, `PAYMENT_PENDING` intermittent (cause non établie), conteneur de migration périmé après reconstruction, e-mail réel non testé, copie de publication en retard.
 
 Détail : [bilan final de l'audit du lac](evidence/audit-lac-20261218/bilan-final.md), [mesures](evidence/), [scalabilité](scalabilite.md).
+
+## Réparateurs partenaires, supervision des communications, corrections d'anomalies (2026-12-18, suite)
+
+**Fait** : annuaire de réparateurs partenaires par secteur et catégorie, rapprochement expliqué avec un dossier, contact (e-mail capté), suivi jusqu'à la fin, côté back-office et boutique ([ADR-044](adr/ADR-044-reparateurs-partenaires-et-suivi.md)) ; secteurs `RAIL` et `MARITIME` ; tableau Grafana « Communications entre services et assistant » (appels, échecs, durée, disjoncteurs, requêtes par service, questions et réponses de l'assistant), assistant collecté par Prometheus, alerte « Communications entre services en échec » ; logo ReLoop dans l'onglet du navigateur ; correction de la reprise après connexion coupée vers le paiement (orders-service) et rejeu unique des lectures gRPC vers le stock (repairs-service) ; scénarios de démonstration par rôle et questions de l'assistant.
+
+**Vérifié** : JUnit orders (5 tests de reprise), repairs unit 126 et gRPC 19, assistant 447, contrat 66, base 157, intégration réparateurs 7, navigateur réparateurs 6.
+
+**Non fait** : réécriture des anciennes données du lac (risque : le flux lit `curated` en continu, une réécriture casserait sa reprise ; à faire en fenêtre de maintenance selon `docs/runbooks-lac.md`, section 7).

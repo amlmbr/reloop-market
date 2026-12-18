@@ -527,3 +527,43 @@ groups:
             type: gt
             params:
             - 0
+  - uid: reloop-interservice-failures
+    title: Communications entre services en échec
+    condition: C
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    annotations:
+      summary: "Plus d'un quart des appels d'un service vers un autre échouent (délai, service injoignable, circuit ouvert) : voir le tableau « Communications entre services et assistant »."
+    labels:
+      severity: warning
+      kind: technical
+      team: platform
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        expr: (max((sum by (caller, target)(increase(reloop_downstream_calls_total{outcome=~"timeout|failure|connection|circuit_open|bulkhead_full"}[5m])) / (sum by (caller, target)(increase(reloop_downstream_calls_total[5m])) > 12)) or vector(0)))
+        instant: true
+        refId: A
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        type: reduce
+        expression: A
+        reducer: last
+        refId: B
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        expression: B
+        refId: C
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.25

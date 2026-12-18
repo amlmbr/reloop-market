@@ -8,7 +8,7 @@
  *    en cas de nouvelle tentative, jamais une clé neuve ;
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
-import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials, Tracking, MonthlyRevenue } from '@reloop/shared-types';
+import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, Repairer, RepairerInput, RepairerPage, RepairAssignment, RepairerSuggestions, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials, Tracking, MonthlyRevenue } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
 export interface DashboardSummary { indicators: Indicator[]; low_stock_products?: { product_id: number; warehouse_id: number; quantity_on_hand: number; quantity_reserved: number; quantity_available: number }[] }
@@ -368,6 +368,16 @@ export function createApiClient(opts: ClientOptions) {
     repair: (id: string) => request<RepairRequest>('GET', `/v1/repairs/${id}`),
     /** La clé d'idempotence est OBLIGATOIRE : rejouer la MÊME clé ne crée jamais de seconde demande. */
     createRepair: (body: RepairInput, idempotencyKey: string) => request<RepairRequest>('POST', '/v1/repairs', body, { 'Idempotency-Key': idempotencyKey }),
+    // ---- réparateurs partenaires (B2B) et suivi de leur intervention (ADR-044) ----
+    repairers: (p: { sector?: string; category?: string; availability?: string; active?: boolean; q?: string; page?: number; pageSize?: number } = {}) =>
+      request<RepairerPage>('GET', `/v1/repairers${qs({ sector: p.sector, category: p.category, availability: p.availability, active: p.active === undefined ? undefined : String(p.active), q: p.q, page: p.page, page_size: p.pageSize })}`),
+    repairer: (id: string) => request<Repairer>('GET', `/v1/repairers/${id}`),
+    putRepairer: (id: string, body: RepairerInput) => request<Repairer>('PUT', `/v1/repairers/${id}`, body),
+    setRepairerAvailability: (id: string, availability: 'AVAILABLE' | 'LIMITED' | 'UNAVAILABLE') => request<Repairer>('PUT', `/v1/repairers/${id}/availability`, { availability }),
+    repairerSuggestions: (repairId: string) => request<RepairerSuggestions>('GET', `/v1/repairs/${repairId}/repairer-suggestions`),
+    assignRepairer: (repairId: string, repairerId: string, note?: string) => request<RepairAssignment>('PUT', `/v1/repairs/${repairId}/assignment`, { repairer_id: repairerId, ...(note ? { note } : {}) }),
+    setAssignmentStatus: (repairId: string, status: 'ACCEPTED' | 'DECLINED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED', note?: string) =>
+      request<RepairAssignment>('PUT', `/v1/repairs/${repairId}/assignment/status`, { status, ...(note ? { note } : {}) }),
     rematchRepair: (id: string) => request<RepairRequest>('POST', `/v1/repairs/${id}/match`),
     /** Décision UTILISATEUR : c'est cet appel, et lui seul, qui réserve l'exemplaire. */
     acceptProposal: (id: string, proposalId: string, idempotencyKey: string) =>

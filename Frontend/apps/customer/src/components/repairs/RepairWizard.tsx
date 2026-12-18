@@ -18,6 +18,7 @@ import { categoryLabel, motion, radii, spacing, typography } from '@reloop/desig
 import { useApi } from '../../api/ApiProvider';
 import { CategoryImage, Chip, FieldError, Grid, GradientBackdrop, JadeButton, JadeField, MachineImage, SelectableCard, StepNav, isKeyboardFocus, serif } from './parts';
 import { RequestSummary, countLabel } from './RequestSummary';
+import { useReferentials } from '../../services/referentials';
 import { DOC_KINDS, DOC_KIND_LABEL, MAX_DOCS, URGENCIES, URGENCY_LABEL, docProblem, type DocKind, type DocRef } from '../../services/repairsRules';
 import { CATEGORIES, MAX_EXTRA, MAX_SERIAL, MAX_SYMPTOM, buildPayload, emptyDraft, fieldFromServerError, selectMain, toggleExtra, validate, type Category, type Draft, type Field, type Problem, type Step } from '../../services/repairsRules';
 import { jade } from './theme';
@@ -105,6 +106,7 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
   const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
   const [cw, setCw] = useState(0);
 
+  const { allSectors, sectorName } = useReferentials();
   const models = useQuery({ queryKey: ['equipment-models'], enabled, queryFn: () => api.equipmentModels() });
   const chosen = models.data?.find((m) => m.model === draft.model);
 
@@ -196,6 +198,15 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
           </Grid>
         </View>
       )}
+      <View testID="rf-sector" style={{ gap: spacing.xs }}>
+        <Text variant="small">Secteur de l'équipement (facultatif) : il permet de vous proposer un réparateur partenaire du bon domaine</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t("Secteur de l'équipement")}>
+          {allSectors.map((s) => (
+            <JadeButton key={s.code} testID={`rf-sector-${s.code}`} label={sectorName(s.code) ?? s.code} variant={draft.sector === s.code ? 'solid' : 'outline'} disabled={busy}
+              onPress={() => update({ sector: draft.sector === s.code ? null : s.code }, [])} />
+          ))}
+        </View>
+      </View>
       <JadeField inputRef={setRef('serial')} label="Numéro de série de la machine (facultatif)" testID="rf-serial" value={draft.serial} maxLength={MAX_SERIAL} editable={!busy}
         onChangeText={(t) => update({ serial: t }, ['serial'])} />
     </View>

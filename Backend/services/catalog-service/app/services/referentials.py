@@ -27,6 +27,8 @@ DEFAULTS: tuple[dict[str, Any], ...] = (
     _entry("sector", "automotive", "Automobile", "Automotive", 10),
     _entry("sector", "aeronautics", "Aéronautique civile", "Civil aerospace", 20),
     _entry("sector", "industrial", "Industrie et maintenance", "Industry and maintenance", 30),
+    _entry("sector", "rail", "Ferroviaire", "Rail", 25),
+    _entry("sector", "maritime", "Maritime et naval", "Maritime and naval", 26),
     _entry("sector", "home_appliances", "Électroménager", "Home appliances", 40),
     _entry("sector", "agriculture", "Agriculture", "Agriculture", 50),
     _entry("sector", "construction", "Construction", "Construction", 60),

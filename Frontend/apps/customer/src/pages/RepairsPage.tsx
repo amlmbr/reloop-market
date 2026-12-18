@@ -23,11 +23,12 @@ export default function Repairs() {
   const api = useApi();
   const enabled = status === 'signedIn';
   const [model, setModel] = useState<string | null>(null);
-  const params = useLocalSearchParams<{ new?: string; equipment_model?: string; category?: string; symptom?: string; budget?: string }>();
+  const params = useLocalSearchParams<{ new?: string; equipment_model?: string; category?: string; symptom?: string; budget?: string; sector?: string }>();
   // Préremplissage proposé par l'assistant (action « prefill_draft ») : revalidé ici, relu et envoyé par le client lui-même ; rien n'est créé tant qu'il n'a pas validé le formulaire.
   const CATS = ['PUMP', 'ELECTRONIC_BOARD', 'MOTOR', 'SENSOR', 'ACCESSORY'];
   const prefill = params.new === '1' ? {
     model: params.equipment_model ? params.equipment_model.slice(0, 80) : null, category: (params.category && CATS.includes(params.category) ? params.category : null) as RepairCategory | null,
+    sector: params.sector && /^[A-Z][A-Z0-9_]{1,39}$/.test(params.sector) ? params.sector : null,
     symptom: (params.symptom ?? '').slice(0, 300), budget: params.budget && /^\d{1,6}$/.test(params.budget) ? params.budget : '',
   } : undefined;
   const list = useQuery({ queryKey: ['repairs'], enabled, refetchInterval: 15_000, queryFn: () => api.repairs({ pageSize: 50 }) });

@@ -40,7 +40,7 @@ class OllamaProvider:
         return self._client or httpx.AsyncClient()
 
     async def chat(self, messages, tools, *, timeout: float | None = None) -> ChatResult:
-        body: dict[str, Any] = {"model": self.model, "stream": False, "messages": _to_ollama(messages), "options": {"temperature": 0, "num_ctx": self.num_ctx, "num_predict": self.max_tokens}}   # num_predict borne la génération : sans plafond, un modèle de 3 B en boucle de répétition (température 0) produit des milliers de jetons jusqu'au délai de 180 s
+        body: dict[str, Any] = {"model": self.model, "stream": False, "keep_alive": "30m", "messages": _to_ollama(messages), "options": {"temperature": 0, "num_ctx": self.num_ctx, "num_predict": self.max_tokens}}   # num_predict borne la génération : sans plafond, un modèle de 3 B en boucle de répétition (température 0) produit des milliers de jetons jusqu'au délai de 180 s
         if tools:
             body["tools"] = tools
         c = self._http()

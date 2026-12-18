@@ -22,6 +22,7 @@ export const NAV: NavItem[] = [
   { id: 'alerts', group: 'Opérations', href: '/alerts', label: 'Alertes', icon: 'notifications-outline', testID: 'nav-alerts', secondary: true },
   { id: 'deliveries', group: 'Opérations', href: '/deliveries', label: 'Livraisons', icon: 'bicycle-outline', testID: 'nav-deliveries', secondary: true },
   { id: 'repairs', group: 'Pilotage', href: '/repairs', label: 'Réparations', icon: 'construct-outline', testID: 'nav-repairs', secondary: true },
+  { id: 'repairers', group: 'Pilotage', href: '/repairers', label: 'Réparateurs', icon: 'people-outline', testID: 'nav-repairers', secondary: true },
   { id: 'procurement', group: 'Pilotage', href: '/procurement', label: 'Approvisionnements', icon: 'cart-outline', testID: 'nav-procurement', secondary: true },
   { id: 'receipts', group: 'Pilotage', href: '/receipts', label: 'Réceptions', icon: 'download-outline', testID: 'nav-receipts', secondary: true },
   { id: 'reports', group: 'Pilotage', href: '/reports', label: 'Rapports', icon: 'document-text-outline', testID: 'nav-reports', secondary: true },
@@ -37,13 +38,13 @@ export const COURIER_NAV: NavItem[] = [
 const TITLE: [RegExp, string][] = [
   [/^\/alerts/, 'Alertes'], [/^\/deliveries/, 'Livraisons'], [/^\/courier/, 'Mes livraisons'],
   [/^\/$/, "Vue d'ensemble"], [/^\/orders/, 'Commandes'], [/^\/catalog/, 'Catalogue'], [/^\/logistics/, 'Logistique'], [/^\/observability/, 'Observabilité'],
-  [/^\/repairs/, 'Réparations'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
+  [/^\/repairs/, 'Réparations'], [/^\/repairers/, 'Réparateurs'], [/^\/procurement/, 'Approvisionnements'], [/^\/receipts/, 'Réceptions'], [/^\/reports/, 'Rapports'], [/^\/assistant/, 'Assistant'], [/^\/settings/, 'Réglages'],
 ];
 
 /** Droit de LECTURE nécessaire pour proposer une rubrique (une rubrique absente de cette liste est proposée à tout rôle interne). L'affichage seulement : le serveur vérifie chaque appel. */
 const NAV_RIGHTS: Record<string, Action[]> = {
   orders: ['orders.read'], catalog: ['catalog.read'], logistics: ['stock.read', 'warehouses.read'], alerts: ['alerts.read'], deliveries: ['deliveries.read'],
-  repairs: ['repairs.read'], procurement: ['proposals.read'], receipts: ['receipts.read'],
+  repairs: ['repairs.read'], repairers: ['repairers.read'], procurement: ['proposals.read'], receipts: ['receipts.read'],
 };
 export const navFor = (roles: string[] | undefined): NavItem[] => NAV.filter((i) => !NAV_RIGHTS[i.id] || NAV_RIGHTS[i.id].some((a) => can(roles, a)));
 

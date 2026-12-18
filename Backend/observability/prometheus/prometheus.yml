@@ -26,6 +26,7 @@ scrape_configs:
       - { targets: ['catalog-service:8004'],  labels: { service: catalog-service } }
       - { targets: ['insights-service:8005'], labels: { service: insights-service } }
       - { targets: ['repairs-service:8006'],  labels: { service: repairs-service } }
+      - { targets: ['assistant-service:8007'], labels: { service: assistant-service } }   # questions, tâches, appels au modèle local, appels vers les autres services
   - job_name: data-platform
     static_configs:
       - { targets: ['outbox-relay:9108'],  labels: { service: outbox-relay } }

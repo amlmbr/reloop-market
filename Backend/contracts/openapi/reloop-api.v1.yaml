@@ -1078,6 +1078,103 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairers:
+    get:
+      tags: [repairs]
+      operationId: listRepairers
+      summary: "Annuaire des réparateurs partenaires (filtres secteur, catégorie, disponibilité). Un client ne voit que les réparateurs actifs et joignables, sans coordonnées"
+      x-implemented: true
+      x-roles: [customer, sales, admin, logistics, analyst]
+      parameters: [{ name: sector, in: query, schema: { type: string } }, { name: category, in: query, schema: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] } }, { name: availability, in: query, schema: { type: string, enum: [AVAILABLE, LIMITED, UNAVAILABLE] } }, { name: active, in: query, schema: { type: boolean } }, { name: q, in: query, schema: { type: string, maxLength: 80 } }, { name: page, in: query, schema: { type: integer, minimum: 1 } }, { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100 } }]
+      responses:
+        '200': { description: "Page de réparateurs", content: { application/json: { schema: { $ref: '#/components/schemas/RepairerPage' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairers/{id}:
+    get:
+      tags: [repairs]
+      operationId: getRepairer
+      summary: "Fiche complète d'un réparateur (personnel)"
+      x-implemented: true
+      x-roles: [sales, admin, logistics, analyst]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Réparateur, content: { application/json: { schema: { $ref: '#/components/schemas/Repairer' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [repairs]
+      operationId: putRepairer
+      summary: "Crée ou remplace la fiche d'un réparateur ; l'identifiant est choisi par l'appelant, donc rejouer la demande ne crée aucun doublon (le nom est unique)"
+      x-implemented: true
+      x-roles: [sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RepairerInput' } } } }
+      responses:
+        '200': { description: Fiche mise à jour, content: { application/json: { schema: { $ref: '#/components/schemas/Repairer' } } } }
+        '201': { description: Fiche créée, content: { application/json: { schema: { $ref: '#/components/schemas/Repairer' } } }, headers: { Location: { $ref: '#/components/headers/Location' } } }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairers/{id}/availability:
+    put:
+      tags: [repairs]
+      operationId: putRepairerAvailability
+      summary: "Change la disponibilité d'un réparateur (AVAILABLE, LIMITED, UNAVAILABLE)"
+      x-implemented: true
+      x-roles: [sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [availability], properties: { availability: { type: string, enum: [AVAILABLE, LIMITED, UNAVAILABLE] }, note: { type: string, maxLength: 200 } } } } } }
+      responses:
+        '200': { description: Réparateur, content: { application/json: { schema: { $ref: '#/components/schemas/Repairer' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/repairer-suggestions:
+    get:
+      tags: [repairs]
+      operationId: getRepairerSuggestions
+      summary: "Réparateurs proposés pour ce dossier, classés par domaine, disponibilité et charge, avec les raisons ; les écartés disent pourquoi"
+      x-implemented: true
+      x-roles: [sales, admin, logistics, analyst]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses:
+        '200': { description: Suggestions, content: { application/json: { schema: { $ref: '#/components/schemas/RepairerSuggestions' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/assignment:
+    put:
+      tags: [repairs]
+      operationId: putRepairAssignment
+      summary: "Contacte un réparateur pour ce dossier (e-mail au réparateur). Rejouable : le même réparateur renvoie la même intervention ; un autre réparateur déjà actif est un conflit"
+      x-implemented: true
+      x-roles: [sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [repairer_id], properties: { repairer_id: { type: string, format: uuid }, note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: Intervention déjà en cours avec ce réparateur, content: { application/json: { schema: { $ref: '#/components/schemas/RepairAssignment' } } } }
+        '201': { description: Réparateur contacté, content: { application/json: { schema: { $ref: '#/components/schemas/RepairAssignment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /v1/repairs/{id}/assignment/status:
+    put:
+      tags: [repairs]
+      operationId: putRepairAssignmentStatus
+      summary: "Enregistre l'avancement de l'intervention : CONTACTED -> ACCEPTED | DECLINED | CANCELLED ; ACCEPTED -> IN_PROGRESS | CANCELLED ; IN_PROGRESS -> COMPLETED | CANCELLED. Rejouable (même état = même réponse)"
+      x-implemented: true
+      x-roles: [sales, admin]
+      parameters: [{ name: id, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [status], properties: { status: { type: string, enum: [ACCEPTED, DECLINED, IN_PROGRESS, COMPLETED, CANCELLED] }, note: { type: string, maxLength: 500 } } } } } }
+      responses:
+        '200': { description: Intervention, content: { application/json: { schema: { $ref: '#/components/schemas/RepairAssignment' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
   /v1/repairs/{id}/match:
     post:
       tags: [repairs]
@@ -3601,6 +3698,7 @@ components:
         equipment_model: { type: string, maxLength: 120 }
         equipment_serial: { type: string, maxLength: 80 }
         category: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }
+        sector: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,39}$', description: "Secteur de l'équipement (référentiel du catalogue : AUTOMOTIVE, AERONAUTICS, INDUSTRIAL, RAIL…) : sert à proposer un réparateur partenaire du bon domaine" }
         additional_categories: { type: array, maxItems: 3, uniqueItems: true, items: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }, description: "Pieces complementaires (A5 multi-pieces) : exigent une categorie principale, differentes d'elle ; n'alimentent que le plan d'achats" }
         symptom: { type: string, minLength: 1, maxLength: 2000 }
         budget_cents: { type: integer, minimum: 1 }
@@ -3608,6 +3706,72 @@ components:
         urgency: { $ref: '#/components/schemas/RepairUrgency' }
         due_date: { type: [string, 'null'], format: date, description: "Échéance souhaitée ; jamais dans le passé à la création" }
         documents: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/RepairDocument' }, description: "Références de documents (nom, type, lien https) : aucun fichier n'est téléversé ni lu" }
+    Repairer:
+      type: object
+      required: [id, name, sectors, categories, availability]
+      description: "Réparateur partenaire. Un client ne reçoit que les champs publics (jamais e-mail, téléphone, charge)."
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        city: { type: [string, 'null'] }
+        country: { type: string }
+        sectors: { type: array, items: { type: string } }
+        categories: { type: array, items: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] }, description: "Vide = toutes catégories" }
+        specialties: { type: [string, 'null'] }
+        certifications: { type: [string, 'null'] }
+        availability: { type: string, enum: [AVAILABLE, LIMITED, UNAVAILABLE] }
+        contact_name: { type: [string, 'null'], description: Personnel seulement }
+        email: { type: [string, 'null'], description: Personnel seulement }
+        phone: { type: [string, 'null'], description: Personnel seulement }
+        max_open_jobs: { type: integer, description: Personnel seulement }
+        open_jobs: { type: integer, description: "Interventions en cours (personnel seulement)" }
+        active: { type: boolean }
+        synthetic: { type: boolean }
+    RepairerInput:
+      type: object
+      required: [name, sectors]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120 }
+        contact_name: { type: [string, 'null'], maxLength: 120 }
+        email: { type: [string, 'null'], maxLength: 200 }
+        phone: { type: [string, 'null'], maxLength: 40 }
+        city: { type: [string, 'null'], maxLength: 80 }
+        country: { type: string, pattern: '^[A-Z]{2}$', default: FR }
+        sectors: { type: array, minItems: 1, maxItems: 8, uniqueItems: true, items: { type: string, pattern: '^[A-Z][A-Z0-9_]{1,39}$' } }
+        categories: { type: array, uniqueItems: true, items: { type: string, enum: [PUMP, ELECTRONIC_BOARD, MOTOR, SENSOR, ACCESSORY] } }
+        specialties: { type: [string, 'null'], maxLength: 400 }
+        certifications: { type: [string, 'null'], maxLength: 300 }
+        availability: { type: string, enum: [AVAILABLE, LIMITED, UNAVAILABLE], default: AVAILABLE }
+        max_open_jobs: { type: integer, minimum: 1, maximum: 100, default: 5 }
+        active: { type: boolean, default: true }
+    RepairerPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Repairer' } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+    RepairAssignment:
+      type: object
+      required: [id, status, repairer]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [CONTACTED, ACCEPTED, IN_PROGRESS, COMPLETED, DECLINED, CANCELLED] }
+        repairer: { type: object, description: "Nom, ville, secteurs ; contact (nom, téléphone) une fois acceptée ; e-mail et note interne : personnel seulement" }
+        note: { type: [string, 'null'], description: Personnel seulement }
+        repairer_notified: { type: boolean, description: "L'e-mail au réparateur est parti (personnel seulement)" }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    RepairerSuggestions:
+      type: object
+      properties:
+        request_id: { type: string, format: uuid }
+        sector: { type: [string, 'null'] }
+        category: { type: [string, 'null'] }
+        active_assignment_id: { type: [string, 'null'], format: uuid }
+        suggestions: { type: array, items: { type: object, description: "Réparateur éligible avec score et raisons" } }
+        excluded: { type: array, items: { type: object, description: "Réparateur écarté avec ses motifs" } }
     RepairUrgency: { type: string, enum: [LOW, NORMAL, HIGH, CRITICAL], default: NORMAL }
     RepairDocument:
       type: object
@@ -3678,6 +3842,8 @@ components:
         equipment_model: { type: string }
         equipment_serial: { type: [string, 'null'] }
         category: { type: [string, 'null'] }
+        sector: { type: [string, 'null'] }
+        assignment: { oneOf: [{ $ref: '#/components/schemas/RepairAssignment' }, { type: 'null' }], description: "Réparateur partenaire en charge (ou le dernier contacté) : avancement ; coordonnées de contact seulement une fois l'intervention acceptée" }
         additional_categories: { type: array, items: { type: string } }
         symptom: { type: string }
         budget_cents: { type: [integer, 'null'] }

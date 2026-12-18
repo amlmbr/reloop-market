@@ -23,6 +23,7 @@ class FakeInventory(inventory_pb2_grpc.InventoryAvailabilityServicer):
         self.fail: grpc.StatusCode | None = None
         self.delay = 0.0
         self.drop_last = False
+        self.slow_first, self.first_done = 0.0, False      # 1re lecture groupée plus lente que l'échéance (cas du premier appel après un redémarrage)
         self.requests, self.moves, self.break_after = [], 0, None
 
     def StreamStockMovements(self, request, context):
@@ -40,7 +41,9 @@ class FakeInventory(inventory_pb2_grpc.InventoryAvailabilityServicer):
     def BatchListCertifiedUnits(self, request, context):
         self.batches.append(list(request.product_ids))
         self.tokens.append(dict(context.invocation_metadata()).get("authorization"))
-        time.sleep(self.delay)
+        pause = self.delay if self.first_done else max(self.delay, self.slow_first)
+        self.first_done = True
+        time.sleep(pause)
         if self.fail:
             context.abort(self.fail, "refus de test")
         ids = list(request.product_ids)[:-1] if self.drop_last else list(request.product_ids)
@@ -236,3 +239,27 @@ def test_the_warmup_reconnects_by_itself_after_the_server_restarts_and_the_next_
     finally:
         client.stop_warmup()
         client.channel.close()
+
+
+def test_a_read_is_replayed_once_after_a_slow_first_call_then_succeeds(fake):
+    """Le premier appel après un redémarrage de stock-service pouvait dépasser l'échéance (503 du 12/12) : la lecture est rejouée UNE fois avec une nouvelle échéance."""
+    servicer, client, _ = fake
+    servicer.slow_first = 0.8                                           # 1re tentative plus lente que l'échéance (0,5 s) ; la 2e est immédiate
+    out = client.certified_units([1])
+    assert out[1][0]["serial_number"] == "SN-1" and len(servicer.batches) == 2
+
+
+def test_a_read_is_replayed_only_once_even_if_the_service_stays_down(fake):
+    servicer, client, _ = fake
+    servicer.fail = grpc.StatusCode.UNAVAILABLE
+    with pytest.raises(Upstream, match="UNAVAILABLE"):
+        client.certified_units([1])
+    assert len(servicer.batches) == 2                                   # une tentative + un rejeu, pas davantage
+
+
+def test_a_business_refusal_is_never_replayed(fake):
+    servicer, client, _ = fake
+    servicer.fail = grpc.StatusCode.PERMISSION_DENIED
+    with pytest.raises(Upstream):
+        client.certified_units([1])
+    assert len(servicer.batches) == 1

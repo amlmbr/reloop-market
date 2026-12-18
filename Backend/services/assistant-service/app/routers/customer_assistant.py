@@ -11,6 +11,7 @@ from __future__ import annotations
 import uuid
 from typing import Callable
 
+from ..core import metrics as M
 from fastapi import APIRouter, Depends, Header, Request, Response
 
 from ..services.language import normalize_ui
@@ -50,6 +51,7 @@ def build_customer_router(require: Callable) -> APIRouter:
     async def chat(body: ChatBody, idem: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=100),
                    accept_language: str | None = Header(default=None, alias="Accept-Language"),
                    c: Caller = Depends(require(*CUSTOMER_ROLES)), s: ConversationService = Depends(customer_conversations)):
+        M.QUERIES.labels("customer").inc()
         return await s.chat(c, body.message, str(body.conversation_id) if body.conversation_id else None, idem, body.ui_language or normalize_ui(accept_language))
 
     @router.get(f"{P}/tasks/{{tid}}")

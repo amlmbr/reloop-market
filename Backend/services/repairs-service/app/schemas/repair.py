@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import datetime
+import uuid
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 CATEGORY = Literal["PUMP", "ELECTRONIC_BOARD", "MOTOR", "SENSOR", "ACCESSORY"]
+SECTOR_PATTERN = r"^[A-Z][A-Z0-9_]{1,39}$"          # code du référentiel des secteurs du catalogue (AUTOMOTIVE, AERONAUTICS, INDUSTRIAL, RAIL…)
 STATUSES = ("SUBMITTED", "MATCHED", "NO_MATCH", "ACCEPTED", "COMPLETED", "CANCELLED")
 URGENCY = Literal["LOW", "NORMAL", "HIGH", "CRITICAL"]
 URGENCIES = ("LOW", "NORMAL", "HIGH", "CRITICAL")
@@ -31,6 +33,7 @@ class RepairCreate(BaseModel):
     equipment_model: str = Field(min_length=1, max_length=120)
     equipment_serial: str | None = Field(default=None, max_length=80)
     category: CATEGORY | None = None
+    sector: str | None = Field(default=None, pattern=SECTOR_PATTERN)      # secteur de l'équipement : sert à proposer un réparateur partenaire du bon domaine
     # Pièces COMPLÉMENTAIRES (A5 multi-pièces) : autres catégories nécessaires au même dossier ; elles n'alimentent que le plan d'achats.
     additional_categories: list[CATEGORY] = Field(default_factory=list, max_length=3)
     symptom: str = Field(min_length=1, max_length=2000)
@@ -64,3 +67,58 @@ class CancelBody(BaseModel):
 
 class CompleteBody(BaseModel):
     installed_on: str | None = Field(default=None, max_length=200)
+
+
+# ---- réparateurs partenaires (B2B) et suivi de leur intervention (ADR-044) ---------------------------------------------------------------------------------------------------------
+AVAILABILITY = Literal["AVAILABLE", "LIMITED", "UNAVAILABLE"]
+AVAILABILITIES = ("AVAILABLE", "LIMITED", "UNAVAILABLE")
+ASSIGNMENT_STATUS = Literal["ACCEPTED", "DECLINED", "IN_PROGRESS", "COMPLETED", "CANCELLED"]
+ASSIGNMENT_STATUSES = ("CONTACTED", "ACCEPTED", "IN_PROGRESS", "COMPLETED", "DECLINED", "CANCELLED")
+# Transitions permises (le personnel enregistre la réponse du réparateur) ; un refus ou une annulation libère le dossier pour un autre réparateur.
+ASSIGNMENT_TRANSITIONS = {"CONTACTED": ("ACCEPTED", "DECLINED", "CANCELLED"), "ACCEPTED": ("IN_PROGRESS", "CANCELLED"), "IN_PROGRESS": ("COMPLETED", "CANCELLED")}
+
+
+class RepairerInput(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    contact_name: str | None = Field(default=None, max_length=120)
+    email: str | None = Field(default=None, max_length=200, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+    phone: str | None = Field(default=None, max_length=40)
+    city: str | None = Field(default=None, max_length=80)
+    country: str = Field(default="FR", pattern=r"^[A-Z]{2}$")
+    sectors: list[str] = Field(min_length=1, max_length=8)
+    categories: list[CATEGORY] = Field(default_factory=list, max_length=5)
+    specialties: str | None = Field(default=None, max_length=400)
+    certifications: str | None = Field(default=None, max_length=300)
+    availability: AVAILABILITY = "AVAILABLE"
+    max_open_jobs: int = Field(default=5, ge=1, le=100)
+    active: bool = True
+
+    @field_validator("sectors")
+    @classmethod
+    def _sectors(cls, v):
+        import re
+        if any(not re.fullmatch(SECTOR_PATTERN, x) for x in v) or len(set(v)) != len(v):
+            raise ValueError("secteurs : codes du référentiel (AUTOMOTIVE, AERONAUTICS, RAIL…), sans doublon")
+        return v
+
+    @field_validator("categories")
+    @classmethod
+    def _unique(cls, v):
+        if len(set(v)) != len(v):
+            raise ValueError("catégories sans doublon")
+        return v
+
+
+class AvailabilityBody(BaseModel):
+    availability: AVAILABILITY
+    note: str | None = Field(default=None, max_length=200)
+
+
+class AssignBody(BaseModel):
+    repairer_id: uuid.UUID
+    note: str | None = Field(default=None, max_length=500)
+
+
+class AssignmentStatusBody(BaseModel):
+    status: ASSIGNMENT_STATUS
+    note: str | None = Field(default=None, max_length=500)

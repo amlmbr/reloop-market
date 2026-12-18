@@ -229,6 +229,27 @@ export const sectorLabel: Record<string, string> = {
   AUTOMOTIVE: 'Automobile',
   AERONAUTICS: 'Aéronautique civile',
   INDUSTRIAL: 'Industrie et maintenance',
+  RAIL: 'Ferroviaire',
+  MARITIME: 'Maritime et naval',
+  HOME_APPLIANCES: 'Électroménager',
+  AGRICULTURE: 'Agriculture',
+  CONSTRUCTION: 'Construction',
+  OTHER: 'Autres secteurs',
+};
+
+/** Disponibilité d'un réparateur partenaire et avancement de son intervention (ADR-044). */
+export const availabilityLabel: Record<string, { label: string; tone: StatusTone }> = {
+  AVAILABLE: { label: 'Disponible', tone: 'success' },
+  LIMITED: { label: 'Disponibilité limitée', tone: 'warning' },
+  UNAVAILABLE: { label: 'Indisponible', tone: 'danger' },
+};
+export const assignmentStatus: Record<string, { label: string; tone: StatusTone; customerText: string }> = {
+  CONTACTED: { label: 'Réparateur contacté', tone: 'info', customerText: "ReLoop a contacté un réparateur partenaire de votre secteur. Nous attendons sa réponse." },
+  ACCEPTED: { label: 'Intervention acceptée', tone: 'success', customerText: "Le réparateur a accepté votre demande. Ses coordonnées de contact sont ci-dessous." },
+  IN_PROGRESS: { label: 'Réparation en cours', tone: 'info', customerText: 'Le réparateur travaille sur votre équipement.' },
+  COMPLETED: { label: 'Réparation terminée', tone: 'success', customerText: 'Le réparateur a terminé l\'intervention.' },
+  DECLINED: { label: 'Réparateur indisponible', tone: 'warning', customerText: "Ce réparateur n'a pas pu prendre la demande ; ReLoop en contacte un autre." },
+  CANCELLED: { label: 'Intervention annulée', tone: 'neutral', customerText: "L'intervention a été annulée." },
 };
 
 /** Catégories de pièces : libellé au singulier (légendes de photos et de fiches). */

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import sys
+import unicodedata
 from pathlib import Path
 
 from bson import Int64
@@ -269,12 +270,47 @@ def seed_alert_subscriptions(w: World) -> dict:
     return {"subscriptions": n}
 
 
+def seed_repairers(w: World) -> dict:
+    """Annuaire de DÉMONSTRATION des réparateurs partenaires (ADR-044) : entreprises FICTIVES (adresses en `reloop.example`, reçues par le serveur de capture), marquées synthétiques,
+    sans certification ni agrément inventé. Rejouable : un réparateur déjà présent (même nom) n'est ni modifié ni dupliqué. Ignoré si la migration n'est pas encore appliquée."""
+    all_cat = ["PUMP", "ELECTRONIC_BOARD", "MOTOR", "SENSOR", "ACCESSORY"]
+    rows = [  # nom, ville, secteurs, catégories, disponibilité, charge max, spécialités
+        ("Atelier Démo Aéro Toulouse", "Toulouse", ["AERONAUTICS"], ["MOTOR", "PUMP", "SENSOR"], "AVAILABLE", 4, "Moteurs auxiliaires, pompes hydrauliques et capteurs d'avionique civile"),
+        ("Aéro Maintenance Démo Bordeaux", "Bordeaux", ["AERONAUTICS", "INDUSTRIAL"], ["ELECTRONIC_BOARD", "SENSOR"], "LIMITED", 3, "Cartes électroniques et capteurs, séries courtes"),
+        ("Garage Démo Moteurs Lyon", "Lyon", ["AUTOMOTIVE"], ["MOTOR", "PUMP"], "AVAILABLE", 6, "Moteurs et pompes de véhicules légers et utilitaires"),
+        ("Auto Électronique Démo Nantes", "Nantes", ["AUTOMOTIVE"], ["ELECTRONIC_BOARD", "SENSOR"], "AVAILABLE", 5, "Calculateurs et capteurs automobiles"),
+        ("Rail Atelier Démo Lille", "Lille", ["RAIL"], ["MOTOR", "PUMP", "ELECTRONIC_BOARD"], "AVAILABLE", 4, "Moteurs de traction, pompes et électronique de matériel roulant"),
+        ("Ferro Services Démo Metz", "Metz", ["RAIL", "INDUSTRIAL"], all_cat, "LIMITED", 3, "Maintenance de matériel ferroviaire et industriel"),
+        ("Industrie Réparation Démo Strasbourg", "Strasbourg", ["INDUSTRIAL"], all_cat, "AVAILABLE", 8, "Réparation d'équipements industriels toutes catégories"),
+        ("Maintenance Pompes Démo Marseille", "Marseille", ["INDUSTRIAL", "MARITIME"], ["PUMP"], "AVAILABLE", 5, "Pompes industrielles et de circuits marins"),
+        ("Naval Moteurs Démo Brest", "Brest", ["MARITIME"], ["MOTOR"], "UNAVAILABLE", 3, "Moteurs de navires (indisponible : démonstration d'un réparateur écarté)"),
+        ("Agri Réparation Démo Rennes", "Rennes", ["AGRICULTURE"], ["MOTOR", "PUMP"], "AVAILABLE", 5, "Moteurs et pompes de machines agricoles"),
+        ("Chantier Équipements Démo Dijon", "Dijon", ["CONSTRUCTION"], ["MOTOR", "PUMP", "SENSOR"], "AVAILABLE", 5, "Engins et équipements de chantier"),
+        ("Électroménager Pro Démo Nice", "Nice", ["HOME_APPLIANCES"], ["ELECTRONIC_BOARD", "MOTOR"], "AVAILABLE", 6, "Cartes et moteurs d'appareils professionnels"),
+    ]
+    n = 0
+    with pg_connect("repairs_owner") as conn, conn.cursor() as cur:
+        cur.execute("SELECT to_regclass('repairers') IS NOT NULL")
+        if not cur.fetchone()[0]:
+            return {"repairers": 0, "skipped": "migration absente"}
+        for name, city, sectors, cats, availability, capacity, specialties in rows:
+            ascii_name = unicodedata.normalize("NFKD", name.lower()).encode("ascii", "ignore").decode()
+            slug = "".join(ch for ch in ascii_name.replace(" ", "-") if ch.isalnum() or ch == "-")
+            cur.execute("""INSERT INTO repairers (id, name, contact_name, email, phone, city, country, sectors, categories, specialties, availability, max_open_jobs, active, synthetic)
+                           VALUES (gen_random_uuid(), %s, 'Contact démonstration', %s, '+33 0 00 00 00 00', %s, 'FR', %s, %s, %s, %s, %s, TRUE, TRUE)
+                           ON CONFLICT (lower(name)) DO NOTHING""",
+                        (name, f"contact@{slug}.reloop.example", city, sectors, cats, specialties, availability, capacity))
+            n += cur.rowcount
+        conn.commit()
+    return {"repairers": n}
+
+
 def main() -> int:
     wait_ready()
     w = build_world()
     print("jeu de données SYNTHÉTIQUE (graine déterministe) :",
           f"{len(w.products)} produits, {len(w.customers)} clients, {len(w.orders)} commandes, {len(w.movements)} mouvements")
-    for name, fn in (("mongo", seed_mongo), ("orders", seed_orders), ("inventory", seed_inventory), ("payments", seed_payments), ("alerts", seed_alert_subscriptions)):
+    for name, fn in (("mongo", seed_mongo), ("orders", seed_orders), ("inventory", seed_inventory), ("payments", seed_payments), ("alerts", seed_alert_subscriptions), ("repairers", seed_repairers)):
         print(f"[{name}]", fn(w))
     return 0
 

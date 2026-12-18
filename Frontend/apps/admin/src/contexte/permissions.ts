@@ -15,7 +15,7 @@ export type Action =
   | 'diagnostics.read' | 'insights.read'
   | 'assistant.use' | 'reports.use' | 'automations.read' | 'automations.run' | 'receipts.read' | 'receipts.write' | 'receipts.policy' | 'proposals.read' | 'proposals.prepare' | 'proposals.approve'
   | 'deliveries.read' | 'deliveries.write' | 'couriers.admin' | 'courier.work' | 'alerts.read' | 'alerts.subscriptions' | 'revenue.read' | 'revenue.run'
-  | 'units.read' | 'units.write' | 'repairs.read' | 'repairs.decide' | 'repairs.complete' | 'recommendations.read';
+  | 'units.read' | 'units.write' | 'repairs.read' | 'repairs.decide' | 'repairs.complete' | 'recommendations.read' | 'repairers.read' | 'repairers.write';
 
 const RULES: Record<Action, string[]> = {
   'orders.read': ['admin', 'analyst', 'logistics', 'sales'],
@@ -39,6 +39,8 @@ const RULES: Record<Action, string[]> = {
   'recommendations.read': ['admin', 'sales', 'logistics', 'analyst'],
   'repairs.decide': ['admin', 'sales'],
   'repairs.complete': ['admin', 'logistics'],
+  'repairers.read': ['admin', 'sales', 'logistics', 'analyst'],     // annuaire des réparateurs partenaires (B2B)
+  'repairers.write': ['admin', 'sales'],                           // tenir l'annuaire, contacter un réparateur, enregistrer son avancement
   'catalog.read': ['admin', 'catalog_manager', 'analyst', 'logistics', 'sales'],
   'catalog.write': ['admin', 'catalog_manager'],
   'warehouses.read': ['admin', 'analyst', 'logistics'],
