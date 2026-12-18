@@ -1,6 +1,6 @@
 /** Parcours back-office : réparations, exemplaires, approvisionnements (plan d'achats et prévision). */
 import { expect, test } from '@playwright/test';
-import { helper, loginAdminOk } from '../support.ts';
+import { helper, loginAdminOk, expectRefused } from '../support.ts';
 
 type Setup = { model: string; valid: number; doc: number; nounit: number; unit_a: string; serial_a: string; unit_doc: string };
 const setup = () => helper('repairs-setup') as unknown as Setup;
@@ -82,8 +82,7 @@ test.describe('Réparations et exemplaires (back-office)', () => {
 
   test('le responsable catalogue n\'a pas accès aux réparations', async ({ page }) => {
     await loginAdminOk(page, 'catalog.demo');
-    await go(page, 'repairs', 'Réparations');
-    await expect(page.getByTestId('no-right')).toBeVisible();
+    await expectRefused(page, 'repairs');
   });
 
   test('logistique : réception d\'un exemplaire, contrôle qualité, certification et historique immuable', async ({ page }) => {
@@ -125,8 +124,7 @@ test.describe('Réparations et exemplaires (back-office)', () => {
     const ctx = await browser.newContext({ baseURL: 'http://localhost:8082' });
     const sales = await ctx.newPage();
     await loginAdminOk(sales, 'sales.demo');
-    await go(sales, 'logistics', 'Logistique');
-    await expect(sales.getByTestId('no-right')).toBeVisible();
+    await expectRefused(sales, 'logistics');
     await ctx.close();
   });
 });

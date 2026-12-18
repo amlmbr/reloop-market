@@ -42,6 +42,12 @@ Limite connue : les variables `FOUNDRY_*` vides reçoivent elles aussi une valeu
 
 **Sur une installation existante, après la mise à jour du 2026-12-17** (bibliothèque d'images, référentiels, nouvelles photos) : lancer `.\start-backend.ps1` puis `.\start-frontend.ps1`, sans `--no-build` ni `--no-seed`, pour reconstruire les images, appliquer les migrations et le schéma MongoDB et associer les nouvelles photos. Les images et caractéristiques saisies à la main au back-office ne sont pas modifiées. Statut : **exécutée** le 2026-12-17 (codes de sortie 0).
 
+**Après la mise à jour du 2026-12-18** (catalogue sans connexion, français/anglais, profil) : lancer `.\start-backend.ps1` puis `.\start-frontend.ps1` (migration `V7` des préférences, images reconstruites). Statut : **exécutée** (code de sortie 0).
+
+**Pages de connexion en français/anglais sur un Keycloak déjà installé** : le fichier du realm n'est importé qu'au premier démarrage. Dans la console d'administration (http://localhost:18080), realm `reloop` > « Realm settings » > « Localization » : activer l'internationalisation, langues `fr` et `en`, français par défaut. Le réglage a été appliqué sur ce poste par l'API d'administration (**exécuté**) ; les clics dans la console sont **non exécutés**. N'utilisez pas `scripts/keycloak_reimport.py` pour cela : il supprime le realm, donc les comptes inscrits.
+
+**Limites à connaître** : « Mot de passe oublié » affiche un message de confirmation mais **aucun e-mail n'est envoyé** (aucun serveur d'envoi configuré dans Keycloak) ; l'adresse e-mail d'un compte inscrit n'est pas vérifiée.
+
 `start-backend.ps1` accepte les options de `up.py` (`--no-build`, `--no-seed`, `--rebuild`) ; `start-all.ps1` ne les transmet pas.
 
 ### Profils

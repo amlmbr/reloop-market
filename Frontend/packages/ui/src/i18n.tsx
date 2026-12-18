@@ -78,7 +78,7 @@ export function LanguageSwitch({ onChange, tone = 'light', testID = 'language-sw
           onPress={() => { setLang(value); onChange?.(value); }} onFocus={() => setFocused(isKeyboardFocus() ? value : null)} onBlur={() => setFocused(null)}
           style={[{ minHeight: 40, minWidth: 40, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, paddingHorizontal: spacing.sm, backgroundColor: lang === value ? colors.mint : 'transparent' },
             focused === value && Platform.OS === 'web' ? ({ outlineStyle: 'solid', outlineWidth: 3, outlineColor: colors.focus } as object) : null]}>
-          <RNText style={{ color: lang === value ? '#10231C' : ink, fontSize: typography.size.sm, fontWeight: lang === value ? '800' : '600' }}>{short}</RNText>
+          <RNText style={{ color: lang === value ? colors.ink : ink, fontSize: typography.size.sm, fontWeight: lang === value ? '800' : '600' }}>{short}</RNText>
         </Pressable>
       ))}
     </View>

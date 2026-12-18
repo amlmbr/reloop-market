@@ -65,6 +65,13 @@ export async function loginAdminOk(page: Page, user: string, path = '/') {
   await expect(page.getByTestId('drawer')).toHaveCount(0);
 }
 
+/** Section refusée au rôle : absente du menu, et l'adresse saisie directement affiche le refus (aucune donnée). */
+export async function expectRefused(page: Page, id: string) {
+  await expect(page.getByTestId(`nav-${id}`)).toHaveCount(0);
+  await page.goto(`/${id}`);
+  await expect(page.getByTestId('no-right')).toBeVisible();
+}
+
 export async function openProduct(page: Page, id: number, search: string) {
   await page.getByTestId('tab-catalog').click();
   await page.getByTestId('catalog-search').fill(search);

@@ -291,7 +291,7 @@ test.describe('états d\'erreur et accessibilité', () => {
   test('service indisponible : erreur visible avec nouvelle tentative explicite', async ({ page }) => {
     await login(page);
     await page.route('**/v1/orders**', (r) => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': 'http://localhost:8081' }, contentType: 'application/problem+json', body: JSON.stringify({ status: 503, code: 'UPSTREAM_UNAVAILABLE', title: 'Service Unavailable', correlation_id: 'e2e-corr-1' }) }));
-    await page.getByTestId('tab-orders').click();
+    await page.goto('/orders');                                        // chargement neuf : aucune liste déjà en mémoire
     await expect(page.getByTestId('orders-error')).toContainText('momentanément indisponible');
     await expect(page.getByTestId('orders-error')).toContainText('e2e-corr-1');
     await page.unroute('**/v1/orders**');
@@ -302,7 +302,7 @@ test.describe('états d\'erreur et accessibilité', () => {
   test('limitation d\'appels (429) : message avec délai', async ({ page }) => {
     await login(page);
     await page.route('**/v1/orders**', (r) => r.fulfill({ status: 429, headers: { 'retry-after': '4', 'access-control-allow-origin': 'http://localhost:8081', 'access-control-expose-headers': 'Retry-After' }, contentType: 'application/problem+json', body: JSON.stringify({ status: 429, code: 'RATE_LIMITED', title: 'Too Many Requests' }) }));
-    await page.getByTestId('tab-orders').click();
+    await page.goto('/orders');
     await expect(page.getByTestId('orders-error')).toContainText('4 s');
   });
 

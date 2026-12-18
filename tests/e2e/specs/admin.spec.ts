@@ -1,6 +1,6 @@
 /** Parcours back-office : droits par rôle, vue d'ensemble, commandes, catalogue, logistique, observabilité. */
 import { expect, test, type Page } from '@playwright/test';
-import { data, helper, loginAdmin, loginAdminOk, e2eSku } from '../support.ts';
+import { data, helper, loginAdmin, loginAdminOk, e2eSku, expectRefused } from '../support.ts';
 
 const ORIGIN = 'http://localhost:8082';
 const go = async (page: Page, id: string, title: string) => {
@@ -49,14 +49,12 @@ test.describe('Back-office : accès et rôles', () => {
     await loginAdminOk(page, 'sales.demo');
     await go(page, 'orders', 'Commandes');
     await expect(page.getByTestId('new-order')).toBeVisible();
-    await go(page, 'logistics', 'Logistique');
-    await expect(page.getByTestId('no-right')).toBeVisible();
+    await expectRefused(page, 'logistics');
   });
 
   test('responsable catalogue : écrit le catalogue, pas les commandes, stock seul en logistique', async ({ page }) => {
     await loginAdminOk(page, 'catalog.demo');
-    await go(page, 'orders', 'Commandes');
-    await expect(page.getByTestId('no-right')).toBeVisible();
+    await expectRefused(page, 'orders');
     await go(page, 'catalog', 'Catalogue');
     await expect(page.getByTestId('new-product')).toBeVisible();
     await go(page, 'logistics', 'Logistique');
@@ -252,6 +250,7 @@ test.describe('Back-office : catalogue', () => {
     await page.getByTestId('f-sku').fill(sku);
     await page.getByTestId('f-name').fill('E2E Produit back-office');
     await page.getByTestId('f-price').fill('12,50');
+    await page.getByTestId('f-attr-voltage').fill('abc');                  // valeur invalide : refusée (une valeur inconnue se laisse vide)
     await page.getByTestId('f-save').click();
     await expect(page.getByTestId('form-problems')).toContainText('Tension');
     await page.getByTestId('f-attr-voltage').fill('230');

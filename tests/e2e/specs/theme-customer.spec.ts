@@ -10,8 +10,8 @@ const themeAttr = (page: Page) => page.evaluate(() => document.documentElement.g
 test.describe('Thème clair / sombre : boutique', () => {
   test.use({ colorScheme: 'light' });
 
-  test('page de connexion du catalogue : bascule, couleur de fond réelle et mémorisation', async ({ page }) => {
-    await page.goto('/catalog');
+  test('porte de connexion (Mes commandes) : bascule, couleur de fond réelle et mémorisation', async ({ page }) => {
+    await page.goto('/orders');
     await page.getByTestId('signin-gate').waitFor();
     expect(await bodyBg(page)).toBe(LIGHT_BG);
     await page.getByTestId('signin-theme-toggle').click();
@@ -34,7 +34,7 @@ test.describe('Thème clair / sombre : boutique', () => {
 test.describe('Thème : préférence système sombre', () => {
   test.use({ colorScheme: 'dark' });
   test('sans choix mémorisé, la boutique démarre en sombre', async ({ page }) => {
-    await page.goto('/catalog');
+    await page.goto('/orders');
     await page.getByTestId('signin-gate').waitFor();
     expect(await themeAttr(page)).toBe('dark');
     expect(await bodyBg(page)).toBe(DARK_BG);
