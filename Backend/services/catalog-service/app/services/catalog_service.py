@@ -130,6 +130,18 @@ class CatalogService:
             raise Conflict(f"version obsolète (attendue {expected_version}, actuelle {current['version']})")
         return res
 
+    async def restore(self, product_id: int, expected_version: int) -> dict:
+        """Désarchive : le produit redevient actif (donc visible au catalogue s'il est publié). Idempotent : un produit déjà actif est renvoyé tel quel."""
+        current = await self.repo.get(product_id)
+        if current is None:
+            raise NotFound(str(product_id))
+        if current["status"] == "active":
+            return current
+        res = await self.repo.restore_versioned(product_id, expected_version, now())
+        if res is None:
+            raise Conflict(f"version obsolète (attendue {expected_version}, actuelle {current['version']})")
+        return res
+
     async def delete_draft(self, product_id: int) -> None:
         current = await self.repo.get(product_id)
         if current is None:

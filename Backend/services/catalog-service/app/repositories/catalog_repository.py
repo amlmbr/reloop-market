@@ -102,6 +102,13 @@ class CatalogRepository:
             {"$set": {"status": "inactive", "archived_at": ts, "updated_at": ts}, "$inc": {"version": 1}},
             return_document=ReturnDocument.AFTER)
 
+    async def restore_versioned(self, product_id: int, expected_version: int, ts) -> dict | None:
+        """Remet un produit archivé en `active` (visible au catalogue s'il est publié) ; la version augmente, l'historique du produit est conservé."""
+        return await self.catalog.find_one_and_update(
+            {"product_id": product_id, "version": expected_version},
+            {"$set": {"status": "active", "archived_at": None, "updated_at": ts}, "$inc": {"version": 1}},
+            return_document=ReturnDocument.AFTER)
+
     async def delete_draft(self, product_id: int) -> int:
         """Supprime le brouillon jamais publié ; renvoie le nombre de documents supprimés."""
         res = await self.catalog.delete_one({"product_id": product_id, "lifecycle": "draft", "published_at": None})

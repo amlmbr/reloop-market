@@ -246,6 +246,8 @@ export function createApiClient(opts: ClientOptions) {
       graphql<{ updateProduct: Product }>(`mutation($id:Int!,$i:UpdateProductInput!){ updateProduct(productId:$id,input:$i){ ${PRODUCT_FIELDS} } }`, { id: productId, i: input }).then((d) => d.updateProduct),
     archiveProduct: (productId: number, expectedVersion: number) =>
       graphql<{ archiveProduct: Product }>(`mutation($id:Int!,$v:Int!){ archiveProduct(productId:$id, expectedVersion:$v){ ${PRODUCT_FIELDS} } }`, { id: productId, v: expectedVersion }).then((d) => d.archiveProduct),
+    restoreProduct: (productId: number, expectedVersion: number) =>
+      graphql<{ restoreProduct: Product }>(`mutation($id:Int!,$v:Int!){ restoreProduct(productId:$id, expectedVersion:$v){ ${PRODUCT_FIELDS} } }`, { id: productId, v: expectedVersion }).then((d) => d.restoreProduct),
     /** Photographie d'un produit (ADR-038) : envoyée APRÈS la création de la fiche ; la provenance est obligatoire. Renvoyer la même image est sans effet (idempotent). */
     uploadProductImage: (productId: number, file: Blob, meta: ProductImageMeta) => {
       const form = new FormData();

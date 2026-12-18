@@ -410,6 +410,10 @@ export default function CatalogPage() {
     mutationFn: (p: Product) => api.archiveProduct(p.productId, p.version),
     onSuccess: (p) => { setFlash(`${p.sku} archivé : il n'est plus proposé aux clients, son historique de commandes est conservé.`); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
   });
+  const restore = useMutation({
+    mutationFn: (p: Product) => api.restoreProduct(p.productId, p.version),
+    onSuccess: (p) => { setFlash(`${p.sku} restauré : il est de nouveau actif${p.lifecycle === 'PUBLISHED' ? ' et visible au catalogue des clients' : ' (non publié : il reste invisible tant qu\'il n\'est pas publié)'}.`); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
+  });
   const remove = useMutation({
     mutationFn: (p: Product) => api.deleteDraftProduct(p.productId),
     onSuccess: () => { setFlash('Brouillon supprimé.'); void qc.invalidateQueries({ queryKey: ['admin-products'] }); },
@@ -423,6 +427,7 @@ export default function CatalogPage() {
       <Button testID={`detail-${p.sku}`} label={open === p.sku ? 'Masquer' : 'Détail'} variant="ghost" accessibilityLabel={`${open === p.sku ? 'Masquer' : 'Afficher'} le détail de ${p.sku}`} onPress={() => setOpen(open === p.sku ? null : p.sku)} />
       {canWrite ? <Button testID={`edit-${p.sku}`} label="Modifier" variant="secondary" accessibilityLabel={`Modifier ${p.sku}`} onPress={() => { setFlash(null); setEditing(p); }} /> : null}
       {canWrite && p.status === 'ACTIVE' ? <Button testID={`archive-${p.sku}`} label="Archiver" variant="secondary" accessibilityLabel={`Archiver ${p.sku}`} loading={archive.isPending && archive.variables?.productId === p.productId} onPress={() => archive.mutate(p)} /> : null}
+      {canWrite && p.status === 'INACTIVE' ? <Button testID={`restore-${p.sku}`} label="Restaurer" variant="secondary" accessibilityLabel={`Restaurer ${p.sku}`} loading={restore.isPending && restore.variables?.productId === p.productId} onPress={() => restore.mutate(p)} /> : null}
       {canWrite && p.lifecycle === 'DRAFT' ? <Button testID={`delete-${p.sku}`} label="Supprimer le brouillon" variant="ghost" accessibilityLabel={`Supprimer le brouillon ${p.sku}`} onPress={() => remove.mutate(p)} /> : null}
     </View>
   );
@@ -435,7 +440,7 @@ export default function CatalogPage() {
       <PageHeader title="Catalogue" subtitle={canWrite ? 'Tableau des produits : consultation et gestion des références (administrateur, gestionnaire catalogue).' : 'Lecture seule : votre rôle ne permet pas de modifier le catalogue.'}
         right={canWrite ? <Button testID="new-product" label="Nouveau produit" onPress={() => { setFlash(null); setEditing('new'); }} /> : undefined} />
       {flash ? <Notice tone="success" testID="catalog-flash">{flash}</Notice> : null}
-      {archive.isError || remove.isError ? <Notice tone="danger" testID="catalog-action-error">{describeError(archive.error ?? remove.error)}</Notice> : null}
+      {archive.isError || remove.isError || restore.isError ? <Notice tone="danger" testID="catalog-action-error">{describeError(archive.error ?? remove.error ?? restore.error)}</Notice> : null}
       {editing && canWrite ? <ProductForm product={editing === 'new' ? undefined : editing} onCancel={() => setEditing(null)}
         onDone={(p, warning) => { setEditing(null); setFlash(warning ?? `${p.sku} enregistré (version ${p.version}).`); }} /> : null}
 

@@ -5,7 +5,7 @@ Contract-first : ce fichier est la source ; le service doit exposer exactement c
 Sécurité : jeton Bearer Keycloak (access token, audience reloop-api). Autorisation PAR OPÉRATION :
   lecture (products, product, categories)  : admin, catalog_manager, analyst, logistics, sales, customer, service_account
                                               (customer : uniquement produits lifecycle=published ET status=active)
-  mutations createProduct/updateProduct/archiveProduct/deleteDraftProduct : admin, catalog_manager
+  mutations createProduct/updateProduct/archiveProduct/restoreProduct/deleteDraftProduct : admin, catalog_manager
 Erreurs : une erreur de résolution (droit manquant, validation, conflit) est renvoyée dans `errors[]` avec
 `extensions.code` (FORBIDDEN, VALIDATION_ERROR, NOT_FOUND, CONFLICT, NOT_DELETABLE) et `extensions.correlation_id` ;
 le statut HTTP reste 200. Les requêtes trop profondes (> 6), à trop d'alias (> 15) ou trop longues sont refusées par une erreur
@@ -158,6 +158,8 @@ type Mutation {
   updateProduct(productId: Int!, input: UpdateProductInput!): Product!
   "Passe le produit en `inactive`. Toute référence publiée ou déjà commandée est archivée, jamais supprimée."
   archiveProduct(productId: Int!, expectedVersion: Int!): Product!
+  "Désarchive : le produit redevient `active` (visible au catalogue s'il est publié). Idempotent ; version obsolète = conflit."
+  restoreProduct(productId: Int!, expectedVersion: Int!): Product!
   "Suppression physique : brouillon jamais publié et jamais commandé. Si la vérification auprès d'orders-service est impossible, refus (NOT_DELETABLE)."
   deleteDraftProduct(productId: Int!): DeleteResult!
 }

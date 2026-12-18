@@ -125,6 +125,15 @@ test.describe('Back-office : tableau des produits (bureau)', () => {
     await expect(page.getByTestId(`prow-${code}`)).toContainText('Archivé');
     await page.getByTestId('status-INACTIVE').click();
     await expect(page.getByTestId(`prow-${code}`)).toBeVisible();
+    // restauration : « Restaurer » remet le produit en service (plus archivé, de nouveau archivable) ; le bouton « Archiver » est absent tant qu'il est archivé
+    await expect(page.getByTestId(`archive-${code}`)).toHaveCount(0);
+    await page.getByTestId(`restore-${code}`).click();
+    await expect(page.getByTestId('catalog-flash')).toContainText('restauré');
+    await page.getByTestId('status-ACTIVE').click();
+    await expect(page.getByTestId(`prow-${code}`)).toBeVisible();
+    await expect(page.getByTestId(`prow-${code}`)).not.toContainText('Archivé');
+    await expect(page.getByTestId(`restore-${code}`)).toHaveCount(0);
+    await expect(page.getByTestId(`archive-${code}`)).toBeVisible();
   });
 
   test('erreurs de saisie : messages précis et saisie conservée ; clavier : le formulaire s\'ouvre et se valide sans souris', async ({ page }) => {

@@ -38,6 +38,11 @@ class Mutation:
 
     @strawberry.mutation(permission_classes=[has_role(*WRITERS)])
     @guard
+    async def restore_product(self, info: Info, product_id: int, expected_version: int) -> Product:
+        return to_product(await info.context.service.restore(product_id, expected_version))
+
+    @strawberry.mutation(permission_classes=[has_role(*WRITERS)])
+    @guard
     async def delete_draft_product(self, info: Info, product_id: int) -> DeleteResult:
         await info.context.service.delete_draft(product_id)
         return DeleteResult(product_id=product_id, deleted=True)
