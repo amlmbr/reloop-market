@@ -17,7 +17,7 @@ Les deux clients gRPC en Python reçoivent `GRPC_DNS_RESOLVER=native` : mesuré 
 (8 ms avec celui du système), plus que l'échéance de l'appel.
 
 ## Vue d'ensemble
-**Pourquoi Kubernetes** : il tient le **registre de services** (chaque `Service` porte le même nom que sous Compose, donc aucun changement de code), relance les pods en échec, répartit le trafic et peut **multiplier les pods**. Le cluster `kind` local a 1 nœud de contrôle et 2 nœuds de travail ; chaque service applicatif y tourne en **2 réplicas**. **Le « scale out » est une responsabilité de Kubernetes** : à la main (`kubectl scale`) ou par un **HorizontalPodAutoscaler** (`hpa.yaml` : de 2 à 10 pods selon le processeur, prévu pour commandes, stock, paiement, catalogue et passerelle).
+**Pourquoi Kubernetes** : il tient le **registre de services** (chaque `Service` porte le même nom que sous Compose, donc aucun changement de code), relance les pods en échec, répartit le trafic et peut **multiplier les pods**. Le cluster `kind` local a 1 nœud de contrôle et 2 nœuds de travail ; chaque service applicatif y tourne en **2 réplicas**. **Le « scale out » est une responsabilité de Kubernetes** : à la main (`kubectl scale`) ou par un **HorizontalPodAutoscaler** (`hpa.yaml` : un autoscaler pour chacun des 10 services applicatifs, sur le **processeur** (65 % de la demande) et la **mémoire** (75 % de la limite), de 2 à 10 pods selon le service ; préparé, non appliqué ici).
 
 ## Utiliser
 

@@ -240,7 +240,7 @@ Connexion par **Keycloak** (realm `reloop`) ; huit rôles : `customer`, `admin`,
 ## 9. Résilience et montée en charge
 - **Pannes** : un service arrêté n'arrête pas la plateforme ; `.\scripts\panne.ps1 -Liste` arrête et relance paiement, commandes, Spark, Airflow, Flink, Kafka…, avec l'alerte et l'e-mail attendus.
 - **Plusieurs instances** : `docker-compose.replicas.yml` lance 2 instances de chaque service derrière un répartiteur ; 3 instances sur la chaîne d'une commande pour un pic (scénario « Black Friday » testé : aucun survente).
-- **Kubernetes** : `Backend/infrastructure/k8s/` déploie 2 réplicas par service dans un cluster `kind` (3 nœuds) ; `hpa.yaml` décrit l'autoscaling de 2 à 10 pods selon le processeur : [README](Backend/infrastructure/k8s/README.md).
+- **Kubernetes** : `Backend/infrastructure/k8s/` déploie 2 réplicas par service dans un cluster `kind` (3 nœuds) ; `hpa.yaml` déclare un autoscaler par service (10) sur le processeur et la mémoire, de 2 à 10 pods (préparé, non appliqué ici) : [README](Backend/infrastructure/k8s/README.md).
 
 ## 10. Observabilité
 Prometheus collecte **21 cibles** (services Java et Python, passerelle, Kafka, Spark, Flink, Airflow, MinIO, Keycloak, assistant, ressources des conteneurs). Grafana fournit **5 tableaux de bord** et **14 règles d'alerte technique** (envoyées par e-mail à la boîte de capture Mailpit).

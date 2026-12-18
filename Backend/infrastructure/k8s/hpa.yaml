@@ -1,6 +1,14 @@
-# Mise à l'échelle automatique (Black Friday) : de 2 à 10 pods selon la charge CPU. PRÉPARÉ, NON EXÉCUTÉ (aucun cluster n'a appliqué ce fichier ici).
-# Prérequis : metrics-server dans le cluster, et des `resources.requests.cpu` dans les déploiements (sans cela le pourcentage n'a pas de base de calcul).
+# Mise à l'échelle automatique (Black Friday) : un HorizontalPodAutoscaler par service applicatif (10 Deployments), sur le PROCESSEUR et la MÉMOIRE.
+# PRÉPARÉ, NON EXÉCUTÉ (aucun cluster n'a appliqué ce fichier ici). Prérequis : metrics-server dans le cluster ; les `resources.requests` cpu et memory
+# existent déjà dans chaque Deployment (sans elles le pourcentage de processeur n'a pas de base de calcul).
 #   kubectl apply -f Backend/infrastructure/k8s/hpa.yaml
+# Règles : Kubernetes ajoute des pods dès que la valeur moyenne dépasse l'une OU l'autre cible (la plus exigeante l'emporte).
+#  - processeur : 65 % de la demande (`requests.cpu`), en pourcentage ;
+#  - mémoire : valeur MOYENNE absolue par pod (75 % de la limite `limits.memory`) et non un pourcentage de la demande : une JVM occupe naturellement
+#    plus que sa petite demande, un pourcentage ferait monter au maximum sans charge.
+# Montée rapide (jusqu'à 4 pods toutes les 30 s), descente lente (5 minutes de stabilisation) pour ne pas osciller.
+# Les services à un seul exemplaire (bases, Kafka, Keycloak, MinIO, Spark, relais) ne sont volontairement pas mis à l'échelle automatiquement.
+---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
 metadata: { name: orders-service, namespace: reloop }
@@ -8,7 +16,9 @@ spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: orders-service }
   minReplicas: 2
   maxReplicas: 10
-  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }]
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 576Mi } } }
   behavior:
     scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
     scaleDown: { stabilizationWindowSeconds: 300 }
@@ -20,7 +30,12 @@ spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: stock-service }
   minReplicas: 2
   maxReplicas: 10
-  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }]
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 576Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -29,7 +44,12 @@ spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: payment-service }
   minReplicas: 2
   maxReplicas: 10
-  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }]
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 576Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -38,7 +58,12 @@ spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: catalog-service }
   minReplicas: 2
   maxReplicas: 8
-  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }]
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 384Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
@@ -47,4 +72,79 @@ spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: api-gateway }
   minReplicas: 2
   maxReplicas: 6
-  metrics: [{ type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }]
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 192Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: gateway-auth-service, namespace: reloop }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: gateway-auth-service }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 192Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: repairs-service, namespace: reloop }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: repairs-service }
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 384Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: insights-service, namespace: reloop }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: insights-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 384Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: assistant-service, namespace: reloop }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: assistant-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 384Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: auth-service, namespace: reloop }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: auth-service }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - { type: Resource, resource: { name: cpu, target: { type: Utilization, averageUtilization: 65 } } }
+    - { type: Resource, resource: { name: memory, target: { type: AverageValue, averageValue: 192Mi } } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 4, periodSeconds: 30 }] }
+    scaleDown: { stabilizationWindowSeconds: 300 }
