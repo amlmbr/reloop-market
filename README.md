@@ -491,4 +491,4 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - Chaque composant a son README : [services](Backend/services/README.md) · [interfaces](Frontend/README.md) · [données](Backend/data/README.md) · [observabilité](Backend/observability/README.md) · [passerelle](Backend/gateway/README.md) · [Kubernetes](Backend/infrastructure/k8s/README.md) · [tests](tests/README.md)
 
 ## Équipe
-Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications).
+Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications) .
