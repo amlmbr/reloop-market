@@ -8,7 +8,7 @@
  *    en cas de nouvelle tentative, jamais une clé neuve ;
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
-import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials, Tracking } from '@reloop/shared-types';
+import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials, Tracking, MonthlyRevenue } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
 export interface DashboardSummary { indicators: Indicator[]; low_stock_products?: { product_id: number; warehouse_id: number; quantity_on_hand: number; quantity_reserved: number; quantity_available: number }[] }
@@ -314,6 +314,12 @@ export function createApiClient(opts: ClientOptions) {
     // ---- rapport hebdomadaire du chiffre d'affaires (ADR-035) : semaine civile Europe/Paris, révisions numérotées ; la relance enregistre une demande traitée par le pipeline ----
     weeklyReports: (f: { currentOnly?: boolean; page?: number; pageSize?: number } = {}) =>
       request<WeeklyRevenueReportPage>('GET', `/v1/reports/weekly-revenue${qs({ current_only: f.currentOnly === false ? 'false' : undefined, page: f.page, page_size: f.pageSize })}`),
+    monthlyRevenue: (month: string) => request<MonthlyRevenue>('GET', `/v1/reports/monthly-revenue${qs({ month })}`),
+    downloadMonthlyRevenue: async (month: string) => {
+      const res = await raw('GET', `/v1/reports/monthly-revenue/file${qs({ month })}`, undefined, { Accept: '*/*' }, false);
+      if (!res.ok) throw toApiError(res, safeJson(await res.text()));
+      return res.blob();
+    },
     weeklyReport: (id: number) => request<WeeklyRevenueReportDetail>('GET', `/v1/reports/weekly-revenue/${id}`),
     weeklyReportRequests: (limit = 20) => request<{ items: WeeklyRevenueReportRequest[] }>('GET', `/v1/reports/weekly-revenue/requests${qs({ limit })}`),
     requestWeeklyReport: (weekStart: string) => request<WeeklyRevenueReportRequest>('POST', '/v1/reports/weekly-revenue/requests', { week_start: weekStart }),

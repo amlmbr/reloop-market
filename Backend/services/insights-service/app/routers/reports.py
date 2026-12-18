@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel
 
 from ..security import Principal
+from ..services import monthly_revenue
 from ..services.report_service import FORMATS, READ_ROLES, RUN_ROLES, ReportService
 
 
@@ -23,6 +24,16 @@ def reports(request: Request) -> ReportService:
 
 def build_reports_router(require: Callable) -> APIRouter:
     router = APIRouter()
+
+    @router.get("/v1/reports/monthly-revenue")
+    def monthly(month: str = Query(..., min_length=7, max_length=7), p: Principal = Depends(require(*READ_ROLES)), s: ReportService = Depends(reports)):
+        return s.monthly(p, month)
+
+    @router.get("/v1/reports/monthly-revenue/file")
+    def monthly_file(month: str = Query(..., min_length=7, max_length=7), p: Principal = Depends(require(*READ_ROLES)), s: ReportService = Depends(reports)):
+        summary = s.monthly(p, month)
+        return Response(content=monthly_revenue.to_csv(summary).encode("utf-8-sig"), media_type="text/csv; charset=utf-8",
+                        headers={"Content-Disposition": f'attachment; filename="chiffre-affaires-{summary["month"]}.csv"', "Cache-Control": "private, no-store"})
 
     @router.get("/v1/reports/weekly-revenue")
     def list_(current_only: bool = Query(True), page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),

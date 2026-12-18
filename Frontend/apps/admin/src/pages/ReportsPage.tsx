@@ -13,6 +13,7 @@ import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
 import { useAllowed } from '../services/queries';
 import WeeklyRevenuePanel from '../components/WeeklyRevenuePanel';
+import MonthlyRevenuePanel from '../components/MonthlyRevenuePanel';
 
 const KINDS: { id: ReportRequest['kind']; label: string; hint: string }[] = [
   { id: 'daily', label: 'Journalier', hint: 'La veille, jour civil complet (Europe/Paris)' },
@@ -254,13 +255,23 @@ function AssistantReports({ tabs }: { tabs?: React.ReactNode }) {
 export default function ReportsPage() {
   useLang();   // réaffiche montants, dates et textes au changement de langue
   const canRevenue = useAllowed('revenue.read');
-  const [tab, setTab] = useState<'assistant' | 'weekly'>('assistant');
+  const [tab, setTab] = useState<'assistant' | 'weekly' | 'monthly'>('assistant');
   const tabs = canRevenue ? (
     <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }} accessibilityRole="tablist">
       <Button testID="report-tab-assistant" label="Rapports de l'assistant" variant={tab === 'assistant' ? 'primary' : 'secondary'} selected={tab === 'assistant'} onPress={() => setTab('assistant')} />
       <Button testID="report-tab-weekly" label="Chiffre d'affaires hebdomadaire" variant={tab === 'weekly' ? 'primary' : 'secondary'} selected={tab === 'weekly'} onPress={() => setTab('weekly')} />
+      <Button testID="report-tab-monthly" label="Chiffre d'affaires mensuel" variant={tab === 'monthly' ? 'primary' : 'secondary'} selected={tab === 'monthly'} onPress={() => setTab('monthly')} />
     </View>
   ) : null;
+  if (canRevenue && tab === 'monthly') {
+    return (
+      <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>
+        <PageHeader title="Rapports" subtitle="Chiffre d'affaires du mois, à partir des rapports hebdomadaires officiels." />
+        {tabs}
+        <MonthlyRevenuePanel />
+      </ScrollView>
+    );
+  }
   if (canRevenue && tab === 'weekly') {
     return (
       <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1100, width: '100%', alignSelf: 'center' }}>

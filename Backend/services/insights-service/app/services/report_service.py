@@ -9,7 +9,7 @@ from typing import Any
 from ..exceptions import Forbidden, Invalid, NotFound
 from ..repositories.report_repository import ReportRepository
 from ..security import Principal
-from . import report_periods
+from . import report_periods, monthly_revenue
 
 READ_ROLES = ("admin", "analyst")
 RUN_ROLES = ("admin",)
@@ -64,6 +64,14 @@ class ReportService:
         if f is None:
             raise NotFound("fichier introuvable pour ce rapport")
         return f
+
+    def monthly(self, p: Principal, month: str) -> dict:
+        self._require(p, *READ_ROLES, message="les rapports de chiffre d'affaires sont réservés à l'administration et à l'analyse")
+        try:
+            first, last = monthly_revenue.bounds(month)
+        except ValueError as e:
+            raise Invalid(str(e)) from e
+        return monthly_revenue.aggregate(month, self.repo.current_reports_between(first, last))
 
     def requests(self, p: Principal, limit: int) -> dict:
         self._require(p, *READ_ROLES, message="les rapports de chiffre d'affaires sont réservés à l'administration et à l'analyse")

@@ -37,6 +37,30 @@ Utilisateurs rattachés à une entreprise cliente (préparation B2B, pas encore 
 | `company_members_identity_key` | `CREATE UNIQUE INDEX company_members_identity_key ON orders.company_members USING btree (auth_issuer, auth_subject)` |
 | `company_members_pkey` | `CREATE UNIQUE INDEX company_members_pkey ON orders.company_members USING btree (id)` |
 
+### `orders.courier_positions` (table)
+
+Dernière position seulement (aucun historique de trajet), effacée à la remise du colis.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `shipment_id` | bigint | non |  |  |
+| `latitude` | double precision | non |  |  |
+| `longitude` | double precision | non |  |  |
+| `accuracy_m` | integer | oui |  |  |
+| `simulated` | boolean | non | false |  |
+| `recorded_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `courier_positions_latitude` | CHECK | `CHECK (((latitude >= ('-90'::integer)::double precision) AND (latitude <= (90)::double precision)))` |
+| `courier_positions_longitude` | CHECK | `CHECK (((longitude >= ('-180'::integer)::double precision) AND (longitude <= (180)::double precision)))` |
+| `courier_positions_shipment_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (shipment_id) REFERENCES orders.shipments(id) ON DELETE CASCADE` |
+| `courier_positions_pkey` | PRIMARY KEY | `PRIMARY KEY (shipment_id)` |
+
+| Index | Définition |
+|---|---|
+| `courier_positions_pkey` | `CREATE UNIQUE INDEX courier_positions_pkey ON orders.courier_positions USING btree (shipment_id)` |
+
 ### `orders.couriers` (table)
 
 Livreurs : profil métier (zones, capacité, disponibilité) lié à une identité Keycloak ; un livreur ne voit et ne modifie que ses missions.
@@ -95,6 +119,36 @@ Remises « acheté avec » publiées. Une publication désactive les précédent
 | Index | Définition |
 |---|---|
 | `cross_sell_offers_pkey` | `CREATE UNIQUE INDEX cross_sell_offers_pkey ON orders.cross_sell_offers USING btree (trigger_product_id, offered_product_id)` |
+
+### `orders.customer_emails` (table)
+
+Un e-mail au plus par commande et par événement (clé primaire) : un rejeu ne renvoie rien.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `order_id` | bigint | non |  |  |
+| `kind` | text | non |  |  |
+| `recipient` | text | non |  |  |
+| `language` | text | non |  |  |
+| `status` | text | non | 'PENDING'::text |  |
+| `attempts` | integer | non | 0 |  |
+| `next_attempt_at` | timestamp with time zone | non | now() |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+| `sent_at` | timestamp with time zone | oui |  |  |
+| `last_error` | text | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `customer_emails_kind` | CHECK | `CHECK ((kind = ANY (ARRAY['ORDER_CONFIRMED'::text, 'PARCEL_PICKED_UP'::text])))` |
+| `customer_emails_language` | CHECK | `CHECK ((language = ANY (ARRAY['fr'::text, 'en'::text])))` |
+| `customer_emails_status` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SENT'::text, 'FAILED'::text])))` |
+| `customer_emails_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id) ON DELETE CASCADE` |
+| `customer_emails_pkey` | PRIMARY KEY | `PRIMARY KEY (order_id, kind)` |
+
+| Index | Définition |
+|---|---|
+| `customer_emails_due` | `CREATE INDEX customer_emails_due ON orders.customer_emails USING btree (next_attempt_at) WHERE (status = 'PENDING'::text)` |
+| `customer_emails_pkey` | `CREATE UNIQUE INDEX customer_emails_pkey ON orders.customer_emails USING btree (order_id, kind)` |
 
 ### `orders.customers` (table)
 

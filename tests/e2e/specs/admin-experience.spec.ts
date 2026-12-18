@@ -38,3 +38,17 @@ test('menus selon le rôle : le gestionnaire du catalogue ne voit ni commandes n
   for (const hidden of ['nav-catalog', 'nav-orders', 'nav-settings']) await expect(courier.getByTestId(hidden)).toHaveCount(0);
   await courier.screenshot({ path: path.join(SHOTS, 'livreur-telephone-fr.png') });
 });
+
+test('chiffre d\'affaires mensuel : l\'analyste le lit avec sa couverture et peut l\'exporter ; la logistique ne le voit pas', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await loginAdminOk(page, 'analyst.demo', '/reports');
+  await page.getByTestId('report-tab-monthly').click();
+  await expect(page.getByTestId('monthly-summary')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('monthly-coverage')).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByTestId('monthly-download').click()]);
+  expect(download.suggestedFilename()).toMatch(/^chiffre-affaires-\d{4}-\d{2}\.csv$/);
+  await page.screenshot({ path: 'test-results/mensuel.png' });
+  const other = await (await browser.newContext({ baseURL: 'http://localhost:8082' })).newPage();
+  await loginAdminOk(other, 'logistics.demo', '/reports');
+  await expect(other.getByTestId('report-tab-monthly')).toHaveCount(0);
+});

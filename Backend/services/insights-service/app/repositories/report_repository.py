@@ -2,7 +2,7 @@
 Un rapport n'est jamais modifié par l'API : il est produit par le pipeline (Spark, Airflow), versionné par révisions."""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from psycopg.errors import UniqueViolation
@@ -29,6 +29,10 @@ class ReportRepository:
         rows = self._rows(f"SELECT {LIST_COLS} FROM weekly_revenue_reports r {where} ORDER BY r.week_start DESC, r.revision DESC LIMIT %s OFFSET %s", (limit, offset))
         total = self._rows(f"SELECT count(*) AS n FROM weekly_revenue_reports r {where}")[0]["n"]
         return rows, total
+
+    def current_reports_between(self, first: date, last: date) -> list[dict[str, Any]]:
+        return self._rows("SELECT id, week_start, week_label, revision, currency, detail FROM weekly_revenue_reports WHERE status = 'CURRENT' AND week_start BETWEEN %s AND %s ORDER BY week_start",
+                          (first - timedelta(days=6), last))
 
     def get_report(self, report_id: int) -> dict[str, Any] | None:
         rows = self._rows(f"SELECT {LIST_COLS}, r.detail, r.change_summary, r.fingerprint FROM weekly_revenue_reports r WHERE r.id = %s", (report_id,))

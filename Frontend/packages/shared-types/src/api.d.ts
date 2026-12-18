@@ -2486,6 +2486,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/monthly-revenue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Somme des jours du mois pris dans les rapports hebdomadaires courants ; jours sans rapport listés */
+        get: operations["getMonthlyRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/monthly-revenue/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Même chiffre en CSV (jours sans rapport laissés vides) */
+        get: operations["downloadMonthlyRevenue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports/weekly-revenue": {
         parameters: {
             query?: never;
@@ -3470,6 +3504,31 @@ export interface components {
                 /** Format: date-time */
                 recorded_at?: string;
             } | null;
+        };
+        MonthlyRevenue: {
+            month: string;
+            currency: string;
+            days_in_month: number;
+            days_covered: number;
+            complete: boolean;
+            missing_days: string[];
+            gross_paid_cents?: number | null;
+            refunds_cents?: number | null;
+            net_cash_cents?: number | null;
+            paid_orders?: number | null;
+            days: {
+                /** Format: date */
+                day?: string;
+                gross_cents?: number;
+                refund_cents?: number;
+                net_cash_cents?: number;
+                paid_orders?: number;
+            }[];
+            weeks: {
+                report_id?: number;
+                week_label?: string;
+                revision?: number;
+            }[];
         };
         AccountPreferencesInput: {
             /** @enum {string} */
@@ -9183,6 +9242,56 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getMonthlyRevenue: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chiffre d'affaires du mois */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyRevenue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    downloadMonthlyRevenue: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Chiffre d'affaires du mois */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Invalid"];
         };
     };
     listWeeklyRevenueReports: {

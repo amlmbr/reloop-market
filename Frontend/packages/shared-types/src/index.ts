@@ -16,6 +16,7 @@ export type DeliveryStatus = S['DeliveryStatus'];
 export type DeliveryPage = S['DeliveryPage'];
 export type DeliveryDetail = S['DeliveryDetail'];
 export type Tracking = S['Tracking'];
+export type MonthlyRevenue = S['MonthlyRevenue'];
 export type Courier = S['Courier'];
 export type AlertIncident = S['AlertIncident'];
 export type AlertIncidentPage = S['AlertIncidentPage'];
