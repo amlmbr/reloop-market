@@ -54,7 +54,7 @@ cd Backend/services/insights-service && ../../../.venv/Scripts/python -m pytest 
 `GET /v1/reports/monthly-revenue?month=AAAA-MM` (+ `/file` en CSV), rôles `admin` et `analyst`. Somme des **jours du mois** pris dans les rapports hebdomadaires **courants** (mêmes définitions, aucun second calcul) ; les jours sans rapport sont listés et le total est dit partiel, jamais complété par des zéros. Logique pure : `app/services/monthly_revenue.py`.
 
 ## Fiabilité des rapports (migration V11)
-Tables `weekly_report_publications` (état par cible Delta), bail des demandes de relance, états d'e-mail `SENDING`/`UNCERTAIN`, `curated_progress`, `ingest_gaps`, `pipeline_generation`, `stock_snapshot_manifests`. Détails : `docs/runbooks-lac.md`.
+Tables `weekly_report_publications` (état par cible Delta), bail des demandes de relance, états d'e-mail `SENDING`/`UNCERTAIN`, `curated_progress`, `ingest_gaps`, `pipeline_generation`, `stock_snapshot_manifests`.
 
 ## Voir aussi
-ADR-033 à ADR-037, `docs/runbooks/alertes-et-notifications.md`, `docs/runbooks/rapport-hebdomadaire.md`, `docs/runbooks/flink-alertes.md`.
+ADR-033 à ADR-037.

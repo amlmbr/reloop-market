@@ -35,13 +35,11 @@ docker compose --profile core --profile data --profile batch run --rm spark-snap
 cd Backend/data/streaming && ../../../.venv/Scripts/python -m pytest tests -q            # tests unitaires purs (sans Spark)
 .venv/Scripts/python -m pytest tests/integration/data -q -p no:cacheprovider           # pile réelle
 ```
-Après une modification de ces fichiers, reconstruire **l'image du flux** : `docker compose --profile core --profile data build spark-streaming` (les jobs batch réutilisent cette image).
-
-Voir ADR-007, ADR-015, ADR-034, ADR-036, `docs/architecture/data-platform.md`.
+Après une modification de ces fichiers, reconstruire **l'image du flux** : `docker compose --profile core --profile data build spark-streaming` (les jobs batch réutilisent cette image). Voir ADR-007, ADR-015, ADR-034, ADR-036.
 
 ## Durcissement du lac (audit, 2026-12-18)
 - **Pseudonymisation de l'enveloppe** : `aggregate_id = cart:<id client>` devient `cart:<code client>` (même code que `customer_code`, jamais de second HMAC) en staging, curated et quarantaine ; `correlation_id` est débarrassé de tout texte ressemblant à une adresse. Un message **illisible** ne garde aucun contenu en quarantaine (longueur + empreinte à clé). `raw` reste la copie brute à accès restreint.
 - **Trous d'offsets Kafka** : détectés par partition (`offsets.py`), enregistrés dans `analytics.ingest_gaps` ; **mode strict par défaut** (`PIPELINE_STRICT_OFFSETS=true`) : le pipeline s'arrête. Perte acceptée seulement par `PIPELINE_ACCEPT_OFFSET_LOSS=true`, tracée.
 - **Front de progression** `analytics.curated_progress` (après les écritures de chaque lot) ; le **snapshot de stock** l'exige pour toutes les partitions (vides comprises), lit `curated` à `versionAsOf` et conserve un **manifeste** (`stock_snapshot_manifests`).
 - **Doublons contradictoires** (même `event_id`, contenu différent) : le premier arrivé fait foi, les suivants vont en quarantaine `EVENT_ID_CONFLIT`.
-- **Reset de checkpoint** : `PIPELINE_CHECKPOINT_GENERATION` (identifiants Delta `…_g<N>`) ; le pipeline refuse de démarrer si le checkpoint a disparu sans changement de génération. Procédures : `docs/runbooks-lac.md`.
+- **Reset de checkpoint** : `PIPELINE_CHECKPOINT_GENERATION` (identifiants Delta `…_g<N>`) ; le pipeline refuse de démarrer si le checkpoint a disparu sans changement de génération.

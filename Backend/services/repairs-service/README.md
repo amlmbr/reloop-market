@@ -50,7 +50,7 @@ sequenceDiagram
 - **Recommandations** : « souvent acheté avec » (`/v1/recommendations`, `/v1/recommendations/basket`, modèle item2vec sur paniers simulés, à peine meilleur qu'un simple comptage), plan d'achats A5 (`/v1/repairs/recommendations/purchases`) et prévision de la demande A8 (`/v1/repairs/recommendations/forecast`).
 
 ## Sécurité
-Jeton Keycloak ; les droits par rôle et par action sont dans `docs/architecture/matrice-roles-et-actions.md` et sont contrôlés côté serveur (un client ne voit que ses propres demandes).
+Jeton Keycloak ; les droits par rôle et par action sont contrôlés côté serveur (un client ne voit que ses propres demandes).
 
 ## Configuration
 `REPAIRS_PG_*`, `REPAIRS_ISSUER`, `REPAIRS_JWKS_URL`, `REPAIRS_TOKEN_URL`, `REPAIRS_CLIENT_SECRET`, `REPAIRS_CATALOG_URL`, `REPAIRS_INVENTORY_URL`, `REPAIRS_INVENTORY_GRPC_*`, `REPAIRS_ORDERS_URL`.
@@ -66,4 +66,4 @@ cd Backend/services/repairs-service && ../../../.venv/Scripts/python -m pytest t
 ```
 
 ## Voir aussi
-ADR-010 (réparations et traçabilité des unités), ADR-026 (recommandation et remises), ADR-032 (besoin de réparation et couverture par pièce), `docs/runbooks/repairs.md`.
+ADR-010 (réparations et traçabilité des unités), ADR-026 (recommandation et remises), ADR-032 (besoin de réparation et couverture par pièce).

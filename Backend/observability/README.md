@@ -33,4 +33,4 @@ Prometheus http://localhost:19090 · Grafana http://localhost:13000 (identifiant
 ```bash
 .venv/Scripts/python -m pytest tests/integration/data/test_observability.py tests/integration/data/test_technical_alerts.py -q -p no:cacheprovider
 ```
-Voir ADR-009, ADR-037, `docs/runbooks/alertes-et-notifications.md`.
+Voir ADR-009, ADR-037.

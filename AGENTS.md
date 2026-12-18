@@ -55,9 +55,9 @@ git hook run pre-commit                                             # le contrô
 
 ## Critères de vérification
 - Une fonctionnalité n'est « terminée » que si une commande l'exerce sur de vrais moteurs et que la preuve est citée
-  (`docs/evidence/`, sortie de test). Un fichier qui porte son nom ne suffit pas.
+  (sortie de test). Un fichier qui porte son nom ne suffit pas.
 - Les mocks ne prouvent pas la fiabilité transactionnelle : tester la réservation concurrente sur PostgreSQL réel.
-- Mettre à jour `docs/progress.md` (réalisé / vérifié / non exécuté / bloqué / prochaine action) et `docs/requirements-matrix.md` à chaque incrément.
+- Tenir à jour l'avancement (réalisé / vérifié / non exécuté / bloqué / prochaine action) à chaque incrément.
 - Ne jamais prétendre avoir exécuté une vérification non réalisée ; indiquer le blocage et la commande reproductible.
 
 ## Interfaces

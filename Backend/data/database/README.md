@@ -9,7 +9,7 @@ common.py             connexions et aides partagées par les scripts et les test
 requirements.txt      dépendances Python des scripts, des seeds et des tests d'intégration
 ```
 
-Modèle de données et dictionnaire : `docs/architecture/data-model.md`, `data-dictionary.md` (généré). Sauvegarde et restauration : `scripts/backup_restore_check.py`.
+Sauvegarde et restauration : `scripts/backup_restore_check.py`.
 Charger la base dans VOS bases locales : `scripts/load_local_databases.py`.
 
 ## Vue d'ensemble

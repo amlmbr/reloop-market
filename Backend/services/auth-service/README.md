@@ -201,4 +201,4 @@ coller dans Postman (valable 15 min, à ne pas partager) :
 ## Particularités de fonctionnement
 
 Keycloak tourne en mode développement (HTTP) : ce n'est pas une configuration de production. La révocation immédiate d'un access token déjà
-émis n'est pas implémentée. Voir aussi `docs/runbooks/keycloak.md`.
+émis n'est pas implémentée.

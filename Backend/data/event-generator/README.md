@@ -23,5 +23,3 @@ Outil de démonstration : publie des événements **synthétiques** (champ `synt
 - Les produits **990500 à 990511** sont la plage réservée aux données de test : ils n'altèrent pas le stock réel, mais leurs événements restent dans Kafka. **Ne supprimez jamais leurs alertes à la main** : Flink (qui recalcule depuis les événements) et Spark divergeraient ; réapprovisionnez-les par événements.
 - La graine est fixe par défaut : deux exécutions avec la même graine réutilisent les mêmes `event_id` (le pipeline les dédoublonne). Utilisez une graine différente pour de nouveaux événements.
 - `generate.py` s'importe aussi comme bibliothèque (`Gen`) dans les tests d'intégration.
-
-Voir `docs/runbooks/data-platform.md`.

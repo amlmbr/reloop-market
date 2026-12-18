@@ -1,6 +1,6 @@
 # gateway — API Gateway NGINX Open Source
 
-Entrée publique unique des API (`http://localhost:18081`). Documentation complète : docs/architecture/gateway.md ; décision : ADR-013.
+Entrée publique unique des API (`http://localhost:18081`). Décision : ADR-013.
 
 | Fichier | Rôle |
 |---|---|
@@ -52,4 +52,4 @@ docker logs --since 5m reloop-market-api-gateway-1             # journal d'accè
 ## Routes ajoutées le 2026-12-18
 - **Catalogue public sans connexion** (GET/HEAD/OPTIONS seulement, limite par adresse IP) : `/v1/catalog/public/products`, `/v1/catalog/public/products/{id}`, `/v1/catalog/public/referentials` (ADR-041). Tout le reste de `/v1/catalog` exige un jeton.
 - `/v1/reports/monthly-revenue` → insights-service (`routes.conf`).
-- Répartition entre plusieurs instances d'un service : le nom du service est résolu toutes les 5 s (`resolver … valid=5s`) ; voir `docs/scalabilite.md`.
+- Répartition entre plusieurs instances d'un service : le nom du service est résolu toutes les 5 s (`resolver … valid=5s`).

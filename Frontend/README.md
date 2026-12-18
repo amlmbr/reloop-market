@@ -51,7 +51,7 @@ apps/<customer|admin>/
 Une page ne contient pas d'appel réseau direct : elle passe par `services/queries.ts`. Les tests unitaires (`*.test.ts`) sont à côté du module testé dans `services/`.
 
 ## Fonctions ajoutées le 2026-12-18
-Français/anglais sur les deux applications (`packages/ui/src/i18n.tsx`, dictionnaires dans `locales/`, préférence appareil + compte), catalogue public et pied de page, profil et préférences (`/account`), **carte de suivi** (`packages/ui/src/map.tsx`, tuiles OpenStreetMap), partage de position du livreur (`/courier`), **chiffre d'affaires mensuel** (`/reports`), menus par rôle. Rapports de recette : `docs/evidence/experience-20261217/`.
+Français/anglais sur les deux applications (`packages/ui/src/i18n.tsx`, dictionnaires dans `locales/`, préférence appareil + compte), catalogue public et pied de page, profil et préférences (`/account`), **carte de suivi** (`packages/ui/src/map.tsx`, tuiles OpenStreetMap), partage de position du livreur (`/courier`), **chiffre d'affaires mensuel** (`/reports`), menus par rôle.
 
 ## Règles
 Jetons en mémoire seulement (jamais en stockage navigateur) ; jamais de secret dans une variable `EXPO_PUBLIC_*` ; un écran sans traitement derrière affiche « Indisponible », jamais de chiffres inventés ; états des composants exposés en `aria-*`.

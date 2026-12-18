@@ -4,7 +4,7 @@
 
 Service FastAPI (port `8007`, schéma PostgreSQL `assistant`). Azure Foundry en principe, **Llama local (Ollama) en secours**. Il agit **avec les droits de l'utilisateur** : le jeton Keycloak reçu est rejoué vers la passerelle ; il n'a aucun compte technique.
 
-> **Azure/Foundry n'a jamais été exécuté** (aucun accès fourni) : état `NOT_CONFIGURED` tant que `FOUNDRY_*` est vide. Voir `docs/innovations/A6-assistant-interne/`.
+> **Azure/Foundry n'a jamais été exécuté** (aucun accès fourni) : état `NOT_CONFIGURED` tant que `FOUNDRY_*` est vide.
 
 | Chemin | Rôle |
 |---|---|
@@ -56,7 +56,7 @@ Les assistants lisent des **données personnelles** et métier : un modèle **lo
 
 **Éditions du corpus** (`corpus/`, `corpus/en/`). Le français fait foi ; `corpus/en/` en est la traduction anglaise, mêmes identifiants, versions, sections, nombres et droits (test `tests/unit/test_answer_content.py`). Une traduction ne peut ni élargir les droits ni survivre à la suppression de l'original. Après toute modification d'un document français, mettre à jour sa traduction.
 
-**Réponses documentaires composées par le code.** Question de procédure (assistant du personnel, français ou anglais) : recherche dans les documents que le rôle peut lire ; si un passage est assez proche (score sémantique d'au moins 0,58, ou, sans modèle d'embedding, 60 % des mots porteurs présents) et que le titre ne traite pas le cas contraire (« non conforme » pour une question sur « conforme »), le document de référence est présenté avec son titre et sa source ; sinon la réponse dit qu'aucune procédure n'a été trouvée. **La similarité ne prouve pas que le document répond** : voir la calibration et ses limites dans `docs/evidence/recette-interfaces-et-assistants/bilan-technique.md`. Demande mixte (« procédure et ouvre les alertes ») : la navigation passe par les règles et les droits, la procédure est ajoutée. « Comment fonctionne ReLoop ? » (assistant client) : sections du guide public et mention du paiement simulé, avec leurs sources. Aucun modèle ne rédige ces passages.
+**Réponses documentaires composées par le code.** Question de procédure (assistant du personnel, français ou anglais) : recherche dans les documents que le rôle peut lire ; si un passage est assez proche (score sémantique d'au moins 0,58, ou, sans modèle d'embedding, 60 % des mots porteurs présents) et que le titre ne traite pas le cas contraire (« non conforme » pour une question sur « conforme »), le document de référence est présenté avec son titre et sa source ; sinon la réponse dit qu'aucune procédure n'a été trouvée. **La similarité ne prouve pas que le document répond**. Demande mixte (« procédure et ouvre les alertes ») : la navigation passe par les règles et les droits, la procédure est ajoutée. « Comment fonctionne ReLoop ? » (assistant client) : sections du guide public et mention du paiement simulé, avec leurs sources. Aucun modèle ne rédige ces passages.
 
 **Modèle de rédaction.** `reloop-rag` = `Qwen2.5-1.5B-Instruct` adapté par LoRA (`ml/`, ADR-027), poids hors dépôt. Il ne rédige plus les questions de procédure pure ; il reste utilisé pour les autres réponses documentaires en français, et son « je ne trouve pas » est remplacé par le document quand la recherche l'a trouvé.
 

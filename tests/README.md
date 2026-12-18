@@ -14,7 +14,7 @@ Tous les niveaux se lancent avec **`python scripts/run_tests.py --level <niveau>
 
 Sélection fine : `pytest tests -m "integration and repairs"`, `-m "not data"`, etc. Les tests e2e se lancent par `npm run test -w @reloop/e2e` (`-g` pour filtrer).
 Règles : les mocks ne prouvent pas la fiabilité transactionnelle (réservation concurrente testée sur PostgreSQL réel) ; les données de test sont isolées (`RL-TST-*`) et purgées ;
-une fonctionnalité n'est « vérifiée » que si une commande l'exerce et que la preuve est dans `docs/evidence/`.
+une fonctionnalité n'est « vérifiée » que si une commande l'exerce et que la preuve est une sortie de test.
 
 ## Vue d'ensemble
 La pyramide va du plus rapide au plus réaliste : **statique** (secrets, en-têtes, types), **unitaires** (fonctions pures de chaque service, JavaScript), **contrats** (OpenAPI, GraphQL, passerelle, événements), **intégration** sur la **vraie pile** (Keycloak, PostgreSQL, services réels), **données** (Kafka, Spark, Delta, observabilité, pannes), **navigateur** (Playwright : parcours réels client et back-office), **réplicas** (plusieurs instances, scénario Black Friday). Un **verrou d'exécution** et des identités de test (`RL-TST-<exécution>`) empêchent deux suites de se gêner et de polluer les données de démonstration. Les suites récentes : réparateurs partenaires (intégration et navigateur), restauration d'un produit, communications entre services, suivi de livraison par phases.

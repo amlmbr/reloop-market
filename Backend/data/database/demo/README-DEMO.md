@@ -53,7 +53,7 @@ db.catalog.find({ category: "pump", status: "active" }, { sku: 1, name: 1, price
 ```
 
 ## Ce que ces images ne contiennent pas
-Keycloak (comptes et rôles), les services applicatifs, Kafka, Spark, MinIO, les interfaces : pour le système complet, voir `docs/runbooks/quickstart.md` du dépôt.
+Keycloak (comptes et rôles), les services applicatifs, Kafka, Spark, MinIO, les interfaces : pour le système complet, voir le README à la racine du dépôt.
 
 ## Reconstruire les images
 `python scripts/build_demo_images.py` (depuis le dépôt) : base jetable → migrations → jeu de données synthétique → images → vérification des comptes → export. Vos bases locales et votre `.env` ne sont jamais utilisés.

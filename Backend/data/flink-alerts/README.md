@@ -16,7 +16,7 @@
 `src/main/java/com/reloop/flink/` : `StockAlertJob` (assemblage), `LowStockFunction` (état par clé, dédoublonnage 24 h), `LowStockRule` (la règle), `SnapshotRepository` et `BaselineProvider` (niveau de départ), `StockEventParser`. `start-job.sh` : démarrage du JobManager.
 
 ## Démarrage et reprise
-`start-job.sh` **reprend depuis le dernier point de contrôle complet** s'il en existe un (journal `REPRISE depuis …`), sinon démarre **à froid** depuis l'instantané (`DEMARRAGE A FROID`). Sans cela, un JobManager redémarré rejouait l'historique et créait des incidents et notifications en double (mesuré). `FLINK_RESTORE=false` force le démarrage à froid : à faire **en mode shadow** (procédure : `docs/runbooks/flink-alertes.md`). Docker ne relance pas un conteneur tué à la main : redémarrer le JobManager soi-même.
+`start-job.sh` **reprend depuis le dernier point de contrôle complet** s'il en existe un (journal `REPRISE depuis …`), sinon démarre **à froid** depuis l'instantané (`DEMARRAGE A FROID`). Sans cela, un JobManager redémarré rejouait l'historique et créait des incidents et notifications en double (mesuré). `FLINK_RESTORE=false` force le démarrage à froid : à faire **en mode shadow**. Docker ne relance pas un conteneur tué à la main : redémarrer le JobManager soi-même.
 
 ## Lancer et tester
 ```bash
@@ -27,4 +27,4 @@ python scripts/maven_test.py flink-alerts                                       
 ```
 
 ## Voir aussi
-ADR-034 (Lambda, propriété des règles), ADR-037 (supervision), `docs/runbooks/flink-alertes.md`.
+ADR-034 (Lambda, propriété des règles), ADR-037 (supervision).

@@ -33,4 +33,4 @@ Les poids du modèle ne sont pas versionnés (plusieurs Go) : ils restent hors d
 ## Activer dans le chatbot
 
 `ASSISTANT_EMBEDDING_MODEL` (défaut `bge-m3`) active la recherche sémantique ; `ASSISTANT_RAG_MODEL` (défaut `reloop-rag` dans Compose) fait rédiger les réponses
-documentaires par le modèle fine-tuné ; absent d'Ollama, l'extrait est affiché tel quel. Résultats et décision : `docs/adr/ADR-027-rag-et-fine-tuning.md`.
+documentaires par le modèle fine-tuné ; absent d'Ollama, l'extrait est affiché tel quel.

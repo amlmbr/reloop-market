@@ -34,7 +34,7 @@ Le stock est la source de vérité des **quantités** (jamais dupliquées ailleu
 - **gRPC** (ADR-021) : lecture de disponibilité et flux de mouvements par paquets, pour `catalog-service` et `repairs-service`.
 
 ## Sécurité
-JWT Keycloak ; les droits par rôle et par action sont dans `docs/architecture/matrice-roles-et-actions.md` (contrôlés côté serveur).
+JWT Keycloak ; les droits par rôle et par action sont contrôlés côté serveur.
 
 ## Configuration
 `SPRING_DATASOURCE_*`, `RELOOP_SECURITY_ISSUER`, `RELOOP_SECURITY_JWKS_URI`, `RELOOP_GRPC_TLS_CERT`, `RELOOP_GRPC_TLS_KEY`, `RELOOP_GRPC_TLS_CLIENT_CA`, `RELOOP_GRPC_TLS_CRL`.
@@ -47,8 +47,8 @@ python scripts/maven_test.py stock-service
 ```
 
 ## Voir aussi
-ADR-017 (réceptions), ADR-021 (gRPC), ADR-036 (saturation), `docs/runbooks/services.md`.
+ADR-017 (réceptions), ADR-021 (gRPC), ADR-036 (saturation).
 
 ## Structure du code (JPA, ADR-040)
 `com.reloop.stock` : `controller/` (REST) et `grpc/` (point d'entrée gRPC, instrumentation conservée) → `service/` (`InventoryService`, `UnitService` + `…Impl`, `StockMovementRecorder`, `ReservationSweeper`) → `repository/` (`JpaRepository` : stock, vues `stock_availability` et `warehouse_occupancy`, mouvements, réservations, exemplaires, contrôles, historique) → `entity/` ; `mapper/`, `dto/`, `security/`, `config/`.
-Écritures atomiques gardées en SQL explicite : réserver seulement si le disponible suffit, libération et consommation « une seule fois » (UPDATE conditionnel au statut), `FOR UPDATE` ordonné des lignes de stock, upsert de réception, balayeur `SKIP LOCKED`, flux gRPC par curseur. Le déclencheur SQL qui remet un exemplaire en stock à la libération de sa réservation est conservé (l'état renvoyé est relu en base). Tests d'intégration sur base jetable : `src/test/java/com/reloop/stock/persistence` (réservations concurrentes, capacité, libération unique, expiration, exemplaires). Détail : `docs/architecture/structure-java-jpa.md`.
+Écritures atomiques gardées en SQL explicite : réserver seulement si le disponible suffit, libération et consommation « une seule fois » (UPDATE conditionnel au statut), `FOR UPDATE` ordonné des lignes de stock, upsert de réception, balayeur `SKIP LOCKED`, flux gRPC par curseur. Le déclencheur SQL qui remet un exemplaire en stock à la libération de sa réservation est conservé (l'état renvoyé est relu en base). Tests d'intégration sur base jetable : `src/test/java/com/reloop/stock/persistence` (réservations concurrentes, capacité, libération unique, expiration, exemplaires).

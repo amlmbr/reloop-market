@@ -15,4 +15,4 @@ app.json    configuration Expo (schéma d'URL, couleurs web)
 ```
 
 Règles : aucun chiffre écrit à la main (tout vient de l'API ou « Indisponible ») ; jetons en mémoire ; droits d'AFFICHAGE seulement
-(le serveur revérifie). Les composants partagés sont dans `../packages/` (dossier `Frontend/packages/`). Lancement et tests : `docs/runbooks/frontend.md`.
+(le serveur revérifie). Les composants partagés sont dans `../packages/` (dossier `Frontend/packages/`).

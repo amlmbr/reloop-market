@@ -13,7 +13,7 @@
 | `build_demo_images.py` | construit les images Docker de démonstration (PostgreSQL + MongoDB remplis) |
 | `load_local_databases.py` | crée une nouvelle base `reloop_market` dans VOS bases locales |
 | `backup_restore_check.py`, `explain_demo.py` | sauvegarde + restauration isolée ; plans EXPLAIN avant/après index |
-| `gen_data_dictionary.py` | régénère `docs/architecture/data-dictionary.md` |
+| `gen_data_dictionary.py` | régénère le dictionnaire de données |
 | `keycloak_reimport.py`, `reset_data_platform.py`, `reset_dev.py` | opérations de développement (destructives : confirmation obligatoire) |
 
 ## Vue d'ensemble

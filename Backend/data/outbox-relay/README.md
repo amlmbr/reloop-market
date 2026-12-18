@@ -17,6 +17,4 @@
 - Reprise automatique après arrêt brutal de Kafka ou du relais (testée).
 
 ## Configuration
-`KAFKA_BOOTSTRAP`, `PG_HOST`, mots de passe des rôles de service (variables `PG_*_SVC_PASSWORD`, depuis `.env`).
-
-Voir ADR-006, ADR-007, `docs/architecture/data-platform.md`.
+`KAFKA_BOOTSTRAP`, `PG_HOST`, mots de passe des rôles de service (variables `PG_*_SVC_PASSWORD`, depuis `.env`). Voir ADR-006, ADR-007.

@@ -62,7 +62,7 @@ Ticket de livraison, affectation d'un livreur, **position simulée ou réelle** 
 | Livraisons | `/v1/deliveries`, `/v1/deliveries/{id}` et les actions `assign`, `reassign`, `unassign`, `ready`, `pickup`, `start`, `confirm`, `incident`, `return`, `return/receive`, `suggestion` |
 | Livreurs | `/v1/couriers`, `/v1/couriers/me` |
 
-Contrat complet : `Backend/contracts/openapi/reloop-api.v1.yaml`. Les droits par rôle et par action : `docs/architecture/matrice-roles-et-actions.md`.
+Contrat complet : `Backend/contracts/openapi/reloop-api.v1.yaml`. Les droits par rôle et par action sont contrôlés côté serveur.
 
 ## Sécurité
 Jeton JWT Keycloak validé par `reloop-common` (signature, émetteur, expiration). Le client ne voit que ses commandes ; l'administration et la logistique voient tout ; le livreur ne voit que ses livraisons. Un bouton masqué dans l'interface ne remplace jamais ce contrôle.
@@ -85,8 +85,8 @@ python scripts/maven_test.py orders-service                        # tests Java,
 - Migrations : `V7` (préférences), `V8` (e-mails et positions), `V9` (copie vers une boîte réelle).
 
 ## Voir aussi
-ADR-006 (saga, idempotence, outbox), ADR-028 et ADR-031 (livraison), ADR-026 (remises), `docs/runbooks/services.md`.
+ADR-006 (saga, idempotence, outbox), ADR-028 et ADR-031 (livraison), ADR-026 (remises).
 
 ## Structure du code (JPA, ADR-040)
 `com.reloop.orders` : `controller/` (5 contrôleurs minces) → `service/` (interfaces `OrderService`, `OrderSagaService`, `DeliveryService`, `CustomerService`, `OfferService`, `CartService`, `PricingService` + `…Impl`) → `repository/` (12 `JpaRepository`) → `entity/` (11 `@Entity`) ; `client/` (stock, paiement, catalogue : jeton de service, délais, corrélation, résilience) ; `mapper/`, `dto/` (33 `record`), `security/`, `exception/`.
-Les écritures atomiques restent du SQL explicite dans les dépôts : saga en compare-and-set sur la version (échéances sur l'horloge de la base), transitions de livraison gardées par l'état attendu, évènements `ON CONFLICT DO NOTHING`, ticket par `INSERT … SELECT`, publication d'offres sous verrou de table. Transactions : programmatiques autour de la saga (aucune transaction ouverte pendant un appel HTTP), `@Transactional` ailleurs. Tests d'intégration sur base jetable : `Backend/services/orders-service/src/test/java/com/reloop/orders/persistence`. Détail : `docs/architecture/structure-java-jpa.md`.
+Les écritures atomiques restent du SQL explicite dans les dépôts : saga en compare-and-set sur la version (échéances sur l'horloge de la base), transitions de livraison gardées par l'état attendu, évènements `ON CONFLICT DO NOTHING`, ticket par `INSERT … SELECT`, publication d'offres sous verrou de table. Transactions : programmatiques autour de la saga (aucune transaction ouverte pendant un appel HTTP), `@Transactional` ailleurs. Tests d'intégration sur base jetable : `Backend/services/orders-service/src/test/java/com/reloop/orders/persistence`.

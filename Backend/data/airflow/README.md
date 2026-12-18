@@ -50,7 +50,6 @@ cd Backend/data/airflow && ../../../.venv/Scripts/python -m pytest tests -q     
 - **Demandes de relance** : bail de 3 minutes ; `reconcile` remet en attente une demande abandonnée avant le déclenchement, ou la rattache au DagRun déjà créé (`request__<id>`).
 - **Publication** : état par cible (`weekly_report_publications`), écritures Delta par `MERGE` (clés stables) ; une relance `UNCHANGED` répare une cible oubliée.
 - **E-mails** : `SENDING` avant l'envoi, `Message-ID` stable, renvoi signalé `[doublon possible]` après une issue inconnue. Mailpit reste la capture.
-- Définition du rapport et rapprochement avec l'assistant : `docs/architecture/flux-et-rapports.md`.
 
 ## Voir aussi
-ADR-029 (orchestration), ADR-035 (rapport hebdomadaire), `docs/runbooks/rapport-hebdomadaire.md`.
+ADR-029 (orchestration), ADR-035 (rapport hebdomadaire).
