@@ -18,9 +18,6 @@ backups/
 *.dump
 *.archive
 
-# configuration locale des outils de développement (jamais publiée)
-.claude/
-CLAUDE.md
 *.log
 *.key
 *.p12
