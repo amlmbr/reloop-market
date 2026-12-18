@@ -12,6 +12,18 @@
 | `pseudonym.py` | pseudonymisation du lac (ADR-015) : les données personnelles ne sont jamais écrites en clair |
 | `warmup.py` | préchauffage de Spark |
 
+## Vue d'ensemble
+```mermaid
+flowchart LR
+    K[(Kafka)] -->|raw_events| R[raw Delta]
+    R -->|process_events| V[staging events_valid]
+    R --> Q[staging quarantine]
+    V --> CU[curated events\ndédoublonné par event_id]
+    CU --> W[agrégats par fenêtre\nventes · paiements · stock · alertes]
+    W --> PG[(PostgreSQL analytics)]
+```
+**Pourquoi Spark Structured Streaming + Delta** : micro-lots de 5 s **idempotents** (`txnAppId`/`txnVersion`, `MERGE` par clé stable), **reprise exacte** depuis le point de contrôle, **time travel** pour les rapports. Les identifiants clients sont **pseudonymisés** (HMAC) dès `staging` ; un message à `event_id` identique mais au contenu différent va en **quarantaine** (`EVENT_ID_CONFLIT`), jamais en double écriture ; un **trou d'offsets** Kafka est déclaré (`ingest_gaps`) au lieu d'être sauté en silence.
+
 ## Garanties
 Lecture Kafka au moins une fois + écritures idempotentes = effet exactement une fois. Les tables Delta sont compactées (`OPTIMIZE`) pour garder la latence basse.
 

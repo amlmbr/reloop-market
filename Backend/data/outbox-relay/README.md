@@ -8,6 +8,9 @@
 | Profil | `data` ; aucun port publié ; mesure `outbox_relay_pending` (événements en attente) pour Prometheus |
 | Dépend de | PostgreSQL, Kafka |
 
+## Vue d'ensemble
+**Pourquoi** : écrire en base **et** publier dans Kafka ne peut pas être atomique. L'**outbox** règle le problème : le service écrit l'événement dans sa base (même transaction), ce relais le publie ensuite (producteur idempotent, `acks=all`) puis le marque publié. Si Kafka est arrêté, les événements attendent dans l'outbox et partent **une seule fois** au retour (alerte Grafana « Événements bloqués dans l'outbox » après 1 minute).
+
 ## Garanties
 - Chaque service est lu avec **son propre rôle d'exécution** (`orders_svc`, `inventory_svc`, `payments_svc`, `repairs_svc`), jamais un rôle plus large.
 - Un événement est marqué `published_at` seulement **après** l'accusé de réception de Kafka (`acks=all`, producteur idempotent). Si le relais s'arrête entre l'envoi et le marquage, l'événement repart : niveau **au moins une fois** ; le pipeline Spark dédoublonne par `event_id`.

@@ -16,6 +16,9 @@ python Backend/data/event-generator/generate.py --bootstrap 127.0.0.1:19092 --sc
 | `restock` | réapprovisionnement d'une référence (`--product`) : résout l'alerte |
 | `carts` | paniers de clients fictifs : abandonné, transformé en commande, vidé, récent, rouvert après commande (règle `CART_ABANDONED`, ADR-039) ; `--orders` = nombre de clients par cas |
 
+## Vue d'ensemble
+Outil de démonstration : publie des événements **synthétiques** (champ `synthetic`, exclus des rapports) pour montrer la charge (`peak`), les pannes, les doublons et événements invalides (`chaos`), le stock bas (`lowstock`) ou un flux régulier (`normal`).
+
 ## À savoir
 - Les produits **990500 à 990511** sont la plage réservée aux données de test : ils n'altèrent pas le stock réel, mais leurs événements restent dans Kafka. **Ne supprimez jamais leurs alertes à la main** : Flink (qui recalcule depuis les événements) et Spark divergeraient ; réapprovisionnez-les par événements.
 - La graine est fixe par défaut : deux exécutions avec la même graine réutilisent les mêmes `event_id` (le pipeline les dédoublonne). Utilisez une graine différente pour de nouveaux événements.

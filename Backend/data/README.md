@@ -11,3 +11,9 @@ catalog/         gen_catalog.py : catalogue de données (source, responsable, mi
 
 Zones : raw (brut) -> staging (normalisé, qualité, quarantaine) -> curated (propre, Delta) -> consumption (agrégats). Garantie : au moins une fois + écritures idempotentes = effet exactement une fois.
 Détail : `docs/architecture/data-platform.md`, runbook `docs/runbooks/data-platform.md`.
+
+## Vue d'ensemble
+![Architecture data](../../docs/assets/architecture/architecture-data.png)
+
+**Kafka transporte. Spark calcule. Flink alerte. Airflow orchestre. MinIO stocke. Delta versionne. Insights expose.** Sous-dossiers : `outbox-relay/` (publication des événements), `streaming/` (Spark : flux, batch, instantané de stock), `flink-alerts/` (stock bas), `airflow/` (rapports et contrôles), `minio/` (stockage du lac), `event-generator/` (événements synthétiques), `catalog/` (catalogue de données), `database/` (amorçage et données de démonstration).
+

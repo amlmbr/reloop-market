@@ -22,6 +22,24 @@ python -m pytest tests/integration/assistant -q                                 
 
 Configuration : variables `ASSISTANT_*` (voir `docker-compose.yml` et `.env.example`). Ollama doit tourner sur l'hôte avec `llama3.2:latest` ; le modèle n'est **jamais** téléchargé par le service.
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Python 3.12 · FastAPI · **Ollama** (Llama 3.2 local) · PostgreSQL · corpus de procédures (RAG) |
+| **Port · données** | 8007 · PostgreSQL, schéma `assistant` (conversations, tâches, brouillons, réceptions) |
+| **Protocoles** | REST ; appelle les autres services **par la passerelle avec le jeton de l'utilisateur** |
+
+### Pourquoi un modèle local
+Les assistants lisent des **données personnelles** et métier : un modèle **local** (Ollama) évite d'envoyer ces données hors de la machine, fonctionne sans abonnement et reste **démontrable hors ligne**. Un second fournisseur (Azure AI Foundry) est prévu derrière la même interface.
+
+### Méthode
+- **Outils soumis aux droits** : l'assistant n'a **aucun pouvoir propre** ; chaque outil appelle l'API avec le **jeton de l'utilisateur**, donc un refus du serveur reste un refus.
+- **Deux assistants séparés** : client (`/v1/customer-assistant`, ses commandes, livraisons, réparations, catalogue public) et interne (`/v1/assistant`, rapports, stock, plan d'achats, brouillons).
+- **Aucune action sans validation** : les actions d'interface sont des **propositions** que l'utilisateur confirme ; les brouillons d'achat exigent une approbation humaine.
+- **Historique** : `GET /v1/assistant/conversations` et `/v1/customer-assistant/conversations` (30 jours, visibles seulement par leur propriétaire) ; l'interface offre « Nouvelle conversation », « Historique » et « Nouvelle fenêtre ».
+- **Instructions versionnées** et réponse dans la langue de l'utilisateur ; corpus de procédures filtré par rôle.
+- **Mesures** : questions par public (`assistant_queries_total`), durée des réponses, appels au modèle, outils, appels vers les autres services (`assistant_downstream_calls_total`).
+
 ## Instructions des assistants (versionnées) et langue de réponse
 
 **Où elles sont.** `app/prompts/` : `blocks/regles-communes.md` (règles partagées par les deux assistants), `blocks/interne.md` (assistant du personnel), `blocks/client.md` (assistant du client), `manifest.json` (version + empreinte de chaque bloc), `CHANGELOG.md`. Aucune règle n'est recopiée dans deux fichiers : un test (`tests/unit/test_language_and_prompts.py`) échoue si un bloc change sans nouvelle version ou si une règle commune est dupliquée dans un profil. Après une modification : `python -m app.prompts <nouvelle version>` puis une ligne dans `CHANGELOG.md`.

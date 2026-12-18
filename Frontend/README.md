@@ -2,6 +2,18 @@
 
 Deux applications **Expo / React Native** (iOS, Android et web par react-native-web, **un seul code**, aucun HTML ni CSS écrit à la main) et des paquets partagés. Seules exceptions : la connexion web (`packages/auth/src/oidc.web.ts`, redirection du navigateur) et quelques API du navigateur gardées par `Platform.OS === 'web'` (focus clavier, téléchargement d'un fichier).
 
+## Vue d'ensemble
+![Boutique](../docs/assets/interfaces/boutique-05-mon-espace.jpg)
+
+**Pourquoi Expo / React Native Web** : **un seul code** pour le navigateur, Android et iOS, des composants et un design (ivoire/jade, thèmes clair et sombre) **partagés** entre la boutique et le back-office, et une adaptation du téléphone (390 px) au grand écran (1440 px). **TanStack Query** gère les lectures (rafraîchissement, cache, états de chargement et d'erreur) ; les types TypeScript sont **générés depuis l'OpenAPI** : l'écran ne peut pas diverger du contrat.
+
+| Application | Port | Pages principales |
+|---|---|---|
+| **Boutique** (`apps/customer`) | 8081 | accueil, catalogue public FR/EN, fiche produit (+ « Faire réparer »), panier, commande, **Mes commandes** (annulation avant prise en charge), **Mon espace** (livraison en direct), **suivi de commande sur carte**, **Mes réparations** (secteur, équipement, réparateur partenaire), profil, assistant (historique, nouvelle fenêtre) |
+| **Back-office** (`apps/admin`) | 8082 | vue d'ensemble, commandes, catalogue (archivage / restauration), logistique, **livraisons en direct**, observabilité, alertes, **réparations**, **réparateurs**, approvisionnements, réceptions, rapports, assistant, espace livreur |
+
+Les menus sont **par rôle** ; un accès direct à une page interdite affiche un refus (et chaque appel est de toute façon revérifié par le serveur). Le logo ReLoop est l'icône d'onglet des deux applications.
+
 ## Contenu
 | Dossier | Rôle |
 |---|---|

@@ -9,6 +9,21 @@
 | Données | PostgreSQL, schéma `analytics`, migrations Alembic `alembic/sql/V1` à `V8` (SQL repris tel quel de la forme Flyway) |
 | Dépend de | PostgreSQL, Keycloak ; Mailpit (e-mails captés) ; Spark/Flink écrivent dans ses tables |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Python 3.12 · FastAPI · psycopg · **Alembic** (migrations SQL versionnées) · worker de notifications (même image) |
+| **Port · données** | 8005 · PostgreSQL, schéma `analytics` (alimenté par Spark, Flink et Airflow) |
+| **Protocoles** | REST (lecture des indicateurs, alertes, rapports) ; ne publie rien dans Kafka |
+
+### Pourquoi ce choix
+Le back-office a besoin de **vues déjà calculées** (commandes par minute, ventes, alertes) sans interroger les services transactionnels : `insights-service` expose le schéma `analytics` en **lecture** et porte le **centre d'alertes**. Les migrations sont des fichiers SQL versionnés (Alembic) rejouables sur une base neuve ou existante.
+
+### Méthode
+- **Alertes métier** (stock bas, saturation d'entrepôt, pic de commandes, paiements refusés, panier abandonné) : un **moteur propriétaire** par règle (Spark ou Flink), incidents avec cycle de vie (ouvert, répété, résolu), traitement par l'équipe (acquitter, affecter, commenter, différer), abonnements et e-mails par un **worker** idempotent.
+- **Rapports du chiffre d'affaires** : hebdomadaire (révisions numérotées, comparaison, qualité des données, exports PDF / XLSX / CSV, relance d'une semaine terminée) et **mensuel** (somme des jours des rapports hebdomadaires courants, couverture indiquée).
+- **Fiabilité** : demande de relance avec **bail** et reprise, état de publication par cible, e-mail à issue incertaine marqué (`UNCERTAIN`), aucun doublon de publication.
+
 ## Ce qu'il fait
 - **Tableaux de bord** : `/v1/dashboard/summary`, `/sales-series`, `/pipeline`.
 - **Alertes** (ADR-033) : `/v1/alerts`, `/v1/alert-incidents` (accuser réception, affecter, commenter, différer, écarter avec motif) ; la **condition** de l'alerte (décidée par le moteur) reste distincte de son **traitement** (décidé par l'équipe). Types : stock bas, saturation d'entrepôt, échecs de paiement, pic de commandes.

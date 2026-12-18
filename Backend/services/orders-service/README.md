@@ -10,6 +10,44 @@
 | Dépend de | `stock-service` (réservations), `payment-service` (paiement), `catalog-service` (références) ; Keycloak (jetons) |
 | Publie | `order.created` et `order.cancelled` dans sa table `outbox_events` ; le relais (`Backend/data/outbox-relay`) les envoie à Kafka (les changements de livraison ne sont **pas** publiés sur Kafka) |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Java 21 · Spring Boot 4 · Spring Security (JWT) · JPA/Hibernate · Flyway · Resilience4j · Micrometer |
+| **Port · données** | 8001 · PostgreSQL, schéma `orders` (rôles `orders_owner` pour les migrations, `orders_svc` à l'exécution) |
+| **Protocoles** | REST (OpenAPI) en entrée ; GraphQL vers le catalogue (prix et vendabilité), REST vers stock et paiement ; événements via outbox → Kafka |
+| **Rôles autorisés** | `customer` (ses commandes), `admin`, `sales`, `logistics`, `analyst`, `courier` (ses missions) selon la route |
+
+### Pourquoi Java et Spring Boot ici
+Les commandes sont le **cœur transactionnel** : une commande ne doit jamais être perdue, dupliquée ni payée deux fois. Java offre des **transactions ACID** (JPA), des **migrations versionnées** (Flyway), un typage fort et des bibliothèques éprouvées pour la **résilience** (Resilience4j) et la **sécurité** (Spring Security). Le service est découpé en couches identiques partout (`controller` → `service` → `repository`, `client` pour les appels sortants).
+
+### Méthode : une saga d'orchestration
+Le service **orchestre** la saga (un seul endroit pour lire le déroulé, compensations explicites). Il n'écrit jamais le prix : il le **relit toujours au catalogue**.
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> STOCK_RESERVED: stock réservé (REST, atomique)
+    PENDING --> CANCELLED: stock insuffisant
+    STOCK_RESERVED --> PAYMENT_PENDING: paiement demandé
+    PAYMENT_PENDING --> PAID: paiement accepté
+    PAYMENT_PENDING --> PAYMENT_PENDING: résultat inconnu → réconciliation (relecture du paiement)
+    PAYMENT_PENDING --> COMPENSATION_PENDING: paiement refusé
+    COMPENSATION_PENDING --> PAYMENT_FAILED: stock libéré
+    PAID --> PREPARING
+    PREPARING --> SHIPPED: colis pris par le livreur
+    SHIPPED --> DELIVERED
+    PAID --> CANCELLING: annulation du client (avant la prise en charge)
+    PREPARING --> CANCELLING
+    CANCELLING --> CANCELLED: remboursement + stock remis
+```
+- **Idempotence** : `Idempotency-Key` sur `POST /v1/orders` ; une même clé renvoie la même commande.
+- **Outbox** : les événements (`order.created`, …) sont écrits dans la **même transaction** puis publiés par `outbox-relay`.
+- **Appels sortants résilients** : délais bornés, *bulkhead*, **disjoncteur**, reprise sûre. Une **écriture à clé d'idempotence** (paiement, remboursement) est **rejouée une seule fois** quand la connexion est coupée avant toute réponse ; **jamais** après un délai dépassé (le service a pu agir : on consulte, on ne rejoue pas). Mesures : `reloop_downstream_calls_total`, `reloop_downstream_call_seconds`, `reloop_downstream_circuit_state`.
+- **Réconciliation** : une commande « paiement en cours de vérification » est relue toutes les 3 s jusqu'à son issue ; le stock reste réservé 30 minutes.
+
+### Livraison, suivi et annulation
+Ticket de livraison, affectation d'un livreur, **position simulée ou réelle** (`PUT /v1/deliveries/{id}/position`), **suivi côté client** (`GET /v1/orders/{id}/tracking` : destination au centre de la ville, position, état), e-mails « commande confirmée » et « colis pris en charge » (boîte de capture Mailpit). **Annulation avec remboursement tant que le livreur n'a pas pris le colis** (le serveur revérifie : 409 sinon) ; bouton dans « Mes commandes ».
+
 ## Ce qu'il fait
 - **Commandes** : `POST /v1/orders` (avec `Idempotency-Key`), consultation, devis (`/v1/orders/quote`, remises « souvent acheté avec »), transitions autorisées, annulation, contrôle et session de paiement.
 - **Activité du panier** (ADR-039) : `POST /v1/carts/activity` (rôle `customer`, `Idempotency-Key`) : le front-office signale l'état du panier (références et quantités, aucun prix ; liste vide = vidé) ; le client est celui du jeton ; l'événement `cart.updated` part par l'outbox et alimente l'alerte « panier abandonné ».

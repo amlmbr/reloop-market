@@ -9,6 +9,22 @@
 | Données | MongoDB (références, versions) ; quantités : `stock-service` en gRPC (TLS mutuel) |
 | Dépend de | MongoDB, `stock-service`, Keycloak (jetons) |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Python 3.12 · FastAPI · **Strawberry GraphQL** · MongoDB (Motor) · MinIO (photos) |
+| **Port · données** | 8004 · MongoDB `reloop_catalog` (références) ; MinIO bucket `product-images` |
+| **Protocoles** | **GraphQL** (lecture et gestion) · REST pour le catalogue **public** sans connexion, les photos et les référentiels · **gRPC client** vers le stock (disponibilités) |
+
+### Pourquoi GraphQL et MongoDB
+Une pompe, un calculateur avionique et un moteur n'ont **pas les mêmes attributs** : MongoDB stocke des **documents à schéma variable**, validés par catégorie. GraphQL permet à chaque écran de demander **exactement** les champs voulus (carte produit, fiche, tableau d'administration) et de charger **en une requête** la disponibilité (via un *DataLoader* qui regroupe les appels gRPC vers le stock), les compatibilités et les photos.
+
+### Méthode
+- **Le catalogue ne stocke jamais les quantités** : il les lit chez `stock-service`.
+- **Cycle de vie** : brouillon → publié ; **archivage** (`archiveProduct`, l'historique de commandes est conservé) et **restauration** (`restoreProduct`, le produit redevient actif, donc visible s'il est publié ; rôles `admin` et `catalog_manager`).
+- **Référentiels paramétrables** (secteurs, catégories, natures) : automobile, aéronautique, industrie, **ferroviaire, maritime**, agriculture, construction, électroménager… ajoutés sans redéploiement.
+- **Versions optimistes** : une modification sur une version obsolète est refusée (conflit) au lieu d'écraser les changements d'un collègue.
+
 ## Ce qu'il fait
 - **Lecture** (tout utilisateur connecté : administration, gestionnaire de catalogue, analyse, logistique, ventes, client, compte de service) : liste filtrée et paginée (`products`), fiche (`product`), lecture par identifiants (`productsByIds`), avec disponibilité.
 - **Gestion** (rôles `catalog_manager` et `admin` seulement) : `createProduct`, `updateProduct` (**version optimiste** : une modification sur une fiche périmée est refusée ; le statut de la fiche est un champ de la modification), `archiveProduct`, `deleteDraftProduct` (seul un brouillon se supprime ; un produit publié ne peut qu'être archivé, l'historique des commandes est préservé).

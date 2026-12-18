@@ -10,6 +10,22 @@
 | Dépend de | Keycloak (jetons) ; appelé par `orders-service` |
 | Publie | `payment.succeeded`, `payment.declined`, `payment.refunded` (table `outbox_events`, relais vers Kafka) |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Java 21 · Spring Boot 4 · JPA/Hibernate · Flyway |
+| **Port · données** | 8003 · PostgreSQL, schéma `payments` |
+| **Protocoles** | REST ; événements par outbox ; Stripe Checkout en **mode test** (option) |
+
+### Pourquoi ce choix
+Le paiement est l'étape où une **erreur coûte le plus** : on veut des transactions ACID, une **idempotence stricte** et une machine d'états claire. Le service expose le même contrat avec deux fournisseurs : **simulé** (par défaut, la démonstration ne manipule aucune carte) ou **Stripe en mode test** (page hébergée : ReLoop ne voit jamais de données de carte).
+
+### Méthode
+- **Idempotence** : une même `Idempotency-Key` ne crée jamais un second paiement ni un second remboursement.
+- **États** : `PENDING` → `SUCCEEDED` ou `DECLINED` ; un résultat inconnu est lu plus tard par `orders-service` (réconciliation).
+- **Remboursement** avec clé déterministe, rejouable sans doublon.
+- **Webhooks Stripe** : route publique **sans jeton**, authentifiée par **signature** (HMAC, tolérance 5 min).
+
 ## Ce qu'il fait
 - **Paiement simulé** (par défaut) : accepté, ou refusé au-dessus d'un seuil réglable (`RELOOP_PAYMENTS_DECLINE_ABOVE_CENTS`) pour démontrer les échecs.
 - **Stripe, mode test** (ADR-030) : `POST /v1/payments/{id}/checkout-session` crée une page de paiement hébergée ; le retour passe par le webhook `POST /v1/payments/webhooks/stripe` dont la **signature est vérifiée**. Le vrai Stripe n'a pas été vérifié (clés `sk_test_` et `whsec_` à fournir dans `.env`) ; un faux Stripe de test existe (`scripts/stripe_stub.py`).

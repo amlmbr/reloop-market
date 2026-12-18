@@ -27,3 +27,7 @@ Tout, y compris intégration et navigateur (pile démarrée) :
 
 **Limites.** Un hook local se contourne (`git commit --no-verify`). `.github/workflows/ci.yml` rejoue ces contrôles côté serveur, mais
 il ne tourne que si le dépôt est publié sur GitHub : il n'existe aujourd'hui aucun dépôt distant.
+
+## Vue d'ensemble
+Un **hook git** exécute à chaque commit : détection de secrets, en-têtes de code, types TypeScript, tests unitaires de tous les services, tests de contrat, et — si des fichiers Java ou `.proto` changent — **JUnit dans Docker (Java 21)**. Un commit n'est accepté que si tout est vert.
+

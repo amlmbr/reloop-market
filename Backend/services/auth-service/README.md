@@ -8,6 +8,16 @@ session, renvoie l'identité et les rôles d'un jeton.
 **Ce qu'il ne fait pas** : il ne reçoit aucun mot de passe, ne signe aucun jeton, ne stocke rien et n'accorde aucun droit. Keycloak garde les
 comptes ; chaque service métier revalide le jeton et décide. Les applications web et mobile parlent toujours directement à Keycloak.
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Python 3.12 · FastAPI |
+| **Port** | 8008 (publié par la passerelle sous `/v1/auth/`) |
+| **Protocoles** | REST vers Keycloak (OIDC) |
+
+### Pourquoi une façade
+Les applications ne parlent pas directement à Keycloak : `auth-service` expose **cinq routes** (`config`, `authorize`, `token`, `refresh`, `logout`) pour le flux **Authorization Code + PKCE**. **Aucun service de ReLoop ne reçoit ni ne stocke de mot de passe** : la saisie se fait sur la page Keycloak. Le service reste sans état et ne connaît pas les droits métier.
+
 ## 1. Routes
 
 | Méthode et chemin | Jeton | Rôle de la route |
@@ -188,7 +198,7 @@ coller dans Postman (valable 15 min, à ne pas partager) :
 .venv\Scripts\python.exe -m pytest tests\integration\services\test_auth_service.py -q
 ```
 
-## Limites
+## Particularités de fonctionnement
 
 Keycloak tourne en mode développement (HTTP) : ce n'est pas une configuration de production. La révocation immédiate d'un access token déjà
 émis n'est pas implémentée. Voir aussi `docs/runbooks/keycloak.md`.

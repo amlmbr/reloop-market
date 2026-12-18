@@ -14,6 +14,16 @@ Entrée publique unique des API (`http://localhost:18081`). Documentation compl�
 | `snippets/` | `auth-gate.conf` (auth_request), `cors-preflight.conf`, `response-headers.conf` |
 | `docker-entrypoint.d/30-reloop-gateway.sh` | génère la table des origines CORS (validées) et la configuration OpenTelemetry |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | NGINX 1.28 Open Source + module OpenTelemetry · `gateway-auth-service` |
+| **Port** | 18081 (entrée publique unique des API) |
+| **Rôle** | routage vers les services, **limitation d'appels** (par utilisateur et par adresse IP), CORS, vérification du jeton avant toute transmission |
+
+### Pourquoi NGINX
+Une passerelle **légère, rapide et sans état** suffit : la décision d'accès est déléguée à `gateway-auth-service` (`auth_request`), la table de routage tient dans `routes.conf` (vérifiée par un test contre l'OpenAPI : toute route du contrat doit être routée vers le bon service). Les routes de la plateforme : `/v1/orders`, `/v1/catalog`, `/v1/repairs`, **`/v1/repairers`**, `/v1/assistant`, `/v1/reports`, `/v1/alerts`, etc.
+
 ## Réglages (variables d'environnement du service `api-gateway`)
 | Variable | Défaut | Effet |
 |---|---|---|

@@ -11,3 +11,7 @@ Backend/observability/
 ```
 
 Le fichier `docker-compose.yml` (à la racine) assemble tout : profils `core` (métier), `data` (temps réel), `observability`, `batch`.
+
+## Vue d'ensemble
+Identité (**Keycloak** : realm `reloop`, rôles, clients, thème, localisation FR/EN), certificats gRPC (TLS mutuel entre services), répartiteur de réplicas et déploiement Kubernetes.
+

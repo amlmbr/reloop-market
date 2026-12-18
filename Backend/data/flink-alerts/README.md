@@ -9,6 +9,9 @@
 | Entrée | topic Kafka `reloop.inventory.events` ; niveau de départ : instantané batch (`stock_snapshot*`) |
 | Sortie | procédure SQL `write_alert_p`, qui **route** vers `alerts` (propriétaire) ou `alerts_shadow` |
 
+## Vue d'ensemble
+**Pourquoi Flink à côté de Spark** : l'alerte de stock bas est un calcul **à état** (niveau courant de chaque référence et entrepôt) avec point de reprise : Flink y est naturel. Un seul moteur est **propriétaire** de chaque alerte (Flink ou Spark) ; l'autre tourne en *shadow* et un garde-fou compare les deux avant toute bascule.
+
 ## Fichiers
 `src/main/java/com/reloop/flink/` : `StockAlertJob` (assemblage), `LowStockFunction` (état par clé, dédoublonnage 24 h), `LowStockRule` (la règle), `SnapshotRepository` et `BaselineProvider` (niveau de départ), `StockEventParser`. `start-job.sh` : démarrage du JobManager.
 

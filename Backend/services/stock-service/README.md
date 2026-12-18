@@ -10,6 +10,21 @@
 | Dépend de | Keycloak (jetons) ; appelé par `orders-service`, `repairs-service`, `catalog-service` (gRPC) |
 | Publie | `stock.movement` (outbox, puis Kafka) |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Java 21 · Spring Boot 4 · JPA/Hibernate · Flyway · **gRPC** (serveur, TLS mutuel) |
+| **Ports · données** | 8002 (REST) · 9090 (gRPC) · PostgreSQL, schéma `inventory` |
+| **Protocoles** | REST (entrepôts, stock, réservations, exemplaires) ; **gRPC** pour les lectures groupées et le flux de mouvements |
+
+### Pourquoi ce choix
+Le stock est la source de vérité des **quantités** (jamais dupliquées ailleurs). Il faut garantir **zéro survente** sous charge : les réservations sont des **mises à jour conditionnelles en base** (pas de verrou en mémoire), donc valables avec plusieurs instances. Java/JPA donne les transactions et le contrôle de concurrence ; **gRPC** sert les consommateurs internes (catalogue, réparations) qui lisent **jusqu'à 100 produits en un appel** et un **flux** de mouvements sans pagination, avec un contrat typé et un **TLS mutuel** entre services.
+
+### Méthode
+- **Réservation → confirmation → consommation** (ou libération en cas de refus ou d'annulation), avec clé d'idempotence.
+- **Exemplaires traçables** : réception, contrôle qualité (grade A, B, C), certification, réservation, installation : un exemplaire n'est vendable qu'après un contrôle réussi.
+- **Événements** (`stock.movement`, …) par outbox → Kafka : alimentent Spark et l'alerte de stock bas (Flink).
+
 ## Ce qu'il fait
 - **Stock** : consultation, ajout, correction ; chaque changement crée un **mouvement** daté (réception, sortie, réservation).
 - **Réservations** : réserver, confirmer, consommer, libérer (`/v1/inventory/reservations/...`) ; disponibilité (`/v1/availability`).

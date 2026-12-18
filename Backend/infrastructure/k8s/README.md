@@ -16,6 +16,9 @@ Les noms sont ceux de Compose : **aucun code de service ne change**. Seule la pa
 Les deux clients gRPC en Python reçoivent `GRPC_DNS_RESOLVER=native` : mesuré ici, le résolveur propre à gRPC met 3 s à résoudre `stock-service`
 (8 ms avec celui du système), plus que l'échéance de l'appel.
 
+## Vue d'ensemble
+**Pourquoi Kubernetes** : il tient le **registre de services** (chaque `Service` porte le même nom que sous Compose, donc aucun changement de code), relance les pods en échec, répartit le trafic et peut **multiplier les pods**. Le cluster `kind` local a 1 nœud de contrôle et 2 nœuds de travail ; chaque service applicatif y tourne en **2 réplicas**. **Le « scale out » est une responsabilité de Kubernetes** : à la main (`kubectl scale`) ou par un **HorizontalPodAutoscaler** (`hpa.yaml` : de 2 à 10 pods selon le processeur, prévu pour commandes, stock, paiement, catalogue et passerelle).
+
 ## Utiliser
 
 Prérequis : Docker Desktop, `kind`, `.env` et l'environnement `.venv`. Compose sert seulement à **construire** les images ; il peut rester arrêté.
@@ -55,7 +58,7 @@ données puis les services. Prévoir plusieurs minutes et plusieurs gigaoctets (
 - **Pas dedans** : l'observabilité (Prometheus, Grafana, Tempo) et les applications web. Le traitement batch Spark de réconciliation n'est pas
   planifié dans le cluster.
 
-## Limites
+## Particularités de fonctionnement
 
 - Cluster **local** : trois nœuds qui sont trois conteneurs d'une même machine. Démonstration, pas une production ; aucun hébergement distant
   (aucun compte cloud, publication interdite).

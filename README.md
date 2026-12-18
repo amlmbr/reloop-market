@@ -1,73 +1,260 @@
-# ReLoop Market : plateforme de réemploi de pièces pour équipements embarqués et professionnels
+<p align="center">
+  <img src="docs/assets/banniere-reloop-market.jpg" alt="ReLoop Market : le réemploi industriel, connecté. Marketplace, réparation, data et IA. EFREI Paris Panthéon-Assas Université" width="100%"/>
+</p>
 
-**ReLoop Market** est une plateforme qui permet de **vendre des pièces de réemploi contrôlées** et de **gérer les réparations** d'équipements techniques : une boutique pour les clients, un back-office pour l'atelier, des services innovants (suivi d'exemplaires, rapprochement automatique pièce ↔ demande, plan d'achats, prévision, assistant interne) et une plateforme de données temps réel.
+# ReLoop Market
 
-ReLoop Market accueille des **pièces, moteurs, équipements et matériels** de réemploi ou reconditionnés dans **plusieurs secteurs**, avec **priorité à l'automobile et à l'aéronautique**, sans exclure les autres (voir [Secteurs visés](#secteurs-visés) et [positionnement et B2B](docs/architecture/positionnement-et-b2b.md)).
+### Plateforme de vente et de réparation de pièces de réemploi pour l'industrie : aéronautique, automobile, ferroviaire, maritime, industrie et maintenance
 
-## Table des matières
-1. [Objectifs](#objectifs)
-2. [Architecture du projet](#architecture-du-projet)
-3. [Structure du dépôt](#structure-du-dépôt)
-4. [Fonctionnalités principales](#fonctionnalités-principales)
-5. [Fonctionnalités innovantes (A1 à A10)](#fonctionnalités-innovantes-a1-à-a10)
-6. [Secteurs visés](#secteurs-visés)
-7. [Technologies utilisées](#technologies-utilisées)
-8. [Configuration et installation, pas à pas](#configuration-et-installation-pas-à-pas)
-9. [Lancer le projet](#lancer-le-projet)
-10. [Adresses et comptes de démonstration](#adresses-et-comptes-de-démonstration)
-11. [Variables d'environnement](#variables-denvironnement)
-12. [Tests](#tests)
-13. [Dépannage](#dépannage)
-14. [Environnement et conventions techniques](#environnement-et-conventions-techniques)
-15. [Documentation](#documentation)
-16. [Contribution, provenance et licences](#contribution-provenance-et-licences)
+Projet EFREI, architecture des données et des applications.
 
-## Objectifs
-- Vendre des pièces de réemploi **contrôlées** (état, compatibilité, traçabilité de chaque exemplaire).
-- Gérer le cycle **demande de réparation → pièce proposée → réservation → installation**, avec validation du client avant toute réservation.
-- Donner à l'atelier des outils d'aide à la décision : plan d'achats sous budget, prévision de la demande, recommandations expliquées, assistant interne.
-- Suivre l'activité **en temps réel** (commandes, stock, alertes) grâce à un pipeline d'événements.
-- Appliquer les bonnes pratiques d'architecture : microservices, API contractuelles, sécurité par jetons, idempotence, observabilité, tests automatisés.
+<p align="center">
+  <img src="docs/assets/interfaces/backoffice-01-admin-vue-d-ensemble.jpg" alt="Back-office : vue d'ensemble de l'atelier" width="48%"/>
+  <img src="docs/assets/interfaces/boutique-07-suivi-livreur-en-direct.jpg" alt="Boutique : suivi du livreur en direct" width="48%"/>
+</p>
 
-## Architecture du projet
+## 1. Le projet en bref
 
+**ReLoop Market** met en relation **ceux qui ont besoin d'une pièce ou d'une réparation** et **ceux qui savent les fournir** : des pièces, moteurs et équipements de **réemploi contrôlés**, et un réseau de **réparateurs partenaires (B2B)**, chacun spécialisé dans un domaine. La plateforme ne se limite pas à un secteur : elle a été conçue pour **l'industrie au sens large**.
+
+| Secteur | Exemples de pièces et d'équipements (jeu de démonstration) |
+|---|---|
+| **Aéronautique civile** | calculateur de gestion moteur (FADEC), servomoteurs de gouverne, pompes hydrauliques, capteurs de température et de pression, joints haute pression ; modèles BizJet Light L2, Monomoteur Trainer T1, Hélicoptère Utilitaire U3, Turbopropulseur Régional R4 |
+| **Automobile** | calculateur de boîte de vitesses, capteurs ABS et de pression des pneus, moteurs de lève-vitre, durites ; modèles Berline H-Drive 4, SUV Crossover X5, Citadine E-Compact 1, Utilitaire U-Van 6 |
+| **Ferroviaire · Maritime · Agriculture · Construction · Électroménager** | secteurs du référentiel, avec leurs réparateurs partenaires ; les références s'ajoutent depuis le back-office, sans redéploiement |
+| **Industrie et maintenance** | pompes, cartes de commande, sondes et moteurs d'équipements professionnels (27 références) |
+
+**Un parcours typique.** Un atelier aéronautique achète un moteur d'actionneur de volet. La fiche produit lui propose, en plus des **recommandations d'achat** (modèle appris sur des paniers, expliqué), **« Faire réparer ou entretenir »** : les réparateurs partenaires **du bon secteur et disponibles**. S'il dépose une demande de réparation, ReLoop lui propose d'abord les **pièces compatibles en stock**, puis le **personnel contacte un réparateur** (e-mail), enregistre sa réponse et **suit l'intervention jusqu'à la fin**, que le client voit dans son espace. Côté logistique, la commande est livrée par un livreur dont le **déplacement s'affiche en temps réel sur une carte**, avec une arrivée estimée.
+
+### Ce que fait la plateforme
+- **Vendre** : catalogue public multi-secteurs (FR/EN), fiche produit avec compatibilités validées, panier, commande fiable (saga), paiement (simulé ou Stripe en mode test), e-mails de confirmation.
+- **Livrer** : ticket de livraison, affectation d'un livreur, **suivi sur carte en direct** (destination, position du livreur, trajet restant, arrivée estimée), annulation avec remboursement tant que le colis n'est pas pris.
+- **Réparer** : demande par secteur et par catégorie de pièce, rapprochement **expliqué** avec les pièces disponibles, **annuaire de réparateurs partenaires** (secteurs, catégories, disponibilité, charge), contact, suivi jusqu'à la fin.
+- **Piloter** : vue d'ensemble (commandes et chiffre d'affaires par jour, 24 h / 7 j / 30 j), alertes de stock, rapports hebdomadaires et mensuels (PDF, XLSX, CSV), logistique, plan d'achats, prévision de la demande.
+- **Aider** : **assistants** (client et interne) sur un modèle local, avec outils soumis aux droits de l'utilisateur, historique des conversations.
+- **Observer** : métriques, tableaux de bord et alertes techniques par e-mail.
+
+## 2. Aperçu des interfaces
+
+### Boutique (espace client)
+| | |
+|---|---|
+| ![Accueil](docs/assets/interfaces/boutique-01-accueil.jpg) **Accueil** : présentation, secteurs, accès au catalogue | ![Catalogue aéronautique](docs/assets/interfaces/boutique-03-catalogue-aeronautique.jpg) **Catalogue** filtré par secteur et catégorie |
+| ![Fiche produit et réparation](docs/assets/interfaces/boutique-04-fiche-produit-et-reparation.jpg) **Fiche produit** : « Faire réparer ou entretenir » (réparateurs du secteur) | ![Demande de réparation](docs/assets/interfaces/boutique-08-demande-reparation-par-secteur.jpg) **Demande de réparation** : secteur, modèle filtré ou équipement libre |
+| ![Mon espace](docs/assets/interfaces/boutique-05-mon-espace.jpg) **Mon espace** : à faire, livraison en direct | ![Mes commandes](docs/assets/interfaces/boutique-06-mes-commandes.jpg) **Mes commandes** : liste et annulation avant la prise en charge |
+| ![Suivi du livreur](docs/assets/interfaces/boutique-07-suivi-livreur-en-direct.jpg) **Suivi en direct** : « Vous », le livreur, le trajet et l'arrivée estimée | ![Suivi sur téléphone](docs/assets/interfaces/boutique-11-telephone-suivi-livreur.jpg) **Sur téléphone** (390 px) |
+| ![Assistant](docs/assets/interfaces/boutique-10-assistant.jpg) **Assistant** : historique, nouvelle conversation, nouvelle fenêtre | |
+
+### Back-office (atelier, logistique, pilotage)
+| | |
+|---|---|
+| ![Vue d'ensemble](docs/assets/interfaces/backoffice-01-admin-vue-d-ensemble.jpg) **Vue d'ensemble** (administrateur) : indicateurs, courbes sur 30 jours, à traiter | ![Commandes](docs/assets/interfaces/backoffice-02-admin-commandes.jpg) **Commandes** |
+| ![Catalogue](docs/assets/interfaces/backoffice-03-admin-catalogue.jpg) **Catalogue** : produits, archivage et restauration | ![Livraisons en direct](docs/assets/interfaces/backoffice-04-logistique-livraisons-en-direct.jpg) **Livraisons en direct** (logistique) : livreurs en route, distance, carte |
+| ![Stock](docs/assets/interfaces/backoffice-05-logistique-stock.jpg) **Logistique** : stock et entrepôts | ![Réparations](docs/assets/interfaces/backoffice-06-commercial-reparations.jpg) **Réparations** (commercial) : propositions, réparateur partenaire |
+| ![Réparateurs](docs/assets/interfaces/backoffice-06b-commercial-reparateurs.jpg) **Réparateurs partenaires** : secteurs, disponibilité, charge | ![Rapports](docs/assets/interfaces/backoffice-07-admin-rapports.jpg) **Rapports** : chiffre d'affaires hebdomadaire et mensuel |
+| ![Alertes](docs/assets/interfaces/backoffice-08-admin-alertes.jpg) **Alertes** : stock, entrepôts, paiements | ![Observabilité](docs/assets/interfaces/backoffice-09-admin-observabilite.jpg) **Observabilité** : santé des services et du pipeline |
+| ![Assistant](docs/assets/interfaces/backoffice-10-admin-assistant.jpg) **Assistant interne** | ![Analyste](docs/assets/interfaces/backoffice-11-analyste-rapports.jpg) **Analyste** : lecture et rapports |
+
+Espace livreur sur téléphone : ![Espace livreur](docs/assets/interfaces/backoffice-12-livreur-telephone.jpg)
+
+## Sommaire
+1. [Le projet en bref](#1-le-projet-en-bref) · 2. [Aperçu des interfaces](#2-aperçu-des-interfaces) · [Démarrage rapide](#démarrage-rapide--tout-lancer-et-se-connecter)
+3. [Architecture globale](#3-architecture-globale) · 4. [Architecture data](#4-architecture-de-la-plateforme-de-données) · 5. [Services et pile technologique](#5-les-services-leur-rôle-et-leur-technologie)
+6. [REST, GraphQL, gRPC, Kafka](#6-pourquoi-rest-graphql-grpc-et-kafka-ensemble-) · 7. [Méthodes](#7-méthodes-adoptées) · 8. [Sécurité](#8-sécurité-et-rôles) · 9. [Résilience](#9-résilience-et-montée-en-charge) · 10. [Observabilité](#10-observabilité) · 11. [Où trouver quoi](#11-où-trouver-quoi-rapports-et-alertes)
+Puis : structure du dépôt, innovations A1 à A10, installation pas à pas, tests, dépannage, documentation.
+
+## Démarrage rapide : tout lancer et se connecter
+
+**Prérequis** : Windows 11, Docker Desktop démarré, Python 3.12, Node 22+, et (pour l'assistant) Ollama sur le port 11434. Aucune autre installation.
+
+**Trois étapes, dans PowerShell, à la racine du dépôt :**
+```powershell
+python scripts/setup.py          # 1. une seule fois : crée .env avec des mots de passe aléatoires (jamais affichés)
+.\start-backend.ps1              # 2. bases, services, Kafka, Spark, Airflow, Grafana… (environ 10 à 20 minutes la première fois)
+.\start-frontend.ps1             # 3. boutique et back-office
+python scripts/health_check.py   # 4. vérifie que TOUT répond (code de sortie 0 = tout est up)
 ```
- Navigateur
- ┌───────────────────────────────┐
- │ Frontend/                     │        ┌────────────────────┐
- │  Boutique client   :8081      │───────▶│ Keycloak  :18080   │  connexion (OIDC + PKCE) → jeton JWT
- │  Back-office       :8082      │        └────────────────────┘
- └───────────────┬───────────────┘
-                 │  REST + GraphQL, jeton JWT dans chaque requête
-                 ▼
- ┌───────────────────────────────────────────────────────────────┐
- │ gateway (NGINX)  :18081   (porte d'entrée unique)     │
- │ jeton vérifié (gateway-auth-service) · limite · route         │
- └──┬───────────┬───────────┬──────────┬──────────┬───────────┬───┘
-    ▼           ▼           ▼          ▼          ▼           ▼
- orders      inventory   payment    catalog    insights   ┌── services ──┐
- commandes   stock +     paiement   catalogue  indicateurs │ repairs-service  A1–A5, │
- + Saga      exemplaires simulé     (GraphQL)  + alertes   │  A8 (réparations,       │
- (Java)      (Java)      (Java)     (Python)   (Python)    │  plan d'achats, prévis.)│
-    │           │           │          │          ▲        │ assistant-service A6,A9 │
-    └─────┬─────┴───────────┘          │          │        │  (assistant, brouillons)│
-          ▼                            ▼          │        └─────────────────────────┘
-    PostgreSQL (un schéma par service)  MongoDB   │
-          │                                       │
-          │ « outbox » : chaque service note ses événements dans sa base
-          ▼                                       │
-    outbox-relay → Kafka → Spark (Delta sur MinIO) → schéma analytics ┘
+Ou tout d'un coup : `.\start-full.ps1`. Pour tout arrêter : `.\stop-all.ps1` (les données sont conservées).
+
+### Liens directs
+| À quoi ça sert | Lien |
+|---|---|
+| **Boutique client** (catalogue public, commande, suivi du livreur sur carte) | http://localhost:8081 |
+| **Back-office** (atelier, logistique, rapports, espace livreur) | http://localhost:8082 |
+| **Keycloak** : connexion et administration des comptes et rôles | http://localhost:18080 (administration : http://localhost:18080/admin) |
+| **Grafana** : tableaux de bord | http://localhost:13000 |
+| **Prometheus** : métriques | http://localhost:19090 |
+| **Mailpit** : boîte de test où arrivent les e-mails envoyés aux clients | http://127.0.0.1:18025 |
+| Airflow (rapports planifiés) · Flink (alertes de stock) | http://127.0.0.1:18085 · http://127.0.0.1:18082 |
+| MinIO (stockage du lac) · Spark | http://localhost:19001 · http://localhost:14040 |
+| API (passerelle) | http://localhost:18081 |
+
+### Comptes de démonstration
+**Fichier prêt à copier-coller** : `IDENTIFIANTS-DEMO.local.md` (racine) contient, pour chaque rôle, l'identifiant et le mot de passe, plus les adresses et les connexions de Grafana, Keycloak et MinIO. Il est **généré** depuis votre `.env` par `python scripts/write_demo_credentials.py` et **ignoré par git** : il ne sera jamais commité ni publié (les mots de passe sont propres à votre machine).
+
+Le **mot de passe de tous les comptes ci-dessous est la valeur de `SEED_USER_PASSWORD` dans votre fichier `.env`** (il est généré au hasard sur votre machine et n'est volontairement écrit dans aucun fichier du dépôt). Pour le copier sans l'afficher : 
+```powershell
+((Get-Content .env) -like 'SEED_USER_PASSWORD=*').Split('=',2)[1] | Set-Clipboard    # puis Ctrl+V dans la page de connexion
+```
+| Rôle (`realm role`) | Identifiant | Application | Ce qu'il peut faire |
+|---|---|---|---|
+| `customer` | `customer.a`, `customer.b` | boutique | commander, suivre ses commandes et son livreur, réparations, profil |
+| `admin` | `admin.demo` | back-office | tout, y compris les rapports de chiffre d'affaires |
+| `analyst` | `analyst.demo` | back-office | lecture, tableaux de bord, chiffre d'affaires hebdomadaire et mensuel |
+| `logistics` | `logistics.demo` | back-office | stock, commandes, affectation des livraisons |
+| `sales` | `sales.demo` | back-office | commandes, réparations, plan d'achats |
+| `catalog_manager` | `catalog.demo` | back-office | produits et photos |
+| `courier` | `courier.a`, `courier.b` | back-office (espace livreur) | ses livraisons seulement, partage de sa position |
+| `service_account` | (comptes techniques) | entre services | jamais utilisé par une personne |
+
+**Administration** : Keycloak → identifiant `kc_admin`, mot de passe `KEYCLOAK_ADMIN_PASSWORD` du `.env` ; Grafana → identifiant `grafana_admin` par défaut, mot de passe `GRAFANA_ADMIN_PASSWORD` du `.env`. Même méthode pour copier (remplacer le nom de la variable). S'inscrire depuis la boutique (« Créer un compte ») crée un client particulier.
+
+### E-mails aux clients
+Une commande confirmée et un colis pris en charge envoient un e-mail au client. Ils arrivent dans **Mailpit** (http://127.0.0.1:18025), la boîte de test locale : rien ne sort de votre machine par défaut. Pour recevoir aussi une **copie dans une vraie boîte Gmail** (démonstration) : `powershell -ExecutionPolicy Bypass -File .\scripts\configure_real_email.ps1 -Enable` (vous tapez l'adresse et un « mot de passe d'application » Google, jamais affichés), puis `docker compose --profile core up -d --no-deps orders-service`. Retour : `-Disable`.
+
+### Charge forte (Black Friday)
+Par défaut `docker compose -f docker-compose.yml -f docker-compose.replicas.yml --profile core --profile data up -d --wait` lance **2 instances** de chaque service (testé). Pour un pic, mettez **3 instances sur la chaîne d'une commande** (commandes, stock, paiement, catalogue) avec `$env:REPLICAS = 1` puis `--scale orders-service=3 --scale stock-service=3 --scale payment-service=3 --scale catalog-service=3`. **Ne montez pas 4 instances de tous les services sur un portable** : le moteur Docker a saturé lors de l'essai. Détails, limites et test : [docs/scalabilite.md](docs/scalabilite.md).
+
+### Lancer la démonstration complète (PowerShell)
+```powershell
+.\scripts\demo.ps1          # démarre tout, vérifie, charge des données simulées, lance une livraison en direct, ouvre les pages
+.\scripts\panne.ps1 -Liste  # provoquer une panne (spark, airflow, paiement…) : voir docs/pannes-demo.md
 ```
 
-**Comment une requête circule (exemple : un client passe commande).**
-1. Le client se connecte via **Keycloak** et reçoit un **jeton JWT** (prouve qui il est et ce qu'il a le droit de faire).
-2. La boutique envoie `POST /v1/orders` à la **passerelle** avec ce jeton. La passerelle vérifie le jeton, applique la limite d'appels, puis transmet à `orders-service`.
-3. `orders-service` démarre une **Saga** : il demande à `stock-service` de **réserver** le stock, puis à `payment-service` de **payer** (simulé). Si le paiement échoue, il **annule** la réservation (compensation).
-4. Chaque étape écrit un **événement** dans une table « outbox » (même transaction que la donnée). `outbox-relay` le publie dans **Kafka**, **Spark** le valide et le dédoublonne, et le résultat alimente le tableau de bord du back-office (via `insights-service`).
+### Guide de démonstration
+[docs/guide-demo.md](docs/guide-demo.md) : comment lancer, quoi montrer pour chaque rôle, où sont les rapports batch et les alertes, état réel du paiement. **Scénarios par rôle** : [docs/scenarios-demo.md](docs/scenarios-demo.md) ; questions pour l'assistant : [QUESTIONS-ASSISTANT-DEMO.txt](QUESTIONS-ASSISTANT-DEMO.txt).
 
-**Règles d'or :** un service ne lit jamais la base d'un autre (il appelle son API) ; le jeton de l'utilisateur est revalidé par **chaque** service ; aucun secret dans Git.
+### Vérifier que tout fonctionne
+`python scripts/health_check.py` (tout est up ?) · `.venv/Scripts/python scripts/assistant_smoke.py` (les deux assistants répondent-ils ?) · `python scripts/run_tests.py` (suites de tests, voir la section Tests).
 
-Tableau détaillé des appels entre services : [docs/architecture/services-overview.md](docs/architecture/services-overview.md).
+## 3. Architecture globale
+
+![Architecture globale](docs/assets/architecture/architecture-globale.png)
+
+L'architecture suit quatre blocs (numérotés sur le schéma) :
+
+1. **Interfaces (React Native / Expo)** : deux applications (boutique client et back-office) écrites **une seule fois** (react-native-web pour le navigateur, même code pour Android et iOS), organisées en trois couches : présentation, composants partagés, accès API. Elles n'appellent **que la passerelle**.
+2. **Identité et porte d'entrée** : **Keycloak** authentifie (OIDC Authorization Code + PKCE, rôles) ; l'**API Gateway NGINX** est l'entrée publique unique : routage, limitation d'appels, CORS, et vérification du jeton par `gateway-auth-service` (JWKS) avant de transmettre la requête.
+3. **Backend métier** : chaque service garde **ses données et ses droits**. Services **Java / Spring Boot** pour le cœur transactionnel (commandes + saga, stock, paiement), services **Python / FastAPI** pour le catalogue (GraphQL), les réparations, les assistants et les indicateurs. Les services s'appellent par **REST**, **GraphQL** (prix et vendabilité) et **gRPC** (disponibilités, exemplaires, mouvements). Les événements métier partent par une **outbox** vers la plateforme data.
+4. **Stockages et observabilité** : **PostgreSQL** (un schéma et un rôle par service), **MongoDB** (catalogue, attributs variables), **MinIO** (photos de produits ; lac de données), métriques, journaux et traces.
+
+### Comment une requête circule (exemple : un client passe commande)
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Boutique (client)
+    participant K as Keycloak
+    participant G as Passerelle NGINX
+    participant O as orders-service (saga)
+    participant CA as catalog-service
+    participant S as stock-service
+    participant P as payment-service
+    participant X as outbox-relay → Kafka
+    C->>K: connexion (OIDC + PKCE) → jeton JWT
+    C->>G: POST /v1/orders + Idempotency-Key + jeton
+    G->>G: jeton valide ? limite d'appels ?
+    G->>O: requête transmise
+    O->>CA: prix et vendabilité (GraphQL) : le prix vient toujours du serveur
+    O->>S: réserver le stock (REST, atomique)
+    O->>P: payer (REST, clé d'idempotence)
+    alt paiement accepté
+        O-->>C: commande PAYÉE
+    else paiement refusé
+        O->>S: libérer la réservation (compensation)
+        O-->>C: paiement refusé, stock remis
+    else résultat inconnu (délai, panne)
+        O-->>C: « paiement en cours de vérification » ; réconciliation, jamais de double paiement
+    end
+    O->>X: événements écrits dans l'outbox (même transaction que la donnée)
+```
+
+## 4. Architecture de la plateforme de données
+
+![Architecture data](docs/assets/architecture/architecture-data.png)
+
+1. **Sources métier → Kafka → deux moteurs de calcul.** Chaque service écrit ses événements dans une table **outbox** (même transaction que la donnée) ; `outbox-relay` les publie dans **Kafka** (au moins une fois). Deux moteurs lisent le même journal rejouable (conservation 7 jours) : **Spark Structured Streaming** (micro-lots de 5 s : ingestion, validation, dédoublonnage, agrégats) et **Flink** (état et points de reprise : alerte de stock bas). Leurs résultats alimentent le schéma **analytics** de PostgreSQL (vues et alertes), exposé par `insights-service`.
+2. **MinIO + Delta Lake : le lac en quatre zones.** `raw` (JSON brut + métadonnées Kafka, accès restreint) → `staging` (typage, validation, **quarantaine** des rejets, pseudonymisation HMAC des identifiants) → `curated` (événements valides, **dédoublonnés par `event_id`**) → `consumption` (ventes, paiements, stock, alertes, quotidien, hebdomadaire). Delta apporte les transactions ACID, le **time travel** (`versionAsOf`) et l'écriture idempotente (`txnAppId`/`txnVersion`).
+3. **Couche batch : rapports reproductibles.** **Airflow** planifie (lundi 08:00, Europe/Paris) un job **Spark batch** qui lit une **version figée** de `curated`, calcule chiffre d'affaires, remboursements et rapprochement, et **publie** : PostgreSQL (rapports et fichiers PDF / XLSX / CSV), tables Delta, e-mail. Un rapport invalidé fait échouer l'exécution (jamais « réussi » à tort).
+
+> *Kafka transporte. Spark calcule. Airflow orchestre. MinIO stocke. Delta versionne. Insights expose.*
+
+## 5. Les services, leur rôle et leur technologie
+
+| Service | Technologie | Rôle | Données | README |
+|---|---|---|---|---|
+| **orders-service** | Java 21, Spring Boot 4, JPA/Hibernate, Flyway, Resilience4j | commandes, **saga**, livraisons, livreurs, suivi, e-mails, annulation | PostgreSQL `orders` | [lien](Backend/services/orders-service/README.md) |
+| **stock-service** | Java 21, Spring Boot 4, gRPC | quantités, réservations, mouvements, **exemplaires traçables** | PostgreSQL `inventory` | [lien](Backend/services/stock-service/README.md) |
+| **payment-service** | Java 21, Spring Boot 4 | paiements, remboursements, Stripe (mode test) | PostgreSQL `payments` | [lien](Backend/services/payment-service/README.md) |
+| **catalog-service** | Python 3.12, FastAPI, Strawberry **GraphQL** | références, compatibilités, photos, référentiels (secteurs…) | MongoDB `reloop_catalog`, MinIO | [lien](Backend/services/catalog-service/README.md) |
+| **repairs-service** | Python, FastAPI, gRPC client | demandes de réparation, rapprochement expliqué, **réparateurs partenaires**, recommandations, plan d'achats, prévision | PostgreSQL `repairs` | [lien](Backend/services/repairs-service/README.md) |
+| **assistant-service** | Python, FastAPI, Ollama (Llama 3.2) | assistants client et interne, outils sous droits, rapports, brouillons d'achat | PostgreSQL `assistant` | [lien](Backend/services/assistant-service/README.md) |
+| **insights-service** | Python, FastAPI, Alembic | tableaux de bord, centre d'alertes, rapports hebdomadaire et mensuel | PostgreSQL `analytics` | [lien](Backend/services/insights-service/README.md) |
+| **auth-service** | Python, FastAPI | façade de connexion devant Keycloak | — (Keycloak) | [lien](Backend/services/auth-service/README.md) |
+| **gateway-auth-service** | Python, FastAPI | validation des jetons pour NGINX | — | [lien](Backend/services/gateway-auth-service/README.md) |
+| **API Gateway** | NGINX 1.28 | entrée unique, routage, limites, CORS | — | [lien](Backend/gateway/README.md) |
+| **Plateforme data** | Kafka, Spark 4, Flink, Delta Lake, MinIO, Airflow | événements, lac, alertes, rapports | MinIO, PostgreSQL `analytics` | [lien](Backend/data/README.md) |
+| **Observabilité** | Prometheus, Grafana, OpenTelemetry, Tempo | métriques, tableaux de bord, alertes par e-mail | — | [lien](Backend/observability/README.md) |
+| **Interfaces** | Expo / React Native Web, TypeScript, TanStack Query | boutique et back-office | — | [lien](Frontend/README.md) |
+
+### Pourquoi cette pile technologique
+| Choix | Pourquoi |
+|---|---|
+| **Microservices, une base par service** | chaque équipe de métier évolue seule ; un service ne lit **jamais** la base d'un autre (il appelle son API) ; une panne reste localisée |
+| **Java + Spring Boot pour commandes, stock, paiement** | le cœur transactionnel exige la **cohérence** : transactions ACID (JPA), migrations versionnées (Flyway), typage fort, bibliothèques éprouvées de résilience (Resilience4j) et de sécurité (Spring Security) |
+| **Python + FastAPI pour catalogue, réparations, assistants, insights** | développement rapide, écosystème **données / IA / GraphQL**, validation par schémas (Pydantic) ; adapté aux services riches en règles de calcul et à l'intégration d'un modèle de langage |
+| **PostgreSQL** | données transactionnelles relationnelles, contraintes, rôles séparés par service (moindre privilège) |
+| **MongoDB pour le catalogue** | une pompe, un calculateur avionique et un moteur n'ont **pas les mêmes attributs** : documents à schéma variable, validés par catégorie |
+| **Kafka** | journal d'événements **rejouable** : découple les services, permet de recalculer, absorbe les pics |
+| **Spark + Delta Lake + MinIO** | micro-lots idempotents, **zones raw → curated** vérifiables, **time travel** pour des rapports reproductibles, stockage objet compatible S3 |
+| **Flink** | alertes de stock à **état** (point de reprise), comparable en *shadow* avec Spark |
+| **Airflow** | planification, dépendances, reprises et **verdict** explicite des rapports |
+| **Keycloak** | identité standard (OIDC, PKCE, rôles) : aucun service ne manipule de mot de passe |
+| **NGINX** | passerelle légère et rapide ; la validation du jeton est déléguée à un petit service (`auth_request`) |
+| **Expo / React Native Web** | **un seul code** pour le web, Android et iOS ; composants et design partagés entre boutique et back-office |
+| **Docker Compose / Kubernetes** | démonstration locale complète d'une commande ; déploiement en cluster (2 réplicas par service) |
+
+## 6. Pourquoi REST, GraphQL, gRPC et Kafka ensemble ?
+Chaque protocole est utilisé **là où il est le meilleur**, pas par effet de mode :
+
+| Protocole | Où dans ReLoop | Pourquoi ce choix |
+|---|---|---|
+| **REST (OpenAPI)** | API publique des commandes, stock, paiement, réparations, alertes, rapports, assistants | standard universel, **contrat d'abord** (`Backend/contracts/openapi`), codes HTTP explicites, outillage (passerelle, quotas, cache), **clé d'idempotence** sur les écritures ; types TypeScript **générés** depuis le contrat |
+| **GraphQL** | catalogue (`/v1/catalog/graphql`) | le catalogue a des **attributs variables** par catégorie et des **vues différentes** (carte produit, fiche, tableau d'administration) : le client demande exactement les champs voulus, et la disponibilité, les compatibilités et les photos arrivent **en une requête** (DataLoader pour regrouper les appels de stock) |
+| **gRPC** | lecture groupée des **disponibilités** et des **exemplaires certifiés** (jusqu'à 100 produits par appel), **flux** des mouvements de stock (repairs/catalogue → stock) | appels **internes, fréquents et volumineux** : contrat typé (`.proto`), HTTP/2, flux sans pagination, **TLS mutuel** entre services ; un appel remplace une centaine d'appels REST |
+| **Événements Kafka** | publication de chaque changement métier (outbox) | **asynchrone** et découplé : la plateforme data n'alourdit jamais une commande, et peut rejouer l'historique |
+
+## 7. Méthodes adoptées
+- **Contract-first** : OpenAPI, GraphQL SDL, `.proto` et enveloppe d'événement sont versionnés et **vérifiés par des tests** (le code ne peut pas s'écarter du contrat).
+- **Saga d'orchestration** (`orders-service`) : réservation → paiement → **compensation** explicite ; un résultat **inconnu** (délai, panne) n'est jamais traité comme un refus : la commande attend et une **réconciliation** relit le paiement.
+- **Outbox transactionnelle** : l'événement est écrit **dans la même transaction** que la donnée, puis publié (au moins une fois) ; les consommateurs **dédoublonnent** par `event_id`.
+- **Idempotence partout** : chaque `POST` d'écriture porte une `Idempotency-Key` ; les créations par `PUT` utilisent un identifiant choisi par l'appelant ; rejouer ne crée jamais de doublon.
+- **Résilience** : délais bornés, *bulkhead*, **disjoncteur** (Resilience4j), reprise unique et **sûre** (jamais après un délai dépassé), réconciliation.
+- **Zéro confiance** : le jeton de l'utilisateur est **revalidé par chaque service** ; les droits sont vérifiés côté serveur, l'interface masque seulement ce qui est interdit ; rôles séparés en base (`*_owner`, `*_svc`).
+- **Confidentialité des données** : identifiants clients **pseudonymisés** (HMAC à clé externe) dès la zone `staging` ; la zone `raw` est à accès restreint.
+- **Architecture Lambda** : streaming (vue immédiate) + batch (vue reproductible à version figée) réconciliés.
+- **Qualité** : pyramide de tests (statique, unitaires, contrats, intégration sur la vraie pile, données, navigateur), exécutée à chaque commit.
+
+## 8. Sécurité et rôles
+Connexion par **Keycloak** (realm `reloop`) ; huit rôles : `customer`, `admin`, `analyst`, `logistics`, `sales`, `catalog_manager`, `courier`, `service_account` (comptes techniques entre services). Le tableau des comptes de démonstration est dans le [démarrage rapide](#démarrage-rapide--tout-lancer-et-se-connecter).
+
+## 9. Résilience et montée en charge
+- **Pannes** : un service arrêté n'arrête pas la plateforme (voir [docs/pannes-demo.md](docs/pannes-demo.md)) ; `.\scripts\panne.ps1 -Liste` arrête et relance paiement, commandes, Spark, Airflow, Flink, Kafka…, avec l'alerte et l'e-mail attendus.
+- **Plusieurs instances** : `docker-compose.replicas.yml` lance 2 instances de chaque service derrière un répartiteur ; 3 instances sur la chaîne d'une commande pour un pic (scénario « Black Friday » testé : aucun survente) : [docs/scalabilite.md](docs/scalabilite.md).
+- **Kubernetes** : `Backend/infrastructure/k8s/` déploie 2 réplicas par service dans un cluster `kind` (3 nœuds) ; `hpa.yaml` décrit l'autoscaling de 2 à 10 pods selon le processeur : [README](Backend/infrastructure/k8s/README.md).
+
+## 10. Observabilité
+Prometheus collecte **21 cibles** (services Java et Python, passerelle, Kafka, Spark, Flink, Airflow, MinIO, Keycloak, assistant, ressources des conteneurs). Grafana fournit **5 tableaux de bord** et **14 règles d'alerte technique** (envoyées par e-mail à la boîte de capture Mailpit).
+
+| | |
+|---|---|
+| ![Tableaux de bord](docs/assets/observabilite/grafana-tableaux-de-bord.png) Tableaux de bord | ![Communications](docs/assets/observabilite/grafana-communications-assistant.png) **Communications entre services** et assistant |
+| ![Ressources](docs/assets/observabilite/grafana-ressources.png) **Ressources consommées** (processeur, mémoire, réseau, disque par service) | ![Flux de données](docs/assets/observabilite/grafana-flux-de-donnees.png) **Flux de données** (Kafka, Spark, outbox, MinIO) |
+| ![Exploitation](docs/assets/observabilite/grafana-exploitation.png) **Exploitation** : worker d'e-mails, Airflow, Flink | ![Prometheus](docs/assets/observabilite/prometheus-cibles.png) **Prometheus** : cibles collectées |
+
+## 11. Où trouver quoi (rapports et alertes)
+- **Rapports batch** : back-office → Rapports (hebdomadaire et mensuel, exports PDF / XLSX / CSV) ; exécutions dans Airflow ; stockage PostgreSQL `analytics.weekly_*` et tables Delta `consumption/weekly_revenue*`.
+- **Alertes métier** (stock bas, saturation d'entrepôt, paiements refusés…) : back-office → Alertes.
+- **Alertes techniques** (service arrêté, retard du flux…) : Grafana → Alerting, e-mail dans Mailpit.
 
 ## Structure du dépôt
 
@@ -104,7 +291,7 @@ reloop-market/
 ├── docs/                             ADR, schémas, dossier technique, runbooks, preuves, fiches A1…A10, matrices d'exigences
 ├── ci/                               contrôle exécuté à chaque commit (voir ci/README.md)
 ├── tests/                            integration · contract · e2e (navigateur, Playwright)
-├── scripts/                          outils : up.py (démarrage), setup.py (secrets), k8s.py, tests, recette, sauvegarde
+├── scripts/                          outils : demo.ps1 (démo complète), panne.ps1 (pannes), up.py, setup.py, health_check.py, données simulées, sauvegarde du lac, tests
 ├── docker-compose.yml                tous les conteneurs (profils core, data, observability, batch, orchestration)
 ├── start-full / start-backend / start-frontend (.ps1 / .sh)   lancent TOUT, le Backend seul, le Frontend seul · stop-all.ps1 / .sh : arrête TOUT (start-all = ancien nom de start-full)
 ├── package.json · package-lock.json  espace de travail npm (Frontend + tests e2e)
@@ -127,14 +314,6 @@ Chaque service est découpé en couches qui portent le même nom partout ; le d�
 
 Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/architecture/inventaire-technologies.md](docs/architecture/inventaire-technologies.md).
 
-## Fonctionnalités principales
-- **Boutique client** : **film de présentation** de 30 s sur l'accueil (lecture à votre initiative, sous-titres, transcription), catalogue (recherche par nom ou référence, catégories, **secteurs**, tri), fiche produit avec compatibilité validée ou documentée, panier, commande idempotente, suivi, compte, **Mes réparations** (demande en 3 étapes : équipement, pièces, détails).
-- **Back-office** : vue d'ensemble de l'atelier (indicateurs, période, fraîcheur des données), commandes, **catalogue (tableau Produits : secteur, disponibilité Stock, filtres, détail)**, logistique et exemplaires, réparations, approvisionnements, observabilité, assistant. Les droits dépendent du rôle : `admin`, `sales`, `logistics`, `analyst`, `catalog_manager`.
-- **Commande fiable** : Saga (réservation → paiement → compensation), idempotence, circuit breaker ; un paiement dont le résultat est inconnu n'est jamais traité comme un refus.
-- **Temps réel** : événements Kafka, Spark, alertes de stock bas, pics de commandes, paiements refusés.
-- **Observabilité** : métriques Prometheus, tableaux de bord Grafana, traces distribuées.
-- **Interface** : design ivoire/jade, adaptée du téléphone (390 px) au grand écran (1440 px), accessible au clavier. **Thèmes clair et sombre** (bascule soleil/lune dans la barre du haut et sur les pages de connexion de la boutique, du back-office et de Keycloak ; choix mémorisé, suit le système par défaut) ; fond animé et apparition douce des cartes sur les pages de connexion (supprimés si l'utilisateur réduit les animations).
-
 ## Fonctionnalités innovantes (A1 à A10)
 
 | ID | Innovation | Où | État vérifié |
@@ -152,28 +331,15 @@ Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/arch
 
 Détail, preuves et limites : [docs/innovations/](docs/innovations/README.md) et [docs/evidence/innovations-acceptance/RAPPORT.md](docs/evidence/innovations-acceptance/RAPPORT.md).
 
-## Secteurs visés
-Secteurs, catégories et natures de produit sont des **données de référentiel** : un administrateur ajoute un secteur dans les Réglages du back-office, sans redéploiement (ADR-040). Le tableau ci-dessous dit ce qui est **présent dans le jeu de démonstration** ; électroménager, agriculture, construction et « autres secteurs » sont accueillis mais sans référence à ce jour. Aucune compatibilité, certification ni aptitude à l'installation n'est affirmée sans donnée enregistrée.
-
-| Secteur | Exemples de pièces de réemploi (jeu de démonstration) | État |
+### Extensions ajoutées au sujet
+| Extension | Où | Preuves |
 |---|---|---|
-| Machines à café professionnelles | pompes, cartes de commande, sondes, moteurs (30 références) | **catalogue + commandes + stock simulés** depuis l'incrément 1 |
-| Embarqué automobile | calculateur moteur (ECU), capteurs ABS, pompe de direction assistée, moteurs d'accessoires (10 références, 4 modèles de véhicule fictifs) | **catalogue + stock chargés** (2026-11-13) |
-| Embarqué aéronautique | calculateur FADEC, pompes hydrauliques de commande de vol, capteurs Pitot, servomoteurs de gouverne (10 références, 4 modèles d'appareil fictifs) | **catalogue + stock chargés** (2026-11-13) |
-
-Pour l'automobile et l'aéronautique : `python scripts/run_tests.py`-compatible, réutilise les 5 catégories et le schéma existants (`Backend/data/database/seeds/dataset.py#SECTORS`, fonction `build_extra_sector_products`). Une demande de réparation fonctionne déjà sur ces modèles (ex. « Citadine E-Compact 1 »), avec un rapprochement honnête : **aucun exemplaire n'y est pré-certifié** (comme pour le café, la certification vient des flux réels, pas du jeu de données), donc une demande répond `NO_MATCH` tant qu'aucun exemplaire n'a été reçu puis contrôlé pour ces références. Non fait : simulation de commandes/paiements pour ces secteurs (° volontairement, pour ne rien changer à l'historique café déjà testé), exemplaires certifiés pré-chargés, contrôles qualité spécifiques (traçabilité renforcée aéronautique, numéro de série réglementaire).
-
-Pour des données de démonstration d'un autre secteur : un bloc dans `SECTORS` de `Backend/data/database/seeds/dataset.py`. Limite : l'appariement des réparations ne connaît que les cinq catégories d'origine.
-
-## Technologies utilisées
-- **Backend** : API Gateway NGINX 1.28 (Open Source) + validateur JWT FastAPI ; Java 21 + Spring Boot 4 (services de base) ; Python 3.12 + FastAPI + GraphQL (catalogue, insights, innovations) ; Resilience4j ; Flyway.
-- **Données** : PostgreSQL 16, MongoDB 7, Apache Kafka 4, Apache Spark 4 + Delta Lake, MinIO.
-- **Sécurité** : Keycloak 26 (OIDC, PKCE, rôles, comptes de service).
-- **Observabilité** : Prometheus, Grafana, OpenTelemetry, Tempo.
-- **IA** : Llama 3.2 local via Ollama (secours) ; Azure AI Foundry prévu (non exécuté).
-- **Frontend** : Expo SDK 58, React Native 0.88, React 19, react-native-web, expo-router, TanStack Query, TypeScript.
-- **Tests** : pytest, Playwright, node:test.
-- **Conteneurs** : Docker Compose.
+| **Réparateurs partenaires (B2B)** par secteur et catégorie, disponibilité, contact, suivi jusqu'à la fin | `repairs-service`, back-office « Réparateurs », fiche produit, suivi client | [ADR-044](docs/adr/ADR-044-reparateurs-partenaires-et-suivi.md) |
+| **Suivi du livreur en temps réel** sur carte, phases, arrivée estimée ; tableau « Livraisons en direct » | `orders-service`, boutique, back-office | [ADR-043](docs/adr/ADR-043-emails-clients-suivi-livreur-ca-mensuel.md) |
+| **E-mails clients** (commande confirmée, colis pris en charge) et **chiffre d'affaires mensuel** | `orders-service`, `insights-service` | ADR-043 |
+| **Boutique publique FR/EN**, profil, menus par rôle | `Frontend/apps/customer` | ADR-041, ADR-042 |
+| **Supervision étendue** : communications entre services, assistant, ressources consommées | `Backend/observability` | tableaux Grafana ci-dessus |
+| **Durcissement du lac** : pseudonymisation de l'enveloppe, comptes S3 séparés, sauvegarde et restauration | `Backend/data` | [docs/lac-durabilite.md](docs/lac-durabilite.md), [docs/runbooks-lac.md](docs/runbooks-lac.md) |
 
 ## Configuration et installation, pas à pas
 
@@ -183,8 +349,7 @@ Pour des données de démonstration d'un autre secteur : un bloc dans `SECTORS` 
 | Docker Desktop | à jour, ≥ 8 Go de mémoire alloués | faire tourner le Backend |
 | Python | 3.12 | scripts de démarrage, tests |
 | Node.js | ≥ 22.13 | applications web |
-| Ollama + modèle `llama3.2` | optionnel | assistant (A6) ; sans lui, tout fonctionne sauf la page Assistant (« indisponible ») |
-| JDK 21 | optionnel | le projet exige Java 21 ; un JDK local plus ancien (17) ne suffit pas : les builds et tests Java passent par Docker (`python scripts/maven_test.py`) |
+| Ollama + modèle `llama3.2` | optionnel | assistant (A6) |
 
 ### Étape 1 : récupérer le projet
 ```bash
@@ -296,8 +461,8 @@ Les services applicatifs, PostgreSQL, MongoDB et Keycloak se déploient dans un 
 Détail et limites : [Backend/infrastructure/k8s/README.md](Backend/infrastructure/k8s/README.md).
 
 ## Base de données : où sont les produits ?
-Dans la plateforme, **le catalogue est dans MongoDB** (`reloop_catalog`, collection `catalog`, 30 références) : c'est `catalog-service` qui en est propriétaire. **PostgreSQL ne contient pas de table `products`** : ses tables (`orders.order_items`, `inventory.stock`…) ne gardent que le `product_id`, et les services appellent l'API du catalogue pour le reste.
-Pour consulter les produits **en SQL** (pgAdmin, par exemple), le script `scripts/load_local_databases.py` ajoute à votre base locale `reloop_market` une **copie de consultation** : `public.products` (30 références) et `public.product_compatibilities` (modèles d'équipement compatibles). Exemple :
+Dans la plateforme, **le catalogue est dans MongoDB** (`reloop_catalog`, collection `catalog`, 65 références) : c'est `catalog-service` qui en est propriétaire. **PostgreSQL ne contient pas de table `products`** : ses tables (`orders.order_items`, `inventory.stock`…) ne gardent que le `product_id`, et les services appellent l'API du catalogue pour le reste.
+Pour consulter les produits **en SQL** (pgAdmin, par exemple), le script `scripts/load_local_databases.py` ajoute à votre base locale `reloop_market` une **copie de consultation** : `public.products` (copie du catalogue) et `public.product_compatibilities` (modèles d'équipement compatibles). Exemple :
 ```sql
 select p.sku, p.name, s.quantity_on_hand
 from inventory.stock s join products p using (product_id);
@@ -320,19 +485,10 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - **Mot de passe de connexion oublié** : `SEED_USER_PASSWORD` dans `.env`.
 - **Horloge Windows en retard** (quelques secondes) : certains tests sensibles à l'heure (expiration de jeton, « derniers dossiers ») échouent. Corrigez avec `w32tm /resync` dans une PowerShell administrateur.
 
-## Environnement et conventions techniques
-Ces règles étaient auparavant dans des fichiers d'aide propres à un outil de développement ; elles sont reprises ici pour tout contributeur.
-- **Secrets** : ne jamais afficher le contenu de `.env`, ni coller un secret dans une réponse, un test, un journal ou un fichier versionné. `.env` est généré (`python scripts/setup.py`) et ignoré par Git ; seul `.env.example` (sans valeur secrète) est versionné.
-- **Environnement de référence** : Windows 11 avec Git Bash ou PowerShell et Docker Desktop. Linux et macOS ne sont pas testés (les scripts `.sh` existent mais n'ont pas été exécutés sur ces systèmes).
-- **Configurations locales à fournir** : `.env` (généré par `python scripts/setup.py`), éventuellement le PEM d'une autorité d'entreprise, les applications web exportées, `.env.iso`, `.local-pg.env`, Ollama et les clés de test Stripe ne sont **pas versionnés** et ne contiennent aucun secret dans le dépôt : voir [docs/runbooks/configurations-locales.md](docs/runbooks/configurations-locales.md).
-- **Java** : Java 21 requis ; construire et tester dans Docker ou avec un JDK 21 (`python scripts/maven_test.py`).
-- **Pas de `psql` ni `mongosh` locaux requis** : utiliser les tests Python ou `docker compose exec` (par exemple `docker compose exec -T postgres psql -U postgres -d reloop`).
-- **`pip` derrière un proxy ou un antivirus qui intercepte le TLS** : utiliser `--cert <fichier PEM de l'autorité>` (variable `PIP_CERT`), **jamais** `--trusted-host`. Pour les images Docker : `Backend/services/corporate-ca.pem` (ignoré par Git).
-- **Documents d'origine du projet** : `Projet_final_Market.docx` et `Market.pptx` (énoncé pédagogique EFREI, non versionnés) ; leurs exigences sont tracées dans [docs/requirements-matrix.md](docs/requirements-matrix.md).
-- **Avant de déclarer un incrément terminé** : lancer les tests adaptés, mettre à jour [docs/progress.md](docs/progress.md) et la matrice des exigences, et régénérer le dictionnaire de données (`python scripts/gen_data_dictionary.py`) si une migration a changé.
-- **Statuts honnêtes** : *vérifié* (une commande a tourné sur de vrais moteurs, la preuve est citée), *partiel*, *non vérifié*, *non développé*. Un fichier ou un README ne prouve pas une exécution.
-
 ## Documentation
+- **Démonstration** : [docs/guide-demo.md](docs/guide-demo.md) · scénarios par rôle [docs/scenarios-demo.md](docs/scenarios-demo.md) · pannes [docs/pannes-demo.md](docs/pannes-demo.md) · scalabilité [docs/scalabilite.md](docs/scalabilite.md)
+- **Décisions d'architecture** : [docs/adr/](docs/adr/) (une décision par fichier, de ADR-001 à ADR-044)
+- **Schémas** : [architecture globale](docs/assets/architecture/architecture-globale.png) · [architecture data](docs/assets/architecture/architecture-data.png) · [flux et rapports](docs/architecture/flux-et-rapports.md)
 - Démarrage détaillé : [docs/runbooks/quickstart.md](docs/runbooks/quickstart.md)
 - Architecture et liens entre services : [docs/architecture/services-overview.md](docs/architecture/services-overview.md)
 - Conventions du dépôt : [AGENTS.md](AGENTS.md)
@@ -340,10 +496,5 @@ Ces règles étaient auparavant dans des fichiers d'aide propres à un outil de 
 - Avancement et statuts réels : [docs/progress.md](docs/progress.md) · exigences : [docs/requirements-matrix.md](docs/requirements-matrix.md)
 - Services (y compris les innovations) : [Backend/services/README.md](Backend/services/README.md) · Interfaces : [Frontend/README.md](Frontend/README.md) · Données : [Backend/data/README.md](Backend/data/README.md)
 
-## Contribution, provenance et licences
-Équipe : à renseigner. Projet réalisé dans le cadre d'un projet EFREI. Encadrement : à renseigner.
-
-- **Provenance du travail** : le code, les tests et la documentation de ce dépôt ont été produits avec l'assistance de **Claude Code** (Anthropic), sous la direction du propriétaire du dépôt. Les commits concernés portent la mention `Co-Authored-By: Claude …` ; l'historique Git est conservé tel quel. Aucun test de détection de contenu généré par IA n'a été réalisé et aucun résultat n'est promis.
-- **Fonctionnalités d'IA du produit** : l'assistant interne et l'assistant client (Llama local via Ollama ; Azure Foundry **non configuré**, jamais exécuté), les recommandations et la prévision sont des fonctions de ReLoop et font partie du dépôt, avec leurs limites documentées (`docs/innovations/`).
-- **Licences** : aucun fichier `LICENSE` n'a encore été choisi pour le code (par défaut : tous droits réservés tant que le propriétaire n'en publie pas). Les photographies conservent leur licence et leur crédit d'origine (Wikimedia Commons : [docs/assets/README.md](docs/assets/README.md) et `docs/assets/photo-manifest.csv`) ; aucune n'est générée par IA. Les composants tiers (MinIO compilé depuis les sources, Keycloak, Kafka, Spark, Flink, Airflow, NGINX…) gardent leurs licences propres.
-- **Contributions** : l'auteur de tous les commits actuels est le propriétaire du dépôt ; aucune contribution d'une autre personne n'est enregistrée.
+## Équipe
+Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications). Encadrement : à renseigner.

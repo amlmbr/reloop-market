@@ -9,6 +9,16 @@
 | Données | aucune (cache en mémoire de la clé publique JWKS de Keycloak) |
 | Dépend de | Keycloak (JWKS) |
 
+## Vue d'ensemble
+| | |
+|---|---|
+| **Technologie** | Python 3.12 · FastAPI · validation JWT (JWKS) |
+| **Port** | 8009 (réseau interne) |
+| **Protocoles** | HTTP appelé par NGINX (`auth_request`) |
+
+### Pourquoi un petit service dédié
+NGINX Open Source ne valide pas les jetons : il demande à ce service « ce jeton est-il valide ? ». Le service vérifie la **signature (JWKS de Keycloak)**, l'émetteur, l'audience et l'expiration, et publie des **mesures** (décisions, durée de validation, âge du JWKS). La **revalidation reste faite par chaque service** : la passerelle n'est jamais la seule barrière.
+
 ## Ce qu'il fait
 - `GET /validate` : contrôle la **signature**, l'**émetteur** et l'**expiration** du jeton ; répond **204** (avec les en-têtes `X-Auth-Sub`, `X-Auth-Roles`, `X-Auth-Client` transmis aux services), **401** (jeton refusé, avec la raison) ou **503** (clés de Keycloak indisponibles). La passerelle ne laisse passer aucune route protégée sans cette réponse ; la chaîne de requête n'est jamais journalisée.
 - Met en cache le JWKS et le rafraîchit ; expose l'**âge du JWKS** et le nombre de décisions par issue (Prometheus), pour voir un problème de clé avant qu'il ne bloque les utilisateurs.

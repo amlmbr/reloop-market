@@ -8,6 +8,20 @@
 | Mémoire | environ 1,4 Go |
 | Mesures | StatsD d'Airflow converti pour Prometheus par `statsd-exporter` (ADR-037) |
 
+## Vue d'ensemble
+```mermaid
+flowchart LR
+    A[Airflow\nlundi 08:00 Paris] -->|planifie| B[Spark batch]
+    B -->|lit une version figée de curated| C[(MinIO / Delta)]
+    B --> D[PostgreSQL analytics\nrapport + fichiers PDF/XLSX/CSV]
+    B --> E[Tables Delta weekly_revenue]
+    D --> F[Back-office : Rapports]
+    D --> G[E-mail aux destinataires]
+    A -->|verdict| H{Rapport valide ?}
+    H -->|non| I[Exécution en ÉCHEC]
+```
+**Pourquoi Airflow** : les rapports exigent de la **planification**, des **dépendances**, des **reprises** et surtout un **verdict explicite** : une tâche finale fait échouer l'exécution si le rapport est invalidé (un rapport faux n'est jamais « réussi »). Quatre DAG : rapport hebdomadaire, relève des demandes de relance (chaque minute, avec bail), surveillance du flux (toutes les 5 min), contrôle du contrat des événements (toutes les 15 min).
+
 ## DAG (`dags/`)
 | DAG | Rôle |
 |---|---|

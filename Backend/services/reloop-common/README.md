@@ -11,6 +11,9 @@
 | `com.reloop.common.event` | `OutboxWriter` : écrit l'événement dans la table `outbox_events` **dans la transaction** de l'écriture métier |
 | `com.reloop.common.dto` | `Link`, `Linked` : liens hypermédia (ADR-023) |
 
+## Vue d'ensemble
+Bibliothèque **Java** partagée par `orders-service`, `stock-service` et `payment-service` : sécurité JWT (rôles, identité de l'appelant), **idempotence** (table des clés, rejeu), **outbox transactionnelle**, format d'erreur unique (Problem JSON, identifiant de corrélation), journaux JSON. **Pourquoi** : écrire une fois les mécanismes transverses les plus délicats plutôt que trois fois différemment.
+
 ## Pourquoi
 Un seul endroit pour les règles transverses (erreurs, sécurité, idempotence, outbox) : chaque service les applique de la même façon, et un défaut corrigé ici l'est partout.
 

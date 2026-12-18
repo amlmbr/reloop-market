@@ -8,3 +8,7 @@
 | `events/envelope.v1.json` | enveloppe et types d'événements métier (aucune donnée personnelle) | validation dans le relais et dans Spark (quarantaine) |
 
 Les types TypeScript (`Frontend/packages/shared-types`) sont générés depuis l'OpenAPI : `npm run gen:types`. Toute route a ses rôles déclarés.
+
+## Vue d'ensemble
+**Pourquoi contract-first** : le contrat est écrit **avant** le code et vérifié par des tests, donc ni le serveur ni l'écran ne peuvent s'en écarter sans qu'un test échoue. REST : `openapi/reloop-api.v1.yaml` (types TypeScript générés pour le Frontend) ; GraphQL : `graphql/catalog.graphql` ; gRPC : `proto/inventory/v1/inventory.proto` ; événements : enveloppe commune (`event_id`, `occurred_at`, `schema_version`…).
+
