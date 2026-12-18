@@ -112,6 +112,7 @@ def _run(levels: list[str], a) -> int:
     print(f"\n  {len(rows) - len(failed)}/{len(rows)} étapes réussies" + (" — ÉCHEC" if failed else " — tout est vert"))
     if a.evidence:
         out = ROOT / "docs" / "evidence" / f"tests-{'+'.join(levels)}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.txt"
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(mask_tokens("\n\n".join(log)), encoding="utf-8")
         print(f"  preuve : {out.relative_to(ROOT).as_posix()}")
     return 1 if failed else 0
