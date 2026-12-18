@@ -399,6 +399,7 @@ class WeeklyReportRequests(Base):
     dag_run_id: Mapped[Optional[str]] = mapped_column(Text)
     report_id: Mapped[Optional[int]] = mapped_column(BigInteger)
     outcome: Mapped[Optional[str]] = mapped_column(Text)
+    lease_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
 
 
 class WeeklyReportNotifications(Base):
@@ -416,6 +417,83 @@ class WeeklyReportNotifications(Base):
     status: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[Optional[str]] = mapped_column(Text)
     sent_at: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+    message_id: Mapped[Optional[str]] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    lease_until: Mapped[Optional[datetime.datetime]] = mapped_column(DateTime(True))
+
+
+class WeeklyReportPublications(Base):
+    __tablename__ = 'weekly_report_publications'
+    __table_args__ = (
+        PrimaryKeyConstraint('report_id', 'target', name='weekly_report_publications_pkey'),
+        {'comment': 'Une ligne par rapport (révision) et par cible Delta : PENDING tant que la table de consommation ne contient pas la ligne, DONE ensuite. Clés stables : rapport/révision et jour.', 'schema': 'analytics'}
+    )
+
+    report_id: Mapped[int] = mapped_column(BigInteger, nullable=False, primary_key=True)
+    target: Mapped[str] = mapped_column(Text, nullable=False, primary_key=True)
+    status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'PENDING'::text"))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text('0'))
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    detail: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class CuratedProgress(Base):
+    __tablename__ = 'curated_progress'
+    __table_args__ = (
+        CheckConstraint('next_offset >= 0', name='curated_progress_next_offset_check'),
+        CheckConstraint('partition_id >= 0', name='curated_progress_partition_id_check'),
+        PrimaryKeyConstraint('topic', 'partition_id', name='curated_progress_pkey'),
+        {'comment': "Front de progression du traitement (raw -> curated/quarantaine) : monotone (GREATEST), donc idempotent si un lot est rejoué. Le snapshot de stock l'exige avant de publier.", 'schema': 'analytics'}
+    )
+
+    topic: Mapped[str] = mapped_column(Text, nullable=False, primary_key=True)
+    partition_id: Mapped[int] = mapped_column(Integer, nullable=False, primary_key=True)
+    next_offset: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    updated_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+
+
+class IngestGaps(Base):
+    __tablename__ = 'ingest_gaps'
+    __table_args__ = (
+        CheckConstraint('lost_messages > 0', name='ingest_gaps_lost_messages_check'),
+        PrimaryKeyConstraint('id', name='ingest_gaps_pkey'),
+        {'comment': 'Messages jamais archivés dans raw car supprimés de Kafka avant lecture : irrécupérables depuis ce lac.', 'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=False), primary_key=True)
+    topic: Mapped[str] = mapped_column(Text, nullable=False)
+    partition_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    first_available: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    lost_messages: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    detected_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+    accepted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
+    expected_offset: Mapped[Optional[int]] = mapped_column(BigInteger)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+
+
+class PipelineGeneration(Base):
+    __tablename__ = 'pipeline_generation'
+    __table_args__ = (
+        CheckConstraint('id = 1', name='pipeline_generation_id_check'),
+        PrimaryKeyConstraint('id', name='pipeline_generation_pkey'),
+        {'schema': 'analytics'}
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    generation: Mapped[str] = mapped_column(Text, nullable=False)
+    started_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
+
+
+class StockSnapshotManifests(Base):
+    __tablename__ = 'stock_snapshot_manifests'
+    __table_args__ = (
+        PrimaryKeyConstraint('snapshot_id', name='stock_snapshot_manifests_pkey'),
+        {'schema': 'analytics'}
+    )
+
+    snapshot_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    manifest: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime.datetime] = mapped_column(DateTime(True), nullable=False, server_default=text('now()'))
 
 
 class WarehouseStatus(Base):

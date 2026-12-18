@@ -17,6 +17,7 @@ BOOTSTRAP = ROOT / "Backend" / "data" / "database" / "postgres" / "bootstrap"
 MIGRATE_IMAGE = "reloop-insights-migrate:dev"
 ROLE_PASSWORDS = ["ORDERS_OWNER", "ORDERS_SVC", "INVENTORY_OWNER", "INVENTORY_SVC", "PAYMENTS_OWNER", "PAYMENTS_SVC", "KEYCLOAK", "ANALYTICS_OWNER", "ANALYTICS_WRITER",
                   "INSIGHTS_SVC", "REPAIRS_OWNER", "REPAIRS_SVC", "ASSISTANT_OWNER", "ASSISTANT_SVC"]
+HEAD_ANALYTICS = max(p.name[:4] for p in (ROOT / "Backend" / "services" / "insights-service" / "alembic" / "versions").glob("[0-9]*.py"))   # version de tête : jamais codée en dur
 
 
 def docker(*args, check=True, timeout=300):
@@ -79,7 +80,7 @@ def test_the_migration_image_used_by_compose_is_the_one_built_from_the_current_s
 
 def test_a_fresh_database_migrates_from_zero_to_the_last_revision(scratch):
     scratch.alembic("upgrade", "head")
-    assert scratch.sql("SELECT version_num FROM analytics.alembic_version").startswith("0010")
+    assert scratch.sql("SELECT version_num FROM analytics.alembic_version").startswith(HEAD_ANALYTICS)
     assert scratch.sql("SELECT string_agg(alert_type, ',' ORDER BY alert_type) FROM analytics.alert_rule_engines") == "CART_ABANDONED,LOW_STOCK,ORDER_SPIKE,PAYMENT_FAILURE,WAREHOUSE_SATURATION"
     assert scratch.sql("SELECT responsible_team || ':' || array_to_string(eligible_engines, ',') FROM analytics.alert_rule_ownership WHERE alert_type = 'CART_ABANDONED'") == "sales:SPARK"
     assert "CART_ABANDONED" in scratch.sql("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'alerts_alert_type_check'")
@@ -96,7 +97,7 @@ def test_an_existing_database_at_the_previous_revision_keeps_its_data_and_gains_
     with pytest.raises(AssertionError):                                                   # avant V9, le nouveau type est refusé par la base
         scratch.sql("SET search_path = analytics; SELECT write_alert('SPARK', 'CART_ABANDONED:x:1', 'CART_ABANDONED', 'WARNING', 'x', 'm', now(), TRUE)")
     scratch.alembic("upgrade", "head")
-    assert scratch.sql("SELECT version_num FROM analytics.alembic_version").startswith("0010")
+    assert scratch.sql("SELECT version_num FROM analytics.alembic_version").startswith(HEAD_ANALYTICS)
     assert scratch.sql("SELECT count(*) FROM analytics.alerts") + "/" + scratch.sql("SELECT count(*) FROM analytics.alert_incidents") == before, "les données existantes survivent"
     scratch.sql("SET search_path = analytics; SELECT write_alert('SPARK', 'CART_ABANDONED:cus.t.0123:1', 'CART_ABANDONED', 'WARNING', 'cus.t.0123', 'panier', now(), TRUE)")
     assert scratch.sql("SELECT count(*) FROM analytics.alerts WHERE alert_type = 'CART_ABANDONED' AND active") == "1"

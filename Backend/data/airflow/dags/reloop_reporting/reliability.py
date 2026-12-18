@@ -64,5 +64,15 @@ def invalidating_failures(task_states: dict[str, str], ignore: tuple[str, ...] =
     return sorted(t for t, s in task_states.items() if t not in ignore and s in ("failed", "upstream_failed"))
 
 
+MISSING_TABLE_MARKERS = ("DELTA_PATH_DOES_NOT_EXIST", "is not a Delta table", "Path does not exist", "NoSuchKey", "does not exist")
+
+
+def is_missing_table(error: BaseException) -> bool:
+    """Vrai SEULEMENT si la table n'existe pas encore (aucune quarantaine n'a jamais été écrite). Toute autre erreur de lecture (droits, réseau, fichier corrompu)
+    n'est PAS « zéro rejet » : le calcul doit échouer plutôt que publier un rapport qui affirme qu'il n'y a eu aucune quarantaine."""
+    text = f"{type(error).__name__}: {error}"
+    return any(marker in text for marker in MISSING_TABLE_MARKERS)
+
+
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)

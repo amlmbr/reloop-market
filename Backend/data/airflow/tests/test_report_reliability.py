@@ -62,3 +62,14 @@ def test_the_dag_source_ends_with_a_verdict_leaf_that_propagates_the_failure():
     src = (HERE.parent / "dags" / "weekly_revenue_report.py").read_text(encoding="utf-8")
     assert "def verdict" in src and re.search(r"close_request\(\)\s*>>\s*verdict\(\)", src) or "closed >> verdict" in src
     assert 'trigger_rule="all_done"' in src and "AirflowFailException" in src[src.index("def verdict"):]
+
+
+# --- lecture de la quarantaine : une table absente n'est pas une erreur de lecture ---------------------------------------------------
+def test_a_missing_quarantine_table_means_no_quarantine():
+    assert R.is_missing_table(Exception("[DELTA_PATH_DOES_NOT_EXIST] s3a://staging/quarantine doesn't exist"))
+    assert R.is_missing_table(Exception("s3a://staging/quarantine is not a Delta table"))
+
+
+def test_any_other_read_error_is_never_turned_into_zero_quarantined_events():
+    for error in (PermissionError("403 AccessDenied"), TimeoutError("connection timed out"), ValueError("corrupt checkpoint")):
+        assert not R.is_missing_table(error), error

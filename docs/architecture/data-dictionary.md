@@ -136,11 +136,14 @@ Un e-mail au plus par commande et par événement (clé primaire) : un rejeu ne 
 | `created_at` | timestamp with time zone | non | now() |  |
 | `sent_at` | timestamp with time zone | oui |  |  |
 | `last_error` | text | oui |  |  |
+| `real_status` | text | oui |  |  |
+| `real_sent_at` | timestamp with time zone | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
 | `customer_emails_kind` | CHECK | `CHECK ((kind = ANY (ARRAY['ORDER_CONFIRMED'::text, 'PARCEL_PICKED_UP'::text])))` |
 | `customer_emails_language` | CHECK | `CHECK ((language = ANY (ARRAY['fr'::text, 'en'::text])))` |
+| `customer_emails_real_status` | CHECK | `CHECK (((real_status IS NULL) OR (real_status = ANY (ARRAY['SENT'::text, 'FAILED'::text, 'SKIPPED_LIMIT'::text]))))` |
 | `customer_emails_status` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'SENT'::text, 'FAILED'::text])))` |
 | `customer_emails_order_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (order_id) REFERENCES orders.orders(id) ON DELETE CASCADE` |
 | `customer_emails_pkey` | PRIMARY KEY | `PRIMARY KEY (order_id, kind)` |
@@ -149,6 +152,7 @@ Un e-mail au plus par commande et par événement (clé primaire) : un rejeu ne 
 |---|---|
 | `customer_emails_due` | `CREATE INDEX customer_emails_due ON orders.customer_emails USING btree (next_attempt_at) WHERE (status = 'PENDING'::text)` |
 | `customer_emails_pkey` | `CREATE UNIQUE INDEX customer_emails_pkey ON orders.customer_emails USING btree (order_id, kind)` |
+| `customer_emails_real_sent` | `CREATE INDEX customer_emails_real_sent ON orders.customer_emails USING btree (real_sent_at) WHERE (real_status = 'SENT'::text)` |
 
 ### `orders.customers` (table)
 
@@ -1326,6 +1330,52 @@ Alertes calculées par le pipeline ; active=false quand la condition a disparu.
 | `alerts_shadow_pkey` | `CREATE UNIQUE INDEX alerts_shadow_pkey ON analytics.alerts_shadow USING btree (engine, alert_key)` |
 | `alerts_shadow_type_idx` | `CREATE INDEX alerts_shadow_type_idx ON analytics.alerts_shadow USING btree (alert_type, engine)` |
 
+### `analytics.curated_progress` (table)
+
+Front de progression du traitement (raw -> curated/quarantaine) : monotone (GREATEST), donc idempotent si un lot est rejoué. Le snapshot de stock l'exige avant de publier.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `topic` | text | non |  |  |
+| `partition_id` | integer | non |  |  |
+| `next_offset` | bigint | non |  |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `curated_progress_next_offset_check` | CHECK | `CHECK ((next_offset >= 0))` |
+| `curated_progress_partition_id_check` | CHECK | `CHECK ((partition_id >= 0))` |
+| `curated_progress_pkey` | PRIMARY KEY | `PRIMARY KEY (topic, partition_id)` |
+
+| Index | Définition |
+|---|---|
+| `curated_progress_pkey` | `CREATE UNIQUE INDEX curated_progress_pkey ON analytics.curated_progress USING btree (topic, partition_id)` |
+
+### `analytics.ingest_gaps` (table)
+
+Messages jamais archivés dans raw car supprimés de Kafka avant lecture : irrécupérables depuis ce lac.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | bigint | non | identity |  |
+| `topic` | text | non |  |  |
+| `partition_id` | integer | non |  |  |
+| `expected_offset` | bigint | oui |  |  |
+| `first_available` | bigint | non |  |  |
+| `lost_messages` | bigint | non |  |  |
+| `detected_at` | timestamp with time zone | non | now() |  |
+| `accepted` | boolean | non | false |  |
+| `note` | text | oui |  |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `ingest_gaps_lost_messages_check` | CHECK | `CHECK ((lost_messages > 0))` |
+| `ingest_gaps_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `ingest_gaps_pkey` | `CREATE UNIQUE INDEX ingest_gaps_pkey ON analytics.ingest_gaps USING btree (id)` |
+
 ### `analytics.ingest_offsets` (table)
 
 Prochain offset à ingérer par partition ; monotone (upsert GREATEST) donc idempotent si un lot est rejoué.
@@ -1406,6 +1456,23 @@ File durable des e-mails à émettre : écrite dans la transaction du moteur, vi
 | Index | Définition |
 |---|---|
 | `payments_by_minute_pkey` | `CREATE UNIQUE INDEX payments_by_minute_pkey ON analytics.payments_by_minute USING btree (window_start)` |
+
+### `analytics.pipeline_generation` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `id` | integer | non |  |  |
+| `generation` | text | non |  |  |
+| `started_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `pipeline_generation_id_check` | CHECK | `CHECK ((id = 1))` |
+| `pipeline_generation_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
+
+| Index | Définition |
+|---|---|
+| `pipeline_generation_pkey` | `CREATE UNIQUE INDEX pipeline_generation_pkey ON analytics.pipeline_generation USING btree (id)` |
 
 ### `analytics.pipeline_status` (table)
 
@@ -1510,6 +1577,22 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 |---|---|
 | `stock_snapshot_cut_pkey` | `CREATE UNIQUE INDEX stock_snapshot_cut_pkey ON analytics.stock_snapshot_cut USING btree (partition_id)` |
 
+### `analytics.stock_snapshot_manifests` (table)
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `snapshot_id` | text | non |  |  |
+| `manifest` | jsonb | non |  |  |
+| `created_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `stock_snapshot_manifests_pkey` | PRIMARY KEY | `PRIMARY KEY (snapshot_id)` |
+
+| Index | Définition |
+|---|---|
+| `stock_snapshot_manifests_pkey` | `CREATE UNIQUE INDEX stock_snapshot_manifests_pkey ON analytics.stock_snapshot_manifests USING btree (snapshot_id)` |
+
 ### `analytics.stock_snapshot_meta` (table)
 
 | Colonne | Type | Null | Défaut / génération | Note |
@@ -1587,11 +1670,14 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 | `status` | text | non |  |  |
 | `detail` | text | oui |  |  |
 | `sent_at` | timestamp with time zone | oui |  |  |
+| `message_id` | text | oui |  |  |
+| `attempts` | integer | non | 0 |  |
+| `lease_until` | timestamp with time zone | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|
 | `weekly_report_notifications_kind_check` | CHECK | `CHECK ((kind = ANY (ARRAY['NEW'::text, 'REVISION'::text])))` |
-| `weekly_report_notifications_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['SENT'::text, 'FAILED'::text, 'NOT_CONFIGURED'::text, 'SKIPPED'::text])))` |
+| `weekly_report_notifications_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['SENDING'::text, 'SENT'::text, 'UNCERTAIN'::text, 'FAILED'::text, 'NOT_CONFIGURED'::text, 'SKIPPED'::text])))` |
 | `weekly_report_notifications_report_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (report_id) REFERENCES analytics.weekly_revenue_reports(id) ON DELETE CASCADE` |
 | `weekly_report_notifications_pkey` | PRIMARY KEY | `PRIMARY KEY (id)` |
 | `weekly_report_notifications_report_id_recipient_key` | UNIQUE | `UNIQUE (report_id, recipient)` |
@@ -1600,6 +1686,30 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 |---|---|
 | `weekly_report_notifications_pkey` | `CREATE UNIQUE INDEX weekly_report_notifications_pkey ON analytics.weekly_report_notifications USING btree (id)` |
 | `weekly_report_notifications_report_id_recipient_key` | `CREATE UNIQUE INDEX weekly_report_notifications_report_id_recipient_key ON analytics.weekly_report_notifications USING btree (report_id, recipient)` |
+
+### `analytics.weekly_report_publications` (table)
+
+Une ligne par rapport (révision) et par cible Delta : PENDING tant que la table de consommation ne contient pas la ligne, DONE ensuite. Clés stables : rapport/révision et jour.
+
+| Colonne | Type | Null | Défaut / génération | Note |
+|---|---|---|---|---|
+| `report_id` | bigint | non |  |  |
+| `target` | text | non |  |  |
+| `status` | text | non | 'PENDING'::text |  |
+| `attempts` | integer | non | 0 |  |
+| `detail` | text | oui |  |  |
+| `updated_at` | timestamp with time zone | non | now() |  |
+
+| Contrainte | Type | Définition |
+|---|---|---|
+| `weekly_report_publications_status_check` | CHECK | `CHECK ((status = ANY (ARRAY['PENDING'::text, 'DONE'::text, 'FAILED'::text])))` |
+| `weekly_report_publications_target_check` | CHECK | `CHECK ((target = ANY (ARRAY['DELTA_WEEKLY'::text, 'DELTA_DAILY'::text])))` |
+| `weekly_report_publications_report_id_fkey` | FOREIGN KEY (interne) | `FOREIGN KEY (report_id) REFERENCES analytics.weekly_revenue_reports(id) ON DELETE CASCADE` |
+| `weekly_report_publications_pkey` | PRIMARY KEY | `PRIMARY KEY (report_id, target)` |
+
+| Index | Définition |
+|---|---|
+| `weekly_report_publications_pkey` | `CREATE UNIQUE INDEX weekly_report_publications_pkey ON analytics.weekly_report_publications USING btree (report_id, target)` |
 
 ### `analytics.weekly_report_requests` (table)
 
@@ -1614,6 +1724,7 @@ Stock reconstruit depuis les deltas stock.movement ; available = on_hand - reser
 | `report_id` | bigint | oui |  |  |
 | `outcome` | text | oui |  |  |
 | `updated_at` | timestamp with time zone | non | now() |  |
+| `lease_until` | timestamp with time zone | oui |  |  |
 
 | Contrainte | Type | Définition |
 |---|---|---|

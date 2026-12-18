@@ -407,14 +407,11 @@ def process_batch(raw: DataFrame, batch_id: int) -> None:
     invalid = parsed.where(F.size("reasons") > 0).select(
         PSEUDO_TEXT(F.col("value")).alias("value"), "reasons", "topic", "kafka_partition", "kafka_offset", "ingested_at", F.current_timestamp().alias("quarantined_at"), F.lit(batch_id).cast("bigint").alias("batch_id"))
 
-    n_valid, n_invalid = valid.count(), invalid.count()
-    (valid.withColumn("batch_id", F.lit(batch_id).cast("bigint")).write.format("delta").mode("append")
-        .option("txnAppId", f"{app}_valid").option("txnVersion", batch_id).save(STG_VALID))
-    if n_invalid:
-        invalid.write.format("delta").mode("append").option("txnAppId", f"{app}_quarantine").option("txnVersion", batch_id).save(STG_QUAR)
+    n_invalid = invalid.count()
 
-    # Déduplication : dans le lot, puis contre `curated` (insertion « si absent » par event_id). Un lot rejoué n'ajoute rien (txnVersion).
-    # Même event_id, contenus contradictoires : le premier arrivé fait foi, les suivants vont en QUARANTAINE (EVENT_ID_CONFLIT) ; un doublon identique est écarté et compté.
+    # Même event_id, contenus contradictoires : le premier arrivé fait foi, les suivants vont en QUARANTAINE (EVENT_ID_CONFLIT) et PAS dans `events_valid` :
+    # chaque message de raw est classé dans UNE zone (valide ou quarantaine), jamais dans les deux. Un doublon identique est écarté et compté.
+    # Les conflits sont donc calculés AVANT toute écriture du lot.
     sig = lambda df, suffix="": F.sha2(F.concat_ws("|", F.col("event_type"), F.col("aggregate_id"), F.col("occurred_at").cast("string"), F.col("payload")), 256).alias("sig" + suffix)  # noqa: E731
     ranked = valid.withColumn("rn", F.row_number().over(Window.partitionBy("event_id").orderBy("kafka_partition", "kafka_offset"))).withColumn("sig", sig(valid)).cache()
     first = ranked.where("rn = 1")
@@ -424,24 +421,32 @@ def process_batch(raw: DataFrame, batch_id: int) -> None:
     clash_vs_curated = first.join(existing_full.select("event_id", sig(existing_full, "_e")), "event_id").where("sig != sig_e").select("topic", "kafka_partition", "kafka_offset", "event_id")
     clashes = clash_in_batch.unionByName(clash_vs_curated).cache()
     n_clash = clashes.count()
+    positions = ["topic", "kafka_partition", "kafka_offset"]
+    valid_ok = valid.join(clashes.select(*positions), positions, "left_anti").cache()
+    n_valid = valid_ok.count()
+
+    (valid_ok.withColumn("batch_id", F.lit(batch_id).cast("bigint")).write.format("delta").mode("append")
+        .option("txnAppId", f"{app}_valid").option("txnVersion", batch_id).save(STG_VALID))
+    if n_invalid:
+        invalid.write.format("delta").mode("append").option("txnAppId", f"{app}_quarantine").option("txnVersion", batch_id).save(STG_QUAR)
     if n_clash:
-        conflict_rows = (clashes.join(parsed.select("topic", "kafka_partition", "kafka_offset", "value", "ingested_at"), ["topic", "kafka_partition", "kafka_offset"])
-                         .select(PSEUDO_TEXT(F.col("value")).alias("value"), F.array(F.lit("EVENT_ID_CONFLIT")).alias("reasons"), "topic", "kafka_partition", "kafka_offset", "ingested_at",
+        conflict_rows = (clashes.join(parsed.select(*positions, "value", "ingested_at"), positions)
+                         .select(PSEUDO_TEXT(F.col("value")).alias("value"), F.array(F.lit("EVENT_ID_CONFLIT")).alias("reasons"), *positions, "ingested_at",
                                  F.current_timestamp().alias("quarantined_at"), F.lit(batch_id).cast("bigint").alias("batch_id")))
         conflict_rows.write.format("delta").mode("append").option("txnAppId", f"{app}_conflict").option("txnVersion", batch_id).save(STG_QUAR)
         log.error("lot %d : %d événement(s) à event_id déjà connu mais au contenu DIFFÉRENT, envoyés en quarantaine (EVENT_ID_CONFLIT)", batch_id, n_clash)
     in_batch = first.join(clashes.select("topic", "kafka_partition", "kafka_offset"), ["topic", "kafka_partition", "kafka_offset"], "left_anti").drop("rn", "sig")
     fresh = in_batch.join(existing, "event_id", "left_anti").cache()
     n_new = fresh.count()
-    n_dup = n_valid - n_new - n_clash
+    n_dup = n_valid - n_new
     late = fresh.where("is_late").count()
     if n_new:
         fresh.write.format("delta").mode("append").option("txnAppId", f"{app}_curated").option("txnVersion", batch_id).save(CURATED)
     last = valid.agg(F.max("occurred_at")).first()[0]
     record_status("process", batch_id, last, valid=n_new, invalid=n_invalid + n_clash, duplicate=n_dup, late=late)
     advance_front(parsed)                                # APRÈS toutes les écritures du lot : tout ce qui précède est classé et écrit
-    log.info("lot %d : %d lus, %d valides (%d nouveaux, %d doublons, %d tardifs), %d invalides", batch_id, n_valid + n_invalid, n_valid, n_new, n_dup, late, n_invalid)
-    parsed.unpersist(); valid.unpersist(); fresh.unpersist(); ranked.unpersist(); clashes.unpersist()
+    log.info("lot %d : %d lus, %d valides (%d nouveaux, %d doublons, %d tardifs), %d invalides, %d en conflit", batch_id, n_valid + n_invalid + n_clash, n_valid, n_new, n_dup, late, n_invalid, n_clash)
+    parsed.unpersist(); valid.unpersist(); valid_ok.unpersist(); fresh.unpersist(); ranked.unpersist(); clashes.unpersist()
 
 
 # ----------------------------------------------------------------------------------------------------------------

@@ -41,8 +41,8 @@ def injected():
     base = 991_000_000 + int(RUN, 16) % 900_000
     cart = event("cart.updated", f"cart:{CUSTOMER}", {"customer_id": CUSTOMER, "items_count": 2}, correlation=f"corr {RUN} alice.durcie@example.invalid")
     bad_cart = event("cart.updated", f"cart:{CUSTOMER}", {"customer_id": CUSTOMER})                       # invalide (items_count manquant) : quarantaine
-    first = event("order.created", str(base), {"order_id": base, "total_cents": 1000, "items": [{"product_id": 1}]})
-    clash = event("order.created", str(base), {"order_id": base, "total_cents": 9999, "items": [{"product_id": 1}]}, event_id=first["event_id"])     # même event_id, autre contenu
+    first = event("order.created", str(base), {"order_id": base, "customer_id": CUSTOMER + 1, "total_cents": 1000, "items": [{"product_id": 1}]})
+    clash = event("order.created", str(base), {"order_id": base, "customer_id": CUSTOMER + 1, "total_cents": 9999, "items": [{"product_id": 1}]}, event_id=first["event_id"])     # même event_id, autre contenu
     twin = dict(first)                                                                                  # doublon IDENTIQUE
     unreadable = f"customer_id={CUSTOMER} alice.durcie@example.invalid {{{{ pas du json {RUN}".encode()
     publish("reloop.orders.events", [(cart["aggregate_id"], cart), (bad_cart["aggregate_id"], bad_cart), (str(base), first), (str(base), clash), (str(base), twin), ("illisible", unreadable)])
@@ -86,6 +86,10 @@ def test_two_events_with_the_same_id_but_different_content_are_detected_not_dedu
     assert len(kept) == 1 and kept[0]["total_cents"] == 1000, "le premier arrivé fait foi"
     conflicts = [r for r in table("staging", "quarantine") if "EVENT_ID_CONFLIT" in json.dumps(r.get("reasons"), default=str) and str(base) in (r["value"] or "")]
     assert len(conflicts) == 1, "le contenu contradictoire est en quarantaine, une seule fois (le doublon identique n'y est pas)"
+    # Un message n'est classé que dans UNE zone : le message en conflit ne doit pas rester aussi dans events_valid (sinon raw ≠ valides + quarantaine).
+    key = lambda r: (r["topic"], r["kafka_partition"], r["kafka_offset"])  # noqa: E731
+    in_valid = {key(r) for r in table("staging", "events_valid")}
+    assert not [c for c in conflicts if key(c) in in_valid], "le message en conflit est écrit à la fois en valides et en quarantaine"
 
 
 def test_the_processing_front_advances_after_the_batches_are_written(injected):

@@ -543,3 +543,13 @@ Clôture : [matrice des exigences](evidence/recette-interfaces-et-assistants/mat
 
 **Vérifié** : base 156 ; tests de pile et navigateur ciblés, assistant client 24 ; affichage boutique 47/47. **Non rejoué** : suite navigateur complète, services, data, auth, repairs, Android et iOS. Détail : [rapport](evidence/recette-interfaces-et-assistants/rapport-photos-bibliotheque-multisecteur.md).
 
+
+## Expérience marketplace, audit du lac et démonstration (2026-12-18)
+
+**Fait** (branche `experience-marketplace-20261217`, rien poussé) : boutique publique FR/EN, compte personnel, suivi avec carte, e-mails de commande (Mailpit), chiffre d'affaires mensuel (commits `6532d51` à `81dd17f`) ; audit du lac (`a1757d4` et le commit suivant) : enveloppe pseudonymisée, comptes S3 séparés, trous d'offsets déclarés, front de progression, conflits d'événements, reprise et publication des rapports par cible, verdict du DagRun ; sauvegarde et restauration isolée du lac (`scripts/lake_backup_restore.py`) ; mise à l'échelle (`REPLICAS`, test Black Friday, `max_connections` 400) ; README racine, identifiants de démonstration dans un fichier local ignoré par git, contrôle de santé (`scripts/health_check.py`).
+
+**Vérifié** : base 157/157 ; services ciblés 436 réussis ; données 129 réussis + 2 échecs expliqués (l'un corrigé et rejoué, l'autre intermittent connu) ; Airflow 68 unitaires, 4 DAG verts, 0 erreur d'import ; sauvegarde 9 Go en 725 s, restauration 346 s, 34 vérifications ; mise à l'échelle 3/3 et Black Friday ×3.
+
+**Ouvert** : anciennes données du lac en clair (non réécrites), RPO d'au moins 12 min, aucune copie hors machine, pas d'essai d'expiration Kafka ni de reset, 503 repairs → stock, `PAYMENT_PENDING` intermittent (cause non établie), conteneur de migration périmé après reconstruction, e-mail réel non testé, copie de publication en retard.
+
+Détail : [bilan final de l'audit du lac](evidence/audit-lac-20261218/bilan-final.md), [mesures](evidence/), [scalabilité](scalabilite.md).

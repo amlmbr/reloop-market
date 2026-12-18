@@ -143,7 +143,9 @@ def aggregate(spark, curated, period: periods.ReportPeriod) -> dict:
     late = inside(real.where(F.col("event_type").isin(money_types) & F.coalesce(F.col("is_late"), F.lit(False)))).count()
     try:
         quarantined = inside(spark.read.format("delta").load(QUARANTINE), "quarantined_at").count()
-    except Exception:  # noqa: BLE001 : table de quarantaine absente = aucune quarantaine
+    except Exception as error:  # noqa: BLE001 : seule une table ABSENTE signifie « aucune quarantaine » ; une erreur de lecture ne doit jamais devenir un zéro
+        if not reliability.is_missing_table(error):
+            raise RuntimeError(f"quarantaine illisible, rapport non calculé : {type(error).__name__}") from error
         quarantined = 0
     # « sur-remboursé » = total remboursé d'un paiement supérieur à son montant
     over = (ref_matched.where(F.col("p_key").isNotNull()).groupBy("p_key").agg(F.sum("amount_cents").alias("refunded"), F.max("p_amount").alias("paid"), F.max("occurred_at").alias("last_refund"))

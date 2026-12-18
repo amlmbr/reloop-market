@@ -4,6 +4,7 @@ Un script d'initialisation dont l'attachement de politique échoue doit s'arrêt
 import os
 import subprocess
 import sys
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -83,24 +84,26 @@ def test_each_account_does_only_what_its_role_needs(account, probes):
                 root.remove_object(bucket, obj.object_name)
 
 
-def test_the_init_script_stops_when_a_policy_cannot_be_attached(tmp_path):
+def test_the_init_script_stops_when_a_policy_cannot_be_attached():
     """Faux client `mc` : tout réussit sauf l'attachement de politique. Avant la correction, `|| true` masquait l'échec (code 0)."""
+    tmp_path = Path(tempfile.mkdtemp(prefix="reloop-fakemc-"))
     fake = tmp_path / "mc"
     fake.write_text('#!/bin/sh\ncase "$*" in\n  *"policy attach"*) echo "boom: attach failed" >&2; exit 1 ;;\n  *"user info"*) echo "{}" ;;\n  *) exit 0 ;;\nesac\n', encoding="utf-8", newline="\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "MINIO_ROOT_USER": "u", "MINIO_ROOT_PASSWORD": "p"}
     for n in ("SPARK", "REPORTING", "MAINTENANCE", "LAKE_BACKUP", "IMAGES", "IMAGES_BACKUP"):
         env[f"MINIO_{n}_ACCESS_KEY"], env[f"MINIO_{n}_SECRET_KEY"] = f"key_{n.lower()}", "secret-fictif-0123456789"
-    r = subprocess.run(["sh", str(ROOT / "Backend" / "data" / "minio" / "init.sh")], env=env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["sh", str(ROOT / "Backend" / "data" / "minio" / "init.sh")], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode != 0 and "n'a pas pu être attachée" in r.stderr, (r.returncode, r.stderr[-300:])
 
 
-def test_the_init_script_stops_when_a_secret_is_empty(tmp_path):
+def test_the_init_script_stops_when_a_secret_is_empty():
+    tmp_path = Path(tempfile.mkdtemp(prefix="reloop-fakemc-"))
     fake = tmp_path / "mc"
-    fake.write_text('#!/bin/sh\nexit 0\n', encoding="utf-8", newline="\n")
+    fake.write_text('#!/bin/sh\ncase "$*" in\n  *"user info"*) echo "reloop-pipeline reloop-lake-reporting reloop-lake-maintenance reloop-lake-backup reloop-product-images reloop-images-backup" ;;\n  *) exit 0 ;;\nesac\n', encoding="utf-8", newline="\n")
     fake.chmod(0o755)
     env = {**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}", "MINIO_ROOT_USER": "u", "MINIO_ROOT_PASSWORD": "p"}
     for n in ("SPARK", "REPORTING", "MAINTENANCE", "LAKE_BACKUP", "IMAGES", "IMAGES_BACKUP"):
         env[f"MINIO_{n}_ACCESS_KEY"], env[f"MINIO_{n}_SECRET_KEY"] = f"key_{n.lower()}", "" if n == "REPORTING" else "secret-fictif-0123456789"
-    r = subprocess.run(["sh", str(ROOT / "Backend" / "data" / "minio" / "init.sh")], env=env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run(["sh", str(ROOT / "Backend" / "data" / "minio" / "init.sh")], env=env, capture_output=True, text=True, encoding="utf-8", timeout=60)
     assert r.returncode != 0 and "secret vide" in r.stderr
