@@ -1,14 +1,15 @@
 /**
  * Route « /courier » : ESPACE LIVREUR, pensé pour le téléphone (grandes cibles, une action par étape). Mes livraisons, détail de la mission, prise en charge, début de livraison,
  * confirmation (jamais plus que la quantité commandée), signalement d'incident et historique personnel. Le livreur ne voit et ne modifie QUE ses missions : le serveur répond
- * « introuvable » pour celles des autres. Aucune carte, aucun faux déplacement GPS. React Native pur ; la connexion mobile utilise le client public `reloop-admin-mobile` (PKCE, sans secret).
+ * « introuvable » pour celles des autres. Pendant que le colis est chez lui, le livreur peut partager sa position (dernière position seulement) ;
+ * un trajet de démonstration est proposé et signalé comme SIMULÉ au client. React Native pur ; la connexion mobile utilise le client public `reloop-admin-mobile` (PKCE, sans secret).
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, formatDateTime, useLang, t } from '@reloop/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, LoadingList, Notice, Text, TextField, demoRoute, formatDateTime, useLang, t } from '@reloop/ui';
 import { colors, spacing } from '@reloop/design-tokens';
 import type { DeliveryDetail } from '@reloop/shared-types';
 import { useApi } from '../api/ApiProvider';
@@ -17,6 +18,55 @@ import { useAllowed } from '../services/queries';
 import { DELIVERY_LABEL, DELIVERY_TONE, EVENT_LABEL, INCIDENT_KINDS, INCIDENT_LABEL, courierActions } from '../services/delivery';
 
 type Action = 'pickup' | 'start' | 'confirm' | 'incident';
+
+/** Partage de la position pendant la mission : la vraie (navigateur, avec autorisation) ou un trajet de démonstration signalé comme simulé. S'arrête en quittant la mission. */
+function LocationSharing({ id }: { id: number }) {
+  const api = useApi();
+  const [mode, setMode] = useState<'off' | 'real' | 'demo'>('off');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sent, setSent] = useState(0);
+  useEffect(() => {
+    if (mode === 'off') return undefined;
+    let alive = true;
+    const send = (p: { latitude: number; longitude: number }, accuracy?: number) => api.reportPosition(id, { ...p, accuracy_m: accuracy, simulated: mode === 'demo' })
+      .then(() => { if (alive) { setSent((n) => n + 1); setProblem(null); } })
+      .catch((e: unknown) => { if (alive) setProblem(describeError(e)); });
+    if (mode === 'demo') {
+      let timer: ReturnType<typeof setInterval> | undefined;
+      api.deliveryPosition(id).then((tracking) => {
+        if (!alive) return;
+        if (!tracking.destination) { setProblem('Ville de destination inconnue : pas de trajet de démonstration.'); setMode('off'); return; }
+        const route = demoRoute({ latitude: tracking.destination.latitude!, longitude: tracking.destination.longitude! }, 24);
+        let i = 0;
+        void send(route[0]);
+        timer = setInterval(() => { i += 1; if (i >= route.length) { setMode('off'); return; } void send(route[i]); }, 3000);
+      }).catch((e: unknown) => { if (alive) setProblem(describeError(e)); });
+      return () => { alive = false; if (timer) clearInterval(timer); };
+    }
+    const geo = (globalThis as { navigator?: { geolocation?: Geolocation } }).navigator?.geolocation;
+    if (!geo) { setProblem("La position n'est pas disponible sur cet appareil."); setMode('off'); return undefined; }
+    let last = 0;
+    const watch = geo.watchPosition((pos) => {
+      if (Date.now() - last < 4000) return;
+      last = Date.now();
+      void send({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }, Math.round(pos.coords.accuracy));
+    }, () => { if (alive) { setProblem("Position refusée ou indisponible : autorisez la localisation (connexion sécurisée requise hors de cet ordinateur)."); setMode('off'); } }, { enableHighAccuracy: true, maximumAge: 5000 });
+    return () => { alive = false; geo.clearWatch(watch); };
+  }, [mode, id]);
+  return (
+    <View testID="location-sharing" style={{ gap: spacing.sm }}>
+      <Text variant="heading">Suivi par le client</Text>
+      <Text variant="caption" muted testID="location-state">{mode === 'off' ? "Position non partagée." : mode === 'real' ? 'Votre position est partagée avec le client.' : 'Trajet de démonstration en cours (signalé comme simulé au client).'}{sent ? ` · ${sent} envoi(s)` : ''}</Text>
+      {mode === 'off' ? (
+        <>
+          <Button testID="share-position" label="Partager ma position" onPress={() => { setSent(0); setProblem(null); setMode('real'); }} />
+          <Button testID="simulate-route" label="Simuler le trajet (démonstration)" variant="secondary" onPress={() => { setSent(0); setProblem(null); setMode('demo'); }} />
+        </>
+      ) : <Button testID="stop-sharing" label="Arrêter le partage" variant="secondary" onPress={() => setMode('off')} />}
+      {problem ? <Notice tone="danger" testID="location-error">{problem}</Notice> : null}
+    </View>
+  );
+}
 
 function Mission({ id, onClose }: { id: number; onClose: () => void }) {
   const api = useApi();
@@ -48,6 +98,8 @@ function Mission({ id, onClose }: { id: number; onClose: () => void }) {
       {a.retryBlocked ? <Notice tone="warning" testID="mission-blocked">Trois tentatives ont échoué : la logistique décide du retour du colis.</Notice> : null}
       {del.status === 'DELIVERED' ? <Notice tone="success" testID="mission-done">Livraison confirmée{d.delivered_to ? ` (reçue par ${d.delivered_to})` : ''}.</Notice> : null}
       {del.status === 'FAILED_ATTEMPT' && !a.retryBlocked ? <Notice tone="info">Tentative {del.attempts}/3 échouée. Vous pouvez recommencer la livraison.</Notice> : null}
+
+      {del.status === 'PICKED_UP' || del.status === 'IN_DELIVERY' ? <LocationSharing id={id} /> : null}
 
       <View style={{ gap: spacing.sm }} testID="mission-actions">
         {a.pickup ? <Button testID="mission-pickup" label="Prendre le colis en charge" loading={act.isPending} onPress={() => act.mutate({ action: 'pickup' })} /> : null}

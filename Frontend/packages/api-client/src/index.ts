@@ -8,7 +8,7 @@
  *    en cas de nouvelle tentative, jamais une clé neuve ;
  *  - aucun prix ni total n'est envoyé : le serveur les calcule.
  */
-import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials } from '@reloop/shared-types';
+import type { Availability, CartActivity, Customer, CustomerPage, OrderDetail, OrderInput, OrderPage, Order, Product, ProductFilter, ProductPage, ProductSort, ShopProduct, ShopProductPage, Reservation, StockPage, Warehouse, EquipmentModel, PurchasePlan, DemandForecast, RepairInput, RepairPage, RepairRequest, UnitDetail, UnitPage, PartRecommendations, BasketRecommendations, Quote, CancelInput, PaymentSession, Delivery, DeliveryDetail, DeliveryPage, Courier, CourierSuggestion, AlertIncidentDetail, AlertIncidentPage, WeeklyRevenueReportPage, WeeklyRevenueReportDetail, WeeklyRevenueReportRequest, AlertSubscription, AlertSubscriptionInput, AssistantStatus, AssistantChatAccepted, AssistantTask, CustomerAssistantTask, AssistantUiAction, LibraryImage, LibraryPage, ReferentialEntry, Referentials, Tracking } from '@reloop/shared-types';
 
 export interface Indicator { name: string; available: boolean; value: number | null; unit?: string; definition: string; period?: { from?: string; to?: string }; computed_at?: string | null; source?: string }
 export interface DashboardSummary { indicators: Indicator[]; low_stock_products?: { product_id: number; warehouse_id: number; quantity_on_hand: number; quantity_reserved: number; quantity_available: number }[] }
@@ -295,6 +295,9 @@ export function createApiClient(opts: ClientOptions) {
     deliveries: (f: { state?: string; courierId?: number; unassigned?: boolean; q?: string; page?: number; pageSize?: number } = {}) =>
       request<DeliveryPage>('GET', `/v1/deliveries${qs({ state: f.state, courier_id: f.courierId, unassigned: f.unassigned ? 'true' : undefined, q: f.q, page: f.page, page_size: f.pageSize })}`),
     delivery: (id: number) => request<DeliveryDetail>('GET', `/v1/deliveries/${id}`),
+    orderTracking: (orderId: number) => request<Tracking>('GET', `/v1/orders/${orderId}/tracking`),
+    deliveryPosition: (id: number) => request<Tracking>('GET', `/v1/deliveries/${id}/position`),
+    reportPosition: (id: number, body: { latitude: number; longitude: number; accuracy_m?: number; simulated?: boolean }) => request<Tracking>('PUT', `/v1/deliveries/${id}/position`, body),
     deliverySuggestion: (id: number) => request<CourierSuggestion>('GET', `/v1/deliveries/${id}/suggestion`),
     deliveryAction: (id: number, action: 'ready' | 'assign' | 'reassign' | 'unassign' | 'return' | 'return/receive' | 'pickup' | 'start' | 'confirm' | 'incident', body?: Record<string, unknown>, idempotencyKey?: string) =>
       request<DeliveryDetail>('POST', `/v1/deliveries/${id}/${action}`, body ?? {}, idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),

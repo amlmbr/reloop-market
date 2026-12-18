@@ -3,8 +3,8 @@ import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
-import { useQueryClient } from '@tanstack/react-query';
-import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, formatDateTime, formatMoney, useLang } from '@reloop/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, TrackingMap, formatDateTime, formatMoney, useLang } from '@reloop/ui';
 import { colors, spacing, type StatusTone } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useAuth } from '@reloop/auth';
@@ -80,6 +80,28 @@ function CancelDialog({ orderId, visible, onClose }: { orderId: number; visible:
 }
 
 /** Commande en attente de paiement chez le fournisseur (Stripe, mode test) : ouvrir la page de paiement, puis relire le résultat. */
+/** Carte : destination approximative, puis position du livreur tant qu'il a le colis (relue toutes les 5 s). */
+function LiveTracking({ orderId, status }: { orderId: number; status: string }) {
+  const api = useApi();
+  const onTheWay = status === 'PICKED_UP' || status === 'IN_DELIVERY';
+  const q = useQuery({ queryKey: ['tracking', orderId, status], queryFn: () => api.orderTracking(orderId), refetchInterval: onTheWay ? 5000 : false });
+  if (q.isError) return <Notice tone="warning" testID="tracking-error">{describeError(q.error)}</Notice>;
+  if (!q.data?.destination) return null;
+  const position = q.data.position;
+  return (
+    <View testID="live-tracking" style={{ gap: spacing.sm }}>
+      <Text variant="heading">Suivi en direct</Text>
+      {!onTheWay ? <Text variant="small" muted testID="tracking-waiting">La position du livreur s'affichera dès qu'il aura pris votre colis.</Text>
+        : !position ? <Text variant="small" muted testID="tracking-no-position">Le livreur a votre colis. Sa position n'est pas encore partagée.</Text>
+          : <Text variant="small" testID="tracking-updated">Position reçue le {formatDateTime(position.recorded_at!)}</Text>}
+      {position?.simulated ? <Badge testID="tracking-simulated" label="Position simulée (démonstration)" tone="warning" /> : null}
+      <TrackingMap destination={{ latitude: q.data.destination.latitude!, longitude: q.data.destination.longitude! }}
+        courier={position ? { latitude: position.latitude!, longitude: position.longitude! } : null} />
+      <Text variant="caption" muted>La destination est placée au centre de la ville, pas à votre adresse exacte.</Text>
+    </View>
+  );
+}
+
 function PayNow({ orderId }: { orderId: number }) {
   const api = useApi();
   const qc = useQueryClient();
@@ -168,6 +190,7 @@ export default function OrderPage() {
             <Text variant="heading">Livraison</Text>
             <Text testID="order-ticket">Ticket de livraison : <Text style={{ fontWeight: '700' }} selectable>{shipment.ticket_number}</Text></Text>
             <Text variant="small" muted>Transporteur : {shipment.carrier} (simulé : aucun colis réel)</Text>
+            {['READY', 'ASSIGNED', 'PICKED_UP', 'IN_DELIVERY'].includes(shipment.status) ? <LiveTracking orderId={o.id} status={shipment.status} /> : null}
             <View testID="order-tracking" accessibilityRole="list" style={{ gap: spacing.xs }}>
               {shipment.events.map((e, i) => (
                 <View key={i} role="listitem" style={{ flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md }}>
