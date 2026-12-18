@@ -3,7 +3,7 @@
  * Le navigateur demande les tuiles à tile.openstreetmap.org : la zone affichée est donc connue de ce service. Attribution obligatoire affichée. Usage de démonstration (volume faible).
  */
 import React, { useState } from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { borders, colors, decimal, radii, spacing } from '@reloop/design-tokens';
 import { t } from './i18n';
@@ -11,6 +11,13 @@ import { TILE, distanceKm, fitZoom, project, type GeoPoint } from './map-math';
 import { Text } from './index';
 
 export { demoRoute, distanceKm } from './map-math';
+
+/** Une tuile : balise `img` sur le web (l'origine est transmise, comme le demande OpenStreetMap), `Image` en natif. */
+function Tile({ uri, x, y }: { uri: string; x: number; y: number }) {
+  const place = { position: 'absolute' as const, left: x, top: y, width: TILE, height: TILE };
+  if (Platform.OS !== 'web') return <Image source={{ uri }} style={place} />;
+  return React.createElement('img', { src: uri, alt: '', 'data-tile': true, referrerPolicy: 'strict-origin-when-cross-origin', draggable: false, style: { ...place, maxWidth: 'none' } });
+}
 
 function Marker({ x, y, icon, color, label, testID }: { x: number; y: number; icon: keyof typeof Ionicons.glyphMap; color: string; label: string; testID: string }) {
   return (
@@ -42,7 +49,7 @@ export function TrackingMap({ destination, courier, height = 280, testID = 'trac
     <View style={{ gap: spacing.xs }}>
       <View testID={testID} accessibilityRole="image" accessibilityLabel={t(summary)} onLayout={(e) => setWidth(Math.round(e.nativeEvent.layout.width))}
         style={{ height, width: '100%', overflow: 'hidden', borderRadius: radii.md, borderWidth: borders.thin, borderColor: colors.border, backgroundColor: colors.surfaceAlt }}>
-        {tiles.map((tile) => <Image key={tile.key} source={{ uri: tile.uri }} style={{ position: 'absolute', left: tile.x, top: tile.y, width: TILE, height: TILE }} />)}
+        {tiles.map((tile) => <Tile key={tile.key} uri={tile.uri} x={tile.x} y={tile.y} />)}
         {width > 0 ? <Marker testID={`${testID}-destination`} x={px[0].x - left} y={px[0].y - top} icon="home" color="#0B4F3A" label="Destination (centre de la ville)" /> : null}
         {width > 0 && courier ? <Marker testID={`${testID}-courier`} x={px[1].x - left} y={px[1].y - top} icon="bicycle" color="#B4530A" label="Livreur" /> : null}
         <View style={{ position: 'absolute', right: spacing.xs, top: spacing.xs, gap: spacing.xs }}>
