@@ -83,11 +83,12 @@ export const ASSISTANT_RESERVE = layout.touchTarget + spacing.lg * 2;
 /** Bouton flottant + panneau ; visible seulement pour un client connecté (l'assistant lit des données personnelles).
  *  Sur téléphone, la fiche produit porte déjà une barre d'achat FIXE : le bouton flottant s'y retire (le bouton « Demander à l'assistant » de la page reste disponible). */
 export function AssistantLauncher() {
-  const { status } = useAuth();
+  const { status, signIn } = useAuth();
   const st = useAssistant();
   const bp = useBreakpoint();
   const path = usePathname();
-  if (status !== 'signedIn') return null;
+  const guest = status === 'signedOut';          // visiteur : le bouton est visible (on voit où poser une question) mais l'assistant lit des données personnelles : il demande de se connecter
+  if (status !== 'signedIn' && !guest) return null;
   const hideFloating = bp === 'phone' && path.startsWith('/product/');
   return (
     <>
@@ -99,7 +100,14 @@ export function AssistantLauncher() {
         <Ionicons name="chatbubble-ellipses" size={bp === 'phone' ? 26 : 22} color={colors.onAccent} />
         {bp === 'phone' ? null : <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Assistant</Text>}
       </Pressable>}
-      <AccessibleDialog visible={st.open} onClose={() => assistantStore.close()} title="Assistant ReLoop" testID="assistant-dialog"><Panel /></AccessibleDialog>
+      <AccessibleDialog visible={st.open} onClose={() => assistantStore.close()} title="Assistant ReLoop" testID="assistant-dialog">
+        {guest ? (
+          <View style={{ gap: spacing.md }} testID="assistant-guest">
+            <Text>L'assistant répond à vos questions sur le fonctionnement de ReLoop, le catalogue, vos commandes, vos livraisons et vos réparations. Il a besoin de vous connaître pour lire vos données : connectez-vous pour lui poser une question.</Text>
+            <Button testID="assistant-signin" label="Se connecter" onPress={() => { assistantStore.close(); void signIn(); }} />
+          </View>
+        ) : <Panel />}
+      </AccessibleDialog>
     </>
   );
 }

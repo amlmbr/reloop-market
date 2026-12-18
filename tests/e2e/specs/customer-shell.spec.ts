@@ -158,3 +158,11 @@ test.describe('Coque jade (client) : téléphone 390 px', () => {
     await expect.poll(() => page.evaluate(() => (document.activeElement as HTMLElement | null)?.dataset?.testid)).toBe('burger');
   });
 });
+
+test('le bouton « Assistant » est visible partout, même pour un visiteur, et l\'invite à se connecter', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('assistant-launcher')).toBeVisible();
+  await page.getByTestId('assistant-launcher').click();
+  await expect(page.getByTestId('assistant-guest')).toContainText('connectez-vous');
+  await expect(page.getByTestId('assistant-signin')).toBeVisible();
+});

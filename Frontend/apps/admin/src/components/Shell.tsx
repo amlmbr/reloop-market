@@ -1,11 +1,12 @@
 /** Coque du back-office : configuration unique du menu (barre latérale, rail, barre inférieure, tiroir), porte d'accès par rôle et en-têtes de page. */
 import React from 'react';
-import { View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { router, usePathname } from 'expo-router';
 import { useAuth } from '@reloop/auth';
 import { Badge, Button, EmptyState, ResponsiveAppShell, Screen, SignInPanel, Text, confirmLeave, useAccountLanguage, type NavItem } from '@reloop/ui';
 import { useApi } from '../api/ApiProvider';
-import { colors, radii, spacing } from '@reloop/design-tokens';
+import { colors, radii, shadows, spacing, zIndex } from '@reloop/design-tokens';
 import { can, isCourier, isInternal, roleLabel, type Action } from '../contexte/permissions';
 import { useLiveAlerts } from '../services/queries';
 
@@ -73,7 +74,23 @@ export function Shell({ children }: { children: React.ReactNode }) {
       alerts={{ count, testID: 'topbar-alerts', label: live.isError ? 'Alertes en direct indisponibles' : count > 0 ? `${count} alerte${count > 1 ? 's' : ''} active${count > 1 ? 's' : ''}` : 'Aucune alerte active', onPress: () => router.navigate((can(user?.roles, 'alerts.read') ? '/alerts' : '/') as never) }}
     >
       {children}
+      {courierOnly ? null : <AssistantFab roles={user?.roles} />}
     </ResponsiveAppShell>
+  );
+}
+
+
+/** Bouton flottant « Assistant » (back-office) : toujours visible pour les rôles qui peuvent l'utiliser ; ouvre la page de l'assistant, où l'on pose une question et lit la réponse. */
+function AssistantFab({ roles }: { roles: string[] | undefined }) {
+  const path = usePathname();
+  if (!can(roles, 'assistant.use') || path.startsWith('/assistant')) return null;
+  return (
+    <Pressable testID="assistant-fab" accessibilityRole="button" accessibilityLabel="Ouvrir l'assistant ReLoop" onPress={() => router.navigate('/assistant' as never)}
+      style={({ pressed }) => ({ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', right: spacing.lg, bottom: spacing.lg + 64, zIndex: zIndex.bar + 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm,
+        minHeight: 48, paddingHorizontal: spacing.lg, borderRadius: radii.pill, backgroundColor: colors.accent, opacity: pressed ? 0.9 : 1, ...shadows.raised })}>
+      <Ionicons name="sparkles" size={20} color={colors.onAccent} />
+      <Text style={{ color: colors.onAccent, fontWeight: '700' }}>Assistant</Text>
+    </Pressable>
   );
 }
 

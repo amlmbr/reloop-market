@@ -2,6 +2,21 @@
 
 Identifiants à copier-coller : `IDENTIFIANTS-DEMO.local.md` (aucun mot de passe ici). Lancement, adresses et outils : [guide-demo.md](guide-demo.md). Avant de commencer : Docker Desktop démarré, `python scripts/health_check.py` tout `OK`, modèle de l'assistant réchauffé (voir fin de page).
 
+## Avant la démonstration : données simulées et livraison en direct
+```powershell
+.venv\Scripts\python scripts\demo_donnees.py donnees              # commandes à plusieurs états, livraisons terminées, réparations de 5 secteurs avec un réparateur à chaque étape
+.venv\Scripts\python scripts\demo_donnees.py livraison --minutes 8  # une commande en cours : le livreur se déplace en temps réel pendant 8 minutes (à lancer 1 minute avant de montrer la carte)
+```
+Le script affiche le numéro de commande et l'adresse du suivi : **client** `customer.a` → http://localhost:8081/order/<numéro> (carte « Suivi en direct », badge « position simulée ») ; **livreur** `courier.a` → http://localhost:8082/courier ; **logistique** → Livraisons. Les données sont simulées par l'API (vraies règles métier, paiement simulé).
+
+## Où est l'interface de suivi du livreur en temps réel ?
+- **Client** : boutique → **Mes commandes** → ouvrir la commande en cours de livraison → bloc **« Suivi en direct »** avec la carte, le point du livreur qui bouge et l'état (à partir de la prise en charge).
+- **Livreur** : back-office → **Mes livraisons** (`/courier`) : prendre en charge, partager sa position (téléphone) ou **trajet de démonstration** (position simulée).
+- **Logistique / administration** : back-office → **Livraisons** : état de chaque livraison, affectation, incidents.
+
+## Où poser une question à l'assistant ?
+Bouton rond/vert **« Assistant »** en bas à droite de **toutes** les pages : boutique (visible aussi pour un visiteur, qui est invité à se connecter) et back-office (ouvre la page Assistant). On tape la question puis « Envoyer » ; la réponse s'affiche dans la conversation.
+
 ## Scénario 1 : le client commande, suit sa livraison et voit le livreur bouger (≈ 8 min)
 Rôles : **client `customer.a`** (boutique http://localhost:8081), **logistique `logistics.demo`** et **livreur `courier.a`** (back-office http://localhost:8082).
 1. **Client** : catalogue (sans connexion : consultable), changer la langue FR/EN en haut, ouvrir une fiche, « Se connecter », ajouter au panier, commander (paiement simulé, aucune vraie carte).

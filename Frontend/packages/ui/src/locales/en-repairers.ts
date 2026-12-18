@@ -1,5 +1,6 @@
 /** Anglais — réparateurs partenaires (B2B) et suivi de leur intervention (ADR-044). Rédigé par l'assistant de développement, non relu par un traducteur. */
 export const REPAIRERS: Record<string, string> = {
+  "L'assistant répond à vos questions sur le fonctionnement de ReLoop, le catalogue, vos commandes, vos livraisons et vos réparations. Il a besoin de vous connaître pour lire vos données : connectez-vous pour lui poser une question.": "The assistant answers your questions about how ReLoop works, the catalogue, your orders, deliveries and repairs. It needs to know who you are to read your data: sign in to ask it a question.",
   ": choisissez un autre réparateur.": ": choose another repairer.",
   ") est": ") is",
   "Ajouter un réparateur": "Add a repairer",

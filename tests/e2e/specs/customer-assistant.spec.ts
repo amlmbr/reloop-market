@@ -6,10 +6,11 @@ import { test, expect } from '@playwright/test';
 import { login } from '../support';
 
 test.describe('assistant client', () => {
-  test('le bouton n\'apparaît qu\'une fois connecté ; il est atteignable au clavier et le panneau rend le focus à la fermeture', async ({ page }) => {
+  test('le bouton est visible partout (le visiteur est invité à se connecter) ; il est atteignable au clavier et le panneau rend le focus à la fermeture', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('home')).toBeVisible();
-    await expect(page.getByTestId('assistant-launcher')).toHaveCount(0);              // sans connexion : aucun assistant (il lit des données personnelles)
+    await expect(page.getByTestId('assistant-launcher')).toBeVisible();               // sans connexion : le bouton est visible mais n'ouvre qu'une invitation à se connecter (l'assistant lit des données personnelles)
+    await expect(page.getByTestId('assistant-disclaimer')).toHaveCount(0);
     await login(page);
     const launcher = page.getByTestId('assistant-launcher');
     await expect(launcher).toBeVisible();

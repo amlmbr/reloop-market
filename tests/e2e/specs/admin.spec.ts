@@ -340,3 +340,11 @@ test.describe('Back-office : logistique', () => {
     await expect(rows.filter({ hasNotText: 'Sous le seuil' })).toHaveCount(0);
   });
 });
+
+test('le bouton « Assistant » flottant est visible sur chaque page du back-office et ouvre la page de l\'assistant', async ({ page }) => {
+  await loginAdminOk(page, 'admin.demo', '/orders');
+  await expect(page.getByTestId('assistant-fab')).toBeVisible();
+  await page.getByTestId('assistant-fab').click();
+  await expect(page).toHaveURL(/\/assistant/);
+  await expect(page.getByTestId('assistant-fab')).toHaveCount(0);          // déjà sur la page de l'assistant
+});
