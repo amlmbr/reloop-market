@@ -1,9 +1,0 @@
-# Recette de la limitation avec seuils abaissÃ©s (RELOOP_RATE_CAPACITY=5, RELOOP_RATE_REFILL=2) â€” 2026-11-20T17:38:16Z
- Container reloop-market-api-gateway-1 Started 
-limit_req_zone $auth_sub           zone=reloop_user:10m rate=2r/s;
-20 appels immédiats : {200: 6, 429: 14} premier 429 au rang 7
-Retry-After = 1 429
-après 3 s : 200
-# retour Ã  la configuration normale
- Container reloop-market-api-gateway-1 Started 
-limit_req_zone $auth_sub           zone=reloop_user:10m rate=20r/s;

@@ -1,4 +1,0 @@
-clients actifs : reloop-admin-web, reloop-customer-mobile, reloop-customer-web, reloop-orders-service, reloop-repairs-service
-rôles : admin, analyst, catalog_manager, customer, logistics, sales, service_account ; utilisateurs : 10 (hors fichier : 1)
-22 valeur(s) par défaut de Keycloak non fixée(s) dans le fichier (non divergentes) ; comptes locaux : {'moubarak': {'enabled': True, 'roles': [], 'emailVerified': False, 'requiredActions': []}} ; privilégiés : aucun
-0 différence(s) de sécurité ; rapport : C:\efrei\Data use case\reloop-market\docs\evidence\validation-20261123\30-keycloak-comparaison.json

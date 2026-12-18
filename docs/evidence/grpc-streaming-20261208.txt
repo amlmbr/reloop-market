@@ -1,4 +1,0 @@
-Journal complet des mouvements de stock, pile Compose locale, 2026-12-08 (volume faible : ne prouve rien sur de gros volumes)
-REST paginé : 387 mouvements, 4 appel(s), médiane 38.2 ms
-flux gRPC : 387 mouvements, 1 appel(s), médiane 8.6 ms
-Premier essai, un message par mouvement : flux 69,9 ms contre 57,5 ms en REST (plus lent) ; le flux envoie donc des paquets de 200.

@@ -1,3 +1,0 @@
-=== [data] Kafka, Spark, Delta, insights, observabilité — code 0
-.......................................                                  [100%]
-39 passed, 801 deselected in 1009.97s (0:16:49)

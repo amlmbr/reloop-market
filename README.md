@@ -113,16 +113,16 @@ Le **mot de passe de tous les comptes ci-dessous est la valeur de `SEED_USER_PAS
 Une commande confirmée et un colis pris en charge envoient un e-mail au client. Ils arrivent dans **Mailpit** (http://127.0.0.1:18025), la boîte de test locale : rien ne sort de votre machine par défaut. Pour recevoir aussi une **copie dans une vraie boîte Gmail** (démonstration) : `powershell -ExecutionPolicy Bypass -File .\scripts\configure_real_email.ps1 -Enable` (vous tapez l'adresse et un « mot de passe d'application » Google, jamais affichés), puis `docker compose --profile core up -d --no-deps orders-service`. Retour : `-Disable`.
 
 ### Charge forte (Black Friday)
-Par défaut `docker compose -f docker-compose.yml -f docker-compose.replicas.yml --profile core --profile data up -d --wait` lance **2 instances** de chaque service (testé). Pour un pic, mettez **3 instances sur la chaîne d'une commande** (commandes, stock, paiement, catalogue) avec `$env:REPLICAS = 1` puis `--scale orders-service=3 --scale stock-service=3 --scale payment-service=3 --scale catalog-service=3`. **Ne montez pas 4 instances de tous les services sur un portable** : le moteur Docker a saturé lors de l'essai. Détails, limites et test : [docs/scalabilite.md](docs/scalabilite.md).
+Par défaut `docker compose -f docker-compose.yml -f docker-compose.replicas.yml --profile core --profile data up -d --wait` lance **2 instances** de chaque service (testé). Pour un pic, mettez **3 instances sur la chaîne d'une commande** (commandes, stock, paiement, catalogue) avec `$env:REPLICAS = 1` puis `--scale orders-service=3 --scale stock-service=3 --scale payment-service=3 --scale catalog-service=3`. **Ne montez pas 4 instances de tous les services sur un portable** : le moteur Docker a saturé lors de l'essai. Détails, limites et test.
 
 ### Lancer la démonstration complète (PowerShell)
 ```powershell
 .\scripts\demo.ps1          # démarre tout, vérifie, charge des données simulées, lance une livraison en direct, ouvre les pages
-.\scripts\panne.ps1 -Liste  # provoquer une panne (spark, airflow, paiement…) : voir docs/pannes-demo.md
+.\scripts\panne.ps1 -Liste  # provoquer une panne (spark, airflow, paiement…)
 ```
 
 ### Guide de démonstration
-[docs/guide-demo.md](docs/guide-demo.md) : comment lancer, quoi montrer pour chaque rôle, où sont les rapports batch et les alertes, état réel du paiement. **Scénarios par rôle** : [docs/scenarios-demo.md](docs/scenarios-demo.md) ; questions pour l'assistant : [QUESTIONS-ASSISTANT-DEMO.txt](QUESTIONS-ASSISTANT-DEMO.txt).
+Guide de démonstration : comment lancer, quoi montrer pour chaque rôle, où sont les rapports batch et les alertes, état réel du paiement. **Scénarios par rôle** : scénarios dans le dossier de démonstration ; questions pour l'assistant : [QUESTIONS-ASSISTANT-DEMO.txt](QUESTIONS-ASSISTANT-DEMO.txt).
 
 ### Vérifier que tout fonctionne
 `python scripts/health_check.py` (tout est up ?) · `.venv/Scripts/python scripts/assistant_smoke.py` (les deux assistants répondent-ils ?) · `python scripts/run_tests.py` (suites de tests, voir la section Tests).
@@ -238,8 +238,8 @@ Chaque protocole est utilisé **là où il est le meilleur**, pas par effet de m
 Connexion par **Keycloak** (realm `reloop`) ; huit rôles : `customer`, `admin`, `analyst`, `logistics`, `sales`, `catalog_manager`, `courier`, `service_account` (comptes techniques entre services). Le tableau des comptes de démonstration est dans le [démarrage rapide](#démarrage-rapide--tout-lancer-et-se-connecter).
 
 ## 9. Résilience et montée en charge
-- **Pannes** : un service arrêté n'arrête pas la plateforme (voir [docs/pannes-demo.md](docs/pannes-demo.md)) ; `.\scripts\panne.ps1 -Liste` arrête et relance paiement, commandes, Spark, Airflow, Flink, Kafka…, avec l'alerte et l'e-mail attendus.
-- **Plusieurs instances** : `docker-compose.replicas.yml` lance 2 instances de chaque service derrière un répartiteur ; 3 instances sur la chaîne d'une commande pour un pic (scénario « Black Friday » testé : aucun survente) : [docs/scalabilite.md](docs/scalabilite.md).
+- **Pannes** : un service arrêté n'arrête pas la plateforme ; `.\scripts\panne.ps1 -Liste` arrête et relance paiement, commandes, Spark, Airflow, Flink, Kafka…, avec l'alerte et l'e-mail attendus.
+- **Plusieurs instances** : `docker-compose.replicas.yml` lance 2 instances de chaque service derrière un répartiteur ; 3 instances sur la chaîne d'une commande pour un pic (scénario « Black Friday » testé : aucun survente).
 - **Kubernetes** : `Backend/infrastructure/k8s/` déploie 2 réplicas par service dans un cluster `kind` (3 nœuds) ; `hpa.yaml` décrit l'autoscaling de 2 à 10 pods selon le processeur : [README](Backend/infrastructure/k8s/README.md).
 
 ## 10. Observabilité
@@ -288,7 +288,7 @@ reloop-market/
 │   ├── apps/admin/                   back-office (Expo / React Native Web)
 │   ├── packages/                     design-tokens, ui, api-client, auth, shared-types (générés depuis l'OpenAPI)
 │   └── start-dev.ps1                 mode développement (rechargement à chaud)
-├── docs/                             ADR, schémas, dossier technique, runbooks, preuves, fiches A1…A10, matrices d'exigences
+├── docs/assets/                      images du README (architecture, interfaces, observabilité) et photographies de produits
 ├── ci/                               contrôle exécuté à chaque commit (voir ci/README.md)
 ├── tests/                            integration · contract · e2e (navigateur, Playwright)
 ├── scripts/                          outils : demo.ps1 (démo complète), panne.ps1 (pannes), up.py, setup.py, health_check.py, données simulées, sauvegarde du lac, tests
@@ -300,7 +300,7 @@ reloop-market/
 ```
 
 ### Où est le code qui s'exécute ?
-Chaque service est découpé en couches qui portent le même nom partout ; le détail et la liste des fichiers déplacés sont dans [docs/architecture/structure-des-dossiers.md](docs/architecture/structure-des-dossiers.md) (décision : [ADR-012](docs/adr/ADR-012-structure-des-services.md)).
+Chaque service est découpé en couches qui portent le même nom partout ;.
 
 | Besoin | Java (`Backend/services/<service>/src/main/java/com/reloop/<domaine>/`) | Python (`Backend/services/<service>/app/`) |
 |---|---|---|
@@ -312,7 +312,7 @@ Chaque service est découpé en couches qui portent le même nom partout ; le d�
 | Les droits et l'identité | `security/` | `security/` |
 | Les réglages et les journaux | `config/` | `core/` |
 
-Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/architecture/inventaire-technologies.md](docs/architecture/inventaire-technologies.md).
+
 
 ## Fonctionnalités innovantes (A1 à A10)
 
@@ -329,17 +329,17 @@ Quel produit fait quoi (Gateway, moteur GraphQL, versions, preuves) : [docs/arch
 | A9 | Brouillons d'achat approuvables (fournisseur simulé) | `Backend/services/assistant-service` | Vérifié de bout en bout |
 | A10 | Fine-tuning | — | Prévu |
 
-Détail, preuves et limites : [docs/innovations/](docs/innovations/README.md) et [docs/evidence/innovations-acceptance/RAPPORT.md](docs/evidence/innovations-acceptance/RAPPORT.md).
+Les scénarios de recette se lancent avec `python scripts/acceptance_innovations.py`.
 
 ### Extensions ajoutées au sujet
 | Extension | Où | Preuves |
 |---|---|---|
-| **Réparateurs partenaires (B2B)** par secteur et catégorie, disponibilité, contact, suivi jusqu'à la fin | `repairs-service`, back-office « Réparateurs », fiche produit, suivi client | [ADR-044](docs/adr/ADR-044-reparateurs-partenaires-et-suivi.md) |
-| **Suivi du livreur en temps réel** sur carte, phases, arrivée estimée ; tableau « Livraisons en direct » | `orders-service`, boutique, back-office | [ADR-043](docs/adr/ADR-043-emails-clients-suivi-livreur-ca-mensuel.md) |
+| **Réparateurs partenaires (B2B)** par secteur et catégorie, disponibilité, contact, suivi jusqu'à la fin | `repairs-service`, back-office « Réparateurs », fiche produit, suivi client | ADR-044 |
+| **Suivi du livreur en temps réel** sur carte, phases, arrivée estimée ; tableau « Livraisons en direct » | `orders-service`, boutique, back-office | ADR-043 |
 | **E-mails clients** (commande confirmée, colis pris en charge) et **chiffre d'affaires mensuel** | `orders-service`, `insights-service` | ADR-043 |
 | **Boutique publique FR/EN**, profil, menus par rôle | `Frontend/apps/customer` | ADR-041, ADR-042 |
 | **Supervision étendue** : communications entre services, assistant, ressources consommées | `Backend/observability` | tableaux Grafana ci-dessus |
-| **Durcissement du lac** : pseudonymisation de l'enveloppe, comptes S3 séparés, sauvegarde et restauration | `Backend/data` | [docs/lac-durabilite.md](docs/lac-durabilite.md), [docs/runbooks-lac.md](docs/runbooks-lac.md) |
+| **Durcissement du lac** : pseudonymisation de l'enveloppe, comptes S3 séparés, sauvegarde et restauration | `Backend/data` | |
 
 ## Configuration et installation, pas à pas
 
@@ -433,7 +433,7 @@ Le fichier `.env` est **généré** par `python scripts/setup.py` à partir de [
 | Intégration | `python scripts/run_tests.py --level integration` | services et bases réels (Backend lancé) |
 | Données | `python scripts/run_tests.py --level data` | Kafka, Spark, Delta, insights, observabilité |
 | Navigateur | `python scripts/run_tests.py --level e2e` | parcours réels dans Chromium |
-| Recette A1–A10 | `python scripts/acceptance_innovations.py` | scénarios des innovations, preuves dans `docs/evidence/innovations-acceptance/` |
+| Recette A1–A10 | `python scripts/acceptance_innovations.py` | scénarios des innovations |
 
 Lancez les niveaux **un par un** (un seul niveau par appel).
 
@@ -486,15 +486,9 @@ python scripts/load_local_databases.py postgres --port 5432 --user postgres --re
 - **Horloge Windows en retard** (quelques secondes) : certains tests sensibles à l'heure (expiration de jeton, « derniers dossiers ») échouent. Corrigez avec `w32tm /resync` dans une PowerShell administrateur.
 
 ## Documentation
-- **Démonstration** : [docs/guide-demo.md](docs/guide-demo.md) · scénarios par rôle [docs/scenarios-demo.md](docs/scenarios-demo.md) · pannes [docs/pannes-demo.md](docs/pannes-demo.md) · scalabilité [docs/scalabilite.md](docs/scalabilite.md)
-- **Décisions d'architecture** : [docs/adr/](docs/adr/) (une décision par fichier, de ADR-001 à ADR-044)
-- **Schémas** : [architecture globale](docs/assets/architecture/architecture-globale.png) · [architecture data](docs/assets/architecture/architecture-data.png) · [flux et rapports](docs/architecture/flux-et-rapports.md)
-- Démarrage détaillé : [docs/runbooks/quickstart.md](docs/runbooks/quickstart.md)
-- Architecture et liens entre services : [docs/architecture/services-overview.md](docs/architecture/services-overview.md)
+- **Schémas** : [architecture globale](docs/assets/architecture/architecture-globale.png) · [architecture data](docs/assets/architecture/architecture-data.png)
 - Conventions du dépôt : [AGENTS.md](AGENTS.md)
-- Idempotence de chaque POST : [docs/idempotence.md](docs/idempotence.md)
-- Avancement et statuts réels : [docs/progress.md](docs/progress.md) · exigences : [docs/requirements-matrix.md](docs/requirements-matrix.md)
-- Services (y compris les innovations) : [Backend/services/README.md](Backend/services/README.md) · Interfaces : [Frontend/README.md](Frontend/README.md) · Données : [Backend/data/README.md](Backend/data/README.md)
+- Chaque composant a son README : [services](Backend/services/README.md) · [interfaces](Frontend/README.md) · [données](Backend/data/README.md) · [observabilité](Backend/observability/README.md) · [passerelle](Backend/gateway/README.md) · [Kubernetes](Backend/infrastructure/k8s/README.md) · [tests](tests/README.md)
 
 ## Équipe
 Projet réalisé dans le cadre d'un projet EFREI (architecture des données et des applications).

@@ -1,8 +1,0 @@
-
-=== 2026-12-16T03:05:11Z tests/integration/data/test_pseudonymisation.py::test_reidentification_works_with_the_key_and_fails_with_another_one [call]
-tests\integration\data\test_pseudonymisation.py:130: in test_reidentification_works_with_the_key_and_fails_with_another_one
-    assert ok.returncode == 0 and "n° 1" in ok.stdout                                                  # le détenteur de la clé retrouve le client interne
-    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-E   AssertionError: assert (0 == 0 and 'n° 1' in 'client interne nÂ° 1\n')
-E    +  where 0 = CompletedProcess(args=['C:\\efrei\\Data use case\\reloop-market\\.venv\\Scripts\\python.exe', 'C:\\efrei\\Data use case\\reloop-market\\scripts\\pseudonym_reidentify.py', '--code', 'cus.k1.0db865c6c67c757dc20d32bf'], returncode=0, stdout='client interne nÂ° 1\n', stderr='').returncode
-E    +  and   'client interne nÂ° 1\n' = CompletedProcess(args=['C:\\efrei\\Data use case\\reloop-market\\.venv\\Scripts\\python.exe', 'C:\\efrei\\Data use case\\reloop-market\\scripts\\pseudonym_reidentify.py', '--code', 'cus.k1.0db865c6c67c757dc20d32bf'], returncode=0, stdout='client interne nÂ° 1\n', stderr='').stdout

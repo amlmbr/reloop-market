@@ -1,8 +1,0 @@
-
-=== 2026-12-16T09:07:05Z tests/integration/assistant/test_procurement_and_navigation.py::test_a_budget_question_uses_the_multi_plan_by_default [call]
-tests\integration\assistant\test_procurement_and_navigation.py:80: in test_a_budget_question_uses_the_multi_plan_by_default
-    assert src and src[0]["filters"]["parts"] == "multi" and (r["tool_outputs"]["get_purchase_plan"]["mode"] == "multi")
-E   AssertionError: assert ([{'api': 'GET /v1/repairs/recommendations/purchases', 'fetched_at': '2026-12-16T09:06:58.761387+00:00', 'filters': {'budget_cents': 300000, 'parts': 'single'}, 'tool': 'get_purchase_plan'}] and 'single' == 'multi'
-E     
-E     - multi
-E     + single)

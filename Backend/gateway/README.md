@@ -1,6 +1,6 @@
 # gateway — API Gateway NGINX Open Source
 
-Entrée publique unique des API (`http://localhost:18081`). Documentation complète : [docs/architecture/gateway.md](../../docs/architecture/gateway.md) ; décision : [ADR-013](../../docs/adr/ADR-013-migration-gateway-nginx.md).
+Entrée publique unique des API (`http://localhost:18081`). Documentation complète : docs/architecture/gateway.md ; décision : ADR-013.
 
 | Fichier | Rôle |
 |---|---|

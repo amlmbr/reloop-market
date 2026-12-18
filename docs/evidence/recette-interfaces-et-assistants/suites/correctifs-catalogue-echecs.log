@@ -1,5 +1,0 @@
-
-=== 2026-12-16T14:04:15Z tests/integration/services/test_catalog_descriptors.py::test_descriptors_validation_update_and_rights [call]
-tests\integration\services\test_catalog_descriptors.py:69: in test_descriptors_validation_update_and_rights
-    assert hidden == 0
-E   assert 9 == 0
