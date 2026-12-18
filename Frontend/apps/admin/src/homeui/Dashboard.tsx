@@ -180,7 +180,7 @@ export function Dashboard() {
           </Arrive>
 
           <Text variant="heading" style={{ marginTop: spacing.sm }}>Analyse détaillée</Text>
-          {orders.data?.partial ? <Notice tone="warning" testID="partial-notice">Données PARTIELLES : la limite de lecture (500 commandes) est atteinte ; les totaux ci-dessous sont des minorants.</Notice> : null}
+          {orders.data?.partial ? <Notice tone="warning" testID="partial-notice">Données PARTIELLES : la limite de lecture (1 500 commandes) est atteinte ; les totaux ci-dessous sont des minorants.</Notice> : null}
           {canOrders && !ordersErr ? (
             <>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md }}>

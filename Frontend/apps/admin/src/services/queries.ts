@@ -34,6 +34,7 @@ export function useDemandForecast() {
 
 export const PAID_STATUSES = ['PAID', 'PREPARING', 'SHIPPED', 'DELIVERED'];
 const MAX_PAGES = 5; // borne explicite : au-delà, le chiffre est annoncé « partiel »
+const MAX_ORDER_PAGES = 15; // commandes : 1 500 sur 2 × la période (une journée chargée de démonstration dépasse 500) ; au-delà, annoncé « partiel » comme avant
 
 /** Commandes d'une période glissante, lues PAGE PAR PAGE dans l'API (aucun cache métier côté client). */
 export function useOrdersInPeriod(hours: number) {
@@ -46,7 +47,7 @@ export function useOrdersInPeriod(hours: number) {
       const from = new Date(Date.now() - hours * 3600_000).toISOString();
       const orders: Order[] = [];
       let total = 0;
-      for (let page = 1; page <= MAX_PAGES; page++) {
+      for (let page = 1; page <= MAX_ORDER_PAGES; page++) {
         const r = await api.orders({ from, sort: 'created_asc', page, pageSize: 100 });
         total = r.total;
         orders.push(...r.items);

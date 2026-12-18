@@ -57,7 +57,16 @@ Redémarrage rapide quand les images existent déjà (2 à 3 minutes) :
 | Moteur des alertes de stock **en continu** | Flink http://127.0.0.1:18082 (job « alertes ») ; Spark Streaming http://localhost:14040 ; tables Delta `consumption/alerts` |
 | **Alertes techniques** (service arrêté, retard du flux, outbox bloquée, tâche Airflow en échec, job Flink arrêté…) | **Grafana → Alerting → Alert rules** : http://localhost:13000/alerting/list (13 règles). Aujourd'hui toutes sont « Normal » |
 | Notifications d'équipe | Mailpit (e-mails des alertes) ; abonnements dans le back-office |
-| Performances | Grafana → Dashboards : **Santé des services**, **Flux de données**, **Exploitation : worker, Airflow, Flink** ; Prometheus http://localhost:19090/targets (19 cibles) et http://localhost:19090/graph |
+| Performances | Grafana → Dashboards : **Santé des services**, **Flux de données**, **Exploitation : worker, Airflow, Flink**, **Ressources consommées** ; Prometheus http://localhost:19090/targets (20 cibles) et http://localhost:19090/graph |
+
+### Ressources consommées (processeur, mémoire, réseau, disque)
+- **Grafana → Dashboards → ReLoop → « ReLoop — Ressources consommées »** : http://localhost:13000/d/reloop-resources : processeur et mémoire par service, part de la mémoire de Docker utilisée, réseau, disque, conteneurs arrêtés, redémarrages. Mesure toutes les 10 s.
+- **Prometheus** (http://localhost:19090/graph, sans connexion), à coller dans le champ de requête puis « Execute » :
+  - `sum by (service)(reloop_container_cpu_percent)` : processeur par service (100 = un cœur) ;
+  - `sort_desc(sum by (service)(reloop_container_memory_bytes))` : mémoire par service ;
+  - `sum(reloop_container_memory_bytes) / max(reloop_docker_memory_total_bytes) * 100` : part de la mémoire de Docker utilisée.
+- D'où viennent ces mesures : l'exportateur `Backend/observability/docker-stats/exporter.py` (conteneur `docker-stats`) lit Docker par un mandataire en lecture seule (`docker-proxy`). cAdvisor, l'outil habituel, ne reconnaît pas les conteneurs de Docker Desktop (il ne voit que la machine entière), d'où ce choix.
+- Les services Java et Python publient aussi leurs propres mesures (mémoire de la JVM, requêtes, latence) : tableau de bord « Santé des services ».
 
 Remarque : la base contient plusieurs milliers d'alertes de stock « actives » créées par les produits de test (références 990500 à 990511 et leurs essais). Ne les supprimez pas à la main (Flink et Spark les recalculent) ; filtrez par type ou gravité pendant la démonstration.
 

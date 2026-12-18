@@ -54,6 +54,11 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - { targets: ['keycloak:9000'], labels: { service: keycloak } }
+  # Ressources consommées par conteneur et par la machine virtuelle Docker (processeur, mémoire, réseau, disque) : métriques `reloop_container_*` et `reloop_docker_*`.
+  - job_name: containers
+    honor_labels: true       # garde l'étiquette `service` de chaque conteneur (sinon elle serait remplacée par `docker-stats`)
+    static_configs:
+      - { targets: ['docker-stats:9323'], labels: { service: docker-stats } }
   - job_name: prometheus
     static_configs:
       - { targets: ['localhost:9090'], labels: { service: prometheus } }

@@ -362,7 +362,7 @@ export const ADMIN: Record<string, string> = {
   "Document analysé": "Document analysed",
   "Documents joints (références, aucun fichier) :": "Attached documents (references, no file):",
   "Données indisponibles — ces sections ne sont PAS comptées à zéro :": "Data unavailable — these sections are NOT counted as zero:",
-  "Données PARTIELLES : la limite de lecture (500 commandes) est atteinte ; les totaux ci-dessous sont des minorants.": "PARTIAL data: the read limit (500 orders) is reached; the totals below are lower bounds.",
+  "Données PARTIELLES : la limite de lecture (1 500 commandes) est atteinte ; les totaux ci-dessous sont des minorants.": "PARTIAL data: the read limit (1,500 orders) is reached; the totals below are lower bounds.",
   "Données PARTIELLES : la limite de lecture est atteinte, les totaux sont des minorants.": "PARTIAL data: the read limit is reached, totals are lower bounds.",
   "Dossier": "Case",
   "Dossier bloqué :": "Blocked case:",

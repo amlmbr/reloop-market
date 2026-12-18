@@ -325,10 +325,18 @@ function AccountMenu({ p }: { p: ShellProps }) {
     if (!isDom) return undefined;
     if (open) {
       was.current = true;
-      const t = setTimeout(() => (firstRef.current as unknown as HTMLElement | null)?.focus?.(), 30);
+      // Le panneau s'affiche au rendu suivant : on attend que l'élément existe (jusqu'à ~1 s) au lieu d'un délai fixe, qui échouait quand la machine est chargée.
+      let tries = 0;
+      let t: ReturnType<typeof setTimeout> | undefined;
+      const focusFirst = () => {
+        const el = firstRef.current as unknown as HTMLElement | null;
+        if (el?.focus) { el.focus(); if (document.activeElement === el) return; }      // `focus()` est sans effet tant que le panneau n'est pas affiché : on vérifie et on réessaie
+        if (++tries < 60) t = setTimeout(focusFirst, 16);
+      };
+      t = setTimeout(focusFirst, 16);
       const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false); } };
       document.addEventListener('keydown', onKey, true);
-      return () => { clearTimeout(t); document.removeEventListener('keydown', onKey, true); };
+      return () => { if (t) clearTimeout(t); document.removeEventListener('keydown', onKey, true); };
     }
     if (was.current) { was.current = false; setTimeout(() => (btnRef.current as unknown as HTMLElement | null)?.focus?.(), 0); }
     return undefined;

@@ -924,6 +924,35 @@ Connection: close
     command: ["--nginx.scrape-uri=http://api-gateway:8088/stub_status"]
     depends_on: [api-gateway]
 
+  # Ressources consommées par CHAQUE conteneur (processeur, mémoire, réseau, disque) : voir Backend/observability/docker-stats/exporter.py.
+  # Le mandataire ne laisse passer que la LECTURE de la liste et des mesures des conteneurs (GET /containers, GET /info) : aucune action sur Docker.
+  docker-proxy:
+    image: tecnativa/docker-socket-proxy:0.3.0
+    profiles: [observability, demo]
+    environment:
+      CONTAINERS: 1
+      INFO: 1
+      POST: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    restart: unless-stopped
+    mem_limit: 64m
+
+  docker-stats:
+    image: python:3.12-slim
+    profiles: [observability, demo]
+    command: ["python", "/app/exporter.py"]
+    environment:
+      DOCKER_API: http://docker-proxy:2375
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME:-reloop-market}
+    volumes:
+      - ./Backend/observability/docker-stats/exporter.py:/app/exporter.py:ro
+    depends_on: [docker-proxy]
+    user: "10001:10001"
+    read_only: true
+    restart: unless-stopped
+    mem_limit: 128m
+
   prometheus:
     image: prom/prometheus:v3.15.1
     profiles: [observability, demo]
