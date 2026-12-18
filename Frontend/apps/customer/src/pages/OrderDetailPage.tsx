@@ -4,7 +4,7 @@ import { ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { ApiError, describeError } from '@reloop/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, TrackingMap, formatDateTime, formatMoney, useLang } from '@reloop/ui';
+import { AccessibleDialog, Badge, Button, Card, TextField, EmptyState, ErrorState, LoadingList, Notice, OrderStatusBadge, OrderStatusTimeline, Screen, Text, TrackingMap, DeliveryInfo, formatDateTime, formatMoney, useLang } from '@reloop/ui';
 import { colors, spacing, type StatusTone } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useAuth } from '@reloop/auth';
@@ -95,6 +95,8 @@ function LiveTracking({ orderId, status }: { orderId: number; status: string }) 
         : !position ? <Text variant="small" muted testID="tracking-no-position">Le livreur a votre colis. Sa position n'est pas encore partagée.</Text>
           : <Text variant="small" testID="tracking-updated">Position reçue le {formatDateTime(position.recorded_at!)}</Text>}
       {position?.simulated ? <Badge testID="tracking-simulated" label="Position simulée (démonstration)" tone="warning" /> : null}
+      <DeliveryInfo state={q.data.delivery_state} courierName={q.data.courier_name} destination={q.data.destination.latitude != null && q.data.destination.longitude != null ? { latitude: q.data.destination.latitude, longitude: q.data.destination.longitude } : null}
+        courier={position?.latitude != null && position?.longitude != null ? { latitude: position.latitude, longitude: position.longitude } : null} />
       <TrackingMap destination={{ latitude: q.data.destination.latitude!, longitude: q.data.destination.longitude! }}
         courier={position ? { latitude: position.latitude!, longitude: position.longitude! } : null} />
       <Text variant="caption" muted>La destination est placée au centre de la ville, pas à votre adresse exacte.</Text>

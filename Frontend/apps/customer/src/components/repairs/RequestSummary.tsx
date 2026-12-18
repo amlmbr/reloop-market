@@ -36,7 +36,7 @@ export function RequestSummary({ draft, detail, testID = 'rf-summary' }: { draft
   return (
     <View testID={testID} style={{ gap: spacing.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
-        <View style={{ backgroundColor: jade.ivory, borderRadius: radii.md, padding: spacing.sm }}><MachineImage width={84} /></View>
+        <View style={{ backgroundColor: jade.ivory, borderRadius: radii.md, padding: spacing.sm }}><MachineImage width={84} sector={draft.sector} model={draft.model} /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text variant="caption" muted>Équipement</Text>
           <Text testID={`${testID}-model`} style={{ fontFamily: serif, fontWeight: typography.weight.bold, fontSize: typography.size.xl }}>{draft.model ?? 'À choisir'}</Text>

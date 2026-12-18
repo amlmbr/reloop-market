@@ -45,3 +45,17 @@ test('commande, e-mail capté, prise en charge, position du livreur visible sur 
   await courier.getByTestId('location-sharing').scrollIntoViewIfNeeded();
   await courier.screenshot({ path: path.join(SHOTS, 'suivi-livreur-telephone.png') });
 });
+
+test('« Ma livraison en direct » est en tête de Mes commandes et de Mon espace (carte, ou explication si rien n\'est en route)', async ({ page }) => {
+  await login(page);
+  await page.goto('/orders');
+  const card = page.getByTestId('live-delivery-card');
+  const empty = page.getByTestId('live-delivery-empty');
+  await expect(card.or(empty)).toBeVisible({ timeout: 30_000 });
+  if (await card.isVisible()) {
+    await expect(page.getByTestId('live-delivery-text')).toContainText(/en route|apporte|colis/i);
+    await expect(page.getByTestId('live-delivery-map')).toBeVisible();
+    await page.getByTestId('live-delivery-open').click();
+    await expect(page.getByTestId('live-tracking')).toBeVisible({ timeout: 30_000 });
+  }
+});

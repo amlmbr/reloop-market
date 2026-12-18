@@ -41,3 +41,21 @@ test('le client suit l\'intervention du réparateur sur son dossier : contact vi
   await expect(page.getByTestId('repair-assignment-contact')).toBeVisible();
   await expect(page.getByTestId('repair-history')).toContainText('Le réparateur accepte l\'intervention');
 });
+
+test('la demande de réparation propose tous les secteurs : modèles filtrés par secteur, icône du secteur, saisie libre', async ({ page }) => {
+  await login(page);
+  await page.goto('/repairs');
+  await expect(page.getByTestId('rf-sector')).toBeVisible();
+  await page.getByTestId('rf-sector-AUTOMOTIVE').click();
+  await expect(page.getByRole('radio', { name: /Modèle Berline H-Drive 4/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Modèle Barista Duo/ })).toHaveCount(0);        // une machine à café n'est pas proposée pour l'automobile
+  await page.getByTestId('rf-sector-AERONAUTICS').click();
+  await expect(page.getByRole('radio', { name: /Modèle BizJet Light L2/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Modèle Berline H-Drive 4/ })).toHaveCount(0);
+  await expect(page.getByTestId('equipment-icon').first()).toBeVisible();                       // icône du secteur, pas la photo d'une machine à café
+  await page.getByTestId('rf-sector-RAIL').click();
+  await expect(page.getByTestId('models-empty')).toContainText('décrivez votre équipement');     // secteur sans modèle documenté : saisie libre
+  await page.getByTestId('rf-free-model').fill('Locomotive de manœuvre BB-100');
+  await page.getByTestId('rf-next').click();
+  await expect(page.getByTestId('rf-title-2')).toBeVisible();                                    // l'étape suivante accepte l'équipement saisi
+});

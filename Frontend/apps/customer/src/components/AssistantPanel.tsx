@@ -6,7 +6,7 @@
 import React from 'react';
 import { Platform, Pressable, ScrollView, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AccessibleDialog, Badge, Button, Card, Notice, Text, TextField, useBreakpoint, t } from '@reloop/ui';
+import { AccessibleDialog, AssistantHistory, Badge, Button, Card, Notice, Text, TextField, useBreakpoint, t } from '@reloop/ui';
 import { usePathname } from 'expo-router';
 import { colors, layout, radii, shadows, spacing, zIndex, displayLocale } from '@reloop/design-tokens';
 import { useAuth } from '@reloop/auth';
@@ -62,6 +62,9 @@ function Panel() {
   return (
     <ScrollView contentContainerStyle={{ gap: spacing.md, padding: 2 }} keyboardShouldPersistTaps="handled" testID="assistant-panel">
       <Notice tone="info" testID="assistant-disclaimer">L'assistant lit le catalogue public et VOS commandes et dossiers. Il ne commande, ne paie et ne réserve rien à votre place ; il peut se tromper : les prix et stocks sont ceux lus à l'heure indiquée.</Notice>
+      <AssistantHistory queryKey="customer" busy={st.busy} currentId={st.conversationId} load={() => api.customerAssistantConversations()} onNew={() => assistantStore.reset()}
+        onPick={async (id) => { const c = await api.customerAssistantConversation(id); assistantStore.load(id, c.messages); }}
+        newWindowUrl={typeof window !== 'undefined' ? `${window.location.origin}/?assistant=new` : undefined} />
       {st.context ? <Text variant="caption" muted testID="assistant-context">Contexte : {st.context}</Text> : null}
       {st.messages.length === 0 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="assistant-suggestions">
@@ -71,7 +74,6 @@ function Panel() {
       <TextField testID="assistant-input" label="Votre question" value={st.draft} onChangeText={(v) => assistantStore.set({ draft: v })} multiline maxLength={4000} placeholder="Ex. : où en est ma commande ?" />
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
         <Button testID="assistant-send" label={st.busy ? 'Réponse en cours…' : 'Envoyer'} disabled={st.busy || !st.draft.trim()} loading={st.busy} onPress={() => submit(st.draft)} />
-        {st.messages.length ? <Button testID="assistant-new" label="Nouvelle conversation" variant="ghost" disabled={st.busy} onPress={() => assistantStore.reset()} /> : null}
       </View>
     </ScrollView>
   );
@@ -87,6 +89,10 @@ export function AssistantLauncher() {
   const st = useAssistant();
   const bp = useBreakpoint();
   const path = usePathname();
+  // « Nouvelle fenêtre » : la fenêtre ouverte arrive avec ?assistant=new et affiche directement une conversation vierge.
+  React.useEffect(() => {
+    if (status === 'signedIn' && typeof window !== 'undefined' && /[?&]assistant=new\b/.test(window.location.search)) { assistantStore.reset(); assistantStore.open(); window.history.replaceState(null, '', window.location.pathname); }
+  }, [status]);
   const guest = status === 'signedOut';          // visiteur : le bouton est visible (on voit où poser une question) mais l'assistant lit des données personnelles : il demande de se connecter
   if (status !== 'signedIn' && !guest) return null;
   const hideFloating = bp === 'phone' && path.startsWith('/product/');

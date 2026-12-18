@@ -67,7 +67,25 @@ def deliver_steps(order_id: int, steps: list[str]) -> int:
     return did
 
 
+def free_courier() -> int:
+    """Libère le livreur de démonstration : chaque démonstration laisse des missions en cours et la capacité d'un livreur est limitée (5 missions actives). On termine les anciennes missions de démonstration
+    (livrées) avant d'en créer de nouvelles ; sans cela l'affectation d'une nouvelle livraison est refusée (COURIER_AT_CAPACITY)."""
+    courier, logistics = token("reloop-admin-web", "courier.a"), token("reloop-admin-web", "logistics.demo")
+    n = 0
+    for state, steps in (("IN_DELIVERY", ["confirm"]), ("PICKED_UP", ["start", "confirm"])):
+        items = call("GET", "/v1/deliveries", courier, params={"state": state, "page_size": 50}).json().get("items", [])
+        for d in items:
+            for step in steps:
+                call("POST", f"/v1/deliveries/{d['id']}/{step}", courier, json={"received_by": "Accueil"} if step == "confirm" else {})
+            n += 1
+    for d in call("GET", "/v1/deliveries", courier, params={"state": "ASSIGNED", "page_size": 50}).json().get("items", []):
+        call("POST", f"/v1/deliveries/{d['id']}/unassign", logistics, json={"reason": "fin de démonstration"})
+        n += 1
+    return n
+
+
 def seed_data() -> None:
+    print(f"{free_courier()} ancienne(s) mission(s) de démonstration terminée(s) ou libérée(s)")
     customers = [token("reloop-customer-web", "customer.a"), token("reloop-customer-web", "customer.b")]
     products = in_stock_products(8)
     if len(products) < 4:
@@ -112,16 +130,34 @@ def seed_data() -> None:
     print("terminé : voir Commandes, Livraisons, Réparations et Réparateurs dans le back-office, Mes commandes et Mes réparations dans la boutique.")
 
 
-def live_delivery(minutes: float, confirm: bool) -> None:
+def live_delivery(minutes: float, confirm: bool, phase_pause: float = 20) -> None:
+    free_courier()
     customer = token("reloop-customer-web", "customer.a")
     courier = token("reloop-admin-web", "courier.a")
     product = in_stock_products(1)[0]
     oid = place_order(customer, product["productId"])
-    did = deliver_steps(oid, ["ready", "assign", "pickup", "start"])
+    # Phases visibles côté client : 1) préparation : seule la destination (maison) ; 2) prêt, puis livreur affecté : carte du livreur affecté, sans position ; 3) prise en charge : le vélo apparaît et se déplace.
+    logistics, courier_h = token("reloop-admin-web", "logistics.demo"), token("reloop-admin-web", "courier.a")
+    call("POST", f"/v1/orders/{oid}/transitions", logistics, json={"to": "PREPARING"}).raise_for_status()
+    did = delivery_of(logistics, oid)
+    print(f"commande {oid}, livraison {did} : en préparation (destination seule sur la carte du client).", flush=True)
+    time.sleep(phase_pause)
+    call("POST", f"/v1/deliveries/{did}/ready", logistics, json={}).raise_for_status()
+    time.sleep(phase_pause / 2)
+    call("POST", f"/v1/deliveries/{did}/assign", logistics, json={"courier_id": courier_id(courier_h), "reason": "démonstration"}).raise_for_status()
+    print("  livreur affecté (le client voit son nom, sans position).", flush=True)
+    time.sleep(phase_pause)
+    call("POST", f"/v1/deliveries/{did}/pickup", courier_h, json={}).raise_for_status()
+    call("POST", f"/v1/deliveries/{did}/start", courier_h, json={}).raise_for_status()
+    print("  colis pris en charge : le vélo apparaît et se déplace.")
     print(f"commande {oid}, livraison {did} : en cours.")
     print(f"  Client (customer.a) : http://localhost:8081/order/{oid}  → carte « Suivi en direct » ; ou Mes commandes → commande n° {oid}")
     print(f"  Livreur (courier.a) : http://localhost:8082/courier ;  Logistique : http://localhost:8082/deliveries")
-    start, end = (48.7488, 2.3524), (48.8566, 2.3522)             # de l'entrepôt de Rungis au centre de Paris
+    # Trajet vers la destination du client (lue dans le suivi : la ville de livraison de la commande) : le livreur part à une dizaine de kilomètres et s'en rapproche.
+    dest = call("GET", f"/v1/orders/{oid}/tracking", customer).json().get("destination") or {"latitude": 48.8566, "longitude": 2.3522}
+    target = (dest["latitude"], dest["longitude"])
+    start = (target[0] - 0.07, target[1] - 0.05)
+    end = (target[0] - 0.003, target[1] - 0.002)         # le livreur s'arrête à environ 400 m du client : les deux repères restent distincts sur la carte
     steps = max(int(minutes * 60 / 5), 2)
     for i in range(steps + 1):
         f = i / steps
@@ -147,8 +183,9 @@ def main() -> int:
     lv = sub.add_parser("livraison")
     lv.add_argument("--minutes", type=float, default=6)
     lv.add_argument("--confirm", action="store_true")
+    lv.add_argument("--pause", type=float, default=20, help="secondes de chaque phase avant le départ (préparation, prêt, livreur affecté)")
     a = ap.parse_args()
-    seed_data() if a.cmd == "donnees" else live_delivery(a.minutes, a.confirm)
+    seed_data() if a.cmd == "donnees" else live_delivery(a.minutes, a.confirm, a.pause)
     return 0
 
 

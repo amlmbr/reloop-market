@@ -51,7 +51,25 @@ export function CategoryImage({ category, size = 76 }: { category: Category; siz
   );
 }
 
-export function MachineImage({ width = 96 }: { width?: number }) {
+/** Icône d'équipement par secteur : la boutique couvre l'automobile, l'aéronautique, le ferroviaire, l'industrie… pas seulement les machines à café. */
+export const SECTOR_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
+  AUTOMOTIVE: 'car-sport', AERONAUTICS: 'airplane', RAIL: 'train', INDUSTRIAL: 'construct', MARITIME: 'boat', AGRICULTURE: 'leaf', CONSTRUCTION: 'hammer', HOME_APPLIANCES: 'home', OTHER: 'cog',
+};
+const COFFEE = /caf[eé]|espresso|brew|barista|cappuccino/i;
+
+/** Illustration de l'équipement : la photo de machine à café seulement pour un modèle de machine à café ; sinon l'icône du secteur choisi (ou un engrenage). */
+export function MachineImage({ width = 96, sector, model }: { width?: number; sector?: string | null; model?: string | null }) {
+  if (model && COFFEE.test(model)) return <CoffeeMachineImage width={width} />;
+  const icon = SECTOR_ICON[sector ?? ''] ?? 'cog';
+  const size = Math.round(width * 0.62);
+  return (
+    <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="equipment-icon" style={{ width, height: width * 0.65, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#DDEFE6', alignItems: 'center', justifyContent: 'center' }}><Ionicons name={icon} size={Math.round(size * 0.56)} color="#0B4F3A" /></View>
+    </View>
+  );
+}
+
+function CoffeeMachineImage({ width = 96 }: { width?: number }) {
   return (
     <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width, height: width * 0.65 }}>
       <Image source={MACHINE_IMAGE} resizeMode="contain" style={{ width: '100%', height: '100%' }} />

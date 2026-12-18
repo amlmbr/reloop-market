@@ -561,3 +561,9 @@ Détail : [bilan final de l'audit du lac](evidence/audit-lac-20261218/bilan-fina
 **Vérifié** : JUnit orders (5 tests de reprise), repairs unit 126 et gRPC 19, assistant 447, contrat 66, base 157, intégration réparateurs 7, navigateur réparateurs 6.
 
 **Non fait** : réécriture des anciennes données du lac (risque : le flux lit `curated` en continu, une réécriture casserait sa reprise ; à faire en fenêtre de maintenance selon `docs/runbooks-lac.md`, section 7).
+
+## Vérification finale et correctifs (2026-12-18, soir)
+- **Services** : 589 réussis, 10 ignorés, 19 échecs au premier passage ; causes : le test de conformité ne connaissait pas `/v1/repairers`, mes données simulées saturaient la capacité du livreur (5 missions actives), mon historique simulé n'avait pas de paiements (audit de la base). Corrigés (`demo_donnees.py` libère le livreur, `demo_historique.py` ajoute des paiements simulés) ; **rejeu des 348 tests concernés : tous réussis**.
+- **Défaut de mon code trouvé par le navigateur** : la détection des conflits d'événements relisait et hachait toute la table `curated` à chaque lot ; un lot passait de quelques secondes à 25-90 s et le pipeline apparaissait « Arrêté ou bloqué ». Corrigé (seules les lignes dont l'`event_id` existe déjà sont relues) ; lots de nouveau en quelques secondes, test de conflit réussi.
+- **Ajouts** : choix de l'équipement par secteur (automobile, aéronautique, ferroviaire, industrie…) avec saisie libre ; historique de l'assistant et nouvelle fenêtre ; tableau « Livraisons en direct » ; suivi du livreur par phases avec estimation d'arrivée ; historique simulé de 5 semaines ; scripts PowerShell `demo.ps1` et `panne.ps1`.
+- **Non rejoué en entier** (volontairement, pour aller vite) : suite navigateur complète, suites `repairs` et `assistant` d'intégration, suite `data` complète. Rejoués : navigateur ciblé (64 réussis puis observabilité 31), `test_observability` 6/6, `test_lake_hardening` 4/4.

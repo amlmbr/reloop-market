@@ -79,3 +79,23 @@ test.describe('assistant client', () => {
     await ctx.close();
   });
 });
+
+test.describe('assistant client : historique', () => {
+  test('« Historique », « Nouvelle conversation » et « Nouvelle fenêtre » sont proposés ; une conversation enregistrée se rouvre', async ({ page }) => {
+    await login(page);
+    await page.getByTestId('assistant-launcher').click();
+    await expect(page.getByTestId('assistant-new')).toBeVisible();
+    await expect(page.getByTestId('assistant-new-window')).toBeVisible();
+    await page.getByTestId('assistant-history-toggle').click();
+    await expect(page.getByTestId('assistant-history-list')).toBeVisible();
+    const first = page.locator('[data-testid^="assistant-history-"][data-testid$="-"], [data-testid^="assistant-history-"]:not([data-testid="assistant-history-toggle"]):not([data-testid="assistant-history-list"]):not([data-testid="assistant-history-empty"]):not([data-testid="assistant-history-error"]):not([data-testid="assistant-history-problem"])').first();
+    if (await first.isVisible().catch(() => false)) {                                  // des conversations existent : la première se rouvre avec ses messages
+      await first.click();
+      await expect(page.getByTestId('assistant-thread')).toBeVisible();
+    } else {
+      await expect(page.getByTestId('assistant-history-empty')).toBeVisible();
+    }
+    await page.getByTestId('assistant-new').click();
+    await expect(page.getByTestId('assistant-suggestions')).toBeVisible();
+  });
+});

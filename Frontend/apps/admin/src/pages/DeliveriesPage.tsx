@@ -18,6 +18,7 @@ import { useApi } from '../api/ApiProvider';
 import { can } from '../contexte/permissions';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useAllowed } from '../services/queries';
+import { LiveDeliveries } from '../components/LiveDeliveries';
 import { DELIVERY_LABEL, DELIVERY_STATES, DELIVERY_TONE, EVENT_LABEL, INCIDENT_LABEL, ROLE_LABEL, logisticsActions } from '../services/delivery';
 
 type Action = 'ready' | 'assign' | 'reassign' | 'unassign' | 'return' | 'return/receive';
@@ -165,6 +166,8 @@ export default function DeliveriesPage() {
   return (
     <ScrollView style={{ backgroundColor: colors.bg }} contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, maxWidth: 1200, width: '100%', alignSelf: 'center' }}>
       <PageHeader title="Livraisons" subtitle="Préparation, affectation des livreurs et suivi. Compteurs, recherche et filtres viennent de l'API." />
+      <LiveDeliveries counters={counters} courierStats={{ available: (couriers.data ?? []).filter((c) => c.active && c.available).length, total: (couriers.data ?? []).filter((c) => c.active).length,
+        load: (couriers.data ?? []).reduce((n, c) => n + (c.load ?? 0), 0), capacity: (couriers.data ?? []).reduce((n, c) => n + (c.capacity ?? 0), 0) }} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} testID="delivery-counters" accessibilityRole="toolbar" accessibilityLabel={t('Compteurs par état')}>
         <Button testID="state-all" label={`Toutes (${Object.values(counters).reduce((s, n) => s + n, 0)})`} selected={!state} variant={state ? 'secondary' : 'primary'} onPress={() => { setState(undefined); setPage(1); }} />
         {DELIVERY_STATES.map((s) => (

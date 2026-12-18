@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import { ApiError, describeError } from '@reloop/api-client';
-import { Badge, Button, Card, ErrorState, LoadingList, Notice, Text, TextField, useLang } from '@reloop/ui';
+import { AssistantHistory, Badge, Button, Card, ErrorState, LoadingList, Notice, Text, TextField, useLang } from '@reloop/ui';
 import { colors, spacing, displayLocale } from '@reloop/design-tokens';
 import { NoRight, PageHeader } from '../components/Shell';
 import { useApi } from '../api/ApiProvider';
@@ -130,6 +130,10 @@ export default function AssistantPage() {
       <Card style={{ gap: spacing.sm }}><ProviderStatus /></Card>
       <Notice tone="info" testID="assistant-disclaimer">Le modèle peut se tromper : vérifiez les chiffres dans les sources citées. Il ne peut ni approuver, ni exécuter un achat, ni contourner un refus d'accès.</Notice>
 
+      <AssistantHistory queryKey="staff" busy={chat.busy} currentId={chat.conversationId} load={() => api.assistantConversations()} onNew={() => chatStore.reset()}
+        onPick={async (id) => { const c = await api.assistantConversation(id); chatStore.load(id, c.messages); }}
+        newWindowUrl={typeof window !== 'undefined' ? `${window.location.origin}/assistant` : undefined} />
+
       {chat.messages.length === 0 ? (
         <Card style={{ gap: spacing.sm }} testID="assistant-suggestions">
           <Text variant="heading">Essayez</Text>
@@ -143,7 +147,6 @@ export default function AssistantPage() {
         <TextField testID="assistant-input" label="Votre demande" value={text} onChangeText={setText} multiline maxLength={4000} placeholder="Ex. : montre-moi les dossiers sans proposition" onSubmitEditing={() => submit(text)} />
         <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
           <Button testID="assistant-send" label={chat.busy ? 'Réponse en cours…' : 'Envoyer'} disabled={chat.busy || !text.trim()} loading={chat.busy} onPress={() => submit(text)} />
-          {chat.messages.length ? <Button testID="assistant-new" label="Nouvelle conversation" variant="ghost" disabled={chat.busy} onPress={() => chatStore.reset()} /> : null}
         </View>
       </Card>
     </ScrollView>

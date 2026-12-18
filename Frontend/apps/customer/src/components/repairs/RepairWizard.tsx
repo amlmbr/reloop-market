@@ -16,7 +16,7 @@ import { ApiError, describeError } from '@reloop/api-client';
 import { AccessibleDialog, LoadingList, Notice, Text, Unavailable, useBreakpoint, t } from '@reloop/ui';
 import { categoryLabel, motion, radii, spacing, typography } from '@reloop/design-tokens';
 import { useApi } from '../../api/ApiProvider';
-import { CategoryImage, Chip, FieldError, Grid, GradientBackdrop, JadeButton, JadeField, MachineImage, SelectableCard, StepNav, isKeyboardFocus, serif } from './parts';
+import { CategoryImage, Chip, FieldError, Grid, GradientBackdrop, JadeButton, JadeField, MachineImage, SECTOR_ICON, SelectableCard, StepNav, isKeyboardFocus, serif } from './parts';
 import { RequestSummary, countLabel } from './RequestSummary';
 import { useReferentials } from '../../services/referentials';
 import { DOC_KINDS, DOC_KIND_LABEL, MAX_DOCS, URGENCIES, URGENCY_LABEL, docProblem, type DocKind, type DocRef } from '../../services/repairsRules';
@@ -179,35 +179,40 @@ export function RepairWizard({ enabled, onModelChange, prefill }: { enabled: boo
   const others = CATEGORIES.filter((c) => c !== draft.category);
 
   // ---- contenu des étapes -------------------------------------------------------------------------------------------------
+  const listed = (models.data ?? []).filter((m) => !draft.sector || ((m as { sectors?: string[] }).sectors ?? []).includes(draft.sector));
+  const isListed = (models.data ?? []).some((m) => m.model === draft.model);
   const step1 = (
     <View style={{ gap: spacing.lg }}>
-      <StepTitle testID="rf-title-1" title="Votre équipement" hint="Choisissez le modèle de la machine à réparer." refSet={setRef('heading', 'model')} />
+      <StepTitle testID="rf-title-1" title="Votre équipement" hint="Quel type d'équipement faut-il réparer ? Choisissez le secteur, puis le modèle, ou décrivez le vôtre." refSet={setRef('heading', 'model')} />
+      <View testID="rf-sector" style={{ gap: spacing.xs }}>
+        <Text variant="small" style={{ fontWeight: '700' }}>1. Secteur de l'équipement (automobile, aéronautique, ferroviaire, industrie…)</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t("Secteur de l'équipement")}>
+          {allSectors.map((s) => (
+            <JadeButton key={s.code} testID={`rf-sector-${s.code}`} label={sectorName(s.code) ?? s.code} variant={draft.sector === s.code ? 'solid' : 'outline'} disabled={busy}
+              icon={SECTOR_ICON[s.code]} onPress={() => update({ sector: draft.sector === s.code ? null : s.code }, [])} />
+          ))}
+        </View>
+      </View>
+      <Text variant="small" style={{ fontWeight: '700' }}>2. Modèle de l'équipement</Text>
       {models.isLoading ? <LoadingList rows={1} /> : models.isError ? (
         <View style={{ gap: spacing.sm }}>
           <Unavailable testID="models-unavailable" what="Liste des modèles" why={describeError(models.error)} />
           <JadeButton label="Réessayer" variant="outline" onPress={() => void models.refetch()} />
         </View>
-      ) : models.data?.length === 0 ? <Text muted testID="models-empty">Aucun modèle n'est documenté dans le catalogue pour le moment.</Text> : (
+      ) : listed.length === 0 ? <Text muted testID="models-empty">{draft.sector ? 'Aucun modèle n\'est documenté pour ce secteur : décrivez votre équipement ci-dessous.' : 'Aucun modèle n\'est documenté dans le catalogue pour le moment : décrivez votre équipement ci-dessous.'}</Text> : (
         <View accessibilityRole="radiogroup" accessibilityLabel={t("Modèle de l'équipement")}>
           <Grid columns={cols(stacked ? 1 : 2)}>
-            {(models.data ?? []).map((m, i) => (
+            {listed.map((m, i) => (
               <SelectableCard key={m.model} testID={`rf-model-${i}`} role="radio" accessibilityLabel={t(`Modèle ${m.model}`)} label={m.model} disabled={busy}
                 sublabel={`${m.products} référence${m.products > 1 ? 's' : ''} compatible${m.products > 1 ? 's' : ''}${m.validated ? ` · ${m.validated} validée${m.validated > 1 ? 's' : ''}` : ''}`}
-                media={<MachineImage width={stacked ? 72 : 96} />} selected={draft.model === m.model} onPress={() => pickModel(m.model)} />
+                media={<MachineImage width={stacked ? 72 : 96} sector={(m as { sectors?: string[] }).sectors?.[0] ?? draft.sector} model={m.model} />} selected={draft.model === m.model} onPress={() => pickModel(m.model)} />
             ))}
           </Grid>
         </View>
       )}
-      <View testID="rf-sector" style={{ gap: spacing.xs }}>
-        <Text variant="small">Secteur de l'équipement (facultatif) : il permet de vous proposer un réparateur partenaire du bon domaine</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }} accessibilityRole="radiogroup" accessibilityLabel={t("Secteur de l'équipement")}>
-          {allSectors.map((s) => (
-            <JadeButton key={s.code} testID={`rf-sector-${s.code}`} label={sectorName(s.code) ?? s.code} variant={draft.sector === s.code ? 'solid' : 'outline'} disabled={busy}
-              onPress={() => update({ sector: draft.sector === s.code ? null : s.code }, [])} />
-          ))}
-        </View>
-      </View>
-      <JadeField inputRef={setRef('serial')} label="Numéro de série de la machine (facultatif)" testID="rf-serial" value={draft.serial} maxLength={MAX_SERIAL} editable={!busy}
+      <JadeField inputRef={setRef('model')} label="Autre équipement, ou modèle absent de la liste (facultatif si vous avez choisi un modèle ci-dessus) : type et modèle" testID="rf-free-model"
+        value={isListed ? '' : (draft.model ?? '')} maxLength={80} editable={!busy} onChangeText={(v) => { update({ model: v.trim() ? v : null }, ['model']); onModelChange?.(v.trim() ? v : null); }} />
+      <JadeField inputRef={setRef('serial')} label="Numéro de série (facultatif)" testID="rf-serial" value={draft.serial} maxLength={MAX_SERIAL} editable={!busy}
         onChangeText={(t) => update({ serial: t }, ['serial'])} />
     </View>
   );
@@ -368,7 +373,7 @@ function Header() {
   return (
     <View style={{ borderRadius: radii.xl, overflow: 'hidden', borderWidth: 1, borderColor: jade.line, minHeight: width < 620 ? 108 : 168, justifyContent: 'center', paddingVertical: spacing.xl, paddingHorizontal: width < 620 ? spacing.lg : spacing.xxl }}>
       <GradientBackdrop />
-      {width >= 620 ? <View style={{ position: 'absolute', right: spacing.xl, bottom: 0 }}><MachineImage width={230} /></View> : null}
+      {width >= 620 ? <View aria-hidden style={{ position: 'absolute', right: spacing.xl, bottom: spacing.md, flexDirection: 'row', gap: spacing.sm }}>{(['AUTOMOTIVE', 'AERONAUTICS', 'RAIL', 'INDUSTRIAL'] as const).map((k) => <MachineImage key={k} width={64} sector={k} />)}</View> : null}
       <View style={{ maxWidth: width >= 620 ? '66%' : '100%', gap: spacing.xs }}>
         <Text accessibilityRole="header" {...(web ? ({ 'aria-level': 1 } as object) : {})} style={{ fontFamily: serif, fontWeight: typography.weight.bold, fontSize: width < 620 ? typography.size.xxl : typography.size.display, lineHeight: width < 620 ? 34 : 44 }}>Nouvelle demande</Text>
         <Text style={{ fontSize: typography.size.lg }}>Indiquez les pièces nécessaires à votre réparation.</Text>

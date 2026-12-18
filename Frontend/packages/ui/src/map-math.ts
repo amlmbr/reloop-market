@@ -37,3 +37,27 @@ export function demoRoute(destination: GeoPoint, steps = 20): GeoPoint[] {
     return { latitude: start.latitude + (destination.latitude - start.latitude) * k, longitude: start.longitude + (destination.longitude - start.longitude) * k };
   });
 }
+
+/** Vitesse moyenne retenue pour l'ESTIMATION d'arrivée en ville (vélo-cargo ou utilitaire léger, feux et arrêts compris). Une estimation, jamais un engagement. */
+export const ETA_SPEED_KMH = 25;
+
+/** Minutes restantes estimées à vol d'oiseau (au moins 1). */
+export const etaMinutes = (km: number, speedKmh = ETA_SPEED_KMH): number => Math.max(1, Math.round((km / speedKmh) * 60));
+
+/** Heure d'arrivée estimée (HH:MM) à partir de maintenant. */
+export function etaClock(minutes: number, now = new Date()): string {
+  const d = new Date(now.getTime() + minutes * 60_000);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** Ce que le client lit selon l'état de la livraison : préparation, livreur affecté, colis pris en charge, en route. */
+export function deliveryPhase(state?: string | null, courierName?: string | null): { key: 'preparing' | 'assigned' | 'onTheWay' | 'delivered' | 'other'; text: string } {
+  switch (state) {
+    case 'ISSUED': return { key: 'preparing', text: 'Votre commande est en préparation. Aucun livreur n\'est encore affecté : seule votre destination est affichée.' };
+    case 'READY': return { key: 'preparing', text: 'Votre colis est prêt à partir. Un livreur va être affecté.' };
+    case 'ASSIGNED': return { key: 'assigned', text: `${courierName ?? 'Un livreur'} est affecté à votre livraison et va prendre le colis.` };
+    case 'PICKED_UP': case 'IN_DELIVERY': return { key: 'onTheWay', text: `${courierName ?? 'Le livreur'} a votre colis et se rapproche.` };
+    case 'DELIVERED': return { key: 'delivered', text: 'Votre colis a été livré.' };
+    default: return { key: 'other', text: 'Suivi de votre livraison.' };
+  }
+}

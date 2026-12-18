@@ -39,6 +39,11 @@ export const assistantStore = {
   open(draft?: string, context?: string) { state = { ...state, open: true, ...(draft !== undefined ? { draft } : {}), ...(context !== undefined ? { context } : {}) }; emit(); },
   close() { state = { ...state, open: false }; emit(); },
   reset() { state = { ...state, messages: [], busy: false, conversationId: undefined, draft: '' }; emit(); },
+  /** Rouvre une conversation enregistrée : les messages sont relus du serveur ; la suite de la conversation continue dans la même. */
+  load(conversationId: string, msgs: { role: 'user' | 'assistant'; content: string }[]) {
+    state = { ...state, conversationId, busy: false, draft: '', messages: msgs.map((m, i) => ({ id: `h-${conversationId}-${i}`, role: m.role, text: m.content, ...(m.role === 'assistant' ? { phase: 'done' as Phase } : {}) })) };
+    emit();
+  },
 };
 
 export const useAssistant = () => useSyncExternalStore(assistantStore.subscribe, assistantStore.get, assistantStore.get);

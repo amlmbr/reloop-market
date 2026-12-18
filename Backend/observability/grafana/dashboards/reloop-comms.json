@@ -182,7 +182,7 @@
    "id": 4,
    "title": "Part des appels en échec (%)",
    "type": "bargauge",
-   "description": "Sur 15 minutes. L'alerte « Communications entre services en échec » part au-delà de 25 % (au moins 12 appels).",
+   "description": "Sur 15 minutes. L'alerte « Communications entre services en échec » part au-delà de 25 % (au moins 12 appels). 0 % = aucun échec sur la période.",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -199,7 +199,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "100 * sum by (caller, target)(increase(reloop_downstream_calls_total{outcome=~\"timeout|failure|connection|circuit_open|bulkhead_full\"}[15m])) / sum by (caller, target)(increase(reloop_downstream_calls_total[15m]))",
+     "expr": "100 * (sum by (caller, target)(increase(reloop_downstream_calls_total{outcome=~\"timeout|failure|connection|circuit_open|bulkhead_full\"}[15m])) or (0 * sum by (caller, target)(increase(reloop_downstream_calls_total[15m])))) / sum by (caller, target)(increase(reloop_downstream_calls_total[15m]))",
      "legendFormat": "{{caller}} → {{target}}",
      "refId": "A",
      "instant": true,
@@ -210,7 +210,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "100 * label_replace(sum by (target)(increase(repairs_downstream_calls_total{outcome=~\"deadline|unavailable|error\"}[15m])) / sum by (target)(increase(repairs_downstream_calls_total[15m])), \"caller\", \"repairs-service\", \"target\", \".*\")",
+     "expr": "100 * label_replace((sum by (target)(increase(repairs_downstream_calls_total{outcome=~\"deadline|unavailable|error\"}[15m])) or (0 * sum by (target)(increase(repairs_downstream_calls_total[15m])))) / sum by (target)(increase(repairs_downstream_calls_total[15m])), \"caller\", \"repairs-service\", \"target\", \".*\")",
      "legendFormat": "{{caller}} → {{target}}",
      "refId": "B",
      "instant": true,
@@ -221,7 +221,7 @@
       "type": "prometheus",
       "uid": "prometheus"
      },
-     "expr": "100 * label_replace(sum by (target)(increase(assistant_downstream_calls_total{outcome=~\"unreachable|error\"}[15m])) / sum by (target)(increase(assistant_downstream_calls_total[15m])), \"caller\", \"assistant-service\", \"target\", \".*\")",
+     "expr": "100 * label_replace((sum by (target)(increase(assistant_downstream_calls_total{outcome=~\"unreachable|error\"}[15m])) or (0 * sum by (target)(increase(assistant_downstream_calls_total[15m])))) / sum by (target)(increase(assistant_downstream_calls_total[15m])), \"caller\", \"assistant-service\", \"target\", \".*\")",
      "legendFormat": "{{caller}} → {{target}}",
      "refId": "C",
      "instant": true,

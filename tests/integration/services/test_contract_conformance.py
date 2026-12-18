@@ -13,7 +13,7 @@ SPEC = yaml.safe_load((Path(__file__).resolve().parents[3] / "Backend" / "contra
 OPS = [(p, m, o) for p, v in SPEC["paths"].items() for m, o in v.items() if m in ("get", "post", "put", "delete")]
 BASES = {"/v1/auth": 8008, "/v1/availability": 8002, "/v1/customers": 8001, "/v1/orders": 8001, "/v1/offers": 8001, "/v1/carts": 8001, "/v1/catalog": 8004, "/v1/diagnostics": 8001, "/v1/warehouses": 8002, "/v1/inventory": 8002, "/v1/payments": 8003,
          "/v1/dashboard": 8005, "/v1/alerts": 8005, "/v1/alert-incidents": 8005, "/v1/reports/weekly-revenue": 8005, "/v1/reports/monthly-revenue": 8005, "/v1/alert-subscriptions": 8005, "/v1/deliveries": 8001, "/v1/couriers": 8001,  # insights-service : nécessite le profil `data`
-         "/v1/repairs": 8006, "/v1/recommendations": 8006,   # repairs-service (A4 recommandations)
+         "/v1/repairs": 8006, "/v1/repairers": 8006, "/v1/recommendations": 8006,   # repairs-service (A4 recommandations)
          "/v1/assistant": 8007, "/v1/customer-assistant": 8007}                              # assistant-service (A6 assistant, A9 brouillons) : ajoutés au mapping le 2026-11-13 (ils manquaient depuis leur arrivée dans le contrat)
 
 
@@ -27,7 +27,7 @@ def base_for(path):
 def concrete(path):
     if path == "/v1/availability":
         return path + "?product_ids=1001"
-    return re.sub(r"\{[^}]+\}", lambda m: "00000000-0000-0000-0000-000000000000" if "id" in m.group(0) and ("reserv" in path or "payments" in path or "units" in path or "repairs" in path or "assistant" in path) else "999999999", path)
+    return re.sub(r"\{[^}]+\}", lambda m: "00000000-0000-0000-0000-000000000000" if "id" in m.group(0) and ("reserv" in path or "payments" in path or "units" in path or "repairs" in path or "repairers" in path or "assistant" in path) else "999999999", path)
 
 
 IMPLEMENTED = [(p, m, o) for p, m, o in OPS if o.get("x-implemented") is True and not o.get("x-gateway-only") and not o.get("x-public")]  # publiques : test_auth_service.py

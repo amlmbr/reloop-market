@@ -1,5 +1,16 @@
 # Provoquer une panne en démonstration : comment faire, quoi observer, comment réparer
 
+## Le plus simple : le script PowerShell `scripts/panne.ps1`
+À la racine du projet, dans PowerShell :
+```powershell
+.\scripts\panne.ps1 -Liste                 # tous les composants possibles et ce qu'on observe
+.\scripts\panne.ps1 spark arreter          # arrête Spark (alias : commandes, paiement, stock, catalogue, reparations, assistant, spark, airflow, flink, kafka, minio, keycloak, emails, passerelle, grafana)
+.\scripts\panne.ps1 spark demarrer         # relance et attend que le composant soit en bonne santé
+.\scripts\panne.ps1 -Etat                  # état de tous les conteneurs
+.\scripts\panne.ps1 -Reparer               # relance tout ce qui est arrêté (fin de démonstration)
+```
+Si PowerShell refuse d'exécuter le script : `powershell -ExecutionPolicy Bypass -File .\scripts\panne.ps1 spark arreter`. Le tableau ci-dessous donne les commandes Docker équivalentes.
+
 Toutes les commandes se tapent dans PowerShell, à la racine du projet. Un conteneur s'arrête avec `docker stop <nom>` et revient avec `docker start <nom>` (les données ne sont jamais perdues : elles sont dans des volumes). Noms : `reloop-market-<service>-1`.
 **Ordre conseillé devant un public** : 1) ouvrir Grafana (http://localhost:13000/alerting/list) et Mailpit (http://127.0.0.1:18025) ; 2) arrêter ; 3) montrer ; 4) redémarrer ; 5) vérifier avec `python scripts/health_check.py`.
 Délais d'alerte : Grafana évalue toutes les 10 s ; « Service hors service » part après 30 s, les autres après 1 minute ; l'e-mail d'équipe arrive dans Mailpit (`plateforme@reloop.example` ou `donnees@reloop.example`) environ 1 à 2 minutes après l'arrêt.

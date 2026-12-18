@@ -19,7 +19,7 @@ from .inventory_grpc import InventoryGrpc
 
 
 PRODUCT_QUERY = """query($p: Int!){ products(filter:{lifecycle: PUBLISHED, status: ACTIVE}, sort: NAME_ASC, page:$p, pageSize:100){
-  total items{ productId sku name category priceCents status lifecycle compatibility{ equipmentModel validated source verifiedAt } } } }"""
+  total items{ productId sku name category sector priceCents status lifecycle compatibility{ equipmentModel validated source verifiedAt } } } }"""
 
 
 class Neighbours:

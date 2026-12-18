@@ -104,3 +104,17 @@ def test_a_repair_request_can_carry_its_sector():
     assert RepairCreate(equipment_model="Locomotive X", symptom="bruit", sector="RAIL").sector == "RAIL"
     with pytest.raises(ValidationError):
         RepairCreate(equipment_model="Locomotive X", symptom="bruit", sector="rail")
+
+
+def test_equipment_models_carry_the_sectors_of_their_compatible_products():
+    """La boutique filtre les équipements par secteur (automobile, aéronautique, industrie…) : chaque modèle porte les secteurs des références compatibles."""
+    from app.services.repair_service import RepairService
+
+    class Neighbours:
+        def products(self):
+            return [{"sector": "AUTOMOTIVE", "compatibility": [{"equipmentModel": "Berline H-Drive 4", "validated": True}]},
+                    {"sector": "AERONAUTICS", "compatibility": [{"equipmentModel": "Monomoteur  Trainer T1", "validated": False}, {"equipmentModel": "Berline H-Drive 4", "validated": True}]},
+                    {"sector": None, "compatibility": [{"equipmentModel": "Machine inconnue", "validated": False}]}]
+    models = {m["model"]: m for m in RepairService(None, Neighbours(), None).equipment_models()}
+    assert models["Berline H-Drive 4"]["sectors"] == ["AUTOMOTIVE", "AERONAUTICS"] and models["Berline H-Drive 4"]["products"] == 2
+    assert models["Monomoteur Trainer T1"]["sectors"] == ["AERONAUTICS"] and models["Machine inconnue"]["sectors"] == []

@@ -3689,7 +3689,7 @@ components:
     EquipmentModel:
       type: object
       required: [model, products, validated]
-      properties: { model: { type: string }, products: { type: integer, description: Références compatibles (documentées) }, validated: { type: integer, description: dont compatibilités validées } }
+      properties: { model: { type: string }, sectors: { type: array, items: { type: string }, description: "Secteurs des références compatibles (AUTOMOTIVE, AERONAUTICS, INDUSTRIAL…) : filtre les équipements par secteur" }, products: { type: integer, description: Références compatibles (documentées) }, validated: { type: integer, description: dont compatibilités validées } }
     RepairInput:
       type: object
       required: [equipment_model, symptom]

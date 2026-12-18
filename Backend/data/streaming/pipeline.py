@@ -418,8 +418,15 @@ def process_batch(raw: DataFrame, batch_id: int) -> None:
     existing_full = spark.read.format("delta").load(CURATED).select("event_id", "event_type", "aggregate_id", "occurred_at", "payload")
     existing = existing_full.select("event_id")
     clash_in_batch = ranked.where("rn > 1").join(first.select("event_id", F.col("sig").alias("first_sig")), "event_id").where("sig != first_sig").select("topic", "kafka_partition", "kafka_offset", "event_id")
-    clash_vs_curated = first.join(existing_full.select("event_id", sig(existing_full, "_e")), "event_id").where("sig != sig_e").select("topic", "kafka_partition", "kafka_offset", "event_id")
-    clashes = clash_in_batch.unionByName(clash_vs_curated).cache()
+    # Contre `curated` : on ne relit le contenu (charge utile) que des lignes dont l'event_id figure DÉJÀ dans curated (rejeux, doublons : peu nombreux). Relire et hacher toute la table à chaque lot
+    # (première version) faisait passer un lot de quelques secondes à plus d'une minute et demie quand curated grossit : le pipeline paraissait « arrêté ou bloqué ».
+    known = [r["event_id"] for r in first.select("event_id").join(existing, "event_id").limit(2000).collect()]
+    if known:
+        sub = existing_full.where(F.col("event_id").isin(known))
+        clash_vs_curated = first.join(sub.select("event_id", sig(sub, "_e")), "event_id").where("sig != sig_e").select("topic", "kafka_partition", "kafka_offset", "event_id")
+        clashes = clash_in_batch.unionByName(clash_vs_curated).cache()
+    else:
+        clashes = clash_in_batch.cache()
     n_clash = clashes.count()
     positions = ["topic", "kafka_partition", "kafka_offset"]
     valid_ok = valid.join(clashes.select(*positions), positions, "left_anti").cache()

@@ -4067,6 +4067,8 @@ export interface components {
         };
         EquipmentModel: {
             model: string;
+            /** @description Secteurs des références compatibles (AUTOMOTIVE, AERONAUTICS, INDUSTRIAL…) : filtre les équipements par secteur */
+            sectors?: string[];
             /** @description Références compatibles (documentées) */
             products: number;
             /** @description dont compatibilités validées */

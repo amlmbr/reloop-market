@@ -348,3 +348,26 @@ test('le bouton « Assistant » flottant est visible sur chaque page du back-off
   await expect(page).toHaveURL(/\/assistant/);
   await expect(page.getByTestId('assistant-fab')).toHaveCount(0);          // déjà sur la page de l'assistant
 });
+
+test('la logistique voit le tableau « Livraisons en direct » : indicateurs, livreurs en route et carte', async ({ page }) => {
+  await loginAdminOk(page, 'logistics.demo', '/deliveries');
+  await expect(page.getByTestId('live-deliveries')).toBeVisible();
+  for (const tile of ['tile-in-delivery', 'tile-to-assign', 'tile-delivered', 'tile-couriers', 'tile-load']) await expect(page.getByTestId(tile)).toBeVisible();
+  await expect(page.getByTestId('live-board')).toBeVisible();
+  const empty = page.getByTestId('live-empty');
+  if (!(await empty.isVisible())) {                                                       // une livraison est en route : sa ligne et sa carte s'affichent
+    await expect(page.locator('[data-testid^="live-row-"]').first()).toBeVisible();
+    await expect(page.getByTestId('live-map')).toBeVisible();
+  }
+});
+
+test('l\'historique des conversations et « Nouvelle fenêtre » sont proposés dans l\'assistant du back-office', async ({ page }) => {
+  await loginAdminOk(page, 'admin.demo', '/assistant');
+  await expect(page.getByTestId('assistant-new')).toBeVisible();
+  await expect(page.getByTestId('assistant-new-window')).toBeVisible();
+  await page.getByTestId('assistant-history-toggle').click();
+  await expect(page.getByTestId('assistant-history-list')).toBeVisible();
+  await expect(page.getByTestId('assistant-history-list').locator('[data-testid^="assistant-history-"], [data-testid="assistant-history-empty"]').first()).toBeVisible();
+  await page.getByTestId('assistant-history-toggle').click();
+  await expect(page.getByTestId('assistant-history-list')).toHaveCount(0);
+});

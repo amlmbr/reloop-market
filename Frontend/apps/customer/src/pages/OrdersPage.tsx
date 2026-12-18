@@ -8,6 +8,7 @@ import { spacing } from '@reloop/design-tokens';
 import { SignInGate } from '../components/Common';
 import { useAuth } from '@reloop/auth';
 import { useOrders } from '../services/queries';
+import { LiveDeliveryCard } from '../components/LiveDeliveryCard';
 
 export default function Orders() {
   useLang();   // réaffiche montants, dates et textes au changement de langue
@@ -18,6 +19,7 @@ export default function Orders() {
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / q.data.page_size)) : 1;
   return (
     <Screen testID="orders">
+      <LiveDeliveryCard />
       {q.isLoading ? <LoadingList testID="orders-loading" /> : q.isError ? (
         <ErrorState testID="orders-error" message={describeError(q.error)} correlationId={q.error instanceof ApiError ? q.error.correlationId : undefined} onRetry={() => void q.refetch()} />
       ) : q.data && q.data.items.length === 0 ? (

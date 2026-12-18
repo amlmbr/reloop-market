@@ -2,6 +2,13 @@
 
 Ce guide ne contient **aucun mot de passe**. Les identifiants à copier-coller sont dans `IDENTIFIANTS-DEMO.local.md` (racine du projet, généré par `python scripts/write_demo_credentials.py`, ignoré par git).
 
+## 0. La commande unique (PowerShell)
+```powershell
+cd "C:\efrei\Data use case\reloop-market"
+.\scripts\demo.ps1
+```
+Elle démarre Docker Desktop si besoin, lance l'application, vérifie les services, charge les données simulées, démarre une **livraison en direct** (10 minutes), ouvre toutes les pages et copie le mot de passe des comptes de démonstration. Variantes : `.\scripts\demo.ps1 -SansDonnees`, `-Minutes 15`, `-SansNavigateur`, `-SansLancement` (si l'application tourne déjà). Si PowerShell refuse : `powershell -ExecutionPolicy Bypass -File .\scripts\demo.ps1`. Pannes : `.\scripts\panne.ps1 -Liste` ([pannes-demo.md](pannes-demo.md)).
+
 ## 1. Lancer l'application
 1. Démarrer **Docker Desktop** (attendre l'icône « Engine running »). Sans lui, aucune page ne répond.
 2. Dans PowerShell, à la racine du projet :

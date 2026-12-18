@@ -414,7 +414,9 @@ class RepairService:
         for p in self.n.products():
             for c in p["compatibility"]:
                 key = " ".join(c["equipmentModel"].split()).casefold()
-                e = seen.setdefault(key, {"model": " ".join(c["equipmentModel"].split()), "products": 0, "validated": 0})
+                e = seen.setdefault(key, {"model": " ".join(c["equipmentModel"].split()), "products": 0, "validated": 0, "sectors": []})
                 e["products"] += 1
+                if p.get("sector") and p["sector"] not in e["sectors"]:
+                    e["sectors"].append(p["sector"])           # secteur(s) des références compatibles : la boutique filtre les équipements par secteur
                 e["validated"] += 1 if c["validated"] else 0
         return sorted(seen.values(), key=lambda e: e["model"].casefold())

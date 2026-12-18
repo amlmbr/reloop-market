@@ -408,6 +408,10 @@ export function createApiClient(opts: ClientOptions) {
       request<AssistantUiAction>('POST', `/v1/assistant/actions/${actionId}/ack`, detail ? { state, detail } : { state }),
     // ---- assistant CLIENT (front-office) : mêmes mécanismes, politique distincte (rôle customer seul) ; l'identité vient du jeton, jamais du corps ----
     customerAssistantStatus: () => request<{ available: boolean; state: string; limits: string[] }>('GET', '/v1/customer-assistant/status'),
+    assistantConversations: () => request<{ items: { id: string; title: string; created_at: string; updated_at: string }[] }>('GET', '/v1/assistant/conversations'),
+    assistantConversation: (id: string) => request<{ id: string; title: string; messages: { role: 'user' | 'assistant'; content: string; created_at: string }[] }>('GET', `/v1/assistant/conversations/${id}`),
+    customerAssistantConversations: () => request<{ items: { id: string; title: string; created_at: string; updated_at: string }[] }>('GET', '/v1/customer-assistant/conversations'),
+    customerAssistantConversation: (id: string) => request<{ id: string; title: string; messages: { role: 'user' | 'assistant'; content: string; created_at: string }[] }>('GET', `/v1/customer-assistant/conversations/${id}`),
     customerAssistantChat: (message: string, conversationId: string | undefined, idempotencyKey: string) =>
       request<AssistantChatAccepted>('POST', '/v1/customer-assistant/chat', conversationId ? { message, conversation_id: conversationId } : { message }, { 'Idempotency-Key': idempotencyKey }),
     customerAssistantTask: (taskId: string) => request<CustomerAssistantTask>('GET', `/v1/customer-assistant/tasks/${taskId}`),

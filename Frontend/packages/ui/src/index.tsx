@@ -332,3 +332,4 @@ export * from './effects';
 export * from './i18n';
 export * from './unsaved';
 export * from './map';
+export * from './assistant-history';

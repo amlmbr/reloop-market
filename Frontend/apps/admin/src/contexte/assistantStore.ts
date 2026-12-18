@@ -38,6 +38,11 @@ export const chatStore = {
     emit();
   },
   reset() { state = { messages: [], busy: false }; emit(); },
+  /** Rouvre une conversation enregistrée (messages relus du serveur) ; la suite continue dans la même conversation. */
+  load(conversationId: string, msgs: { role: 'user' | 'assistant'; content: string }[]) {
+    state = { conversationId, busy: false, messages: msgs.map((m, i) => ({ id: `h-${conversationId}-${i}`, role: m.role, text: m.content, ...(m.role === 'assistant' ? { state: 'done' as const } : {}) })) };
+    emit();
+  },
 };
 
 export const useChat = () => useSyncExternalStore(chatStore.subscribe, chatStore.get, chatStore.get);

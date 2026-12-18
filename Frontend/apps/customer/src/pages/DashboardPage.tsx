@@ -16,6 +16,7 @@ import { useApi } from '../api/ApiProvider';
 import { useCart } from '../contexte/CartProvider';
 import { useOrders } from '../services/queries';
 import { serif } from '../components/repairs/parts';
+import { LiveDeliveryCard } from '../components/LiveDeliveryCard';
 import { jade } from '../components/repairs/theme';
 
 /** Commande « en cours » : ni livrée, ni annulée, ni en échec de paiement. */
@@ -69,6 +70,8 @@ export default function Dashboard() {
           <Text accessibilityRole="header" style={{ fontFamily: serif, fontWeight: typography.weight.bold, fontSize: typography.size.xxl }}>Mon espace</Text>
           <Text variant="small" muted testID="dashboard-user">Connecté : {user?.username ?? 'compte client'}. Vous ne voyez ici que vos propres commandes, livraisons et demandes.</Text>
         </View>
+
+        <LiveDeliveryCard />
 
         <Block title="À faire" testID="dashboard-todo">
           {orders.isLoading || repairs.isLoading ? <LoadingList rows={2} testID="dashboard-todo-loading" /> : (
