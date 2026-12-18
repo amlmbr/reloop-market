@@ -43,6 +43,17 @@ public class CustomerEmail {
     @Column(name = "last_error")
     private String lastError;
 
+    @Column(name = "real_status")
+    private String realStatus;
+
+    @Column(name = "real_sent_at")
+    private OffsetDateTime realSentAt;
+
+    public void realCopy(String status, OffsetDateTime now) {
+        realStatus = status;
+        realSentAt = "SENT".equals(status) ? now : null;
+    }
+
     public void sent(OffsetDateTime now) {
         status = "SENT";
         sentAt = now;

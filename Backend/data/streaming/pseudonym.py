@@ -100,7 +100,8 @@ def redact_payload(payload: dict) -> dict:
 
 
 def redact_text(text: str | None) -> str | None:
-    """Pseudonymise un message JSON (enveloppe complète ou charge utile) ; repli par expressions régulières si le texte n'est pas du JSON valide (lignes de quarantaine)."""
+    """Pseudonymise un message JSON (enveloppe complète ou charge utile). Un texte qui n'est pas un objet JSON lisible n'est PAS « nettoyé » par expressions régulières (aucune expression
+    ne couvre toute donnée personnelle) : il est remplacé par un diagnostic sans contenu (`redact_unreadable`). Le message d'origine reste dans la zone raw, à accès restreint."""
     if text is None:
         return None
     try:
@@ -112,10 +113,46 @@ def redact_text(text: str | None) -> str | None:
             doc["payload"] = redact_payload(doc["payload"])
             return json.dumps(_redact_envelope(doc), ensure_ascii=False, separators=(",", ":"))
         return json.dumps(redact_payload(doc), ensure_ascii=False, separators=(",", ":"))      # charge utile seule : UNE passe (une 2e passe coderait le code)
-    s = CUSTOMER_ID_TEXT_RE.sub(lambda m: f'"customer_code":"{customer_code(m.group(1))}"', text)
-    return EMAIL_RE.sub(lambda m: email_code(m.group(0)), s)
+    return redact_unreadable(text)
+
+
+def redact_unreadable(text: str) -> str:
+    """Diagnostic d'un message illisible, SANS aucun fragment de son contenu : longueur et empreinte À CLÉ (HMAC) seulement. Même contenu, même empreinte : on peut reconnaître une répétition
+    ou rapprocher la ligne de la zone raw sans lire le message ; sans la clé, l'empreinte ne se recalcule pas."""
+    data = text.encode("utf-8", errors="replace")
+    digest = hmac.new(load_key(), b"unreadable:" + data, hashlib.sha256).hexdigest()[:CODE_HEX]
+    return json.dumps({"unreadable": True, "bytes": len(data), "keyed_digest": digest}, separators=(",", ":"))
+
+
+AGGREGATE_CART = re.compile(r"^cart:\s*(.+?)\s*$")
+
+
+def aggregate_code(event_type: str | None, aggregate_id: str | None) -> str | None:
+    """`aggregate_id` de l'enveloppe. Un panier est identifié par `cart:<id client>` : l'identifiant du client est remplacé par son code (le même que `customer_code` de la charge utile, donc le lien
+    analytique reste calculable). Déjà pseudonymisé (« cus.<clé>.<empreinte> ») : conservé tel quel, jamais de second HMAC. Les autres clés métier (commande, mouvement de stock, réservation,
+    paiement) ne désignent pas une personne : conservées, seul un texte ressemblant à une adresse e-mail est codé."""
+    if aggregate_id is None:
+        return None
+    m = AGGREGATE_CART.match(aggregate_id)
+    if m:
+        who = m.group(1)
+        return "cart:" + (who if who.startswith("cus.") else (customer_code(who) or ""))
+    return _redact_value(aggregate_id)
+
+
+def scalar_text(value):
+    """Champ texte copié tel quel (identifiant de corrélation) : conservé, sauf tout ce qui ressemble à une adresse e-mail."""
+    return _redact_value(value) if isinstance(value, str) else value
 
 
 def _redact_envelope(env: dict) -> dict:
-    """Les champs de l'enveloppe (hors charge utile) ne portent pas de donnée personnelle par contrat ; on masque quand même tout texte ressemblant à une adresse."""
-    return {k: (v if k == "payload" else _redact_value(v)) for k, v in env.items()}
+    """Champs de l'enveloppe hors charge utile : `aggregate_id` selon le type d'événement, `correlation_id` et le reste débarrassés de tout texte ressemblant à une adresse."""
+    out = {}
+    for k, v in env.items():
+        if k == "payload":
+            out[k] = v
+        elif k == "aggregate_id":
+            out[k] = aggregate_code(env.get("event_type"), v if isinstance(v, str) else None)
+        else:
+            out[k] = _redact_value(v)
+    return out

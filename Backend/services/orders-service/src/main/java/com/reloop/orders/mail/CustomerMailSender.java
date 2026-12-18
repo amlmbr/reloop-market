@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -37,6 +38,26 @@ public class CustomerMailSender {
     @Value("${reloop.mail.shop-url}")
     private String shopUrl;
 
+    // Copie vers une VRAIE boîte (démonstration) : désactivée tant que reloop.mail.real.host est vide. Le serveur de capture reste le transport principal.
+    @Value("${reloop.mail.real.host:}")
+    private String realHost;
+    @Value("${reloop.mail.real.port:587}")
+    private int realPort;
+    @Value("${reloop.mail.real.user:}")
+    private String realUser;
+    @Value("${reloop.mail.real.password:}")
+    private String realPassword;
+    @Value("${reloop.mail.real.starttls:true}")
+    private boolean realStartTls;
+    @Value("${reloop.mail.real.from:}")
+    private String realFrom;
+    @Value("${reloop.mail.real.to:}")
+    private String realTo;
+    @Value("${reloop.mail.real.max-per-hour:20}")
+    private int realMaxPerHour;
+
+    private volatile JavaMailSenderImpl realSender;
+
     @Scheduled(fixedDelayString = "${reloop.mail.delay-ms:5000}", initialDelayString = "${reloop.mail.delay-ms:5000}")
     public void flush() {
         tx.executeWithoutResult(st -> emails.lockDue(10).forEach(this::send));
@@ -58,10 +79,51 @@ public class CustomerMailSender {
         try {
             mail.send(message);
             due.sent(now);
+            realCopy(due, rendered, now);
         } catch (MailException e) {
             due.failed(e.getClass().getSimpleName(), now);
             log.warn("commande {} : e-mail {} non envoyé (essai {})", orderId, due.getId().getKind(), due.getAttempts());
         }
+    }
+
+    /** Copie vers la boîte réelle : au plus `max-per-hour` par heure, un échec est noté et jamais rejoué en boucle ; l'adresse d'origine est dite dans le message. */
+    private void realCopy(CustomerEmail due, OrderMails.Mail rendered, OffsetDateTime now) {
+        if (realHost.isBlank() || realTo.isBlank() || due.getRealStatus() != null) return;
+        if (emails.realSentSince(now.minusHours(1)) >= realMaxPerHour) {
+            due.realCopy("SKIPPED_LIMIT", now);
+            return;
+        }
+        SimpleMailMessage copy = new SimpleMailMessage();
+        copy.setFrom(realFrom.isBlank() ? realUser : realFrom);
+        copy.setTo(realTo);
+        copy.setSubject("[ReLoop démo] " + rendered.subject());
+        copy.setText("Message de démonstration. Destinataire d'origine : " + due.getRecipient() + "\n\n" + rendered.text());
+        try {
+            sender().send(copy);
+            due.realCopy("SENT", now);
+        } catch (MailException e) {
+            due.realCopy("FAILED", now);
+            log.warn("commande {} : copie vers la boîte réelle non envoyée ({})", due.getId().getOrderId(), e.getClass().getSimpleName());
+        }
+    }
+
+    private JavaMailSenderImpl sender() {
+        if (realSender == null) {
+            JavaMailSenderImpl s = new JavaMailSenderImpl();
+            s.setHost(realHost);
+            s.setPort(realPort);
+            if (!realUser.isBlank()) {
+                s.setUsername(realUser);
+                s.setPassword(realPassword);
+                s.getJavaMailProperties().put("mail.smtp.auth", "true");
+            }
+            s.getJavaMailProperties().put("mail.smtp.starttls.enable", String.valueOf(realStartTls));
+            s.getJavaMailProperties().put("mail.smtp.connectiontimeout", "5000");
+            s.getJavaMailProperties().put("mail.smtp.timeout", "8000");
+            s.getJavaMailProperties().put("mail.smtp.writetimeout", "8000");
+            realSender = s;
+        }
+        return realSender;
     }
 
     private static OrderMails.Line line(OrderLineResponse l) {

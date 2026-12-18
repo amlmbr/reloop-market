@@ -38,3 +38,8 @@ docker logs --since 5m reloop-market-api-gateway-1             # journal d'accè
 .venv/Scripts/python -m pytest tests/integration/services/test_gateway.py tests/integration/services/test_nginx_gateway.py -q
 ```
 **Piège connu** : `limit_req` ne s'évalue qu'une fois par requête et avant `auth_request` : ne jamais en poser dans la location `/v1/` (voir gateway.md) ; le test de contrat le vérifie.
+
+## Routes ajoutées le 2026-12-18
+- **Catalogue public sans connexion** (GET/HEAD/OPTIONS seulement, limite par adresse IP) : `/v1/catalog/public/products`, `/v1/catalog/public/products/{id}`, `/v1/catalog/public/referentials` (ADR-041). Tout le reste de `/v1/catalog` exige un jeton.
+- `/v1/reports/monthly-revenue` → insights-service (`routes.conf`).
+- Répartition entre plusieurs instances d'un service : le nom du service est résolu toutes les 5 s (`resolver … valid=5s`) ; voir `docs/scalabilite.md`.

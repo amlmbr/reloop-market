@@ -12,7 +12,7 @@ import smtplib
 from email.message import EmailMessage
 from typing import Any
 
-from . import store
+from . import reliability, store
 from .exports import euros, local_time
 
 SYNTHETIC_DOMAIN = "@reloop.example"
@@ -93,13 +93,24 @@ def notify(conn, report_id: int, report: dict[str, Any], kind: str, summary: dic
     attachments = {f: (files[f][0], files[f][1]) for f in ("pdf", "xlsx") if f in files}
     results, failed = [], []
     for to in to_list:
-        if store.notification_status(conn, report_id, to) == "SENT":      # déjà notifié pour CETTE révision : jamais un second e-mail
+        decision = reliability.send_decision(store.notification_row(conn, report_id, to), reliability.now_utc())
+        if decision == "SKIP":                                              # déjà notifié pour CETTE révision : jamais un second e-mail
             results.append({"recipient": to, "status": "SKIPPED_ALREADY_SENT"})
             continue
+        if decision == "BUSY":                                              # un autre processus est en train d'envoyer : on ne double pas
+            results.append({"recipient": to, "status": "SKIPPED_IN_PROGRESS"})
+            continue
+        mid = reliability.message_id(report_id, to)
+        store.begin_notification(conn, report_id, to, kind, mid)            # « SENDING » AVANT l'envoi : un arrêt entre l'envoi SMTP et son enregistrement n'est pas perdu
         try:
-            send(build_message(report, kind, summary, to, attachments))
+            msg = build_message(report, kind, summary, to, attachments)
+            msg["Message-ID"] = mid                                         # identifiant stable : un renvoi après issue inconnue porte le même
+            if decision == "RESEND_UNCERTAIN":
+                msg["X-ReLoop-Possible-Duplicate"] = "true"                 # l'envoi précédent a pu aboutir : le lecteur est prévenu, jamais caché
+                msg.replace_header("Subject", f"[doublon possible] {msg['Subject']}")
+            send(msg)
             store.record_notification(conn, report_id, to, kind, "SENT")
-            results.append({"recipient": to, "status": "SENT"})
+            results.append({"recipient": to, "status": "SENT" if decision != "RESEND_UNCERTAIN" else "SENT_POSSIBLE_DUPLICATE"})
         except Exception as e:  # noqa: BLE001 : tout échec est enregistré avec sa cause
             status = "NOT_CONFIGURED" if str(e).startswith("NOT_CONFIGURED") else "FAILED"
             store.record_notification(conn, report_id, to, kind, status, f"{type(e).__name__}: {e}"[:300])

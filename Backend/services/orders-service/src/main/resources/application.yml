@@ -34,6 +34,15 @@ reloop:
   mail:
     from: ${ORDERS_SMTP_FROM:commandes@reloop.example}
     shop-url: ${ORDERS_SHOP_URL:http://localhost:8081}
+    real:                       # copie vers une vraie boîte (démonstration), vide par défaut : voir scripts/configure_real_email.ps1
+      host: ${ORDERS_REAL_SMTP_HOST:}
+      port: ${ORDERS_REAL_SMTP_PORT:587}
+      user: ${ORDERS_REAL_SMTP_USER:}
+      password: ${ORDERS_REAL_SMTP_PASSWORD:}
+      starttls: ${ORDERS_REAL_SMTP_STARTTLS:true}
+      from: ${ORDERS_REAL_SMTP_FROM:}
+      to: ${ORDERS_REAL_MAIL_TO:}
+      max-per-hour: ${ORDERS_REAL_MAIL_MAX_PER_HOUR:20}
   security:
     issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
     jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}

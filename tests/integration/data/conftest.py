@@ -97,7 +97,12 @@ def curated_for(run_id: str) -> list[dict]:
 
 
 def quarantine_for(run_id: str) -> list[dict]:
-    return [r for r in table("staging", "quarantine") if run_id in (r["value"] or "")]
+    """Lignes de quarantaine d'une exécution du générateur. Un message ILLISIBLE ne garde plus aucun contenu (politique du chantier 1 de l'audit : longueur et empreinte à clé seulement) : on le reconnaît
+    par l'empreinte du message mal formé connu du générateur (`generate.py`, type « json »), recalculée avec la clé du pipeline."""
+    sys.path.insert(0, str(ROOT / "Backend" / "data" / "streaming"))
+    import pseudonym
+    malformed = json.loads(pseudonym.redact_unreadable(f'{{"event_id":"{run_id}-malformed", "event_type": "order.created", '))["keyed_digest"]
+    return [r for r in table("staging", "quarantine") if run_id in (r["value"] or "") or malformed in (r["value"] or "")]
 
 
 @pytest.fixture()  # fonction : le jeton du compte de service ne vit que 5 min et ce module dure plus de 10 min

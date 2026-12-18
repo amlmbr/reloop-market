@@ -1,6 +1,6 @@
 # ADR-041 : catalogue publié lisible sans connexion
 
-Date : 2026-12-17. Statut : en cours de vérification.
+Date : 2026-12-17. Statut : vérifié sur la pile locale (voir le rapport d'expérience).
 
 ## Contexte
 ADR-025 ne rendait publiques que les routes de connexion (puis, avec ADR-038, la lecture d'une photographie). Le catalogue et les fiches exigeaient un compte : un visiteur ne pouvait rien consulter avant de s'inscrire.

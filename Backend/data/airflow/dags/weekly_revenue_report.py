@@ -21,7 +21,7 @@ from airflow.decorators import dag, task
 from airflow.exceptions import AirflowFailException
 from airflow.operators.python import get_current_context
 
-from reloop_reporting import exports, notify, periods, store
+from reloop_reporting import exports, notify, periods, reliability, store
 
 JOB = "/opt/airflow/dags/reloop_reporting/weekly_revenue_job.py"
 PACKAGES = os.environ.get("SPARK_PACKAGES", "io.delta:delta-spark_2.13:4.0.1,org.apache.hadoop:hadoop-aws:3.4.1")
@@ -129,12 +129,23 @@ def reloop_weekly_revenue_report():
         finally:
             conn.close()
 
+    @task(trigger_rule="all_done")
+    def verdict() -> None:
+        """Dernière feuille : l'état d'un DagRun est celui de ses feuilles. `close_request` (all_done) réussit même après un échec en amont ; sans ce verdict, une passe dont le calcul, le contrôle,
+        l'export ou la notification a échoué serait déclarée « réussie ». Chaque échec qui invalide le rapport fait échouer le DagRun (la demande a, elle, été clôturée avec son vrai résultat)."""
+        run = get_current_context()["dag_run"]
+        failed = reliability.invalidating_failures({ti.task_id: str(ti.state) for ti in run.get_task_instances()})
+        if failed:
+            raise AirflowFailException("rapport invalidé : " + ", ".join(failed))
+
     period = resolve_period()
     result = compute(period)
     checked = controls(result)
     exported = make_exports(checked)
     notified = send_notification(exported)
-    notified >> close_request()
+    closed = close_request()
+    notified >> closed
+    closed >> verdict()
 
 
 def _verify(files: dict, report: dict) -> None:

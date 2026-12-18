@@ -1,7 +1,8 @@
-"""Deux instances par service (`docker-compose.replicas.yml`, voir son en-tête). Sans le répartiteur, ces tests sont ignorés (et le disent).
+"""Plusieurs instances par service (2 par défaut, `REPLICAS=n` pour changer) (`docker-compose.replicas.yml`, voir son en-tête). Sans le répartiteur, ces tests sont ignorés (et le disent).
 
 Les envois simultanés eux-mêmes sont dans tests/integration/*/test_burst_*.py : lancés dans cette configuration, ils traversent le répartiteur.
 """
+import os
 import subprocess
 import sys
 import time
@@ -40,7 +41,7 @@ def replicas():
 
 def test_every_service_runs_twice_and_both_instances_serve():
     for service, port in SERVICES.items():
-        assert len(containers(service)) == 2, service
+        assert len(containers(service)) == int(os.environ.get("REPLICAS", "2")), service
         for _ in range(8):
             httpx.get(f"http://127.0.0.1:{port}/health/ready", timeout=30)
     time.sleep(1)

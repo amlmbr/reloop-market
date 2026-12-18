@@ -37,5 +37,8 @@ cd Backend/services/catalog-service && ../../../.venv/Scripts/python -m pytest t
 .venv/Scripts/python -m pytest tests/integration/services -q -p no:cacheprovider              # pile réelle
 ```
 
+## Catalogue public (ADR-041)
+`GET /v1/catalog/public/products`, `/products/{id}`, `/referentials` : sans jeton, lecture seule, **références publiées et actives seulement**, projection explicite des champs (ni brouillon, ni donnée interne, ni disponibilité). Limite par adresse IP à la passerelle. Code : `app/routers/public.py`.
+
 ## Voir aussi
 ADR-002 (MongoDB pour le catalogue), ADR-014 (descripteurs), ADR-023 (GraphQL, DataLoader), ADR-038 (photographies, compartiment MinIO séparé).

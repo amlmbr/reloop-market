@@ -29,3 +29,6 @@ Les niveaux **integration**, **data** et **e2e** partagent UNE pile réelle. Rè
 | **Résidus anciens** | jamais supprimés automatiquement. `python scripts/test_residue.py` les liste ; `--purge-legacy --yes` les retire (exécution inactive exigée). |
 
 Limite connue : la plage d'identifiants produit `990000–990999` reste réservée aux tests (produits PostgreSQL sans fiche catalogue) ; les données du schéma `assistant` (conversations, rapports, réceptions) ne sont pas purgées (elles appartiennent à l'utilisateur de test, pas aux tables métier).
+
+## Suites ajoutées le 2026-12-18
+`tests/e2e/specs/customer-experience.spec.ts`, `admin-experience.spec.ts`, `customer-tracking.spec.ts` (parcours visiteur, langues, inscription, profil, rôles, suivi) ; `tests/integration/services/test_account_and_public_catalog.py`, `test_emails_and_tracking.py`, `test_monthly_revenue_api.py` ; `tests/integration/data/test_lake_hardening.py`, `test_minio_identities.py` ; `tests/replicas/test_black_friday.py` (plusieurs instances). Outils : `scripts/health_check.py` (tout est up ?), `scripts/assistant_smoke.py`, `scripts/lake_backup_restore.py`, `scripts/lake_remediation_report.py`.

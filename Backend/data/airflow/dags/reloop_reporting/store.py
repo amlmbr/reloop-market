@@ -120,9 +120,70 @@ def next_pending_request(conn) -> dict[str, Any] | None:
         if not rows:
             conn.rollback()
             return None
-        cur.execute("UPDATE weekly_report_requests SET status = 'RUNNING', updated_at = now() WHERE id = %s", (rows[0]["id"],))
+        cur.execute("UPDATE weekly_report_requests SET status = 'RUNNING', updated_at = now(), lease_until = now() + interval '3 minutes' WHERE id = %s", (rows[0]["id"],))
     conn.commit()
     return rows[0]
+
+
+def running_requests(conn) -> list[dict[str, Any]]:
+    """Demandes RUNNING dont le bail est échu (ou absent) : candidates à la reprise."""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT id, week_start, requested_by, lease_until FROM weekly_report_requests WHERE status = 'RUNNING' AND (lease_until IS NULL OR lease_until < now()) ORDER BY id FOR UPDATE SKIP LOCKED""")
+        rows = _rows(cur)
+    conn.rollback()
+    return rows
+
+
+def requeue_request(conn, request_id: int) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE weekly_report_requests SET status = 'PENDING', lease_until = NULL, updated_at = now() WHERE id = %s AND status = 'RUNNING'", (request_id,))
+    conn.commit()
+
+
+def extend_lease(conn, request_id: int, dag_run_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE weekly_report_requests SET lease_until = now() + interval '3 minutes', dag_run_id = %s, updated_at = now() WHERE id = %s AND status = 'RUNNING'", (dag_run_id, request_id))
+    conn.commit()
+
+
+def current_report_id(conn, week_start) -> int | None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT id FROM weekly_revenue_reports WHERE week_start = %s AND status = 'CURRENT'", (week_start,))
+        row = cur.fetchone()
+        return row[0] if row else None
+
+
+# ---- publication Delta, cible par cible ---------------------------------------------------------------------------------------------------------
+def publication_states(conn, report_id: int) -> dict[str, str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT target, status FROM weekly_report_publications WHERE report_id = %s", (report_id,))
+        return {t: s for t, s in cur.fetchall()}
+
+
+def mark_publication(conn, report_id: int, target: str, status: str, detail: str | None = None) -> None:
+    with conn.cursor() as cur:
+        cur.execute("""INSERT INTO weekly_report_publications (report_id, target, status, attempts, detail) VALUES (%s, %s, %s, 1, %s)
+                       ON CONFLICT (report_id, target) DO UPDATE SET status = EXCLUDED.status, attempts = weekly_report_publications.attempts + 1, detail = EXCLUDED.detail, updated_at = now()""",
+                    (report_id, target, status, detail))
+    conn.commit()
+
+
+# ---- e-mails : état « envoi en cours » -------------------------------------------------------------------------------------------------------------
+def notification_row(conn, report_id: int, recipient: str) -> dict[str, Any] | None:
+    with conn.cursor() as cur:
+        cur.execute("SELECT status, message_id, attempts, lease_until FROM weekly_report_notifications WHERE report_id = %s AND recipient = %s", (report_id, recipient))
+        rows = _rows(cur)
+    return rows[0] if rows else None
+
+
+def begin_notification(conn, report_id: int, recipient: str, kind: str, message_id: str) -> None:
+    """Écrit « SENDING » (bail de 3 minutes) AVANT l'envoi SMTP : un arrêt entre l'envoi et son enregistrement laisse une trace, l'issue est alors « inconnue » et non « jamais envoyé »."""
+    with conn.cursor() as cur:
+        cur.execute("""INSERT INTO weekly_report_notifications (report_id, recipient, kind, status, message_id, attempts, lease_until) VALUES (%s, %s, %s, 'SENDING', %s, 1, now() + interval '3 minutes')
+                       ON CONFLICT (report_id, recipient) DO UPDATE SET status = 'SENDING', kind = EXCLUDED.kind, message_id = EXCLUDED.message_id,
+                       attempts = weekly_report_notifications.attempts + 1, lease_until = now() + interval '3 minutes'
+                       WHERE weekly_report_notifications.status <> 'SENT'""", (report_id, recipient, kind, message_id))
+    conn.commit()
 
 
 def finish_request(conn, request_id: int, *, status: str, outcome: str, report_id: int | None = None, dag_run_id: str | None = None) -> None:
@@ -145,6 +206,6 @@ def record_notification(conn, report_id: int, recipient: str, kind: str, status:
     Un échec ou une absence de configuration peut être remplacé par un nouvel essai."""
     with conn.cursor() as cur:
         cur.execute("""INSERT INTO weekly_report_notifications (report_id, recipient, kind, status, detail, sent_at) VALUES (%s, %s, %s, %s, %s, CASE WHEN %s = 'SENT' THEN now() END)
-                       ON CONFLICT (report_id, recipient) DO UPDATE SET status = EXCLUDED.status, detail = EXCLUDED.detail, sent_at = EXCLUDED.sent_at
+                       ON CONFLICT (report_id, recipient) DO UPDATE SET status = EXCLUDED.status, detail = EXCLUDED.detail, sent_at = EXCLUDED.sent_at, lease_until = NULL
                        WHERE weekly_report_notifications.status <> 'SENT'""", (report_id, recipient, kind, status, detail, status))
     conn.commit()

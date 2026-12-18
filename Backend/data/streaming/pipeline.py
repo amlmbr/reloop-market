@@ -31,6 +31,7 @@ from pyspark.sql import functions as F
 from pyspark.sql.types import StringType
 
 import cart_abandonment
+import offsets
 import pseudonym
 import saturation
 
@@ -39,6 +40,8 @@ log = logging.getLogger("pipeline")
 # Pseudonymisation dès staging (ADR-015) : la clé est lue à l'EXÉCUTION dans l'environnement, jamais intégrée au plan Spark.
 PSEUDO_CODE = F.udf(pseudonym.customer_code, StringType())
 PSEUDO_TEXT = F.udf(pseudonym.redact_text, StringType())
+PSEUDO_AGGREGATE = F.udf(pseudonym.aggregate_code, StringType())
+PSEUDO_SCALAR = F.udf(pseudonym.scalar_text, StringType())
 
 KAFKA = os.environ.get("KAFKA_BOOTSTRAP", "kafka:9092")
 TOPIC_PATTERN = os.environ.get("TOPIC_PATTERN", r"reloop\..*\.events")
@@ -273,9 +276,65 @@ def merge_into(spark: SparkSession, df: DataFrame, path: str, keys: list[str]) -
     spark.sql(f"MERGE INTO delta.`{path}` t USING merge_src s ON {cond} WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *")
 
 
+STRICT_OFFSETS = os.environ.get("PIPELINE_STRICT_OFFSETS", "true").lower() == "true"       # défaut : un trou d'offsets ARRÊTE le pipeline
+ACCEPT_OFFSET_LOSS = os.environ.get("PIPELINE_ACCEPT_OFFSET_LOSS", "false").lower() == "true"   # acceptation EXPLICITE d'une perte (tracée dans ingest_gaps)
+GENERATION = os.environ.get("PIPELINE_CHECKPOINT_GENERATION", "").strip()                # à incrémenter à chaque reset de checkpoint (voir le runbook)
+
+
+def txn_app(name: str) -> str:
+    """Identifiant d'application Delta. Un checkpoint neuf repart au lot 0 : avec l'identifiant d'avant, Delta ignorerait les écritures des lots déjà vus. La génération change l'identifiant."""
+    return f"{name}_g{GENERATION}" if GENERATION else name
+
+
+def check_generation(spark: SparkSession) -> None:
+    """Refuse de démarrer si le checkpoint a disparu alors que les tables existent et que la génération n'a pas changé (écritures silencieusement ignorées sinon)."""
+    from delta.tables import DeltaTable
+    fs = spark._jvm.org.apache.hadoop.fs.Path(CKPT["raw"]).getFileSystem(spark._jsc.hadoopConfiguration())
+    ckpt_present = fs.exists(spark._jvm.org.apache.hadoop.fs.Path(CKPT["raw"]))
+    with pg() as c:
+        row = c.execute("SELECT generation FROM pipeline_generation WHERE id = 1").fetchone()
+        stored = row[0] if row else None
+        if stored is not None and stored == GENERATION and not ckpt_present and DeltaTable.isDeltaTable(spark, RAW):
+            raise RuntimeError("checkpoint absent alors que la zone raw existe et que PIPELINE_CHECKPOINT_GENERATION n'a pas changé (%r) : "
+                               "les lots rejoués seraient ignorés par Delta. Incrémentez la génération (runbook « reset de checkpoint ») avant de redémarrer." % GENERATION)
+        c.execute("INSERT INTO pipeline_generation (id, generation) VALUES (1, %s) ON CONFLICT (id) DO UPDATE SET generation = EXCLUDED.generation, started_at = now()", (GENERATION,))
+
+
+def backfill_front(spark: SparkSession) -> None:
+    """Première mise en service du front de progression sur un lac existant : pour chaque partition sans ligne, prudemment, dernier offset présent dans `curated` + 1 (jamais plus que ce qui est écrit).
+    Les partitions qui n'ont aucun message dans `curated` ne reçoivent rien : le snapshot attendra leur premier lot. Aucune ligne existante n'est modifiée."""
+    from delta.tables import DeltaTable
+    if not DeltaTable.isDeltaTable(spark, CURATED):
+        return
+    rows = spark.read.format("delta").load(CURATED).groupBy("topic", "kafka_partition").agg(F.max("kafka_offset").alias("m")).collect()
+    with pg() as c:
+        for r in rows:
+            c.execute("INSERT INTO curated_progress (topic, partition_id, next_offset) VALUES (%s, %s, %s) ON CONFLICT (topic, partition_id) DO NOTHING", (r.topic, r.kafka_partition, r.m + 1))
+
+
+def declare_gaps(stats: list[dict]) -> None:
+    """Trous d'offsets : enregistrés dans ingest_gaps ; strict (défaut) => arrêt, sinon seulement si l'opérateur a accepté la perte."""
+    with pg() as c:
+        known = {(t, p): n for t, p, n in c.execute("SELECT topic, partition_id, next_offset FROM ingest_offsets").fetchall()}
+    gaps = offsets.detect_gaps(stats, known)
+    if not gaps:
+        return
+    with pg() as c:
+        for g in gaps:
+            c.execute("INSERT INTO ingest_gaps (topic, partition_id, expected_offset, first_available, lost_messages, accepted, note) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                      (g["topic"], g["partition"], g["expected"], g["first_available"], g["lost"], ACCEPT_OFFSET_LOSS,
+                       "perte acceptée explicitement" if ACCEPT_OFFSET_LOSS else "pipeline arrêté (mode strict)"))
+    log.error("TROU D'OFFSETS KAFKA : %s", gaps)
+    if not ACCEPT_OFFSET_LOSS:
+        raise offsets.OffsetGapError(f"{sum(g['lost'] for g in gaps)} message(s) supprimé(s) par Kafka avant lecture : {gaps}")
+
+
 def raw_batch(df: DataFrame, batch_id: int) -> None:
     """Zone raw : copie brute (partitionnée par date d'ingestion), écriture idempotente ; puis offsets ingérés par partition (métrique de retard)."""
-    df.write.format("delta").mode("append").partitionBy("ingest_date").option("txnAppId", "pipeline_raw").option("txnVersion", batch_id).save(RAW)
+    stats = [{"topic": r.topic, "partition": r.kafka_partition, "first": r.first, "last": r.last, "count": r.n}
+             for r in df.groupBy("topic", "kafka_partition").agg(F.min("kafka_offset").alias("first"), F.max("kafka_offset").alias("last"), F.count("*").alias("n")).collect()]
+    declare_gaps(stats)                                  # un trou n'est jamais sauté en silence (strict : exception AVANT l'écriture du lot)
+    df.write.format("delta").mode("append").partitionBy("ingest_date").option("txnAppId", txn_app("pipeline_raw")).option("txnVersion", batch_id).save(RAW)
     offsets = df.groupBy("topic", "kafka_partition").agg(F.max("kafka_offset").alias("m")).collect()
     if offsets:
         with pg() as c:
@@ -317,7 +376,7 @@ def typed(valid: DataFrame) -> DataFrame:
     p = lambda f: F.get_json_object(F.col("e_pay"), f"$.{f}")  # noqa: E731
     return valid.select(
         F.col("e_id").alias("event_id"), F.col("e_type").alias("event_type"), F.col("e_ver").cast("int").alias("schema_version"),
-        F.col("occurred").alias("occurred_at"), F.col("e_agg").alias("aggregate_id"), F.col("e_corr").alias("correlation_id"),
+        F.col("occurred").alias("occurred_at"), PSEUDO_AGGREGATE(F.col("e_type"), F.col("e_agg")).alias("aggregate_id"), PSEUDO_SCALAR(F.col("e_corr")).alias("correlation_id"),
         PSEUDO_TEXT(F.col("e_pay")).alias("payload"), F.coalesce(p("synthetic") == "true", F.lit(False)).alias("synthetic"),
         p("order_id").cast("bigint").alias("order_id"), PSEUDO_CODE(p("customer_id")).alias("customer_code"),
         p("total_cents").cast("bigint").alias("total_cents"), p("amount_cents").cast("bigint").alias("amount_cents"),
@@ -329,9 +388,20 @@ def typed(valid: DataFrame) -> DataFrame:
         (F.col("ingested_at") - F.col("occurred") > F.expr(f"INTERVAL {LATE_MINUTES} MINUTES")).alias("is_late"))
 
 
+def advance_front(parsed: DataFrame) -> None:
+    """Front de progression du traitement par (topic, partition) : monotone (GREATEST), donc idempotent. Le snapshot de stock l'exige avant de publier."""
+    rows = parsed.groupBy("topic", "kafka_partition").agg(F.max("kafka_offset").alias("m")).collect()
+    if rows:
+        with pg() as c:
+            for r in rows:
+                c.execute("""INSERT INTO curated_progress (topic, partition_id, next_offset) VALUES (%s, %s, %s)
+                             ON CONFLICT (topic, partition_id) DO UPDATE SET next_offset = GREATEST(curated_progress.next_offset, EXCLUDED.next_offset), updated_at = now()""",
+                          (r.topic, r.kafka_partition, r.m + 1))
+
+
 def process_batch(raw: DataFrame, batch_id: int) -> None:
     spark = raw.sparkSession
-    app = "pipeline_process"
+    app = txn_app("pipeline_process")
     parsed = parse_and_validate(raw).cache()
     valid = typed(parsed.where(F.size("reasons") == 0)).cache()
     invalid = parsed.where(F.size("reasons") > 0).select(
@@ -344,18 +414,34 @@ def process_batch(raw: DataFrame, batch_id: int) -> None:
         invalid.write.format("delta").mode("append").option("txnAppId", f"{app}_quarantine").option("txnVersion", batch_id).save(STG_QUAR)
 
     # Déduplication : dans le lot, puis contre `curated` (insertion « si absent » par event_id). Un lot rejoué n'ajoute rien (txnVersion).
-    in_batch = valid.dropDuplicates(["event_id"])
-    existing = spark.read.format("delta").load(CURATED).select("event_id")
+    # Même event_id, contenus contradictoires : le premier arrivé fait foi, les suivants vont en QUARANTAINE (EVENT_ID_CONFLIT) ; un doublon identique est écarté et compté.
+    sig = lambda df, suffix="": F.sha2(F.concat_ws("|", F.col("event_type"), F.col("aggregate_id"), F.col("occurred_at").cast("string"), F.col("payload")), 256).alias("sig" + suffix)  # noqa: E731
+    ranked = valid.withColumn("rn", F.row_number().over(Window.partitionBy("event_id").orderBy("kafka_partition", "kafka_offset"))).withColumn("sig", sig(valid)).cache()
+    first = ranked.where("rn = 1")
+    existing_full = spark.read.format("delta").load(CURATED).select("event_id", "event_type", "aggregate_id", "occurred_at", "payload")
+    existing = existing_full.select("event_id")
+    clash_in_batch = ranked.where("rn > 1").join(first.select("event_id", F.col("sig").alias("first_sig")), "event_id").where("sig != first_sig").select("topic", "kafka_partition", "kafka_offset", "event_id")
+    clash_vs_curated = first.join(existing_full.select("event_id", sig(existing_full, "_e")), "event_id").where("sig != sig_e").select("topic", "kafka_partition", "kafka_offset", "event_id")
+    clashes = clash_in_batch.unionByName(clash_vs_curated).cache()
+    n_clash = clashes.count()
+    if n_clash:
+        conflict_rows = (clashes.join(parsed.select("topic", "kafka_partition", "kafka_offset", "value", "ingested_at"), ["topic", "kafka_partition", "kafka_offset"])
+                         .select(PSEUDO_TEXT(F.col("value")).alias("value"), F.array(F.lit("EVENT_ID_CONFLIT")).alias("reasons"), "topic", "kafka_partition", "kafka_offset", "ingested_at",
+                                 F.current_timestamp().alias("quarantined_at"), F.lit(batch_id).cast("bigint").alias("batch_id")))
+        conflict_rows.write.format("delta").mode("append").option("txnAppId", f"{app}_conflict").option("txnVersion", batch_id).save(STG_QUAR)
+        log.error("lot %d : %d événement(s) à event_id déjà connu mais au contenu DIFFÉRENT, envoyés en quarantaine (EVENT_ID_CONFLIT)", batch_id, n_clash)
+    in_batch = first.join(clashes.select("topic", "kafka_partition", "kafka_offset"), ["topic", "kafka_partition", "kafka_offset"], "left_anti").drop("rn", "sig")
     fresh = in_batch.join(existing, "event_id", "left_anti").cache()
     n_new = fresh.count()
-    n_dup = n_valid - n_new
+    n_dup = n_valid - n_new - n_clash
     late = fresh.where("is_late").count()
     if n_new:
         fresh.write.format("delta").mode("append").option("txnAppId", f"{app}_curated").option("txnVersion", batch_id).save(CURATED)
     last = valid.agg(F.max("occurred_at")).first()[0]
-    record_status("process", batch_id, last, valid=n_new, invalid=n_invalid, duplicate=n_dup, late=late)
+    record_status("process", batch_id, last, valid=n_new, invalid=n_invalid + n_clash, duplicate=n_dup, late=late)
+    advance_front(parsed)                                # APRÈS toutes les écritures du lot : tout ce qui précède est classé et écrit
     log.info("lot %d : %d lus, %d valides (%d nouveaux, %d doublons, %d tardifs), %d invalides", batch_id, n_valid + n_invalid, n_valid, n_new, n_dup, late, n_invalid)
-    parsed.unpersist(); valid.unpersist(); fresh.unpersist()
+    parsed.unpersist(); valid.unpersist(); fresh.unpersist(); ranked.unpersist(); clashes.unpersist()
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -490,11 +576,13 @@ def main() -> int:
     spark = build_spark()
     spark.sparkContext.setLogLevel("WARN")
     init_tables(spark)
+    check_generation(spark)
+    backfill_front(spark)
     spark.streams.addListener(Heartbeat())
     trig = {"processingTime": f"{TRIGGER} seconds"}
 
     kafka = (spark.readStream.format("kafka").option("kafka.bootstrap.servers", KAFKA).option("subscribePattern", TOPIC_PATTERN)
-             .option("startingOffsets", "earliest").option("failOnDataLoss", "false").option("maxOffsetsPerTrigger", 20000)
+             .option("startingOffsets", "earliest").option("failOnDataLoss", "true" if STRICT_OFFSETS else "false").option("maxOffsetsPerTrigger", 20000)
              .option("kafka.metadata.max.age.ms", "10000").load())
     raw = kafka.select(F.col("topic"), F.col("partition").alias("kafka_partition"), F.col("offset").alias("kafka_offset"), F.col("timestamp").alias("kafka_ts"),
                        F.col("key").cast("string").alias("key"), F.col("value").cast("string").alias("value"),

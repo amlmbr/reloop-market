@@ -446,6 +446,15 @@ services:
       ORDERS_SMTP_STARTTLS: ${ORDERS_SMTP_STARTTLS:-false}
       ORDERS_SMTP_FROM: ${ORDERS_SMTP_FROM:-commandes@reloop.example}
       ORDERS_SHOP_URL: ${ORDERS_SHOP_URL:-http://localhost:8081}
+      # Copie vers une VRAIE boîte (démonstration, plafonnée par heure) : vide par défaut ; activée par scripts/configure_real_email.ps1 (le mot de passe d'application reste dans .env).
+      ORDERS_REAL_SMTP_HOST: ${ORDERS_REAL_SMTP_HOST:-}
+      ORDERS_REAL_SMTP_PORT: ${ORDERS_REAL_SMTP_PORT:-587}
+      ORDERS_REAL_SMTP_USER: ${ORDERS_REAL_SMTP_USER:-}
+      ORDERS_REAL_SMTP_PASSWORD: ${ORDERS_REAL_SMTP_PASSWORD:-}
+      ORDERS_REAL_SMTP_STARTTLS: ${ORDERS_REAL_SMTP_STARTTLS:-true}
+      ORDERS_REAL_SMTP_FROM: ${ORDERS_REAL_SMTP_FROM:-}
+      ORDERS_REAL_MAIL_TO: ${ORDERS_REAL_MAIL_TO:-}
+      ORDERS_REAL_MAIL_MAX_PER_HOUR: ${ORDERS_REAL_MAIL_MAX_PER_HOUR:-20}
       RELOOP_SIMULATION_ENABLED: "true"   # démonstration/tests uniquement (en-tête X-Simulate-Payment)
     ports:
       - "127.0.0.1:8001:8001"
@@ -611,11 +620,23 @@ Connection: close
       MINIO_SPARK_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
       MINIO_IMAGES_ACCESS_KEY: ${MINIO_IMAGES_ACCESS_KEY:-catalog_images}
       MINIO_IMAGES_SECRET_KEY: ${MINIO_IMAGES_SECRET_KEY:?MINIO_IMAGES_SECRET_KEY manquant - lancez python scripts/setup.py}
+      MINIO_REPORTING_ACCESS_KEY: ${MINIO_REPORTING_ACCESS_KEY:-lake_reporting}
+      MINIO_REPORTING_SECRET_KEY: ${MINIO_REPORTING_SECRET_KEY:?MINIO_REPORTING_SECRET_KEY manquant - lancez python scripts/setup.py}
+      MINIO_MAINTENANCE_ACCESS_KEY: ${MINIO_MAINTENANCE_ACCESS_KEY:-lake_maintenance}
+      MINIO_MAINTENANCE_SECRET_KEY: ${MINIO_MAINTENANCE_SECRET_KEY:?MINIO_MAINTENANCE_SECRET_KEY manquant - lancez python scripts/setup.py}
+      MINIO_LAKE_BACKUP_ACCESS_KEY: ${MINIO_LAKE_BACKUP_ACCESS_KEY:-lake_backup}
+      MINIO_LAKE_BACKUP_SECRET_KEY: ${MINIO_LAKE_BACKUP_SECRET_KEY:?MINIO_LAKE_BACKUP_SECRET_KEY manquant - lancez python scripts/setup.py}
+      MINIO_IMAGES_BACKUP_ACCESS_KEY: ${MINIO_IMAGES_BACKUP_ACCESS_KEY:-images_backup}
+      MINIO_IMAGES_BACKUP_SECRET_KEY: ${MINIO_IMAGES_BACKUP_SECRET_KEY:?MINIO_IMAGES_BACKUP_SECRET_KEY manquant - lancez python scripts/setup.py}
       MC_CONFIG_DIR: /tmp/mc
     volumes:
       - ./Backend/data/minio/init.sh:/init.sh:ro
       - ./Backend/data/minio/pipeline-policy.json:/pipeline-policy.json:ro
       - ./Backend/data/minio/images-policy.json:/images-policy.json:ro
+      - ./Backend/data/minio/reporting-policy.json:/reporting-policy.json:ro
+      - ./Backend/data/minio/maintenance-policy.json:/maintenance-policy.json:ro
+      - ./Backend/data/minio/lake-backup-policy.json:/lake-backup-policy.json:ro
+      - ./Backend/data/minio/images-backup-policy.json:/images-backup-policy.json:ro
     entrypoint: ["/bin/sh", "/init.sh"]
 
   outbox-relay:
@@ -736,8 +757,8 @@ Connection: close
       db-grants: { condition: service_completed_successfully }
     environment:
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
-      S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      S3_ACCESS_KEY: ${MINIO_REPORTING_ACCESS_KEY:-lake_reporting}
+      S3_SECRET_KEY: ${MINIO_REPORTING_SECRET_KEY:?MINIO_REPORTING_SECRET_KEY manquant - lancez python scripts/setup.py}
       PG_HOST: postgres
       PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
       CONSOLIDATE_APPLY: ${CONSOLIDATE_APPLY:-false}     # true : le batch corrige la vue provisoire du stock (insertion et mise à jour seulement)
@@ -755,8 +776,8 @@ Connection: close
     environment:
       KAFKA_BOOTSTRAP: kafka:9092
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
-      S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      S3_ACCESS_KEY: ${MINIO_REPORTING_ACCESS_KEY:-lake_reporting}
+      S3_SECRET_KEY: ${MINIO_REPORTING_SECRET_KEY:?MINIO_REPORTING_SECRET_KEY manquant - lancez python scripts/setup.py}
       PG_HOST: postgres
       PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
     entrypoint: ["/bin/bash", "-c", "exec /opt/spark/bin/spark-submit --master local[2] --driver-memory 1g --conf spark.jars.ivy=/opt/ivy --packages \"$$PACKAGES\" /app/snapshot.py"]
@@ -998,8 +1019,8 @@ Connection: close
       <<: *airflow-env
       # Rapport hebdomadaire du chiffre d'affaires (ADR-035) : lecture de `curated` (MinIO, compte du pipeline) et publication dans PostgreSQL (rôle du pipeline).
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: ${MINIO_SPARK_ACCESS_KEY:-spark_pipeline}
-      S3_SECRET_KEY: ${MINIO_SPARK_SECRET_KEY:?}
+      S3_ACCESS_KEY: ${MINIO_REPORTING_ACCESS_KEY:-lake_reporting}
+      S3_SECRET_KEY: ${MINIO_REPORTING_SECRET_KEY:?MINIO_REPORTING_SECRET_KEY manquant - lancez python scripts/setup.py}
       PG_HOST: postgres
       PG_ANALYTICS_WRITER_PASSWORD: ${PG_ANALYTICS_WRITER_PASSWORD:?}
       # Notification : AUCUN destinataire par défaut (adresses fournies par l'exploitant, jamais inventées) ; transport « capture » = serveur Mailpit, rien ne quitte la plateforme.

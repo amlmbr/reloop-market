@@ -85,10 +85,12 @@ def test_a_payload_given_alone_is_cleaned_too():
     assert out["customer_email_code"] == ps.email_code(ALICE)                       # un seul codage : le code de l'adresse, pas le code d'un code
 
 
-def test_text_that_is_not_valid_json_is_still_cleaned_for_the_quarantine_zone():
+def test_text_that_is_not_valid_json_keeps_no_content_in_the_quarantine_zone():
+    """Politique (chantier 1 de l'audit) : un message illisible n'est pas « nettoyé » par expressions régulières ; la quarantaine n'en garde que la longueur et une empreinte à clé."""
     broken = f'{{"payload": {{"customer_id": 42, "customer_email": "{ALICE}", ' + "oups"
     out = ps.redact_text(broken)
-    assert ALICE not in out and '"customer_id"' not in out and ps.customer_code(42) in out and ps.email_code(ALICE) in out
+    assert ALICE not in out and "customer_id" not in out
+    assert set(json.loads(out)) == {"unreadable", "bytes", "keyed_digest"}
 
 
 def test_none_stays_none_and_events_without_customer_are_untouched():

@@ -39,6 +39,13 @@ python scripts/maven_test.py orders-service                        # tests Java,
 .venv/Scripts/python -m pytest tests/integration/services -q -p no:cacheprovider    # pile réelle
 ```
 
+## E-mails aux clients et suivi du livreur (ADR-043, 2026-12-18)
+- **E-mails** : « commande confirmée » (passage à PAID) et « colis pris en charge » (prise en charge par le livreur). Écrits dans `orders.customer_emails` **dans la transaction de l'événement** (clé `(commande, type)` : un rejeu n'en crée pas un second) puis envoyés par `CustomerMailSender` (toutes les 5 s, `FOR UPDATE SKIP LOCKED`, reprise 30 s → 10 min, 8 essais). Destinataire : l'e-mail de la fiche client ; langue : préférence du compte (français par défaut) ; les commandes de démonstration n'envoient rien. Transport : **Mailpit** (`ORDERS_SMTP_HOST`, défaut `mailpit`).
+- **Copie vers une vraie boîte** (démonstration, désactivée par défaut) : `ORDERS_REAL_SMTP_*` et `ORDERS_REAL_MAIL_TO`, plafonnée par `ORDERS_REAL_MAIL_MAX_PER_HOUR` (20). Activation : `scripts/configure_real_email.ps1` (mot de passe d'application saisi, jamais affiché, écrit dans `.env`).
+- **Suivi sur carte** : `PUT /v1/deliveries/{id}/position` (livreur, mission en `PICKED_UP`/`IN_DELIVERY`), `GET /v1/orders/{id}/tracking` (client propriétaire ou personnel), `GET /v1/deliveries/{id}/position`. Dernière position seulement (`orders.courier_positions`), effacée à la remise du colis ; destination = centre de la ville (`CityCoordinates`).
+- **Profil** : `GET/PUT /v1/customers/me` et `/preferences` (ADR-042). Un champ absent est conservé, un champ vide est effacé.
+- Migrations : `V7` (préférences), `V8` (e-mails et positions), `V9` (copie vers une boîte réelle).
+
 ## Voir aussi
 ADR-006 (saga, idempotence, outbox), ADR-028 et ADR-031 (livraison), ADR-026 (remises), `docs/runbooks/services.md`.
 

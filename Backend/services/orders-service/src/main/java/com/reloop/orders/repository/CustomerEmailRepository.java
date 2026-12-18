@@ -18,6 +18,10 @@ public interface CustomerEmailRepository extends JpaRepository<CustomerEmail, Cu
             + "WHERE o.id = :orderId AND NOT o.is_synthetic ON CONFLICT (order_id, kind) DO NOTHING", nativeQuery = true)
     int enqueue(@Param("orderId") long orderId, @Param("kind") String kind);
 
+    /** Copies envoyées à la boîte réelle depuis `since` (plafond horaire : une démonstration ne doit pas inonder une vraie boîte). */
+    @Query(value = "SELECT count(*) FROM customer_emails WHERE real_status = 'SENT' AND real_sent_at >= :since", nativeQuery = true)
+    long realSentSince(@Param("since") java.time.OffsetDateTime since);
+
     /** E-mails à envoyer, verrouillés : deux copies du service ne prennent jamais le même. */
     @Query(value = "SELECT * FROM customer_emails WHERE status = 'PENDING' AND next_attempt_at <= now() ORDER BY next_attempt_at LIMIT :limit FOR UPDATE SKIP LOCKED", nativeQuery = true)
     List<CustomerEmail> lockDue(@Param("limit") int limit);

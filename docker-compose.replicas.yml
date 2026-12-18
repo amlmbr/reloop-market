@@ -11,7 +11,7 @@
 x-two: &two
   ports: !reset []
   deploy:
-    replicas: 2
+    replicas: ${REPLICAS:-2}
 
 services:
   catalog-service: *two

@@ -1,0 +1,8 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["s3:ListBucket", "s3:GetBucketLocation"], "Resource": ["arn:aws:s3:::raw", "arn:aws:s3:::staging", "arn:aws:s3:::curated", "arn:aws:s3:::consumption"] },
+    { "Effect": "Allow", "Action": ["s3:GetObject"], "Resource": ["arn:aws:s3:::raw/*", "arn:aws:s3:::staging/*", "arn:aws:s3:::curated/*", "arn:aws:s3:::consumption/*"] },
+    { "Effect": "Allow", "Action": ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"], "Resource": ["arn:aws:s3:::consumption/*"] }
+  ]
+}

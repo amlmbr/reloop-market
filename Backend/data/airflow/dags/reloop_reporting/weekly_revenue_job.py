@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # le paquet reloo
 from pyspark.sql import SparkSession, Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from reloop_reporting import definitions, periods, store  # noqa: E402
+from reloop_reporting import definitions, periods, reliability, store  # noqa: E402
 
 # Chemins par défaut = la zone réelle ; ils ne se changent que par variables d'environnement, pour exécuter le MÊME code sur un jeu de données de test isolé (aucune donnée réelle touchée).
 CURATED = os.environ.get("RELOOP_CURATED_PATH", "s3a://curated/events")
@@ -178,18 +178,52 @@ def pilotage_from_db(conn, period: periods.ReportPeriod, repairs: dict) -> dict:
             "deliveries": {"available": False, "reason": "aucun événement de livraison publié sur Kafka : indicateur indisponible"}}
 
 
-def publish_delta(spark, report_id: int, revision: int, report: dict, period: periods.ReportPeriod, run_id: str, curated_version: int) -> None:
-    """Tables de la zone `consumption` : une ligne par révision publiée (l'historique complet est conservé, jamais écrasé)."""
+def _crash_if_asked(stage: str) -> None:
+    """Injection de panne pour les tests de reprise (REPORT_TEST_CRASH_AFTER = postgres | weekly | daily). Sans cette variable : aucun effet."""
+    if os.environ.get("REPORT_TEST_CRASH_AFTER") == stage:
+        raise SystemExit(f"arrêt injecté après {stage}")
+
+
+def merge_or_create(spark, df, path: str, keys: list[str]) -> None:
+    """Écriture IDEMPOTENTE : une ligne de même clé est mise à jour, jamais ajoutée en double ; table absente : créée."""
+    from delta.tables import DeltaTable
+    if not DeltaTable.isDeltaTable(spark, path):
+        df.write.format("delta").mode("append").save(path)
+        return
+    df.createOrReplaceTempView("report_src")
+    cond = " AND ".join(f"t.{k} = s.{k}" for k in keys)
+    spark.sql(f"MERGE INTO delta.`{path}` t USING report_src s ON {cond} WHEN MATCHED THEN UPDATE SET * WHEN NOT MATCHED THEN INSERT *")
+
+
+def publish_targets(spark, conn, report_id: int, revision: int, report: dict, period: periods.ReportPeriod, run_id: str, curated_version: int) -> list[str]:
+    """Publie les cibles Delta qui ne sont pas DONE ; marque chacune après son écriture. Renvoie les cibles publiées par CET appel."""
+    todo = reliability.targets_to_publish(store.publication_states(conn, report_id))
+    for target in todo:
+        try:
+            publish_delta(spark, report_id, revision, report, period, run_id, curated_version, only=target)
+            store.mark_publication(conn, report_id, target, "DONE")
+        except Exception as e:  # noqa: BLE001 : l'état FAILED garde la cible visible et réparable
+            store.mark_publication(conn, report_id, target, "FAILED", f"{type(e).__name__}: {e}"[:300])
+            raise
+        _crash_if_asked("weekly" if target == "DELTA_WEEKLY" else "daily")
+    return todo
+
+
+def publish_delta(spark, report_id: int, revision: int, report: dict, period: periods.ReportPeriod, run_id: str, curated_version: int, only: str | None = None) -> None:
+    """Tables de la zone `consumption` : une ligne par révision publiée (l'historique complet est conservé, jamais écrasé). Clés stables : (rapport, révision) et (rapport, révision, jour)."""
     head = spark.createDataFrame([(report_id, revision, period.week_start.isoformat(), period.label, report["currency"], report["gross_paid_cents"], report["refunds_cents"],
                                    report["net_cash_cents"], report["sales_cents"], report["paid_orders"], report["created_orders"], report["avg_basket_cents"],
                                    report["declined_attempts"], run_id, curated_version, report["fingerprint"])],
                                  "report_id bigint, revision int, week_start string, week_label string, currency string, gross_paid_cents bigint, refunds_cents bigint, "
                                  "net_cash_cents bigint, sales_cents bigint, paid_orders int, created_orders int, avg_basket_cents bigint, declined_attempts int, run_id string, "
                                  "curated_version bigint, fingerprint string").withColumn("published_at", F.current_timestamp())
-    head.write.format("delta").mode("append").option("mergeSchema", "true").save(C_WEEKLY)
+    if only in (None, "DELTA_WEEKLY"):
+        merge_or_create(spark, head, C_WEEKLY, ["report_id", "revision"])
+    if only == "DELTA_WEEKLY":
+        return
     daily = spark.createDataFrame([(report_id, revision, d["day"], d["gross_cents"], d["refund_cents"], d["net_cash_cents"], d["paid_orders"]) for d in report["detail"]["daily"]],
                                   "report_id bigint, revision int, day string, gross_cents bigint, refund_cents bigint, net_cash_cents bigint, paid_orders int")
-    daily.write.format("delta").mode("append").option("mergeSchema", "true").save(C_DAILY)
+    merge_or_create(spark, daily, C_DAILY, ["report_id", "revision", "day"])
 
 
 def compute(spark, curated, period: periods.ReportPeriod, conn, with_previous: bool = True) -> dict:
@@ -228,8 +262,9 @@ def main() -> int:
         report = compute(spark, curated, period, conn)
         result = store.publish_report(conn, period=period, report=report, run_id=a.run_id, trigger_kind=a.trigger, requested_by=a.requested_by,
                                       curated_version=curated_version, fresh_until=fresh, calc_version=definitions.CALC_VERSION)
-        if result.outcome != "UNCHANGED":
-            publish_delta(spark, result.report_id, result.revision, report, period, a.run_id, curated_version)
+        _crash_if_asked("postgres")                                       # test seulement : arrêt APRÈS le commit PostgreSQL, AVANT toute écriture Delta
+        # PostgreSQL est commité ; les deux tables Delta sont écrites une à une, chacune avec son état. Même une relance « UNCHANGED » termine les cibles manquantes (clés stables : pas de doublon).
+        publish_targets(spark, conn, result.report_id, result.revision, report, period, a.run_id, curated_version)
     finally:
         conn.close()
     print("RAPPORT " + json.dumps({"report_id": result.report_id, "revision": result.revision, "outcome": result.outcome, "week": period.label, "week_start": period.week_start.isoformat(),
