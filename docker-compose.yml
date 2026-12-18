@@ -437,6 +437,15 @@ services:
       RELOOP_PAYMENT_URL: http://payment-service:8003
       RELOOP_TOKEN_URL: http://keycloak:8080/realms/reloop/protocol/openid-connect/token
       RELOOP_ORDERS_CLIENT_SECRET: ${KEYCLOAK_ORDERS_CLIENT_SECRET:?}
+      # E-mails clients (commande confirmée, colis pris en charge) : Mailpit par défaut (capture locale). Envoi réel : ORDERS_SMTP_* fournis par l'utilisateur dans .env.
+      ORDERS_SMTP_HOST: ${ORDERS_SMTP_HOST:-mailpit}
+      ORDERS_SMTP_PORT: ${ORDERS_SMTP_PORT:-1025}
+      ORDERS_SMTP_USER: ${ORDERS_SMTP_USER:-}
+      ORDERS_SMTP_PASSWORD: ${ORDERS_SMTP_PASSWORD:-}
+      ORDERS_SMTP_AUTH: ${ORDERS_SMTP_AUTH:-false}
+      ORDERS_SMTP_STARTTLS: ${ORDERS_SMTP_STARTTLS:-false}
+      ORDERS_SMTP_FROM: ${ORDERS_SMTP_FROM:-commandes@reloop.example}
+      ORDERS_SHOP_URL: ${ORDERS_SHOP_URL:-http://localhost:8081}
       RELOOP_SIMULATION_ENABLED: "true"   # démonstration/tests uniquement (en-tête X-Simulate-Payment)
     ports:
       - "127.0.0.1:8001:8001"
@@ -838,7 +847,7 @@ Connection: close
   # Transport réel : INSIGHTS_NOTIFY_TRANSPORT=smtp + INSIGHTS_SMTP_HOST/PORT/USER/PASSWORD fournis par l'utilisateur ; les adresses de démonstration n'y sont jamais envoyées.
   mailpit:
     image: axllent/mailpit:v1.27
-    profiles: [data, notifications, demo]
+    profiles: [core, data, notifications, demo]      # core : les e-mails de commande sont captés même sans le profil data
     environment:
       MP_MAX_MESSAGES: "500"
     ports:

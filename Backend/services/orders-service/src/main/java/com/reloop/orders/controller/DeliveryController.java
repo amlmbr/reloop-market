@@ -3,6 +3,8 @@ package com.reloop.orders.controller;
 import java.util.List;
 
 import com.reloop.common.exception.ApiException;
+import com.reloop.orders.dto.PositionRequest;
+import com.reloop.orders.dto.TrackingResponse;
 import com.reloop.orders.dto.AssignRequest;
 import com.reloop.orders.dto.AvailabilityRequest;
 import com.reloop.orders.dto.ConfirmDeliveryRequest;
@@ -157,5 +159,24 @@ public class DeliveryController {
     public DeliveryDetailResponse incident(@PathVariable long id, @Valid @RequestBody IncidentRequest in, @RequestHeader(name = "Idempotency-Key", required = false) String k,
                                            @AuthenticationPrincipal Jwt jwt) {
         return service.incident(id, in, jwt, key(k));
+    }
+
+    /** Suivi sur carte d'une commande (client propriétaire ou personnel). */
+    @GetMapping("/orders/{id}/tracking")
+    @PreAuthorize("hasAnyRole('admin','analyst','logistics','sales','customer')")
+    public TrackingResponse tracking(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.trackingByOrder(id, jwt);
+    }
+
+    @GetMapping("/deliveries/{id}/position")
+    @PreAuthorize("hasAnyRole('admin','logistics','analyst','courier')")
+    public TrackingResponse position(@PathVariable long id, @AuthenticationPrincipal Jwt jwt) {
+        return service.trackingByMission(id, jwt);
+    }
+
+    @PutMapping("/deliveries/{id}/position")
+    @PreAuthorize("hasRole('courier')")
+    public TrackingResponse reportPosition(@PathVariable long id, @Valid @RequestBody PositionRequest in, @AuthenticationPrincipal Jwt jwt) {
+        return service.reportPosition(id, in, jwt);
     }
 }

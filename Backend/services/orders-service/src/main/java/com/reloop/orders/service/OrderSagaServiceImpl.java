@@ -16,6 +16,7 @@ import com.reloop.orders.client.PaymentClient;
 import com.reloop.orders.exception.TransientFailure;
 import com.reloop.orders.entity.OrderStatusHistory;
 import com.reloop.orders.mapper.SagaMapper;
+import com.reloop.orders.repository.CustomerEmailRepository;
 import com.reloop.orders.repository.OrderRepository;
 import com.reloop.orders.repository.OrderStatusHistoryRepository;
 import com.reloop.orders.repository.SagaRepository;
@@ -64,6 +65,7 @@ public class OrderSagaServiceImpl implements OrderSagaService {
     private final InventoryClient inventory;
     private final PaymentClient payment;
     private final OutboxWriter outbox;
+    private final CustomerEmailRepository customerEmails;
     private final SagaMapper sagaMapper;
 
     @Override
@@ -172,6 +174,7 @@ public class OrderSagaServiceImpl implements OrderSagaService {
                 persist(s, "COMPLETED", plus(s.steps(), "RESERVATION_CONFIRMED"), s.reservationId(), s.paymentId(), null, 0, null, 0);
                 ensureStatus(s.orderId(), "PAID", "PAYMENT_PENDING");
                 issueTicket(s.orderId());      // le ticket de livraison naît avec le paiement
+                customerEmails.enqueue(s.orderId(), "ORDER_CONFIRMED");
             });
             return Outcome.TERMINAL;
         }

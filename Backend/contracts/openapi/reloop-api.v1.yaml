@@ -2060,6 +2060,49 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Invalid' }
+  /v1/orders/{id}/tracking:
+    get:
+      tags: [orders]
+      operationId: getOrderTracking
+      x-implemented: true
+      summary: "Suivi sur carte d'une commande (la commande d'un autre client est introuvable) ; position rendue seulement pendant que le colis est chez le livreur"
+      x-roles: [admin, analyst, logistics, sales, customer]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Suivi de la livraison", content: { application/json: { schema: { $ref: '#/components/schemas/Tracking' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/deliveries/{id}/position:
+    get:
+      tags: [deliveries]
+      operationId: getDeliveryPosition
+      x-implemented: true
+      summary: "Destination approximative et dernière position d'une mission"
+      x-roles: [admin, logistics, analyst, courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      responses:
+        '200': { description: "Suivi de la livraison", content: { application/json: { schema: { $ref: '#/components/schemas/Tracking' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [deliveries]
+      operationId: reportDeliveryPosition
+      x-implemented: true
+      summary: "Le livreur envoie sa position (PICKED_UP ou IN_DELIVERY) ; dernière position seulement"
+      x-roles: [courier]
+      parameters: [{ name: id, in: path, required: true, schema: { type: integer, format: int64 } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: '#/components/schemas/PositionInput' } } }
+      responses:
+        '200': { description: "Suivi de la livraison", content: { application/json: { schema: { $ref: '#/components/schemas/Tracking' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
   /v1/deliveries/{id}/pickup:
     post:
       tags: [deliveries]
@@ -3152,6 +3195,24 @@ components:
       description: "Champ absent : valeur conservée ; chaîne vide : champ effacé. name et email ne sont utilisés qu'à la création."
       type: object
       properties: { name: { type: string, maxLength: 120 }, email: { type: string, format: email }, contact_name: { type: string }, phone: { type: string }, address_line1: { type: string }, postal_code: { type: string }, city: { type: string }, country_code: { type: string, minLength: 2, maxLength: 2 } }
+    PositionInput:
+      type: object
+      required: [latitude, longitude]
+      properties: { latitude: { type: number, minimum: -90, maximum: 90 }, longitude: { type: number, minimum: -180, maximum: 180 }, accuracy_m: { type: integer, minimum: 0 }, simulated: { type: boolean } }
+    Tracking:
+      type: object
+      required: [order_id]
+      properties:
+        order_id: { type: integer, format: int64 }
+        delivery_state: { type: [string, 'null'] }
+        courier_name: { type: [string, 'null'] }
+        destination:
+          type: [object, 'null']
+          description: "Centre de la ville (approximatif) ; aucune adresse n'est géocodée."
+          properties: { city: { type: string }, latitude: { type: number }, longitude: { type: number }, approximate: { type: boolean } }
+        position:
+          type: [object, 'null']
+          properties: { latitude: { type: number }, longitude: { type: number }, accuracy_m: { type: [integer, 'null'] }, simulated: { type: boolean }, recorded_at: { type: string, format: date-time } }
     AccountPreferencesInput:
       type: object
       required: [language]

@@ -1,5 +1,12 @@
 package com.reloop.orders.service;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import com.reloop.orders.dto.PositionRequest;
+import com.reloop.orders.dto.TrackingResponse;
+import com.reloop.orders.entity.CourierPosition;
+import com.reloop.orders.repository.CourierPositionRepository;
+import com.reloop.orders.repository.CustomerEmailRepository;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -59,6 +66,8 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final DeliveryIncidentRepository incidents;
     private final CourierRepository couriers;
     private final OrderService orders;
+    private final CustomerEmailRepository customerEmails;
+    private final CourierPositionRepository positions;
     private final DeliveryMapper mapper;
     private final TransactionTemplate tx;
 
@@ -365,8 +374,10 @@ public class DeliveryServiceImpl implements DeliveryService {
             if (ALREADY_PICKED_UP_STATES.contains(d.status())) return detailOf(d);   // rejeu : déjà pris en charge
             throw new ApiException(409, "INVALID_TRANSITION", "prise en charge impossible dans l'état " + d.status());
         }
-        orders.advance(d.orderId(), "SHIPPED", jwt.getSubject(), () ->
-                append(id, "PICKED_UP", "ASSIGNED", "PICKED_UP", jwt.getSubject(), "courier", c.getId(), null, key, null, MDC.get(CorrelationFilter.MDC_KEY)));
+        orders.advance(d.orderId(), "SHIPPED", jwt.getSubject(), () -> {
+            append(id, "PICKED_UP", "ASSIGNED", "PICKED_UP", jwt.getSubject(), "courier", c.getId(), null, key, null, MDC.get(CorrelationFilter.MDC_KEY));
+            customerEmails.enqueue(d.orderId(), "PARCEL_PICKED_UP");
+        });
         return detailOf(get(id));
     }
 
@@ -415,6 +426,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         orders.advance(d.orderId(), "DELIVERED", jwt.getSubject(), () -> {
             for (var l : lines) lineRepository.deliver(id, l.orderItemId(), wanted.get(l.orderItemId()));
             deliveries.recordProof(id, by, note);
+            positions.findById(id).ifPresent(positions::delete);        // le colis est remis : la position n'a plus de raison d'être gardée
             append(id, "DELIVERED", "IN_DELIVERY", "DELIVERED", jwt.getSubject(), "courier", c.getId(), note, key, null, MDC.get(CorrelationFilter.MDC_KEY));
         });
         return detailOf(get(id));
@@ -436,6 +448,41 @@ public class DeliveryServiceImpl implements DeliveryService {
             append(id, "FAILED_ATTEMPT", "IN_DELIVERY", "FAILED_ATTEMPT", jwt.getSubject(), "courier", c.getId(), note, key, "{\"kind\":\"" + in.kind() + "\"}", MDC.get(CorrelationFilter.MDC_KEY));
         });
         return detailOf(get(id));
+    }
+
+    // ---- suivi sur carte ---------------------------------------------------------------------------------------------------------------
+    private static final List<String> ON_THE_WAY = List.of("PICKED_UP", "IN_DELIVERY");
+
+    /** Vue du client (ou du personnel) : le droit d'accès est celui du détail de la commande (404 pour la commande d'un autre). */
+    @Override
+    @Transactional(readOnly = true)
+    public TrackingResponse trackingByOrder(long orderId, Jwt jwt) {
+        orders.detail(orderId, jwt);
+        DeliveryResponse d = deliveries.findResponseByOrder(orderId).orElse(null);
+        return d == null ? new TrackingResponse(orderId, null, null, null, null) : tracking(d);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TrackingResponse trackingByMission(long id, Jwt jwt) {
+        return tracking(visible(id, jwt));
+    }
+
+    @Override
+    @Transactional
+    public TrackingResponse reportPosition(long id, PositionRequest in, Jwt jwt) {
+        DeliveryResponse d = mine(id, me(jwt));
+        if (!ON_THE_WAY.contains(d.status())) throw new ApiException(409, "INVALID_TRANSITION", "position acceptée seulement pendant que le colis est chez le livreur (état " + d.status() + ")");
+        positions.save(new CourierPosition(id, in.latitude(), in.longitude(), in.accuracyM(), Boolean.TRUE.equals(in.simulated()), OffsetDateTime.now(ZoneOffset.UTC)));
+        return tracking(d);
+    }
+
+    private TrackingResponse tracking(DeliveryResponse d) {
+        var destination = CityCoordinates.of(d.city()).map(c -> new TrackingResponse.Destination(d.city(), c[0], c[1], true)).orElse(null);
+        var position = ON_THE_WAY.contains(d.status())
+                ? positions.findById(d.id()).map(p -> new TrackingResponse.Position(p.getLatitude(), p.getLongitude(), p.getAccuracyM(), p.isSimulated(), p.getRecordedAt())).orElse(null)
+                : null;
+        return new TrackingResponse(d.orderId(), d.status(), ON_THE_WAY.contains(d.status()) ? d.courierName() : null, destination, position);
     }
 
 }

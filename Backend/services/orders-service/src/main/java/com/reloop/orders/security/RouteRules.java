@@ -36,6 +36,8 @@ class RouteRules {
     @Bean @Order(8) RouteRule deliveryUnassign() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/unassign", "admin", "logistics"); }
     @Bean @Order(8) RouteRule deliveryReturn() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/return", "admin", "logistics"); }
     @Bean @Order(8) RouteRule deliveriesReturnReceive() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/return/receive", "admin", "logistics"); }
+    @Bean @Order(7) RouteRule orderTracking() { return new RouteRule(HttpMethod.GET, "/v1/orders/*/tracking", "admin", "analyst", "logistics", "sales", "customer"); }
+    @Bean @Order(8) RouteRule deliveryPosition() { return new RouteRule(HttpMethod.PUT, "/v1/deliveries/*/position", "courier"); }
     @Bean @Order(8) RouteRule deliveryPickup() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/pickup", "courier"); }
     @Bean @Order(8) RouteRule deliveryStart() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/start", "courier"); }
     @Bean @Order(8) RouteRule deliveryConfirm() { return new RouteRule(HttpMethod.POST, "/v1/deliveries/*/confirm", "courier"); }

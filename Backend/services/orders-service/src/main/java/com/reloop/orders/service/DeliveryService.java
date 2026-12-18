@@ -2,6 +2,8 @@ package com.reloop.orders.service;
 
 import java.util.List;
 
+import com.reloop.orders.dto.PositionRequest;
+import com.reloop.orders.dto.TrackingResponse;
 import com.reloop.orders.dto.AssignRequest;
 import com.reloop.orders.dto.ConfirmDeliveryRequest;
 import com.reloop.orders.dto.CourierResponse;
@@ -66,4 +68,10 @@ public interface DeliveryService {
 
     /** Incident : la tentative échoue (FAILED_ATTEMPT) ; le client voit le type d'incident, pas l'identité du livreur. */
     DeliveryDetailResponse incident(long id, IncidentRequest in, Jwt jwt, String key);
+
+    TrackingResponse trackingByOrder(long orderId, Jwt jwt);
+
+    TrackingResponse trackingByMission(long id, Jwt jwt);
+
+    TrackingResponse reportPosition(long id, PositionRequest in, Jwt jwt);
 }

@@ -2126,6 +2126,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/orders/{id}/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suivi sur carte d'une commande (la commande d'un autre client est introuvable) ; position rendue seulement pendant que le colis est chez le livreur */
+        get: operations["getOrderTracking"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/deliveries/{id}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Destination approximative et dernière position d'une mission */
+        get: operations["getDeliveryPosition"];
+        /** Le livreur envoie sa position (PICKED_UP ou IN_DELIVERY) ; dernière position seulement */
+        put: operations["reportDeliveryPosition"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/deliveries/{id}/pickup": {
         parameters: {
             query?: never;
@@ -3408,6 +3443,33 @@ export interface components {
             postal_code?: string;
             city?: string;
             country_code?: string;
+        };
+        PositionInput: {
+            latitude: number;
+            longitude: number;
+            accuracy_m?: number;
+            simulated?: boolean;
+        };
+        Tracking: {
+            /** Format: int64 */
+            order_id: number;
+            delivery_state?: string | null;
+            courier_name?: string | null;
+            /** @description Centre de la ville (approximatif) ; aucune adresse n'est géocodée. */
+            destination?: {
+                city?: string;
+                latitude?: number;
+                longitude?: number;
+                approximate?: boolean;
+            } | null;
+            position?: {
+                latitude?: number;
+                longitude?: number;
+                accuracy_m?: number | null;
+                simulated?: boolean;
+                /** Format: date-time */
+                recorded_at?: string;
+            } | null;
         };
         AccountPreferencesInput: {
             /** @enum {string} */
@@ -8486,6 +8548,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliveryDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Invalid"];
+        };
+    };
+    getOrderTracking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suivi de la livraison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getDeliveryPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suivi de la livraison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    reportDeliveryPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PositionInput"];
+            };
+        };
+        responses: {
+            /** @description Suivi de la livraison */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
                 };
             };
             401: components["responses"]["Unauthorized"];

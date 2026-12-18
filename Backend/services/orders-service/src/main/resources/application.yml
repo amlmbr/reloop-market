@@ -14,12 +14,26 @@ spring:
     default-schema: orders
   jackson:
     property-naming-strategy: SNAKE_CASE
+  mail:
+    host: ${ORDERS_SMTP_HOST:localhost}      # Compose : Mailpit (capture locale, aucun message ne quitte la machine)
+    port: ${ORDERS_SMTP_PORT:1025}
+    username: ${ORDERS_SMTP_USER:}
+    password: ${ORDERS_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${ORDERS_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${ORDERS_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 3000
+      mail.smtp.timeout: 3000
+      mail.smtp.writetimeout: 3000
   jpa:
     open-in-view: false        # session ouverte seulement dans les transactions des services : pas de lecture paresseuse ni de cache périmé entre deux transactions d'une même requête
     hibernate:
       ddl-auto: none           # le schéma appartient aux migrations Flyway (AGENTS.md) : Hibernate ne le modifie jamais
 
 reloop:
+  mail:
+    from: ${ORDERS_SMTP_FROM:commandes@reloop.example}
+    shop-url: ${ORDERS_SHOP_URL:http://localhost:8081}
   security:
     issuer: ${RELOOP_SECURITY_ISSUER:http://localhost:18080/realms/reloop}
     jwks-uri: ${RELOOP_SECURITY_JWKS_URI:http://localhost:18080/realms/reloop/protocol/openid-connect/certs}
@@ -41,6 +55,7 @@ reloop:
     enabled: ${RELOOP_SIMULATION_ENABLED:false}
 
 management:
+  health.mail.enabled: false      # une boîte d'envoi arrêtée ne rend pas le service indisponible : les e-mails restent en file
   endpoints.web.exposure.include: health,info,prometheus
   metrics.tags.application: orders-service
   metrics.distribution.percentiles-histogram.http.server.requests: true
